@@ -46,9 +46,10 @@ invalid inputs use danger surfaces, and confirmed activation uses success.
 Long proposals keep the schedule in ordinary document flow with compact,
 repeatable week cards rather than a separate visual system.
 
-Home leads with the next scheduled workout and its existing distance/duration
-values. Runner profile actions sit beside it on desktop and follow it on phones.
-An empty workout state remains neutral.
+Home leads with the next scheduled workout and complete, labeled distance and
+duration values. Incomplete runner setup stays first; completed profile editing
+is a compact utility after current training content. Guidance, training checks,
+and decisions share an aligned reading width. An empty workout state remains neutral.
 
 Plan browsing uses a flat week sheet, a divided summary strip, and workout rows,
 with a compact arrow/week selector and prominent day numbers. Full dates remain
@@ -64,12 +65,59 @@ Existing saved widget coordinates, editing controls, and the phone carousel are
 preserved; visual changes must not reset or reinterpret a runner's dashboard layout.
 At enlarged desktop text sizes, dashboard overflow remains scrollable so the
 minimum widget rows and their content stay reachable.
+Weekly and all-logged summary values have distinct labels. Chart context states
+the actual window and inclusion rule. Phone navigation names all five views;
+arrows and swiping remain available. Short desktop widgets compact their content
+without changing saved positions, sizes, or visibility.
 
 Track gives run entry the wider desktop column and shoe mileage a quieter
 sidebar. Saved runs and shoes use divided rows. Uncertain saves use warning,
 confirmed saves and active-shoe badges use success, and read-only imported run
 facts use the accent surface. Editing remains neutral; retirement is cautionary
 and permanent run deletion is the only destructive action.
+Operation feedback appears beside its originating form or record. A small section
+index and direct shoe-setup/return links preserve form drafts. DOM order matches
+visual order: logging, shoes, history. History separates date, distance/time,
+and supporting recorded facts without adding calculations.
+
+## Review implementation and merge plan — issue #886
+
+The page review produced 15 proposed UI tasks. Implement the bounded treatments
+below on PR #887, retaining the approved dark system. Treat optional alternatives
+as future design decisions rather than silently expanding this PR.
+
+| Page | Review tasks | Chosen treatment |
+| --- | --- | --- |
+| Home | H1, H2, H3 | Complete quantities; incomplete setup first/completed profile last; aligned support content with safeguards retained. |
+| Plan | P1, P2, P3, P4 | Prescription-first details; factual proposal index with all weeks visible; compact week framing; intentional rest distinct from missing targets. |
+| Track | T1, T2, T3, T4, T5 | Local feedback; direct shoe setup; structured history; local section links and matching DOM order; compact immutable imported facts. |
+| Analyze | A1, A2, A3 | Explicit time scopes; content fit within saved rectangles; named phone selector with existing carousel behavior. |
+
+1. Keep page changes separately reviewable, with focused behavioral coverage.
+2. Cross-review the page diffs for data, confirmation, focus, and saved-layout regressions.
+3. Run lint, the full unit suite, production build, and the complete viewport suite.
+   Exercise full-shell phone/desktop states, enlarged text, local errors, and focus return.
+4. Refresh the actual application captures below, then update the PR with the
+   final scope, verified checks, and explicit device-verification limits.
+5. Wait for all required checks on the final pushed commit and resolve review
+   conversations. The maintainer performs the final diff review and merge.
+
+Retain the proposal's end-of-schedule Continue action and separate confirmation;
+do not add a scroll gate. Retain Track's current layout with a local index rather
+than conditionally moving forms. Retain Analyze's carousel and saved dashboard
+rectangles rather than switching to a feed or repacking layouts. Account-menu,
+extra metric, and other single-reviewer experiments are outside this slice.
+
+Local verification on November 29, 2026: lint and production build passed;
+170 unit/component test files passed (1,602 tests), with all 34 Track tests
+repeated after the final feedback/focus fixes. All 95 viewport tests passed,
+including phone/desktop, 200% text, native touch, keyboard navigation, proposal
+confirmation, minimum saved dashboard rectangles, and operation-local feedback.
+The existing production bundle-size warning remains. Manual development-preview
+checks covered Plan details/close and Home profile opening/closing; actual App
+focus restoration is covered by component tests because the isolated Home
+fixture does not reproduce that parent-owned restoration. No physical-device
+or VoiceOver completion is claimed; that evidence remains in #699.
 
 ## Interaction rules
 
@@ -116,7 +164,10 @@ fixture-only scroll-stress filler. These are implemented screens, not mockups.
 - [Track phone](running-journal-ui/track-phone.png)
 - [Analyze phone](running-journal-ui/analyze-phone.png)
 - [Analyze desktop at 1280 × 720](running-journal-ui/analyze-desktop.png)
+- [Home with a compound duration](running-journal-ui/home-duration-phone.png)
+- [Home training check and completed profile, scrolled](running-journal-ui/home-training-check-phone.png)
+- [Imported run history, scrolled](running-journal-ui/track-history-phone.png)
 
-For local review, open `tests/viewport/signedInHome.html?workout=run&preview=1`,
+For local review, open `tests/viewport/signedInHome.html?workout=run&preview=1&support=check`,
 `tests/viewport/plan.html?shell=1`, `tests/viewport/track.html?shell=1`, and
 `tests/viewport/analyze.html?mode=dashboard&shell=1` on the development server.
