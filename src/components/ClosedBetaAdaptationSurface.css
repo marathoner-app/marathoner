@@ -18,9 +18,35 @@
 }
 
 .closed-beta-adaptation-surface--entry {
-  justify-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
   gap: 0.9rem;
-  text-align: center;
+  text-align: left;
+}
+
+.closed-beta-adaptation-surface--entry > :not(.closed-beta-adaptation-graphic) {
+  grid-column: 1 / -1;
+}
+
+.closed-beta-adaptation-surface--entry > .closed-beta-adaptation-entry-heading {
+  grid-column: 2;
+  align-self: center;
+  justify-items: start;
+}
+
+.closed-beta-adaptation-surface--entry .closed-beta-adaptation-inputs {
+  justify-content: flex-start;
+}
+
+.closed-beta-adaptation-surface--entry .closed-beta-adaptation-inputs li {
+  padding: 0.25rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.closed-beta-adaptation-surface--entry .closed-beta-adaptation-inputs {
+  column-gap: 1rem;
 }
 
 .closed-beta-adaptation-surface h2,

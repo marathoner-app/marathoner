@@ -66,7 +66,36 @@ describe("NextWorkoutSummary", () => {
 
     expect(screen.getByRole("heading", { name: "Easy run" })).toBeInTheDocument();
     expect(screen.getByText("Wednesday, January 2, 2030")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Easy run" })).toHaveTextContent("5 km · 30 min");
+    expect(screen.getByText("Target distance").nextElementSibling).toHaveTextContent("5 km");
+    expect(screen.getByText("Target duration").nextElementSibling).toHaveTextContent("30 min");
+  });
+
+  it("labels the complete compound duration when it is the only target", () => {
+    render(
+      <NextWorkoutSummary
+        plan={plan}
+        workout={{ ...run, targetDistance: undefined, targetDuration: createDurationSeconds(5_430) }}
+        distanceUnit="mile"
+        onOpenPlan={() => undefined}
+      />,
+    );
+
+    expect(screen.getByText("Target duration").nextElementSibling).toHaveTextContent("1 hr 30 min 30 sec");
+    expect(screen.queryByText("Target distance")).not.toBeInTheDocument();
+  });
+
+  it("labels a distance-only target in the preferred unit without an empty duration", () => {
+    render(
+      <NextWorkoutSummary
+        plan={plan}
+        workout={{ ...run, targetDuration: undefined }}
+        distanceUnit="mile"
+        onOpenPlan={() => undefined}
+      />,
+    );
+
+    expect(screen.getByText("Target distance").nextElementSibling).toHaveTextContent("3.1 mi");
+    expect(screen.queryByText("Target duration")).not.toBeInTheDocument();
   });
 
   it("opens the Plan surface only through the supplied action", async () => {

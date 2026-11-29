@@ -47,18 +47,30 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 0.65rem;
-  row-gap: 0.5rem;
+  column-gap: 2.5rem;
+  row-gap: 1.25rem;
   margin: 1.75rem 0;
   font-variant-numeric: tabular-nums;
 }
 
 .next-workout-target-part {
-  font-size: 1.5rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   line-height: 1.2;
 }
 
-.next-workout-target-part:first-child .next-workout-target-value {
+.next-workout-target-part dt {
+  margin-bottom: 0.5rem;
+  color: #d3dfff;
+  font-size: 0.8125rem;
+}
+
+.next-workout-target-part dd {
+  margin: 0;
+}
+
+.next-workout-target-distance .next-workout-target-value {
   font-size: clamp(4.25rem, 20vw, 5rem);
   font-weight: 650;
   letter-spacing: -0.065em;
@@ -70,12 +82,10 @@
   font-weight: 450;
 }
 
-.next-workout-target-separator {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.next-workout-target-duration dd {
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
 }
 
 .next-workout-summary button {
@@ -129,17 +139,6 @@
 
 .next-workout-summary:not(.empty) h2 + p {
   color: #d3dfff;
-}
-
-.next-workout-target-part + .next-workout-target-separator + .next-workout-target-part {
-  margin-left: auto;
-}
-
-.next-workout-target-caption {
-  display: block;
-  margin-top: 0.25rem;
-  color: #d3dfff;
-  font-size: 0.6875rem;
 }
 
 .next-workout-summary button svg {

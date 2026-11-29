@@ -859,6 +859,10 @@ describe('App training sections', () => {
     })
     await waitFor(() => expect(resumeSetup).toHaveFocus())
     expect(
+      resumeSetup.compareDocumentPosition(screen.getByRole('button', { name: 'Open Plan' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(
       screen.queryByRole('navigation', { name: 'Training sections' })
     ).not.toBeInTheDocument()
     for (const sectionName of ['Home', 'Plan', 'Track', 'Analyze']) {
@@ -1129,6 +1133,10 @@ describe('App training sections', () => {
     const editProfile = screen.getByRole('button', {
       name: 'Edit runner profile'
     })
+    expect(
+      screen.getByTestId('recommendation-decision-surface').compareDocumentPosition(editProfile) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
     await user.click(editProfile)
     expect(
       screen.getByRole('dialog', { name: 'Review your starting point' })

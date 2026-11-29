@@ -1,4 +1,4 @@
-import { Fragment, useId } from "react";
+import { useId } from "react";
 import {
   metersToKilometers,
   metersToMiles,
@@ -50,24 +50,25 @@ function formatDuration(totalSeconds: number): string {
 function workoutTarget(
   workout: PlannedWorkout,
   distanceUnit: DistanceUnit,
-): string | null {
+): { distance: { value: number; unit: string } | null; duration: string | null } | null {
   if (workout.kind === "rest") return null;
 
-  const targets: string[] = [];
+  let distance: { value: number; unit: string } | null = null;
   if (workout.targetDistance !== undefined) {
     const value =
       distanceUnit === "mile"
         ? metersToMiles(workout.targetDistance)
         : metersToKilometers(workout.targetDistance);
-    targets.push(
-      `${Number(value.toFixed(1))} ${distanceUnit === "mile" ? "mi" : "km"}`,
-    );
+    distance = {
+      value: Number(value.toFixed(1)),
+      unit: distanceUnit === "mile" ? "mi" : "km",
+    };
   }
-  if (workout.targetDuration !== undefined) {
-    targets.push(formatDuration(workout.targetDuration));
-  }
+  const duration = workout.targetDuration === undefined
+    ? null
+    : formatDuration(workout.targetDuration);
 
-  return targets.length === 0 ? null : targets.join(" · ");
+  return distance === null && duration === null ? null : { distance, duration };
 }
 
 export default function NextWorkoutSummary({
@@ -116,18 +117,23 @@ export default function NextWorkoutSummary({
         </time>
       </p>
       {target !== null && (
-        <p className="next-workout-target">
-          {target.split(" · ").map((part, index) => (
-            <Fragment key={part}>
-              {index > 0 && <span className="next-workout-target-separator"> · </span>}
-              <span className="next-workout-target-part">
-                <span className="next-workout-target-value">{part.split(" ")[0]}</span>{" "}
-                <span className="next-workout-target-unit">{part.split(" ").slice(1).join(" ")}</span>
-                {index > 0 && <span className="next-workout-target-caption">Target duration</span>}
-              </span>
-            </Fragment>
-          ))}
-        </p>
+        <dl className="next-workout-target">
+          {target.distance !== null && (
+            <div className="next-workout-target-part next-workout-target-distance">
+              <dt>Target distance</dt>
+              <dd>
+                <span className="next-workout-target-value">{target.distance.value}</span>{" "}
+                <span className="next-workout-target-unit">{target.distance.unit}</span>
+              </dd>
+            </div>
+          )}
+          {target.duration !== null && (
+            <div className="next-workout-target-part next-workout-target-duration">
+              <dt>Target duration</dt>
+              <dd>{target.duration}</dd>
+            </div>
+          )}
+        </dl>
       )}
       <button type="button" onClick={onOpenPlan}>
         Open Plan

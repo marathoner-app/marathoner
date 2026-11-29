@@ -567,7 +567,8 @@ test("emphasizes the existing next-workout targets without hiding its Plan actio
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("tests/viewport/signedInHome.html?workout=run");
   const workout = page.getByRole("region", { name: "Tempo run" });
-  await expect(workout).toContainText("5 mi · 45 min");
+  await expect(workout.locator(".next-workout-target-distance")).toContainText("5 mi");
+  await expect(workout.locator(".next-workout-target-duration")).toContainText("45 min");
   await expect(workout).toContainText("Thursday, November 26, 2026");
   await expect(workout).toHaveCSS("background-color", "rgb(32, 76, 186)");
   await expectMinimumTouchTarget(workout.getByRole("button", { name: "Open Plan" }), "next workout Plan action");
@@ -575,4 +576,63 @@ test("emphasizes the existing next-workout targets without hiding its Plan actio
   await expectNoHorizontalOverflow(page, "populated next workout", "at 200% text");
   await workout.getByRole("button", { name: "Open Plan" }).click();
   await expect(page.getByRole("button", { name: "Plan", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
+for (const workoutMode of ["duration", "distance"]) {
+  test(`keeps a complete labeled ${workoutMode}-only target readable at 200% text`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`tests/viewport/signedInHome.html?workout=${workoutMode}`);
+    await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+    const target = page.locator(`.next-workout-target-${workoutMode}`);
+    await expect(target.locator("dt")).toHaveText(`Target ${workoutMode}`);
+    await expect(target.locator("dd")).toHaveText(workoutMode === "duration" ? "1 hr 30 min 30 sec" : "5 mi");
+    await expect(target.locator("dd")).toBeVisible();
+    await expectNoHorizontalOverflow(page, `${workoutMode}-only target`, "at 200% text");
+  });
+}
+
+for (const width of [390, 1280]) {
+  for (const support of ["check", "decision"]) {
+    test(`places completed profile after ${support} and guidance at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`tests/viewport/signedInHome.html?workout=run&support=${support}`);
+      const workout = page.locator(".next-workout-summary");
+      const guidance = page.locator(".reviewed-guidance-card");
+      const trainingAction = page.locator(support === "check"
+        ? ".closed-beta-adaptation-surface--entry"
+        : ".recommendation-decision-review");
+      const profile = page.locator(".runner-profile-entry");
+      await expectBefore(workout, guidance, "workout before guidance");
+      await expectBefore(guidance, trainingAction, "guidance before training action");
+      await expectBefore(trainingAction, profile, "training action before completed profile");
+      const guidanceBounds = await guidance.boundingBox();
+      const actionBounds = await trainingAction.boundingBox();
+      expect(guidanceBounds?.x).toBe(actionBounds?.x);
+      expect(guidanceBounds?.width).toBe(actionBounds?.width);
+      await expect(guidance).toContainText("Stop and seek qualified help for pain or unusual symptoms.");
+      await expect(guidance).toContainText("Provisional beta methodology");
+      if (support === "check") {
+        await expect(trainingAction).toContainText("It will never change your plan without showing you the exact recommendation first.");
+        await expect(trainingAction).toHaveCSS("text-align", "left");
+      } else {
+        await expect(trainingAction).toContainText("The race date and every later training week remain unchanged");
+        await expectMinimumTouchTarget(trainingAction.getByRole("button", { name: "Keep current plan" }), "keep plan action");
+        await expectMinimumTouchTarget(trainingAction.getByRole("button", { name: "Apply this change" }), "apply recommendation action");
+      }
+      await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+      await expectNoHorizontalOverflow(page, `Home with ${support} and guidance`, "at 200% text");
+      const editProfile = profile.getByRole("button", { name: "Edit runner profile" });
+      await editProfile.scrollIntoViewIfNeeded();
+      await expect(editProfile).toBeInViewport();
+      await editProfile.click();
+      await expect(page.getByRole("dialog", { name: "Review your starting point" })).toBeVisible();
+    });
+  }
+}
+
+test("keeps incomplete setup before the next workout", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("tests/viewport/signedInHome.html?setup=incomplete");
+  await expectBefore(page.locator(".runner-profile-entry"), page.locator(".next-workout-summary"), "incomplete setup before workout");
+  await expectMinimumTouchTarget(page.getByRole("button", { name: "Resume runner setup" }), "resume setup action");
 });

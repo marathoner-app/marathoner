@@ -675,6 +675,28 @@ function AuthenticatedExperience({
     if (initialExperienceReady) setInitialStartupComplete(true);
   }, [initialExperienceReady]);
 
+  const runnerProfileEntry = !activeSection && hasReadableTraining && showExistingHomeBehindOnboarding ? (
+    <div
+      key="runner-profile"
+      className={`runner-profile-entry${onboardingComplete ? " runner-profile-entry--complete" : ""}`}
+    >
+      <h2>Runner profile</h2>
+      <p>
+        {onboardingComplete
+          ? "Your first-marathon starting point is saved."
+          : "Your saved progress is safe; finish setup before a plan can be evaluated."}
+      </p>
+      <button
+        ref={runnerProfileTriggerRef}
+        type="button"
+        disabled={!training.canWrite}
+        onClick={(event) => editRunnerProfile(event.currentTarget)}
+      >
+        {onboardingComplete ? "Edit runner profile" : "Resume runner setup"}
+      </button>
+    </div>
+  ) : null;
+
   return (
     <>
       {!experienceReady && (
@@ -736,6 +758,8 @@ function AuthenticatedExperience({
         </div>
       )}
 
+        {!onboardingComplete && runnerProfileEntry}
+
         {!activeSection && hasReadableTraining && showExistingHomeBehindOnboarding && (
           <div className="home-training-overview">
           {InternalSessionPlanNotice && sessionPlanProjection && (
@@ -752,22 +776,6 @@ function AuthenticatedExperience({
             distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
             onOpenPlan={() => onOpenSection("plan")}
           />
-          <div className="runner-profile-entry">
-            <h2>Runner profile</h2>
-            <p>
-              {onboardingComplete
-                ? "Your first-marathon starting point is saved."
-                : "Your saved progress is safe; finish setup before a plan can be evaluated."}
-            </p>
-            <button
-              ref={runnerProfileTriggerRef}
-              type="button"
-              disabled={!training.canWrite}
-              onClick={(event) => editRunnerProfile(event.currentTarget)}
-            >
-              {onboardingComplete ? "Edit runner profile" : "Resume runner setup"}
-            </button>
-          </div>
           </div>
         )}
 
@@ -775,6 +783,7 @@ function AuthenticatedExperience({
           onboardingComplete &&
           closedBetaMethodologyManifest !== null && (
             <div
+              className="home-training-support"
               hidden={
                 activeSection !== null ||
                 (showOnboarding && !onboardingComplete)
@@ -800,7 +809,7 @@ function AuthenticatedExperience({
           )}
 
         {!activeSection && hasReadableTraining && showExistingHomeBehindOnboarding && (
-          <>
+          <div className="home-training-support">
           {runsReady &&
             InternalSessionTodayComparison &&
             sessionPlanProjection &&
@@ -852,7 +861,7 @@ function AuthenticatedExperience({
               />
             </Suspense>
           )}
-          </>
+          </div>
         )}
 
         {showNavigation && (
@@ -908,6 +917,8 @@ function AuthenticatedExperience({
           )}
         </>
       )}
+
+        {onboardingComplete && runnerProfileEntry}
 
         {activeSection && activeSectionDetails && (
           <section

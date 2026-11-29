@@ -6,10 +6,16 @@ import TrainingSectionNavigation from "../../src/components/TrainingSectionNavig
 import SignedInAppHeader from "../../src/components/SignedInAppHeader";
 import SignedInStartupScreen from "../../src/components/SignedInStartupScreen";
 import RunnerOnboarding from "../../src/onboarding/RunnerOnboarding";
+import ReviewedGuidanceCard from "../../src/components/ReviewedGuidanceCard";
+import RecommendationDecisionReview from "../../src/components/RecommendationDecisionReview";
+import ClosedBetaAdaptationSurface from "../../src/components/ClosedBetaAdaptationSurface";
+import { RecommendationEvidenceContext } from "../../src/recommendations/RecommendationEvidenceContext";
+import { closedBetaMethodologyManifestFixture } from "../../src/test/closedBetaMethodologyManifest";
 import {
   createDateOnly,
   createDistanceMeters,
   createDurationSeconds,
+  createCompletedRunId,
   createPlannedWorkoutId,
   createTrainingPlanId,
   type TrainingPlan,
@@ -18,6 +24,8 @@ import {
   createUserId,
   createUtcDateTime,
   type UserProfile,
+  type ActivePlanState,
+  type CompletedRun,
 } from "../../src/domain/training";
 import {
   trainingSections,
@@ -72,6 +80,19 @@ const sampleWorkout: PlannedWorkout = {
   createdAt: fixtureTimestamp,
   updatedAt: fixtureTimestamp,
 };
+const completedWorkout: PlannedWorkout = { ...sampleWorkout, status: "completed" };
+const activePlanState = {
+  userId: completeProfile.id,
+  activePlanId: samplePlan.id,
+  activePlanRevision: 1,
+} as ActivePlanState;
+const recentRun = {
+  id: createCompletedRunId("viewport-home-run"),
+  userId: completeProfile.id,
+  plannedWorkoutPlanId: samplePlan.id,
+  plannedWorkoutId: sampleWorkout.id,
+  startedAt: "2026-11-26T18:00:00.000Z",
+} as CompletedRun;
 
 export function SignedInHomeFixture() {
   const [activeSection, setActiveSection] = useState<TrainingSection | null>(null);
@@ -82,6 +103,13 @@ export function SignedInHomeFixture() {
   const preview = search.get("preview") === "1";
   const setupComplete = search.get("setup") !== "incomplete";
   const startupMode = search.get("startup");
+  const supportingContent = search.get("support");
+  const workoutMode = search.get("workout");
+  const workout = workoutMode === "duration"
+    ? { ...sampleWorkout, targetDistance: undefined, targetDuration: createDurationSeconds(5_430) }
+    : workoutMode === "distance"
+      ? { ...sampleWorkout, targetDuration: undefined }
+      : sampleWorkout;
   const openSection = (section: TrainingSection) => {
     if (preview) {
       window.location.href = `${section}.html?shell=1&mode=dashboard`;
@@ -91,6 +119,22 @@ export function SignedInHomeFixture() {
     document.body.scrollTop = 0;
     setActiveSection(section);
   };
+  const profileEntry = (
+    <div
+      key="runner-profile"
+      className={`runner-profile-entry${setupComplete ? " runner-profile-entry--complete" : ""}`}
+    >
+      <h2>Runner profile</h2>
+      <p>
+        {setupComplete
+          ? "Your first-marathon starting point is saved."
+          : "Your saved progress is safe; finish setup before a plan can be evaluated."}
+      </p>
+      <button type="button" onClick={() => setOnboardingOpen(true)}>
+        {setupComplete ? "Edit runner profile" : "Resume runner setup"}
+      </button>
+    </div>
+  );
 
   if (startupMode !== null) {
     return (
@@ -121,27 +165,69 @@ export function SignedInHomeFixture() {
           <div className="training-page-header signed-in-home-heading">
             <h1 className="title">Home</h1>
           </div>
+          {!setupComplete && profileEntry}
           <div className="home-training-overview">
           <NextWorkoutSummary
             plan={search.has("workout") ? samplePlan : null}
-            workout={search.has("workout") ? sampleWorkout : null}
+            workout={search.has("workout") ? workout : null}
             distanceUnit="mile"
             onOpenPlan={() => openSection("plan")}
           />
-          <div className="runner-profile-entry">
-            <h2>Runner profile</h2>
-
-            <p>
-              {setupComplete
-                ? "Your first-marathon starting point is saved."
-                : "Your saved progress is safe; finish setup before a plan can be evaluated."}
-            </p>
-
-            <button type="button" onClick={() => setOnboardingOpen(true)}>
-              {setupComplete ? "Edit runner profile" : "Resume runner setup"}
-            </button>
           </div>
-          </div>
+          {supportingContent !== null && (
+            <div className="home-training-support">
+              <ReviewedGuidanceCard
+                model={{
+                  title: "Use effort, not pace, on easy days",
+                  message: "This synthetic example explains that an easy run should feel controlled enough for a short conversation.",
+                  limitations: [
+                    "This example does not prescribe a pace or diagnose why a run feels difficult.",
+                    "Stop and seek qualified help for pain or unusual symptoms.",
+                  ],
+                  contextLabel: "After an easy run",
+                  contentState: "reviewed",
+                }}
+                methodologyManifest={closedBetaMethodologyManifestFixture}
+                state={{ kind: "ready" }}
+                onDismiss={() => undefined}
+                onRetry={() => undefined}
+              />
+              {supportingContent === "decision" ? (
+                <RecommendationDecisionReview
+                  model={{
+                    title: "Give next week another steady pass",
+                    observation: "This synthetic fixture recorded two harder-than-expected runs in the current week.",
+                    meaning: "The fixture reached an internal threshold for reviewing the next progression.",
+                    recommendation: "Repeat the current week’s planned targets once before progressing.",
+                    impact: "The race date and every later training week remain unchanged in this preview.",
+                    contentState: "provisional",
+                  }}
+                  methodologyManifest={closedBetaMethodologyManifestFixture}
+                  state={{ kind: "ready" }}
+                  onKeep={() => undefined}
+                  onApply={() => undefined}
+                  onRetry={() => undefined}
+                />
+              ) : (
+                <RecommendationEvidenceContext.Provider value={{
+                  status: "ready", evidence: [], origin: "server", hasPendingWrites: false,
+                  error: null, retry: () => undefined,
+                }}>
+                  <ClosedBetaAdaptationSurface
+                    manifest={closedBetaMethodologyManifestFixture}
+                    activePlanState={activePlanState}
+                    workouts={[completedWorkout]}
+                    runs={[recentRun]}
+                    client={{ generate: async (command) => ({
+                      status: "no_change", commandId: command.commandId,
+                      reasonCode: "ADAPT-NO-CHANGE", explanationKey: "adaptation.no_change",
+                    }) }}
+                  />
+                </RecommendationEvidenceContext.Provider>
+              )}
+            </div>
+          )}
+          {setupComplete && profileEntry}
         </>
       )}
 
