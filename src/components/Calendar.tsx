@@ -331,9 +331,11 @@ export default function Calendar({
                 </span>
                 <span className="plan-day-content">
                   <span className="plan-day-workout">{workoutLabel(workout)}</span>
-                  <span className="plan-day-meta">
-                    {workoutTarget(workout, distanceUnit) ?? "No training target"}
-                  </span>
+                  {workout.kind !== "rest" && (
+                    <span className="plan-day-meta">
+                      {workoutTarget(workout, distanceUnit) ?? "No training target"}
+                    </span>
+                  )}
                 </span>
                 <span className={`plan-day-status ${workout.status}`}>
                   <span className="plan-day-status-mark" aria-hidden="true">
@@ -389,7 +391,44 @@ export default function Calendar({
                 {formatDate(selectedWorkout.scheduledDate)}
               </time>
             </p>
-            <dl className="plan-workout-details">
+            {selectedWorkout.kind !== "rest" &&
+              (selectedWorkout.targetDistance !== undefined ||
+              selectedWorkout.targetDuration !== undefined ? (
+                <dl
+                  className="plan-workout-details plan-workout-targets"
+                  aria-label="Workout targets"
+                >
+                  {selectedWorkout.targetDistance !== undefined && (
+                    <div>
+                      <dt>Target distance</dt>
+                      <dd>
+                        {formatDistance(
+                          selectedWorkout.targetDistance,
+                          distanceUnit,
+                        )}
+                      </dd>
+                    </div>
+                  )}
+                  {selectedWorkout.targetDuration !== undefined && (
+                    <div>
+                      <dt>Target time</dt>
+                      <dd>{formatDuration(selectedWorkout.targetDuration)}</dd>
+                    </div>
+                  )}
+                </dl>
+              ) : (
+                <p className="plan-workout-missing-target">No training target</p>
+              ))}
+            {selectedWorkout.notes && (
+              <div className="plan-workout-notes">
+                <h4>Workout notes</h4>
+                <p>{selectedWorkout.notes}</p>
+              </div>
+            )}
+            <dl
+              className="plan-workout-details plan-workout-context"
+              aria-label="Workout context"
+            >
               <div>
                 <dt>Status</dt>
                 <dd>{workoutStatusLabel(selectedWorkout)}</dd>
@@ -398,32 +437,7 @@ export default function Calendar({
                 <dt>Phase</dt>
                 <dd>{formatLabel(selectedWorkout.phase)}</dd>
               </div>
-              {selectedWorkout.kind !== "rest" &&
-                selectedWorkout.targetDistance !== undefined && (
-                  <div>
-                    <dt>Target distance</dt>
-                    <dd>
-                      {formatDistance(
-                        selectedWorkout.targetDistance,
-                        distanceUnit,
-                      )}
-                    </dd>
-                  </div>
-                )}
-              {selectedWorkout.kind !== "rest" &&
-                selectedWorkout.targetDuration !== undefined && (
-                  <div>
-                    <dt>Target time</dt>
-                    <dd>{formatDuration(selectedWorkout.targetDuration)}</dd>
-                  </div>
-                )}
             </dl>
-            {selectedWorkout.notes && (
-              <div className="plan-workout-notes">
-                <h4>Workout notes</h4>
-                <p>{selectedWorkout.notes}</p>
-              </div>
-            )}
             <button
               ref={workoutDialogCloseRef}
               type="button"

@@ -6,6 +6,7 @@ import {
   type GeneratedPlanResultV1,
 } from "../domain/training";
 import ProposedPlanSummary from "./ProposedPlanSummary";
+import { findBetaBlockingAccessibilityViolations } from "../test/accessibility";
 
 function generatedResult(fixtureId: string): GeneratedPlanResultV1 {
   const fixture = planGenerationContractFixtures.find(
@@ -105,5 +106,36 @@ describe("ProposedPlanSummary", () => {
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByText("fixture-rules@1.0.0")).not.toBeInTheDocument();
+  });
+
+  it("links phases and any named week to the complete schedule without continuing review", async () => {
+    const user = userEvent.setup();
+    const result = generatedResult("generated-target-window-duration-target");
+    const onContinueReview = vi.fn();
+    render(<ProposedPlanSummary result={result} onContinueReview={onContinueReview} />);
+
+    const index = screen.getByRole("navigation", { name: "Plan index" });
+    const indexHeading = within(index).getByRole("heading", { name: "Plan index" });
+    const weekHeadings = screen.getAllByRole("heading", { level: 4 });
+    expect(weekHeadings).toHaveLength(result.plan.weeks.length);
+    expect(within(index).getAllByRole("option")).toHaveLength(result.plan.weeks.length);
+    expect(within(index).getByRole("link", { name: /Base building/ }))
+      .toHaveAttribute("href", `#${weekHeadings[0].id}`);
+
+    const lastWeek = result.plan.weeks.at(-1)!;
+    const lastHeading = weekHeadings.at(-1)!;
+    await user.selectOptions(within(index).getByLabelText("Jump to week"), String(lastWeek.weekNumber));
+    expect(within(index).getByRole("link", { name: "Go to week" }))
+      .toHaveAttribute("href", `#${lastHeading.id}`);
+    expect(lastHeading).toHaveAttribute("tabindex", "-1");
+    const lastWeekSection = screen.getByRole("region", { name: lastHeading.textContent! });
+    expect(within(lastWeekSection).getAllByRole("listitem")).toHaveLength(lastWeek.workouts.length);
+    expect(within(lastWeekSection).getByRole("link", { name: "Back to plan index" }))
+      .toHaveAttribute("href", `#${indexHeading.id}`);
+    expect(onContinueReview).not.toHaveBeenCalled();
+
+    const continueReview = screen.getByRole("button", { name: "Continue review" });
+    expect(lastWeekSection.compareDocumentPosition(continueReview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await findBetaBlockingAccessibilityViolations()).toEqual([]);
   });
 });
