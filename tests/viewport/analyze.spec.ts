@@ -27,7 +27,7 @@ async function expectPhoneAnalyzeFrame(page: Page, stage: string) {
 }
 
 async function showCard(page: Page, label: string, position: number) {
-  await page.getByRole("button", { name: `Show ${label} card` }).click();
+  await page.getByRole("combobox", { name: "Analysis view" }).selectOption({ label });
   await expect(page.getByText(`${label} · ${position} of 5`)).toBeVisible();
   const card = page.getByRole("group", {
     name: `${position} of 5: ${label}`,
@@ -175,7 +175,7 @@ async function expectSummaryTextInsideCards(page: Page, textSizeLabel: string) {
   const overflow = await page.locator(".analyze-card").evaluateAll((cards) =>
     cards.flatMap((card, cardIndex) => {
       const cardBounds = card.getBoundingClientRect();
-      return Array.from(card.querySelectorAll<HTMLElement>("h3, p"))
+      return Array.from(card.querySelectorAll<HTMLElement>("dt, dd"))
         .filter((content) => {
           const bounds = content.getBoundingClientRect();
           return (
@@ -242,6 +242,10 @@ test("presents Analyze as a contained, swipeable phone carousel", async ({
   await expectMinimumTouchTarget(
     page.getByRole("button", { name: "Next analysis card" }),
     "next analysis card",
+  );
+  await expectMinimumTouchTarget(
+    page.getByRole("combobox", { name: "Analysis view" }),
+    "named analysis view selector",
   );
   await expectPhoneAnalyzeFrame(page, "on the first card");
 });
@@ -332,13 +336,11 @@ async function exerciseAnalyzeFeedback(page: Page, textSizeLabel: string) {
   await expectPhoneAnalyzeFrame(page, `on the latest run at ${textSizeLabel}`);
 
   const summary = await showCard(page, "Training summary", 2);
-  await expect(summary.getByRole("heading", { name: "Total Distance" })).toBeVisible();
-  await expect(
-    summary.getByRole("heading", { name: "This Week", exact: true }),
-  ).toBeVisible();
-  await expect(summary.getByRole("heading", { name: "Average Pace" })).toBeVisible();
-  await expect(summary.getByRole("heading", { name: "Total Runs" })).toBeVisible();
-  await expect(summary.getByRole("heading", { name: "Runs This Week" })).toBeVisible();
+  await expect(summary.getByRole("heading", { name: "This week", exact: true })).toBeVisible();
+  await expect(summary.getByRole("heading", { name: "All logged runs" })).toBeVisible();
+  await expect(summary.getByText("Average pace", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Distance", { exact: true })).toHaveCount(2);
+  await expect(summary.getByText("Runs", { exact: true })).toHaveCount(2);
   await expect(summary.getByText("10 km")).toHaveCount(2);
   await expect(summary.getByText("5:45 /km")).toBeVisible();
   await expect(summary.getByText("2", { exact: true })).toHaveCount(2);
@@ -421,8 +423,8 @@ test("contains dynamically enlarged training-summary text", async ({ page }) => 
   await page.goto("tests/viewport/analyze.html");
   await page.addStyleTag({
     content: `
-      .analyze-card h3,
-      .analyze-card p {
+      .analyze-card dt,
+      .analyze-card dd {
         font-size: 200% !important;
       }
     `,
@@ -457,9 +459,7 @@ test("synchronizes large-text carousel state after a horizontal scroll", async (
   });
 
   await expect(page.getByText("Training summary · 2 of 5")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Show Training summary card" }),
-  ).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("combobox", { name: "Analysis view" })).toHaveValue("1");
   await expect(
     page.getByRole("button", { name: "Previous analysis card" }),
   ).toBeEnabled();
@@ -481,6 +481,14 @@ test("keeps Analyze as an all-at-once desktop dashboard", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Recent Effort" })).toBeVisible();
   await expect(page.locator(".analyze-widget")).toHaveCount(5);
   await expect(page.getByRole("navigation", { name: "Training sections" })).toBeVisible();
+
+  const latestSummary = page.locator(".latest-run-summary");
+  const latestContentFits = await latestSummary.evaluate((element) =>
+    element.scrollHeight <= element.clientHeight + 1,
+  );
+  expect(latestContentFits, "The default short widget should show both heart-rate facts without scrolling").toBe(true);
+  await expect(latestSummary.getByText("151 bpm")).toBeInViewport();
+  await expect(latestSummary.getByText("172 bpm")).toBeInViewport();
 
   const frame = await page.evaluate(() => ({
     documentHeight: document.documentElement.scrollHeight,
@@ -536,6 +544,95 @@ test("keeps Analyze as an all-at-once desktop dashboard", async ({ page }) => {
   await expect(
     effortCard.getByRole("heading", { name: "Recent Effort" }),
   ).toBeVisible();
+});
+
+test("preserves minimum saved widget rectangles while all facts and exact tables remain reachable", async ({ page }) => {
+  const savedLayout = {
+    version: 1,
+    widgets: [
+      { i: "latest-run", x: 0, y: 0, w: 3, h: 4, visible: true },
+      { i: "training-summary", x: 3, y: 0, w: 3, h: 4, visible: true },
+      { i: "weekly-distance", x: 0, y: 4, w: 4, h: 4, visible: true },
+      { i: "recent-pace", x: 4, y: 4, w: 4, h: 4, visible: true },
+      { i: "recent-effort", x: 9, y: 0, w: 3, h: 6, visible: true },
+    ],
+  };
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript((layout) => {
+    window.localStorage.setItem("marathoner.analyze-dashboard-layout.v1:viewport-runner", JSON.stringify(layout));
+  }, savedLayout);
+  await page.goto("tests/viewport/analyze.html?mode=dashboard&shell=1&text=long");
+  await expect(page.locator(".analyze-widget")).toHaveCount(5);
+
+  const frame = page.locator(".analyze-desktop-grid-frame");
+  await expect.poll(() => page.locator(".weekly-trend-chart svg").count()).toBe(1);
+  const frameBounds = await frame.boundingBox();
+  if (frameBounds === null) throw new Error("Saved dashboard bounds are missing.");
+  const gap = Math.max(8, Math.min(14, frameBounds.width * 0.009));
+  const columnWidth = (frameBounds.width - gap * 11) / 12;
+  const rowHeight = Math.max(18, (frameBounds.height - gap * 11) / 12);
+  for (const widget of savedLayout.widgets) {
+    const bounds = await page.locator(`.analyze-widget--${widget.i}`).boundingBox();
+    if (bounds === null) throw new Error(`${widget.i} is missing.`);
+    expect(Math.abs(bounds.x - frameBounds.x - widget.x * (columnWidth + gap))).toBeLessThanOrEqual(2);
+    expect(Math.abs(bounds.y - frameBounds.y - widget.y * (rowHeight + gap))).toBeLessThanOrEqual(2);
+    expect(Math.abs(bounds.width - (widget.w * columnWidth + (widget.w - 1) * gap))).toBeLessThanOrEqual(2);
+    expect(Math.abs(bounds.height - (widget.h * rowHeight + (widget.h - 1) * gap))).toBeLessThanOrEqual(2);
+  }
+
+  const latest = page.locator(".latest-run-summary");
+  await latest.focus();
+  await latest.press("End");
+  await expect.poll(() => latest.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(latest.getByText("172 bpm")).toBeInViewport();
+
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  for (const field of await latest.locator("dd").all()) {
+    await field.scrollIntoViewIfNeeded();
+    await expect(field).toBeInViewport();
+  }
+  const allRuns = page.getByRole("region", { name: "All logged runs" });
+  await allRuns.getByText("Average pace", { exact: true }).scrollIntoViewIfNeeded();
+  await expect(allRuns.getByText("Average pace", { exact: true })).toBeInViewport();
+  for (const disclosure of ["View weekly distance data", "View recent pace data", "View recent effort data"]) {
+    await page.getByText(disclosure, { exact: true }).click();
+  }
+  for (const tableName of ["Weekly running distance", "Recent recorded pace", "Recent recorded perceived effort"]) {
+    const table = page.getByRole("table", { name: tableName });
+    for (const row of await table.getByRole("row").all()) {
+      await row.scrollIntoViewIfNeeded();
+      await expect(row).toBeInViewport();
+    }
+  }
+  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem("marathoner.analyze-dashboard-layout.v1:viewport-runner") ?? "null"))).toEqual(savedLayout);
+  await expectNoHorizontalOverflow(page, "Analyze", "at minimum saved widget sizes with 200% text");
+});
+
+test("names all five phone destinations even when a desktop widget is hidden and supports keyboard with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("tests/viewport/analyze.html?mode=dashboard&shell=1");
+  await page.getByRole("button", { name: "Edit dashboard" }).click();
+  await page.getByRole("button", { name: "Hide Recent effort" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Recent effort widget" })).toHaveCount(0);
+
+  await page.setViewportSize(phoneViewport);
+  const selector = page.getByRole("combobox", { name: "Analysis view" });
+  await expect(selector).toBeVisible();
+  await expect(selector.locator("option")).toHaveText(["Latest run", "Training summary", "Weekly distance", "Recent pace", "Recent effort"]);
+  await expect(page.locator(".analyze-carousel-viewport")).toHaveCSS("scroll-behavior", "auto");
+  await selector.focus();
+  // Native select typeahead works across platforms; End on a closed macOS
+  // select does not choose the last option.
+  await selector.pressSequentially("Recent effort");
+  await expect(selector).toHaveValue("4");
+  await expect(page.getByText("Recent effort · 5 of 5")).toBeVisible();
+  await expect(page.getByRole("group", { name: "5 of 5: Recent effort" })).toBeInViewport();
+  await page.getByRole("button", { name: "Previous analysis card" }).focus();
+  await page.getByRole("button", { name: "Previous analysis card" }).press("Enter");
+  await expect(selector).toHaveValue("3");
+  await expect(page.getByText("Recent pace · 4 of 5")).toBeVisible();
 });
 
 test("edits, restores, saves, and reloads the desktop dashboard", async ({

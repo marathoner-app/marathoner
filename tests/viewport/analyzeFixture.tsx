@@ -154,7 +154,12 @@ export function AnalyzeFixture() {
   const analyze = (
     <Analyze
       runs={useDashboardData ? dashboardRuns : [laterRun, run]}
-      shoes={useDashboardData ? [dashboardShoe] : []}
+      shoes={useDashboardData ? [{
+        ...dashboardShoe,
+        name: search.get("text") === "long"
+          ? "Daily trainer for long-distance morning runs and weekend recovery sessions"
+          : dashboardShoe.name,
+      }] : []}
       distanceUnit="kilometer"
       timeZone={timeZone}
       now={new Date("2026-10-23T18:00:00Z")}

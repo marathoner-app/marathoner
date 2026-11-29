@@ -184,8 +184,8 @@ export default function RecentRunPaceTrend({
     <section className="pace-trend" aria-labelledby="pace-trend-heading">
       <h2 id="pace-trend-heading">Recent Pace</h2>
       <p className="pace-trend-context">
-        Pace calculated from your most recent logged runs. This is a description
-        of logged data, not a training recommendation.
+        Up to 8 most recent logged runs with calculable pace. This is a
+        description of logged data, not a training recommendation.
       </p>
       {displayPoints.length === 0 && (
         <p className="training-empty-state">

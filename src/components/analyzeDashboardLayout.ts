@@ -53,7 +53,7 @@ export const analyzeDashboardWidgetDefinitions: Record<
   "training-summary": {
     id: "training-summary",
     label: "Training summary",
-    description: "Lifetime and current-week totals at a glance.",
+    description: "All logged runs and current-week totals at a glance.",
     minW: 3,
     minH: 4,
     maxW: 7,

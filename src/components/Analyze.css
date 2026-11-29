@@ -118,12 +118,25 @@
   white-space: nowrap;
 }
 
+.analyze-summary-group {
+  flex: 0 0 auto;
+  margin-top: 1.25rem;
+}
+
+.analyze-summary-group > h3 {
+  margin: 0;
+  color: var(--app-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .analyze-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
   width: 100%;
-  margin: 1.25rem 0 0;
+  margin: 0.625rem 0 0;
   gap: 1.5rem 1rem;
 }
 
@@ -132,7 +145,7 @@
   text-align: left;
 }
 
-.analyze-card h3 {
+.analyze-card dt {
   margin: 0;
   color: var(--app-muted);
   font-size: 0.6875rem;
@@ -141,7 +154,7 @@
   overflow-wrap: anywhere;
 }
 
-.analyze-card p {
+.analyze-card dd {
   margin: 0.45rem 0 0;
   color: var(--app-ink);
   font-size: clamp(1.25rem, 2vw, 1.5rem);
@@ -400,6 +413,7 @@
   }
 
   .analyze-widget-content {
+    container: analyze-widget / size;
     display: flex;
     min-width: 0;
     min-height: 0;
@@ -424,6 +438,22 @@
     border-radius: var(--app-radius-large);
     box-shadow: none;
     scrollbar-gutter: stable;
+    scrollbar-color: var(--app-border-strong) var(--app-surface);
+    /* Local covers reveal edge shadows only where there is more to scroll. */
+    background-image:
+      linear-gradient(var(--app-surface) 30%, transparent),
+      linear-gradient(transparent, var(--app-surface) 70%),
+      radial-gradient(farthest-side at 50% 0, var(--app-border-strong), transparent),
+      radial-gradient(farthest-side at 50% 100%, var(--app-border-strong), transparent);
+    background-position: center top, center bottom, center top, center bottom;
+    background-size: 100% 2rem, 100% 2rem, 100% 0.5rem, 100% 0.5rem;
+    background-repeat: no-repeat;
+    background-attachment: local, local, scroll, scroll;
+  }
+
+  .analyze-widget-content > section:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: -3px;
   }
 
   .analyze-desktop-grid-frame--editing .analyze-widget-content > section {
@@ -543,6 +573,44 @@
   .effort-pattern-list {
     flex: 0 0 auto;
     margin-top: 1rem;
+  }
+}
+
+/* Compact only the content of short saved widgets, never their grid bounds. */
+@container analyze-widget (height < 22rem) {
+  .analyze-widget-content > .latest-run-summary,
+  .analyze-widget-content > .analyze-summary,
+  .analyze-widget-content > .weekly-trend,
+  .analyze-widget-content > .pace-trend,
+  .analyze-widget-content > .effort-pattern {
+    padding: 0.875rem;
+  }
+
+  .latest-run-details {
+    gap: 0.5rem 0.75rem;
+    margin-top: 0.625rem;
+  }
+
+  .latest-run-distance dd {
+    font-size: 2.375rem;
+  }
+
+  .latest-run-details dd {
+    margin-top: 0.125rem;
+  }
+
+  .analyze-summary-group {
+    margin-top: 0.75rem;
+  }
+
+  .analyze-cards {
+    gap: 0.625rem;
+    margin-top: 0.375rem;
+  }
+
+  .analyze-card dd {
+    margin-top: 0.25rem;
+    font-size: 1.25rem;
   }
 }
 
@@ -847,10 +915,6 @@
     gap: 0.75rem;
   }
 
-  .analyze-cards {
-    gap: 1.5rem 1rem;
-  }
-
   .analyze-carousel-controls {
     display: grid;
     flex: 0 0 auto;
@@ -888,8 +952,32 @@
     min-width: 0;
   }
 
-  .analyze-carousel-status {
+  .analyze-view-label {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--app-muted);
+    font-size: 0.6875rem;
+    line-height: 1.4;
+  }
+
+  .analyze-view-select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
     margin: 0;
+    padding: 0.5rem 0.625rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-small);
+    background: var(--app-surface);
+    color: var(--app-ink);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  .analyze-carousel-status {
+    margin: 0.25rem 0 0;
     color: var(--app-muted);
     font-size: 0.8rem;
     font-weight: 500;
@@ -898,51 +986,12 @@
     overflow-wrap: anywhere;
   }
 
-  .analyze-carousel-dots {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 0;
-    margin-top: 0.125rem;
-  }
-
-  .analyze-carousel-dot {
-    position: relative;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .analyze-carousel-arrow:hover:not(:disabled),
-  .analyze-carousel-dot:hover {
+  .analyze-carousel-arrow:hover:not(:disabled) {
     background: var(--app-subtle-surface);
   }
 
-  .analyze-carousel-dot::after {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 0.45rem;
-    height: 0.45rem;
-    border-radius: 999px;
-    background: var(--app-border-strong);
-    content: "";
-    transform: translate(-50%, -50%);
-    transition:
-      width 160ms ease,
-      background-color 160ms ease;
-  }
-
-  .analyze-carousel-dot[aria-current="true"]::after {
-    width: 1rem;
-    background: var(--app-accent);
-  }
-
   .analyze-carousel-arrow:focus-visible,
-  .analyze-carousel-dot:focus-visible {
+  .analyze-view-select:focus-visible {
     outline: 3px solid var(--app-accent);
     outline-offset: 2px;
     box-shadow: 0 0 0 5px var(--app-focus-ring);
@@ -970,9 +1019,5 @@
 @media (prefers-reduced-motion: reduce) {
   .analyze-carousel-viewport {
     scroll-behavior: auto;
-  }
-
-  .analyze-carousel-dot::after {
-    transition: none;
   }
 }

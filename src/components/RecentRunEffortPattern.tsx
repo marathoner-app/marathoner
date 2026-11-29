@@ -24,8 +24,9 @@ export default function RecentRunEffortPattern({
     <section className="effort-pattern" aria-labelledby="effort-pattern-heading">
       <h2 id="effort-pattern-heading">Recent Effort</h2>
       <p className="effort-pattern-context">
-        How your most recent runs felt compared with what you expected. Missing
-        answers stay missing and are not estimated.
+        Up to 8 most recent logged runs, including missing effort answers. How
+        they felt compared with what you expected. Missing answers stay missing
+        and are not estimated.
       </p>
       {points.length === 0 && (
         <p className="training-empty-state">

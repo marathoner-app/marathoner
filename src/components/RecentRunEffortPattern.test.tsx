@@ -28,6 +28,7 @@ it("renders the recent sequence and an accessible exact-value table", () => {
 
   expect(screen.getByRole("heading", { name: "Recent Effort" })).toBeInTheDocument();
   expect(screen.getByText(/missing answers stay missing/i)).toBeInTheDocument();
+  expect(screen.getByText(/up to 8 most recent logged runs, including missing effort answers/i)).toBeInTheDocument();
   const sequence = screen.getByRole("list", { name: "Recent run effort sequence" });
   expect(sequence).toHaveTextContent("Oct 20About as expected");
   expect(sequence).toHaveTextContent("Oct 22Harder than expected");

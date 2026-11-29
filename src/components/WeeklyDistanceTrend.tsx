@@ -190,7 +190,7 @@ export default function WeeklyDistanceTrend({
     <section className="weekly-trend" aria-labelledby="weekly-trend-heading">
       <h2 id="weekly-trend-heading">Weekly Distance</h2>
       <p className="weekly-trend-context">
-        Monday–Sunday totals for the last {buckets.length} weeks. The current
+        Monday–Sunday totals for the last {buckets.length} calendar weeks. The current
         week may still be in progress.
       </p>
       {!hasRecentRuns && (
