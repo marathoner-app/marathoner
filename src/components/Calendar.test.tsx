@@ -161,7 +161,7 @@ describe("Calendar", () => {
     expect(nextWeek).toBeDisabled();
     expect(
       screen.getByRole("button", {
-        name: "Mon Aug 10 Rest No training target Scheduled",
+        name: "Mon Aug 10 Rest Scheduled",
       }),
     ).toBeInTheDocument();
 
@@ -185,7 +185,7 @@ describe("Calendar", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: "Mon Aug 10 Rest No training target Scheduled",
+        name: "Mon Aug 10 Rest Scheduled",
       }),
     ).toBeInTheDocument();
   });
@@ -316,6 +316,11 @@ describe("Calendar", () => {
         "Keep the opening miles controlled, then settle into tempo effort.",
       ),
     ).toBeInTheDocument();
+    const targets = within(dialog).getByLabelText("Workout targets");
+    const notes = within(dialog).getByRole("heading", { name: "Workout notes" });
+    const context = within(dialog).getByLabelText("Workout context");
+    expect(targets.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notes.compareDocumentPosition(context) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.tab();
     const closeButton = within(dialog).getByRole("button", { name: "Close" });
@@ -327,6 +332,53 @@ describe("Calendar", () => {
     await user.click(closeButton);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("keeps rest intentional while identifying missing non-rest targets", async () => {
+    const user = userEvent.setup();
+    const missingTarget: PlannedWorkout = {
+      ...workouts[0],
+      kind: "run",
+      purpose: "easy",
+      targetDistance: undefined,
+      targetDuration: undefined,
+    };
+    renderCalendar({ workouts: [missingTarget, workouts[3]] });
+
+    const rest = screen.getByRole("button", { name: "Fri Aug 7 Rest Scheduled" });
+    expect(rest).not.toHaveTextContent("No training target");
+    await user.click(rest);
+    const restDialog = screen.getByRole("dialog", { name: "Rest" });
+    expect(within(restDialog).queryByLabelText("Workout targets")).not.toBeInTheDocument();
+    expect(within(restDialog).queryByText("No training target")).not.toBeInTheDocument();
+    expect(within(restDialog).getByText("Scheduled")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", {
+      name: "Mon Aug 3 Easy run No training target Completed",
+    }));
+    const runDialog = screen.getByRole("dialog", { name: "Easy run" });
+    expect(within(runDialog).getByText("No training target")).toBeInTheDocument();
+    expect(within(runDialog).queryByLabelText("Workout targets")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { targetDistance: createDistanceMeters(4_828), targetDuration: undefined, label: "Target distance", value: "3 mi" },
+    { targetDistance: undefined, targetDuration: createDurationSeconds(5_400), label: "Target time", value: "1 hr 30 min" },
+  ])("shows only the available $label without an empty metric", async ({ targetDistance, targetDuration, label, value }) => {
+    const user = userEvent.setup();
+    renderCalendar({ workouts: [{
+      ...workouts[0],
+      kind: "run",
+      purpose: "easy",
+      targetDistance,
+      targetDuration,
+    }] });
+    await user.click(screen.getByRole("button", { name: new RegExp(`Easy run ${value} Completed`) }));
+    const targets = within(screen.getByRole("dialog")).getByLabelText("Workout targets");
+    expect(within(targets).getAllByRole("term")).toHaveLength(1);
+    expect(within(targets).getByText(label)).toBeInTheDocument();
+    expect(within(targets).getByText(value)).toBeInTheDocument();
   });
 
   it("closes the workout dialog with Escape and restores trigger focus", async () => {

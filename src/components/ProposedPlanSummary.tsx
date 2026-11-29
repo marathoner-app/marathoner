@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import {
   metersToMiles,
   type GeneratedPlanResultV1,
@@ -106,9 +106,10 @@ export default function ProposedPlanSummary({
   const { plan } = result;
   const idPrefix = useId();
   const titleId = `${idPrefix}-title`;
-  const phasesId = `${idPrefix}-phases`;
+  const indexId = `${idPrefix}-index`;
   const weeksId = `${idPrefix}-weeks`;
   const detailsId = `${idPrefix}-details`;
+  const [selectedWeek, setSelectedWeek] = useState(plan.weeks[0]?.weekNumber ?? 1);
 
   return (
     <article className="proposed-plan" aria-labelledby={titleId}>
@@ -121,42 +122,69 @@ export default function ProposedPlanSummary({
           Review this proposal before continuing. Nothing shown here has been
           activated or added to your calendar.
         </p>
+        <dl className="proposed-plan-dates" aria-label="Proposed plan dates">
+          <div>
+            <dt>Schedule</dt>
+            <dd>
+              {plan.weeks.length} {plan.weeks.length === 1 ? "week" : "weeks"}
+            </dd>
+          </div>
+          <div>
+            <dt>Starts</dt>
+            <dd>
+              <time dateTime={plan.startDate}>{formatDate(plan.startDate)}</time>
+            </dd>
+          </div>
+          <div>
+            <dt>Race day</dt>
+            <dd>
+              <time dateTime={plan.targetRaceDate}>
+                {formatDate(plan.targetRaceDate)}
+              </time>
+            </dd>
+          </div>
+          <div>
+            <dt>Plan ends</dt>
+            <dd>
+              <time dateTime={plan.endDate}>{formatDate(plan.endDate)}</time>
+            </dd>
+          </div>
+        </dl>
       </header>
 
-      <dl className="proposed-plan-dates" aria-label="Proposed plan dates">
-        <div>
-          <dt>Starts</dt>
-          <dd>
-            <time dateTime={plan.startDate}>{formatDate(plan.startDate)}</time>
-          </dd>
-        </div>
-        <div>
-          <dt>Race day</dt>
-          <dd>
-            <time dateTime={plan.targetRaceDate}>
-              {formatDate(plan.targetRaceDate)}
-            </time>
-          </dd>
-        </div>
-        <div>
-          <dt>Plan ends</dt>
-          <dd>
-            <time dateTime={plan.endDate}>{formatDate(plan.endDate)}</time>
-          </dd>
-        </div>
-      </dl>
-
-      <section aria-labelledby={phasesId}>
-        <h3 id={phasesId}>Plan phases</h3>
+      <nav className="proposed-plan-index" aria-labelledby={indexId}>
+        <h3 id={indexId} tabIndex={-1}>
+          Plan index
+        </h3>
+        <p className="proposed-plan-index-label">Jump to phase</p>
         <ul className="proposed-plan-phase-list">
           {plan.phases.map((phase) => (
             <li key={`${phase.phase}-${phase.startWeek}`}>
-              <strong>{formatLabel(phase.phase)}</strong>{" "}
-              <span>{phaseWeekRange(phase.startWeek, phase.endWeek)}</span>
+              <a href={`#${idPrefix}-week-${phase.startWeek}`}>
+                <strong>{formatLabel(phase.phase)}</strong>{" "}
+                <span>{phaseWeekRange(phase.startWeek, phase.endWeek)}</span>
+              </a>
             </li>
           ))}
         </ul>
-      </section>
+        <div className="proposed-plan-week-jump">
+          <label htmlFor={`${idPrefix}-week-select`}>Jump to week</label>
+          <div>
+            <select
+              id={`${idPrefix}-week-select`}
+              value={selectedWeek}
+              onChange={(event) => setSelectedWeek(Number(event.target.value))}
+            >
+              {plan.weeks.map((week) => (
+                <option key={week.weekNumber} value={week.weekNumber}>
+                  Week {week.weekNumber}
+                </option>
+              ))}
+            </select>
+            <a href={`#${idPrefix}-week-${selectedWeek}`}>Go to week</a>
+          </div>
+        </div>
+      </nav>
 
       <section aria-labelledby={weeksId}>
         <h3 id={weeksId}>Weekly schedule</h3>
@@ -167,7 +195,7 @@ export default function ProposedPlanSummary({
               key={week.weekNumber}
               aria-labelledby={`${idPrefix}-week-${week.weekNumber}`}
             >
-              <h4 id={`${idPrefix}-week-${week.weekNumber}`}>
+              <h4 id={`${idPrefix}-week-${week.weekNumber}`} tabIndex={-1}>
                 Week {week.weekNumber}: {formatLabel(week.phase)}
               </h4>
               <p>
@@ -198,6 +226,9 @@ export default function ProposedPlanSummary({
                   </li>
                 ))}
               </ul>
+              <a className="proposed-plan-back-to-index" href={`#${indexId}`}>
+                Back to plan index
+              </a>
             </section>
           ))}
         </div>

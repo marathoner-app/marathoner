@@ -8,6 +8,17 @@ const phoneViewport = { width: 390, height: 844 };
 
 test.use({ viewport: phoneViewport });
 
+async function tokenColor(page: Page, token: string) {
+  return page.evaluate((name) => {
+    const sample = document.createElement("span");
+    sample.style.color = `var(${name})`;
+    document.body.append(sample);
+    const color = getComputedStyle(sample).color;
+    sample.remove();
+    return color;
+  }, token);
+}
+
 async function expectContentContained(locator: Locator, label: string) {
   const overflow = await locator.evaluate((element) => ({
     clientHeight: element.clientHeight,
@@ -95,21 +106,17 @@ async function exerciseEqualWeekButtonDimensions(
 test("uses the shared Plan surface and workout hierarchy", async ({ page }) => {
   await page.goto("tests/viewport/plan.html");
 
-  await expect(page.locator(".plan-header")).toHaveCSS(
+  await expect(page.locator(".plan-sheet")).toHaveCSS(
     "background-color",
-    "rgb(233, 238, 248)",
-  );
-  await expect(page.locator(".plan-week-summary > div").first()).toHaveCSS(
-    "background-color",
-    "rgb(255, 255, 255)",
+    await tokenColor(page, "--app-surface"),
   );
   await expect(page.locator(".plan-day-status.completed")).toHaveCSS(
     "color",
-    "rgb(23, 102, 58)",
+    await tokenColor(page, "--app-success"),
   );
-  await expect(page.locator(".plan-day.tempo-run .plan-day-route")).toHaveCSS(
-    "color",
-    "rgb(163, 107, 0)",
+  await expect(page.locator(".plan-day.tempo-run .plan-day-date")).toHaveCSS(
+    "border-left-color",
+    await tokenColor(page, "--app-workout-quality"),
   );
 
   await page
@@ -119,11 +126,11 @@ test("uses the shared Plan surface and workout hierarchy", async ({ page }) => {
     .click();
   await expect(page.getByRole("dialog", { name: "Tempo run" })).toHaveCSS(
     "background-color",
-    "rgb(255, 255, 255)",
+    await tokenColor(page, "--app-surface"),
   );
   await expect(page.locator(".plan-modal-overlay")).toHaveCSS(
     "background-color",
-    "rgba(29, 29, 31, 0.64)",
+    await tokenColor(page, "--app-overlay"),
   );
 });
 
@@ -215,6 +222,27 @@ test("keeps Plan browsing usable with 200% text", async ({ page }) => {
   await exercisePlan(page, "200% text");
 });
 
+for (const textScale of [100, 200]) {
+  test(`keeps the complete phone Plan usable at ${textScale}% text`, async ({ page }) => {
+    await page.goto("tests/viewport/plan.html?shell=1");
+    await page.addStyleTag({ content: `:root { font-size: ${textScale}%; }` });
+    await expect(page.getByRole("button", { name: "Account settings" })).toBeVisible();
+    const navigation = page.getByRole("navigation", { name: "Training sections" });
+    await expect(navigation).toBeVisible();
+    await exercisePlan(page, `${textScale}% text inside the app shell`);
+
+    const lastWorkout = page.locator(".plan-day").last();
+    await lastWorkout.scrollIntoViewIfNeeded();
+    const workoutBounds = await lastWorkout.boundingBox();
+    const navigationBounds = await navigation.boundingBox();
+    expect(workoutBounds).not.toBeNull();
+    expect(navigationBounds).not.toBeNull();
+    if (workoutBounds && navigationBounds) {
+      expect(workoutBounds.y + workoutBounds.height).toBeLessThanOrEqual(navigationBounds.y);
+    }
+  });
+}
+
 test("keeps training tickets static when reduced motion is requested", async ({
   page,
 }) => {
@@ -262,4 +290,46 @@ test("keeps week-navigation buttons equal across boundary states", async ({
     content: ":root { font-size: 200% !important; }",
   });
   await exerciseEqualWeekButtonDimensions(page, "200% text");
+});
+
+test("leads timed workout details with the complete prescription at 200% text", async ({ page }) => {
+  await page.goto("tests/viewport/plan.html?shell=1&workout=timed");
+  await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+  const trigger = page.getByRole("button", { name: "Thu Oct 29 Tempo run 1 hr 30 min Scheduled" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Tempo run" });
+  await expect(dialog.getByText("1 hr 30 min", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Target distance", { exact: true })).toHaveCount(0);
+  const targets = await dialog.getByLabel("Workout targets").boundingBox();
+  const notes = await dialog.getByRole("heading", { name: "Workout notes" }).boundingBox();
+  const context = await dialog.getByLabel("Workout context").boundingBox();
+  expect(targets).not.toBeNull();
+  expect(notes).not.toBeNull();
+  expect(context).not.toBeNull();
+  if (targets && notes && context) {
+    expect(targets.y + targets.height).toBeLessThan(notes.y);
+    expect(notes.y).toBeLessThan(context.y);
+  }
+  await expectNoHorizontalOverflow(page, "Timed workout details", "at 200% text");
+  const close = dialog.getByRole("button", { name: "Close" });
+  await close.scrollIntoViewIfNeeded();
+  await close.click();
+  await expect(trigger).toBeFocused();
+
+  await page.getByRole("button", { name: "Fri Oct 30 Rest Scheduled" }).click();
+  const rest = page.getByRole("dialog", { name: "Rest" });
+  await expect(rest.getByText("No training target")).toHaveCount(0);
+  await expect(rest.getByLabel("Workout targets")).toHaveCount(0);
+  await expect(rest.getByLabel("Workout context")).toBeVisible();
+});
+
+test("wraps two-digit week identity and long phase context without shrinking controls", async ({ page }) => {
+  await page.goto("tests/viewport/plan.html?shell=1&weeks=long");
+  await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+  await expect(page.getByRole("heading", { name: "Week 12 of 24" })).toBeVisible();
+  await expect(page.getByText("Marathon training", { exact: true })).toBeVisible();
+  await expectMinimumTouchTarget(page.getByRole("button", { name: "Previous week" }), "previous week with two-digit weeks");
+  await expectMinimumTouchTarget(page.getByRole("button", { name: "Next week" }), "next week with two-digit weeks");
+  await expectMinimumTouchTarget(page.getByRole("combobox", { name: "Training week" }), "two-digit week selector");
+  await expectNoHorizontalOverflow(page, "Plan week header", "with two-digit weeks and 200% text");
 });

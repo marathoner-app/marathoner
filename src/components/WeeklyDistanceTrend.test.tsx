@@ -61,6 +61,7 @@ it("renders an SVG chart and an accessible exact-value table", () => {
 
   expect(screen.getByRole("heading", { name: "Weekly Distance" })).toBeInTheDocument();
   expect(screen.getByText(/current week may still be in progress/i)).toBeInTheDocument();
+  expect(screen.getByText(/last 2 calendar weeks/i)).toBeInTheDocument();
   expect(screen.getByRole("table", { name: "Weekly running distance" })).toBeInTheDocument();
   expect(screen.getByRole("cell", { name: "5 mi" })).toBeInTheDocument();
   expect(screen.getByRole("cell", { name: "8.2 mi" })).toBeInTheDocument();

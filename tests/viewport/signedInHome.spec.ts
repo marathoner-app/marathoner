@@ -102,8 +102,7 @@ async function expectAboveNavigation(
 
 async function expectHomeVisible(page: Page) {
   await expectDockedAccountHeader(page);
-  await expect(page.getByRole("heading", { level: 1, name: "Marathoner." })).toBeVisible();
-  await expect(page.getByText("Welcome to your training companion")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit runner profile" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "No active plan yet" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Training sections" })).toBeVisible();
@@ -122,20 +121,20 @@ test("uses the shared canvas, docked header, and card surface hierarchy", async 
 
   await expect(page.locator("main")).toHaveCSS(
     "background-color",
-    "rgb(245, 245, 247)",
+    "rgb(16, 17, 20)",
   );
   await expect(page.locator(".session-controls")).toHaveCSS(
     "background-color",
-    "rgb(233, 238, 248)",
+    "rgb(25, 27, 32)",
   );
   await expect(page.locator(".next-workout-summary")).toHaveCSS(
     "background-color",
-    "rgb(255, 255, 255)",
+    "rgb(25, 27, 32)",
   );
 
   await page.getByRole("button", { name: "Plan", exact: true }).click();
   const panel = page.locator(".section-panel");
-  await expect(panel).toHaveCSS("background-color", "rgb(245, 245, 247)");
+  await expect(panel).toHaveCSS("background-color", "rgb(16, 17, 20)");
   await expect
     .poll(() =>
       panel.evaluate((element) =>
@@ -153,16 +152,14 @@ test("keeps the signed-in home below the docked header at phone width", async ({
   await expectHomeVisible(page);
 
   const controls = page.locator(".session-controls");
-  const title = page.getByRole("heading", { level: 1, name: "Marathoner." });
-  const subtitle = page.getByText("Welcome to your training companion");
+  const title = page.getByRole("heading", { level: 1, name: "Home" });
   const profile = page.locator(".runner-profile-entry");
   const nextWorkout = page.locator(".next-workout-summary");
   const navigation = page.getByRole("navigation", { name: "Training sections" });
 
   await expectBefore(controls, title, "account controls and brand");
-  await expectBefore(title, subtitle, "brand and welcome copy");
-  await expectBefore(subtitle, profile, "welcome copy and runner setup");
-  await expectBefore(profile, nextWorkout, "runner setup and next workout");
+  await expectBefore(title, nextWorkout, "page heading and next workout");
+  await expectBefore(nextWorkout, profile, "next workout and runner setup");
   await expectDockedAccountHeader(page);
   await expectMobileBottomNavigation(page);
 
@@ -204,16 +201,14 @@ test("keeps the signed-in home usable with 200% text", async ({ page }) => {
   await expectHomeVisible(page);
 
   const controls = page.locator(".session-controls");
-  const title = page.getByRole("heading", { level: 1, name: "Marathoner." });
-  const subtitle = page.getByText("Welcome to your training companion");
+  const title = page.getByRole("heading", { level: 1, name: "Home" });
   const profile = page.locator(".runner-profile-entry");
   const nextWorkout = page.locator(".next-workout-summary");
   const navigation = page.getByRole("navigation", { name: "Training sections" });
 
   await expectBefore(controls, title, "large-text account controls and brand");
-  await expectBefore(title, subtitle, "large-text brand and welcome copy");
-  await expectBefore(subtitle, profile, "large-text welcome copy and runner setup");
-  await expectBefore(profile, nextWorkout, "large-text runner setup and next workout");
+  await expectBefore(title, nextWorkout, "large-text page heading and next workout");
+  await expectBefore(nextWorkout, profile, "large-text next workout and runner setup");
   await expectDockedAccountHeader(page);
   await expectMobileBottomNavigation(page);
   const finalAction = page.getByRole("button", { name: "Final signed-in action" });
@@ -386,15 +381,26 @@ test("keeps the desktop signed-in header docked above the page", async ({ page }
   await expectHomeVisible(page);
 
   const controls = page.locator(".session-controls");
-  const title = page.getByRole("heading", { level: 1, name: "Marathoner." });
+  const title = page.getByRole("heading", { level: 1, name: "Home" });
 
   await expect(controls).toHaveCSS("position", "fixed");
   await expect(controls).toHaveCSS(
     "background-color",
-    "rgb(233, 238, 248)",
+    "rgb(25, 27, 32)",
   );
   await expectBefore(controls, title, "desktop account header and brand");
-  await expect(page.getByText("Signed in as runner@example.com")).toBeVisible();
+  await expect(page.locator(".session-wordmark")).toHaveText("Marathoner.");
+  const navigation = page.getByRole("navigation", { name: "Training sections" });
+  const headerBounds = await controls.boundingBox();
+  const navigationBounds = await navigation.boundingBox();
+  expect(headerBounds).not.toBeNull();
+  expect(navigationBounds).not.toBeNull();
+  if (headerBounds && navigationBounds) {
+    expect(navigationBounds.y).toBeGreaterThanOrEqual(headerBounds.y);
+    expect(navigationBounds.y + navigationBounds.height).toBeLessThanOrEqual(
+      headerBounds.y + headerBounds.height,
+    );
+  }
   await expect(
     page.getByRole("navigation", { name: "Training sections" }),
   ).toHaveCSS("position", "fixed");
@@ -554,4 +560,79 @@ test("keeps overflowing signed-in content reachable at desktop width", async ({
     "overflowing signed-in home",
     "after scrolling at desktop width",
   );
+});
+
+
+test("emphasizes the existing next-workout targets without hiding its Plan action", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("tests/viewport/signedInHome.html?workout=run");
+  const workout = page.getByRole("region", { name: "Tempo run" });
+  await expect(workout.locator(".next-workout-target-distance")).toContainText("5 mi");
+  await expect(workout.locator(".next-workout-target-duration")).toContainText("45 min");
+  await expect(workout).toContainText("Thursday, November 26, 2026");
+  await expect(workout).toHaveCSS("background-color", "rgb(32, 76, 186)");
+  await expectMinimumTouchTarget(workout.getByRole("button", { name: "Open Plan" }), "next workout Plan action");
+  await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+  await expectNoHorizontalOverflow(page, "populated next workout", "at 200% text");
+  await workout.getByRole("button", { name: "Open Plan" }).click();
+  await expect(page.getByRole("button", { name: "Plan", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
+for (const workoutMode of ["duration", "distance"]) {
+  test(`keeps a complete labeled ${workoutMode}-only target readable at 200% text`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`tests/viewport/signedInHome.html?workout=${workoutMode}`);
+    await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+    const target = page.locator(`.next-workout-target-${workoutMode}`);
+    await expect(target.locator("dt")).toHaveText(`Target ${workoutMode}`);
+    await expect(target.locator("dd")).toHaveText(workoutMode === "duration" ? "1 hr 30 min 30 sec" : "5 mi");
+    await expect(target.locator("dd")).toBeVisible();
+    await expectNoHorizontalOverflow(page, `${workoutMode}-only target`, "at 200% text");
+  });
+}
+
+for (const width of [390, 1280]) {
+  for (const support of ["check", "decision"]) {
+    test(`places completed profile after ${support} and guidance at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`tests/viewport/signedInHome.html?workout=run&support=${support}`);
+      const workout = page.locator(".next-workout-summary");
+      const guidance = page.locator(".reviewed-guidance-card");
+      const trainingAction = page.locator(support === "check"
+        ? ".closed-beta-adaptation-surface--entry"
+        : ".recommendation-decision-review");
+      const profile = page.locator(".runner-profile-entry");
+      await expectBefore(workout, guidance, "workout before guidance");
+      await expectBefore(guidance, trainingAction, "guidance before training action");
+      await expectBefore(trainingAction, profile, "training action before completed profile");
+      const guidanceBounds = await guidance.boundingBox();
+      const actionBounds = await trainingAction.boundingBox();
+      expect(guidanceBounds?.x).toBe(actionBounds?.x);
+      expect(guidanceBounds?.width).toBe(actionBounds?.width);
+      await expect(guidance).toContainText("Stop and seek qualified help for pain or unusual symptoms.");
+      await expect(guidance).toContainText("Provisional beta methodology");
+      if (support === "check") {
+        await expect(trainingAction).toContainText("It will never change your plan without showing you the exact recommendation first.");
+        await expect(trainingAction).toHaveCSS("text-align", "left");
+      } else {
+        await expect(trainingAction).toContainText("The race date and every later training week remain unchanged");
+        await expectMinimumTouchTarget(trainingAction.getByRole("button", { name: "Keep current plan" }), "keep plan action");
+        await expectMinimumTouchTarget(trainingAction.getByRole("button", { name: "Apply this change" }), "apply recommendation action");
+      }
+      await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+      await expectNoHorizontalOverflow(page, `Home with ${support} and guidance`, "at 200% text");
+      const editProfile = profile.getByRole("button", { name: "Edit runner profile" });
+      await editProfile.scrollIntoViewIfNeeded();
+      await expect(editProfile).toBeInViewport();
+      await editProfile.click();
+      await expect(page.getByRole("dialog", { name: "Review your starting point" })).toBeVisible();
+    });
+  }
+}
+
+test("keeps incomplete setup before the next workout", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("tests/viewport/signedInHome.html?setup=incomplete");
+  await expectBefore(page.locator(".runner-profile-entry"), page.locator(".next-workout-summary"), "incomplete setup before workout");
+  await expectMinimumTouchTarget(page.getByRole("button", { name: "Resume runner setup" }), "resume setup action");
 });

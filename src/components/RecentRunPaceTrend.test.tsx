@@ -62,6 +62,7 @@ it("renders a line chart and an accessible exact-value table", () => {
 
   expect(screen.getByRole("heading", { name: "Recent Pace" })).toBeInTheDocument();
   expect(screen.getByText(/not a training recommendation/i)).toBeInTheDocument();
+  expect(screen.getByText(/up to 8 most recent logged runs with calculable pace/i)).toBeInTheDocument();
   expect(screen.getByRole("table", { name: "Recent recorded pace" })).toBeInTheDocument();
   expect(screen.getByRole("cell", { name: "9:00 /mi" })).toBeInTheDocument();
   expect(screen.getByRole("cell", { name: "8:45 /mi" })).toBeInTheDocument();
@@ -95,6 +96,7 @@ it("shows one exact pace without claiming it is a trend", () => {
   );
 
   expect(screen.getByText(/log another run to see a pace trend/i)).toBeInTheDocument();
+  expect(screen.getByText(/up to 8 most recent logged runs with calculable pace/i)).toBeInTheDocument();
   expect(screen.getByRole("table", { name: "Recent recorded pace" })).toBeInTheDocument();
   expect(initializeChart).not.toHaveBeenCalled();
 });

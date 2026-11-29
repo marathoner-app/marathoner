@@ -81,6 +81,11 @@ type PendingAction =
   | "retire-shoe"
   | "set-default-shoe";
 
+type FeedbackLocation =
+  | { readonly kind: "log" | "add-shoe" | "default-shoe" | "shoe-list" | "history" }
+  | { readonly kind: "run"; readonly id: CompletedRunId }
+  | { readonly kind: "shoe"; readonly id: ShoeId };
+
 type ConfirmationDialogProps = {
   readonly headingId: string;
   readonly descriptionId: string;
@@ -344,6 +349,9 @@ export default function ShoeTracker({
   const [runDate, setRunDate] = useState<string>(today);
   const [error, setError] = useState<string | null>(null);
   const [actionStatus, setActionStatus] = useState<string | null>(null);
+  const [feedbackLocation, setFeedbackLocation] = useState<FeedbackLocation>({
+    kind: "log",
+  });
   const [runSaveRecoveryMessage, setRunSaveRecoveryMessage] = useState<
     string | null
   >(null);
@@ -358,6 +366,7 @@ export default function ShoeTracker({
   const [runToDelete, setRunToDelete] = useState<CompletedRun | null>(null);
   const [shoeToRetire, setShoeToRetire] = useState<Shoe | null>(null);
   const runDateInputRef = useRef<HTMLInputElement | null>(null);
+  const shoeNameInputRef = useRef<HTMLInputElement | null>(null);
   const runEntryFormRef = useRef<HTMLFormElement | null>(null);
   const loggedRunsHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const shoeMileageHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -405,7 +414,7 @@ export default function ShoeTracker({
     const runId = editButtonToRestoreRef.current;
     if (runId === null) return;
 
-    editRunButtonRefs.current.get(runId)?.focus();
+    (editRunButtonRefs.current.get(runId) ?? loggedRunsHeadingRef.current)?.focus();
     editButtonToRestoreRef.current = null;
   }, [editingRunId]);
 
@@ -427,12 +436,31 @@ export default function ShoeTracker({
     }
   }, [initialFocusTarget, runHistoryDate, runs]);
 
+  const renderFeedback = (location: FeedbackLocation) => {
+    // A date edit can move the result outside the current history filter.
+    const visibleLocation = feedbackLocation.kind === "run" &&
+      !visibleRuns.some((run) => run.id === feedbackLocation.id)
+      ? { kind: "history" as const }
+      : feedbackLocation;
+    if (location.kind !== visibleLocation.kind) return null;
+    if ("id" in location &&
+      (!("id" in visibleLocation) || location.id !== visibleLocation.id)) return null;
+    if (error) {
+      return <p id="track-action-feedback" role="alert" className="training-error tracker-feedback">{error}</p>;
+    }
+    if (actionStatus) {
+      return <p id="track-action-feedback" role="status" className="tracker-feedback tracker-feedback--success">{actionStatus}</p>;
+    }
+    return null;
+  };
+
   const closeRunEditor = (runId: CompletedRunId) => {
     editButtonToRestoreRef.current = runId;
     setEditingRunId(null);
   };
 
   const checkRunSaveStatus = async () => {
+    setFeedbackLocation({ kind: "log" });
     setError(null);
     setActionStatus(null);
     setRunSaveConfirmation(null);
@@ -479,6 +507,7 @@ export default function ShoeTracker({
     if (runToDelete === null) return;
 
     const deletedRunDate = getRunLocalDate(runToDelete);
+    setFeedbackLocation({ kind: "history" });
     setError(null);
     setActionStatus(null);
     setPendingAction("delete-run");
@@ -487,6 +516,7 @@ export default function ShoeTracker({
       setRunToDelete(null);
       setActionStatus(`Run from ${deletedRunDate} deleted.`);
     } catch (caught) {
+      setFeedbackLocation({ kind: "run", id: runToDelete.id });
       setError(
         caught instanceof Error
           ? caught.message
@@ -506,12 +536,14 @@ export default function ShoeTracker({
     if (shoeToRetire === null) return;
 
     const retiredShoeName = shoeToRetire.name;
+    setFeedbackLocation({ kind: "shoe", id: shoeToRetire.id });
     setError(null);
     setActionStatus(null);
     setPendingAction("retire-shoe");
     try {
       await onRetireShoe(shoeToRetire.id, today());
       setShoeToRetire(null);
+      setFeedbackLocation({ kind: "shoe-list" });
       setActionStatus(`${retiredShoeName} retired.`);
     } catch (caught) {
       setError(
@@ -529,6 +561,7 @@ export default function ShoeTracker({
     event: React.ChangeEvent<HTMLSelectElement>,
   ) => {
     if (event.target.value === "") return;
+    setFeedbackLocation({ kind: "default-shoe" });
     const shoeId = createShoeId(event.target.value);
     const shoe = activeShoes.find((candidate) => candidate.id === shoeId);
     setError(null);
@@ -550,6 +583,7 @@ export default function ShoeTracker({
 
   const handleAddShoe = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setFeedbackLocation({ kind: "add-shoe" });
     const name = newShoe.trim();
     setActionStatus(null);
     if (name.length === 0) {
@@ -578,6 +612,7 @@ export default function ShoeTracker({
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
+    setFeedbackLocation({ kind: "log" });
 
     setError(null);
     setActionStatus(null);
@@ -613,7 +648,11 @@ export default function ShoeTracker({
         setRunSaveRecoveryMessage(null);
       } else {
         setError(
-          caught instanceof Error ? caught.message : "The run could not be saved.",
+          caught instanceof Error
+            ? caught.message === "Shoe identifier must be non-empty and cannot contain slashes." && formData.get("shoe") === ""
+              ? "Choose running shoes for this run."
+              : caught.message
+            : "The run could not be saved.",
         );
       }
     } finally {
@@ -622,14 +661,18 @@ export default function ShoeTracker({
   };
 
   return (
-    <div className="tracker training-page">
-      {error && <p role="alert" className="training-error">{error}</p>}
-      {actionStatus && (
-        <p role="status" className="training-status tracker-status">
-          {actionStatus}
-        </p>
-      )}
+    <div className="track-page training-page">
+      <div className="training-page-header">
+        <h1>Track</h1>
+      </div>
+      <nav className="track-section-navigation" aria-label="Track sections">
+        <a href="#track-log" onClick={(event) => { event.preventDefault(); runDateInputRef.current?.focus(); }}>Log run</a>
+        <a href="#track-shoes" onClick={(event) => { event.preventDefault(); shoeMileageHeadingRef.current?.focus(); }}>Shoes</a>
+        <a href="#logged-runs-heading" onClick={(event) => { event.preventDefault(); loggedRunsHeadingRef.current?.focus(); }}>History</a>
+      </nav>
+      <div className="tracker">
       <div className="entry training-primary-surface">
+        <h2 id="track-log" className="training-card-heading">Log a completed run</h2>
         {runSaveConfirmation && (
           <p className="run-save-confirmation" role="status">
             {runSaveConfirmation}
@@ -657,7 +700,8 @@ export default function ShoeTracker({
         )}
         {activeShoes.length === 0 && (
           <p className="training-empty-state">
-            Add your current running shoes before logging a run.
+            Add your current running shoes before logging a run.{" "}
+            <a href="#track-add-shoes" onClick={(event) => { event.preventDefault(); shoeNameInputRef.current?.focus(); }}>Add shoes</a>
           </p>
         )}
         <form
@@ -665,7 +709,7 @@ export default function ShoeTracker({
           aria-label="Log a completed run"
           aria-busy={pendingAction === "create-run"}
           onSubmit={handleRunSubmit}
-          className="space-y-3 run-entry-form"
+          className="run-entry-form"
           noValidate
         >
           <label>
@@ -686,7 +730,10 @@ export default function ShoeTracker({
           <ElapsedDurationInput legend="Elapsed time" name="duration" />
           <label>
             Running shoes
-            <select name="shoe" required>
+            <select name="shoe" required
+              aria-invalid={feedbackLocation.kind === "log" && error === "Choose running shoes for this run." ? true : undefined}
+              aria-describedby={feedbackLocation.kind === "log" && error === "Choose running shoes for this run." ? "track-action-feedback" : undefined}
+            >
               <option value="">Select Shoes</option>
               {activeShoes.map((shoe) => (
                 <option key={shoe.id} value={shoe.id}>
@@ -712,7 +759,7 @@ export default function ShoeTracker({
               ))}
             </select>
           </label>
-          <label>
+          <label className="run-field-wide">
             Perceived effort (optional)
             <select name="perceivedEffort">
               <option value="">How did it feel? (optional)</option>
@@ -723,7 +770,7 @@ export default function ShoeTracker({
               ))}
             </select>
           </label>
-          <label>
+          <label className="run-field-wide">
             Did pain or unusual symptoms affect this run?
             <select name="unusualPain" required defaultValue="">
               <option value="" disabled>
@@ -733,7 +780,7 @@ export default function ShoeTracker({
               <option value="yes">Yes</option>
             </select>
           </label>
-          <label>
+          <label className="run-field-wide">
             Run notes (optional)
             <textarea
               aria-describedby="run-notes-help"
@@ -747,7 +794,9 @@ export default function ShoeTracker({
             Optional context such as weather, fueling, discomfort, or the route. Up to{" "}
             {COMPLETED_RUN_NOTES_MAX_LENGTH} characters.
           </p>
+          {renderFeedback({ kind: "log" })}
           <button
+            className="run-submit"
             type="submit"
             disabled={
               pending || hasPendingRunSave || activeShoes.length === 0
@@ -758,8 +807,150 @@ export default function ShoeTracker({
         </form>
       </div>
 
+      <div className="shoe-tracking">
+        <div className="shoe-mileage-list">
+          <h3
+            ref={shoeMileageHeadingRef}
+            id="track-shoes"
+            className="text-lg font-medium training-card-heading"
+            tabIndex={-1}
+          >
+            Shoe Mileage
+          </h3>
+          {renderFeedback({ kind: "shoe-list" })}
+          {shoes.length === 0 ? (
+            <p className="training-empty-state">No shoes added yet.</p>
+          ) : (
+            <ul>
+              {shoes.map((shoe) => {
+                const totalDistance =
+                  shoeMileage.get(shoe.id) ?? shoe.startingDistance;
+                const recordedDistance = createDistanceMeters(
+                  totalDistance - shoe.startingDistance,
+                );
+
+                return (
+                  <li key={shoe.id}>
+                    <span className="shoe-mileage-heading">
+                      <strong>{shoe.name}</strong>
+                      <span className="shoe-statuses">
+                        <span className={`shoe-status shoe-status--${shoe.status}`}>
+                          {shoe.status === "active"
+                            ? "Active"
+                            : `Retired${shoe.retiredOn ? ` ${shoe.retiredOn}` : ""}`}
+                        </span>
+                        {shoe.id === defaultShoeId && (
+                          <span className="shoe-status shoe-status--default">
+                            Default
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span className="shoe-mileage-total">
+                      Total: {formatDistance(totalDistance, distanceUnit)}
+                    </span>
+                    <span className="shoe-mileage-breakdown">
+                      Starting: {formatDistance(shoe.startingDistance, distanceUnit)}
+                      {" · "}
+                      Recorded by Marathoner: {formatDistance(
+                        recordedDistance,
+                        distanceUnit,
+                      )}
+                    </span>
+                    {renderFeedback({ kind: "shoe", id: shoe.id })}
+                    {shoe.status === "active" && (
+                      <button
+                        type="button"
+                        className="shoe-retire-button"
+                        disabled={pending}
+                        onClick={() => {
+                          setActionStatus(null);
+                          setShoeToRetire(shoe);
+                        }}
+                      >
+                        Retire {shoe.name}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <h3 id="track-add-shoes" className="text-lg font-medium training-card-heading">Add New Shoes</h3>
+        <form
+          className="shoe-entry-form"
+          aria-label="Add new shoes"
+          aria-busy={pendingAction === "add-shoe"}
+          onSubmit={(event) => void handleAddShoe(event)}
+          noValidate
+        >
+          <label>
+            Shoe name
+            <input
+              ref={shoeNameInputRef}
+              type="text"
+              aria-invalid={feedbackLocation.kind === "add-shoe" && error === "Enter a name for the shoe." ? true : undefined}
+              aria-describedby={feedbackLocation.kind === "add-shoe" && error === "Enter a name for the shoe." ? "track-action-feedback" : undefined}
+              value={newShoe}
+              onChange={(event) => setNewShoe(event.target.value)}
+              placeholder="Shoe Name"
+            />
+          </label>
+          <label>
+            Distance already on this shoe ({distanceUnitName(distanceUnit)})
+            <input
+              aria-describedby="shoe-starting-distance-help"
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={startingDistance}
+              onChange={(event) => setStartingDistance(event.target.value)}
+            />
+          </label>
+          <p id="shoe-starting-distance-help" className="training-field-hint">
+            Use 0 for new shoes. This stays separate from distance Marathoner records.
+          </p>
+          {renderFeedback({ kind: "add-shoe" })}
+          <button type="submit" disabled={pending}>
+            {pendingAction === "add-shoe" ? "Adding shoe…" : "Add shoe"}
+          </button>
+        </form>
+        <a className="track-return-link" href="#track-log" onClick={(event) => { event.preventDefault(); runDateInputRef.current?.focus(); }}>Return to logging</a>
+
+        {activeShoes.length > 0 && (
+          <div className="shoe-default-control">
+            <label>
+              Default shoe for imported runs
+              <select
+                aria-describedby="default-shoe-help"
+                disabled={pending}
+                value={defaultShoeId ?? ""}
+                onChange={(event) => void handleDefaultShoeChange(event)}
+              >
+                <option value="" disabled>
+                  Choose a default shoe
+                </option>
+                {activeShoes.map((shoe) => (
+                  <option key={shoe.id} value={shoe.id}>
+                    {shoe.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {renderFeedback({ kind: "default-shoe" })}
+            <p id="default-shoe-help" className="training-field-hint">
+              New Apple Health and Garmin runs use this shoe. Changing it does
+              not alter runs already in your history.
+            </p>
+          </div>
+        )}
+      </div>
+
       <section
-        className="run-history training-primary-surface"
+        className="run-history"
         aria-labelledby="logged-runs-heading"
       >
         <div className="run-history-heading">
@@ -792,6 +983,7 @@ export default function ShoeTracker({
               Choose a date to find every run logged for that local day.
             </p>
           )}
+          {renderFeedback({ kind: "history" })}
           {runs.length === 0 ? (
             <p className="training-empty-state">No runs logged yet.</p>
           ) : matchingRuns.length === 0 ? (
@@ -841,6 +1033,7 @@ export default function ShoeTracker({
                         onSubmit={async (event) => {
                           event.preventDefault();
                           const data = new FormData(event.currentTarget);
+                          setFeedbackLocation({ kind: "run", id: run.id });
                           setError(null);
                           setActionStatus(null);
                           setPendingAction("update-run");
@@ -1060,6 +1253,7 @@ export default function ShoeTracker({
                         >
                           Optional context, up to {COMPLETED_RUN_NOTES_MAX_LENGTH} characters.
                         </p>
+                        {renderFeedback({ kind: "run", id: run.id })}
                         <button type="submit" disabled={pending}>
                           {pendingAction === "update-run" ? "Saving…" : "Save"}
                         </button>
@@ -1088,27 +1282,23 @@ export default function ShoeTracker({
                             )}
                           </p>
                         )}
-                        <span>
-                          {getRunLocalDate(run)}: {formatDistance(
-                            run.distance,
-                            distanceUnit,
-                          )}
-                          {run.averageHeartRateBpm === undefined
-                            ? ""
-                            : `, ${run.averageHeartRateBpm} bpm average`} in{" "}
-                          {formatDuration(run.duration)} wearing {shoe?.name ?? "No shoe"}. Effort:{" "}
-                          {formatPerceivedEffort(run.perceivedEffort)}
-                        </span>
-                        {run.maximumHeartRateBpm !== undefined && (
-                          <p className="run-heart-rate">
-                            <strong>Maximum heart rate:</strong>{" "}
-                            {run.maximumHeartRateBpm} bpm
-                          </p>
-                        )}
+                        <h4 className="run-history-date">{getRunLocalDate(run)}</h4>
+                        <dl className="run-history-metrics">
+                          <div><dt>Distance</dt><dd>{formatDistance(run.distance, distanceUnit)}</dd></div>
+                          <div><dt>Elapsed time</dt><dd>{formatDuration(run.duration)}</dd></div>
+                        </dl>
+                        <dl className="run-history-details">
+                          <div><dt>Shoes</dt><dd>{shoe?.name ?? "No shoe assigned"}</dd></div>
+                          <div><dt>Effort</dt><dd>{formatPerceivedEffort(run.perceivedEffort)}</dd></div>
+                          {run.averageHeartRateBpm !== undefined && <div><dt>Average heart rate</dt><dd>{run.averageHeartRateBpm} bpm</dd></div>}
+                          {run.maximumHeartRateBpm !== undefined && <div><dt>Maximum heart rate</dt><dd>{run.maximumHeartRateBpm} bpm</dd></div>}
+                        </dl>
+                        {renderFeedback({ kind: "run", id: run.id })}
                         {run.notes !== undefined && (
                           <p className="run-notes"><strong>Notes:</strong> {run.notes}</p>
                         )}
                         <button
+                          className="run-history-edit"
                           ref={(button) => {
                             if (button === null) {
                               editRunButtonRefs.current.delete(run.id);
@@ -1131,6 +1321,7 @@ export default function ShoeTracker({
                           {isImported ? "Add run details" : "Edit"}
                         </button>
                         <button
+                          className="run-history-delete"
                           type="button"
                           disabled={pending}
                           aria-label={`Delete run from ${getRunLocalDate(run)}`}
@@ -1204,138 +1395,6 @@ export default function ShoeTracker({
         </ConfirmationDialog>
       )}
 
-      <div className="shoe-tracking training-primary-surface">
-        <h3 className="text-lg font-medium training-card-heading">Add New Shoes</h3>
-        <form
-          className="shoe-entry-form"
-          aria-busy={pendingAction === "add-shoe"}
-          onSubmit={(event) => void handleAddShoe(event)}
-          noValidate
-        >
-          <label>
-            Shoe name
-            <input
-              type="text"
-              value={newShoe}
-              onChange={(event) => setNewShoe(event.target.value)}
-              placeholder="Shoe Name"
-            />
-          </label>
-          <label>
-            Distance already on this shoe ({distanceUnitName(distanceUnit)})
-            <input
-              aria-describedby="shoe-starting-distance-help"
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              value={startingDistance}
-              onChange={(event) => setStartingDistance(event.target.value)}
-            />
-          </label>
-          <p id="shoe-starting-distance-help" className="training-field-hint">
-            Use 0 for new shoes. This stays separate from distance Marathoner records.
-          </p>
-          <button type="submit" disabled={pending}>
-            {pendingAction === "add-shoe" ? "Adding shoe…" : "Add shoe"}
-          </button>
-        </form>
-
-        {activeShoes.length > 0 && (
-          <div className="shoe-default-control">
-            <label>
-              Default shoe for imported runs
-              <select
-                aria-describedby="default-shoe-help"
-                disabled={pending}
-                value={defaultShoeId ?? ""}
-                onChange={(event) => void handleDefaultShoeChange(event)}
-              >
-                <option value="" disabled>
-                  Choose a default shoe
-                </option>
-                {activeShoes.map((shoe) => (
-                  <option key={shoe.id} value={shoe.id}>
-                    {shoe.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p id="default-shoe-help" className="training-field-hint">
-              New Apple Health and Garmin runs use this shoe. Changing it does
-              not alter runs already in your history.
-            </p>
-          </div>
-        )}
-
-        <div className="mt-4">
-          <h3
-            ref={shoeMileageHeadingRef}
-            className="text-lg font-medium training-card-heading"
-            tabIndex={-1}
-          >
-            Shoe Mileage
-          </h3>
-          {shoes.length === 0 ? (
-            <p className="training-empty-state">No shoes added yet.</p>
-          ) : (
-            <ul>
-              {shoes.map((shoe) => {
-                const totalDistance =
-                  shoeMileage.get(shoe.id) ?? shoe.startingDistance;
-                const recordedDistance = createDistanceMeters(
-                  totalDistance - shoe.startingDistance,
-                );
-
-                return (
-                  <li key={shoe.id}>
-                    <span className="shoe-mileage-heading">
-                      <strong>{shoe.name}</strong>
-                      <span className="shoe-statuses">
-                        <span className={`shoe-status shoe-status--${shoe.status}`}>
-                          {shoe.status === "active"
-                            ? "Active"
-                            : `Retired${shoe.retiredOn ? ` ${shoe.retiredOn}` : ""}`}
-                        </span>
-                        {shoe.id === defaultShoeId && (
-                          <span className="shoe-status shoe-status--default">
-                            Default
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                    <span className="shoe-mileage-total">
-                      Total: {formatDistance(totalDistance, distanceUnit)}
-                    </span>
-                    <span className="shoe-mileage-breakdown">
-                      Starting: {formatDistance(shoe.startingDistance, distanceUnit)}
-                      {" · "}
-                      Recorded by Marathoner: {formatDistance(
-                        recordedDistance,
-                        distanceUnit,
-                      )}
-                    </span>
-                    {shoe.status === "active" && (
-                      <button
-                        type="button"
-                        className="shoe-retire-button"
-                        disabled={pending}
-                        onClick={() => {
-                          setActionStatus(null);
-                          setShoeToRetire(shoe);
-                        }}
-                      >
-                        Retire {shoe.name}
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </div>
-
       {shoeToRetire !== null && (
         <ConfirmationDialog
           headingId="shoe-retire-heading"
@@ -1365,6 +1424,7 @@ export default function ShoeTracker({
           </p>
         </ConfirmationDialog>
       )}
+      </div>
     </div>
   );
 }

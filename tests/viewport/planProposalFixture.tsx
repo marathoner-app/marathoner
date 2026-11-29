@@ -12,6 +12,7 @@ import {
   type UserProfile,
 } from "../../src/domain/training";
 import type { PlanApprovalClient } from "../../src/services/planApprovalClient";
+import TrainingFixtureShell from "./TrainingFixtureShell";
 
 const timestamp = createUtcDateTime("2029-12-01T12:00:00Z");
 const profile: UserProfile = {
@@ -55,23 +56,31 @@ if (root === null) {
   throw new Error("Plan proposal viewport fixture root was not found.");
 }
 
+const proposal = (
+  <>
+    <h1 className="section-heading">Plan</h1>
+    <PlanProposalBuilder
+      profile={profile}
+      generatorVersion={rules.generatorVersion}
+      rules={rules.rules}
+      onEditProfile={() => undefined}
+      approval={{
+        client: approvalClient,
+        expectedActivePlanRevision: null,
+        reloadTrainingData: async () => undefined,
+        onApproved: () => undefined,
+      }}
+      today={createDateOnly("2029-12-01")}
+    />
+  </>
+);
+
 createRoot(root).render(
-  <section className="section-panel">
-    <div className="section-panel-content">
-      <h1 className="section-heading">Plan</h1>
-      <PlanProposalBuilder
-        profile={profile}
-        generatorVersion={rules.generatorVersion}
-        rules={rules.rules}
-        onEditProfile={() => undefined}
-        approval={{
-          client: approvalClient,
-          expectedActivePlanRevision: null,
-          reloadTrainingData: async () => undefined,
-          onApproved: () => undefined,
-        }}
-        today={createDateOnly("2029-12-01")}
-      />
-    </div>
-  </section>,
+  new URLSearchParams(window.location.search).get("shell") === "1" ? (
+    <TrainingFixtureShell activeSection="plan">{proposal}</TrainingFixtureShell>
+  ) : (
+    <section className="section-panel">
+      <div className="section-panel-content">{proposal}</div>
+    </section>
+  ),
 );

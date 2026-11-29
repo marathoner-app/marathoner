@@ -233,8 +233,8 @@ export default function Analyze({
   ): ReactNode => {
     if (id === "latest-run") {
       return (
-        <section className="latest-run-summary" aria-labelledby="latest-run-heading">
-          <div>
+        <section className="latest-run-summary" aria-labelledby="latest-run-heading" tabIndex={dashboardEditor?.isAvailable ? 0 : undefined}>
+          <div className="latest-run-heading">
             <p className="latest-run-eyebrow">Latest run</p>
             <h2 id="latest-run-heading">
               {latestRun === undefined ? (
@@ -250,7 +250,7 @@ export default function Analyze({
             </p>
           ) : (
             <dl className="latest-run-details">
-              <div><dt>Distance</dt><dd>{formatDistance(latestRun.distance, distanceUnit)}</dd></div>
+              <div className="latest-run-distance"><dt>Distance</dt><dd>{formatDistance(latestRun.distance, distanceUnit)}</dd></div>
               <div><dt>Elapsed time</dt><dd>{formatDuration(latestRun.duration)}</dd></div>
               <div>
                 <dt>Pace</dt>
@@ -272,16 +272,23 @@ export default function Analyze({
 
     if (id === "training-summary") {
       return (
-        <section className="analyze-summary" aria-labelledby="analyze-summary-heading">
-          <p className="analyze-summary-eyebrow">At a glance</p>
+        <section className="analyze-summary" aria-labelledby="analyze-summary-heading" tabIndex={dashboardEditor?.isAvailable ? 0 : undefined}>
           <h2 id="analyze-summary-heading">Training summary</h2>
-          <div className="analyze-cards">
-            <div className="analyze-card"><h3>Total Distance</h3><p>{formatDistance(analytics.totalDistance, distanceUnit)}</p></div>
-            <div className="analyze-card"><h3>This Week</h3><p>{formatDistance(analytics.weeklyDistance, distanceUnit)}</p></div>
-            <div className="analyze-card"><h3>Average Pace</h3><p>{formatPace(analytics.averagePace?.secondsPerUnit, distanceUnit)}</p></div>
-            <div className="analyze-card"><h3>Total Runs</h3><p>{analytics.totalRuns}</p></div>
-            <div className="analyze-card"><h3>Runs This Week</h3><p>{analytics.runsThisWeek}</p></div>
-          </div>
+          <section className="analyze-summary-group" aria-labelledby="analyze-this-week-heading">
+            <h3 id="analyze-this-week-heading">This week</h3>
+            <dl className="analyze-cards">
+              <div className="analyze-card"><dt>Distance</dt><dd>{formatDistance(analytics.weeklyDistance, distanceUnit)}</dd></div>
+              <div className="analyze-card"><dt>Runs</dt><dd>{analytics.runsThisWeek}</dd></div>
+            </dl>
+          </section>
+          <section className="analyze-summary-group" aria-labelledby="analyze-all-runs-heading">
+            <h3 id="analyze-all-runs-heading">All logged runs</h3>
+            <dl className="analyze-cards">
+              <div className="analyze-card"><dt>Distance</dt><dd>{formatDistance(analytics.totalDistance, distanceUnit)}</dd></div>
+              <div className="analyze-card"><dt>Runs</dt><dd>{analytics.totalRuns}</dd></div>
+              <div className="analyze-card"><dt>Average pace</dt><dd>{formatPace(analytics.averagePace?.secondsPerUnit, distanceUnit)}</dd></div>
+            </dl>
+          </section>
         </section>
       );
     }
@@ -363,6 +370,9 @@ export default function Analyze({
 
     return (
       <div className="analyze-container analyze-container--desktop">
+        <div className="training-page-header analyze-page-header">
+          <h1>Analyze</h1>
+        </div>
         <section className="analyze-carousel" aria-label="Training analysis">
           <div
             ref={dashboardBounds.frameRef}
@@ -459,6 +469,9 @@ export default function Analyze({
 
   return (
     <div className="analyze-container">
+      <div className="training-page-header analyze-page-header">
+        <h1>Analyze</h1>
+      </div>
       <section className="analyze-carousel" aria-label="Training analysis">
         <div
           className="analyze-carousel-viewport"
@@ -491,22 +504,21 @@ export default function Analyze({
             <span aria-hidden="true">‹</span>
           </button>
           <div className="analyze-carousel-position">
+            <label className="analyze-view-label" htmlFor="analyze-view-select">Analysis view</label>
+            <select
+              id="analyze-view-select"
+              className="analyze-view-select"
+              value={activeCardIndex}
+              onChange={(event) => showCard(Number(event.target.value))}
+            >
+              {ANALYZE_CARD_LABELS.map((label, index) => (
+                <option key={label} value={index}>{label}</option>
+              ))}
+            </select>
             <p className="analyze-carousel-status" aria-live="polite">
               {ANALYZE_CARD_LABELS[activeCardIndex]} · {activeCardIndex + 1} of{" "}
               {ANALYZE_CARD_LABELS.length}
             </p>
-            <div className="analyze-carousel-dots" aria-label="Choose analysis card">
-              {ANALYZE_CARD_LABELS.map((label, index) => (
-                <button
-                  type="button"
-                  className="analyze-carousel-dot"
-                  aria-label={`Show ${label} card`}
-                  aria-current={index === activeCardIndex ? "true" : undefined}
-                  key={label}
-                  onClick={() => showCard(index)}
-                />
-              ))}
-            </div>
           </div>
           <button
             type="button"

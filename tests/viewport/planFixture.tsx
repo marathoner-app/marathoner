@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import "../../src/index.css";
 import Calendar from "../../src/components/Calendar";
+import TrainingFixtureShell from "./TrainingFixtureShell";
 import {
   createDateOnly,
   createDistanceMeters,
@@ -85,6 +86,29 @@ const workouts: PlannedWorkout[] = [
 
 const root = document.querySelector("#root");
 if (root === null) throw new Error("Plan viewport fixture root was not found.");
+const parameters = new URLSearchParams(window.location.search);
+const timedOnly = parameters.get("workout") === "timed";
+const longPlan = parameters.get("weeks") === "long";
+const fixtureWorkouts: PlannedWorkout[] = timedOnly
+  ? workouts.map((workout) => workout.id === "viewport-tempo" && workout.kind !== "rest"
+    ? {
+      ...workout,
+      targetDistance: undefined,
+      targetDuration: createDurationSeconds(5_400),
+      notes: "Keep the opening miles controlled, then settle into a comfortably hard effort. Leave enough time for the complete session and refer to these notes whenever you review this workout.",
+    }
+    : workout)
+  : workouts;
+const calendar = (
+  <Calendar
+    plan={longPlan ? { ...plan, targetRaceDate: createDateOnly("2027-04-11") } : plan}
+    workouts={longPlan ? [{ ...fixtureWorkouts[0], scheduledDate: createDateOnly("2027-01-11"), phase: "marathon_training" }] : fixtureWorkouts}
+    initialDate={longPlan ? createDateOnly("2027-01-11") : undefined}
+    distanceUnit="mile"
+  />
+);
 createRoot(root).render(
-  <Calendar plan={plan} workouts={workouts} distanceUnit="mile" />,
+  parameters.get("shell") === "1" ? (
+    <TrainingFixtureShell activeSection="plan">{calendar}</TrainingFixtureShell>
+  ) : calendar,
 );

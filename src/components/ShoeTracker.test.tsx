@@ -35,6 +35,10 @@ import type { PendingRunSaveCheckResult } from "../training/pendingRunSave";
 const userId = createUserId("runner-1");
 const timestamp = createUtcDateTime("2026-08-05T14:00:00Z");
 
+function history() {
+  return within(screen.getByRole("region", { name: "Logged Runs" }));
+}
+
 function deferredRequest() {
   let resolveRequest!: () => void;
   const request = new Promise<void>((resolve) => {
@@ -251,6 +255,49 @@ async function enterElapsedDuration(
 }
 
 describe("ShoeTracker", () => {
+  it("keeps a run draft while navigating to shoe setup and back", async () => {
+    render(<Harness />);
+    const user = userEvent.setup();
+    const distance = screen.getByRole("spinbutton", { name: "Distance (miles)" });
+    await user.type(distance, "6.25");
+    await user.click(screen.getByRole("link", { name: "Add shoes" }));
+    expect(screen.getByRole("textbox", { name: "Shoe name" })).toHaveFocus();
+    await addShoe("Daily Trainer");
+    expect(within(screen.getByRole("form", { name: "Add new shoes" })).getByRole("status"))
+      .toHaveTextContent("Daily Trainer added.");
+    await user.click(screen.getByRole("link", { name: "Return to logging" }));
+    expect(screen.getByLabelText("Run date")).toHaveFocus();
+    expect(distance).toHaveValue(6.25);
+    expect(screen.getByRole("combobox", { name: "Running shoes" })).toHaveValue("");
+  });
+
+  it("shows validation beside its form and does not mislabel a storage error", async () => {
+    const onCreateRunCall = vi.fn().mockRejectedValue(
+      new Error("Shoe identifier must be non-empty and cannot contain slashes."),
+    );
+    render(<Harness onCreateRunCall={onCreateRunCall} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Add shoe" }));
+    const shoeForm = screen.getByRole("form", { name: "Add new shoes" });
+    expect(within(shoeForm).getByRole("alert")).toHaveTextContent("Enter a name for the shoe.");
+    expect(screen.getByRole("textbox", { name: "Shoe name" })).toHaveAccessibleDescription("Enter a name for the shoe.");
+    await addShoe("Daily Trainer");
+    const runForm = screen.getByRole("form", { name: "Log a completed run" });
+    await user.click(within(runForm).getByRole("button", { name: "Log Run" }));
+    expect(within(runForm).getByRole("alert")).toHaveTextContent("Choose running shoes for this run.");
+    expect(within(runForm).getByRole("combobox", { name: "Running shoes" })).toHaveAccessibleDescription("Choose running shoes for this run.");
+    expect(onCreateRunCall).not.toHaveBeenCalled();
+    await user.type(within(runForm).getByRole("spinbutton", { name: "Distance (miles)" }), "5");
+    await enterElapsedDuration(user, { minutes: 45 });
+    await user.selectOptions(within(runForm).getByRole("combobox", { name: "Running shoes" }), "shoe-1");
+    await user.click(within(runForm).getByRole("button", { name: "Log Run" }));
+    expect(onCreateRunCall).toHaveBeenCalledOnce();
+    expect(within(runForm).getByRole("alert")).toHaveTextContent("Shoe identifier must be non-empty and cannot contain slashes.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(within(shoeForm).queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(runForm).getByRole("spinbutton", { name: "Distance (miles)" })).toHaveValue(5);
+  });
+
   it("focuses the run date for a targeted log-run entry", async () => {
     render(<Harness initialFocusTarget={{ kind: "log-run" }} />);
 
@@ -363,20 +410,20 @@ describe("ShoeTracker", () => {
 
     render(<Harness initialRuns={[olderRun, newestRun]} />);
 
-    expect(screen.getByText(/^2026-08-05:/)).toBeVisible();
-    expect(screen.queryByText(/^2026-08-03:/)).not.toBeInTheDocument();
+    expect(history().getByText("2026-08-05")).toBeVisible();
+    expect(history().queryByText("2026-08-03")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Show all 2 runs" }));
-    expect(screen.getByText(/^2026-08-03:/)).toBeVisible();
+    expect(history().getByText("2026-08-03")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Show fewer" }));
-    expect(screen.queryByText(/^2026-08-03:/)).not.toBeInTheDocument();
+    expect(history().queryByText("2026-08-03")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Find by date"), {
       target: { value: "2026-08-03" },
     });
-    expect(screen.getByText(/^2026-08-03:/)).toBeVisible();
-    expect(screen.queryByText(/^2026-08-05:/)).not.toBeInTheDocument();
+    expect(history().getByText("2026-08-03")).toBeVisible();
+    expect(history().queryByText("2026-08-05")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Find by date"), {
       target: { value: "2026-08-04" },
@@ -384,8 +431,8 @@ describe("ShoeTracker", () => {
     expect(screen.getByText("No runs logged on 2026-08-04.")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Clear date" }));
-    expect(screen.getByText(/^2026-08-05:/)).toBeVisible();
-    expect(screen.queryByText(/^2026-08-03:/)).not.toBeInTheDocument();
+    expect(history().getByText("2026-08-05")).toBeVisible();
+    expect(history().queryByText("2026-08-03")).not.toBeInTheDocument();
   });
 
   it("keeps an uncertain run protected behind a plain-language status check", async () => {
@@ -554,7 +601,7 @@ describe("ShoeTracker", () => {
 
     runRequest.resolve();
     expect(
-      await screen.findByText(/5 mi in 45:30 wearing Daily Trainer/),
+      await history().findByText("45:30"),
     ).toBeInTheDocument();
     expect(within(runForm).getByRole("button", { name: "Log Run" })).toBeEnabled();
     expect(runForm).toHaveAttribute("aria-busy", "false");
@@ -688,8 +735,8 @@ describe("ShoeTracker", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       /^Run logged for \d{4}-\d{2}-\d{2}\.$/,
     );
-    expect(await screen.findByText(/5 mi in 45:30 wearing Daily Trainer/)).toBeInTheDocument();
-    expect(screen.getByText(/Effort: Not recorded/)).toBeInTheDocument();
+    expect(await history().findByText("45:30")).toBeInTheDocument();
+    expect(history().getByText("Not recorded")).toBeInTheDocument();
     expect(screen.queryByText(/^Notes:/)).not.toBeInTheDocument();
     expect(screen.getByText("Total: 5 mi")).toBeInTheDocument();
     expect(screen.getByText(/Starting: 0 mi/)).toBeInTheDocument();
@@ -801,7 +848,7 @@ describe("ShoeTracker", () => {
       }),
     );
     expect(
-      await screen.findByText(/5 km in 30:00 wearing Daily Trainer/),
+      await history().findByText("30:00"),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Edit run from/ }));
@@ -817,7 +864,7 @@ describe("ShoeTracker", () => {
       createCompletedRunId("run-1"),
       expect.objectContaining({ distance: createDistanceMeters(6_250) }),
     );
-    expect(await screen.findByText(/6.25 km in 30:00/)).toBeInTheDocument();
+    expect(await history().findByText("6.25 km")).toBeInTheDocument();
 
     await user.click(
       screen.getByRole("button", { name: /^Delete run from / }),
@@ -899,7 +946,7 @@ describe("ShoeTracker", () => {
     );
     expect(screen.getByText("Total: 5 mi")).toBeInTheDocument();
     expect(
-      screen.getByText(/5 mi in 40:00 wearing Daily Trainer/),
+      history().getByText("40:00"),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("option", { name: "Daily Trainer (5 mi)" }),
@@ -1025,13 +1072,16 @@ describe("ShoeTracker", () => {
     expect(screen.getByText("Imported from Garmin via Apple Health")).toBeVisible();
     expect(
       screen.getByText(
-        "2026-08-05: 3.11 mi, 151 bpm average in 30:00 wearing No shoe. Effort: Not recorded",
+        "No shoe assigned",
       ),
     ).toBeVisible();
     expect(
       screen.getByText("176 bpm"),
     ).toBeVisible();
-    expect(screen.getByText("Maximum heart rate:")).toBeVisible();
+    expect(history().getByText("Maximum heart rate")).toBeVisible();
+    for (const value of ["2026-08-05", "3.11 mi", "30:00", "151 bpm", "Not recorded"]) {
+      expect(history().getByText(value)).toBeVisible();
+    }
     expect(screen.queryByText(/provider/i)).not.toBeInTheDocument();
     await user.click(
       screen.getByRole("button", {
@@ -1094,9 +1144,9 @@ describe("ShoeTracker", () => {
       unusualPain: false,
       notes: "Felt relaxed after the first mile.",
     });
-    expect(screen.getByText(/Effort: About as expected/)).toBeVisible();
+    expect(history().getByText("About as expected")).toBeVisible();
     expect(screen.getByText("Felt relaxed after the first mile.")).toBeVisible();
-    expect(screen.getByText(/wearing Daily Trainer/)).toBeVisible();
+    expect(history().getByText("Daily Trainer")).toBeVisible();
   });
 
   it("keeps the run summary coherent when heart rate is unavailable", () => {
@@ -1117,7 +1167,7 @@ describe("ShoeTracker", () => {
 
     expect(
       screen.getByText(
-        "2026-08-05: 3.11 mi in 30:00 wearing No shoe. Effort: Not recorded",
+        "No shoe assigned",
       ),
     ).toBeVisible();
     expect(screen.queryByText(/bpm/i)).not.toBeInTheDocument();
@@ -1295,7 +1345,7 @@ describe("ShoeTracker", () => {
     await user.clear(editDate);
     await user.type(editDate, "2026-08-10");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText(/^2026-08-10:/)).toBeInTheDocument();
+    expect(await history().findByText("2026-08-10")).toBeInTheDocument();
     const restoredEditButton = screen.getByRole("button", {
       name: /Edit run from/,
     });
@@ -1310,11 +1360,20 @@ describe("ShoeTracker", () => {
     await user.clear(changedDate);
     await user.type(changedDate, "2026-08-11");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByText(/^2026-08-10:/)).toBeInTheDocument();
+    expect(history().getByText("2026-08-10")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Edit run from/ }),
     ).toHaveFocus();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Find by date"), { target: { value: "2026-08-10" } });
+    await user.click(screen.getByRole("button", { name: /Edit run from/ }));
+    fireEvent.change(screen.getByLabelText("Edit run date"), { target: { value: "2026-08-11" } });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("No runs logged on 2026-08-10.")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Logged Runs" })).toHaveFocus();
+    expect(history().getByRole("status")).toHaveTextContent("Run from 2026-08-11 updated.");
+
   });
 
   it("rejects a future completed-run date", async () => {
@@ -1353,7 +1412,7 @@ describe("ShoeTracker", () => {
     expect(editDate).toHaveValue("2999-01-01");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByText(/^2026-08-05:/)).toBeInTheDocument();
+    expect(history().getByText("2026-08-05")).toBeInTheDocument();
   });
 
   it("records and displays optional perceived effort", async () => {
@@ -1372,7 +1431,7 @@ describe("ShoeTracker", () => {
     );
     await user.click(screen.getByRole("button", { name: "Log Run" }));
 
-    expect(await screen.findByText(/Effort: Harder than expected/)).toBeInTheDocument();
+    expect(await history().findByText("Harder than expected")).toBeInTheDocument();
   });
 
   it("adds, changes, and clears perceived effort while editing a run", async () => {
@@ -1407,7 +1466,7 @@ describe("ShoeTracker", () => {
       "about_right",
     );
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText(/Effort: About as expected/)).toBeInTheDocument();
+    expect(await history().findByText("About as expected")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Edit run from/ }));
     await user.selectOptions(
@@ -1417,7 +1476,7 @@ describe("ShoeTracker", () => {
       "much_easier_than_expected",
     );
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText(/Effort: Much easier than expected/)).toBeInTheDocument();
+    expect(await history().findByText("Much easier than expected")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Edit run from/ }));
     await user.selectOptions(
@@ -1427,7 +1486,7 @@ describe("ShoeTracker", () => {
       "",
     );
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText(/Effort: Not recorded/)).toBeInTheDocument();
+    expect(await history().findByText("Not recorded")).toBeInTheDocument();
   });
 
   it("rejects an unsupported perceived-effort value", async () => {

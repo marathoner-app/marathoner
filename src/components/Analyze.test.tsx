@@ -94,7 +94,7 @@ it("shows analytics calculated from completed runs", async () => {
     />,
   );
 
-  expect(screen.getByText("Total Distance")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "All logged runs" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Aug 5, 2026" })).toBeInTheDocument();
   expect(screen.getAllByText("5 mi")).toHaveLength(3);
   expect(screen.getByText("40:00")).toBeInTheDocument();
@@ -104,8 +104,8 @@ it("shows analytics calculated from completed runs", async () => {
   expect(within(latestRunSummary).getByText("About as expected")).toBeInTheDocument();
   expect(within(latestRunSummary).getByText("151 bpm")).toBeInTheDocument();
   expect(within(latestRunSummary).getByText("176 bpm")).toBeInTheDocument();
-  expect(screen.getByText("Average Pace")).toBeInTheDocument();
-  expect(screen.getByText("Total Runs")).toBeInTheDocument();
+  expect(screen.getByText("Average pace")).toBeInTheDocument();
+  expect(screen.getAllByText("Runs")).toHaveLength(2);
   expect(screen.getAllByText("1")).toHaveLength(2);
   expect(await screen.findByTestId("weekly-distance-trend")).toHaveTextContent(
     "mile:8047",
@@ -127,7 +127,7 @@ it("shows sensible values for an empty history", async () => {
   );
 
   expect(screen.getByText(/log your first run/i)).toBeInTheDocument();
-  expect(screen.getByText("Latest run")).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Latest run" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "No runs yet" })).toBeInTheDocument();
   expect(screen.getAllByText("0 mi")).toHaveLength(2);
   expect(screen.getByText("Not enough data")).toBeInTheDocument();
@@ -137,6 +137,68 @@ it("shows sensible values for an empty history", async () => {
   expect(await screen.findByTestId("recent-pace-trend")).toHaveTextContent(
     "mile:",
   );
+});
+
+it("keeps weekly totals distinct from all logged runs and their weighted pace", () => {
+  const earlierRun: CompletedRun = {
+    ...run,
+    id: createCompletedRunId("earlier-run"),
+    startedAt: createUtcDateTime("2026-07-20T14:00:00Z"),
+    distance: createDistanceMeters(2_000),
+    duration: createDurationSeconds(900),
+  };
+  const currentRun: CompletedRun = {
+    ...run,
+    distance: createDistanceMeters(8_000),
+    duration: createDurationSeconds(2_400),
+  };
+  render(
+    <Analyze
+      runs={[earlierRun, currentRun]}
+      shoes={[shoe]}
+      distanceUnit="kilometer"
+      timeZone={createIanaTimeZone("America/Los_Angeles")}
+      now={new Date("2026-08-06T12:00:00Z")}
+    />,
+  );
+
+  const weekly = screen.getByRole("region", { name: "This week" });
+  expect(within(weekly).getByText("8 km")).toBeInTheDocument();
+  expect(within(weekly).getByText("1")).toBeInTheDocument();
+  const allRuns = screen.getByRole("region", { name: "All logged runs" });
+  expect(within(allRuns).getByText("10 km")).toBeInTheDocument();
+  expect(within(allRuns).getByText("2")).toBeInTheDocument();
+  expect(within(allRuns).getByText("5:30 /km")).toBeInTheDocument();
+  expect(within(weekly).queryByText("Average pace")).not.toBeInTheDocument();
+});
+
+it("preserves the different pace and effort windows when a recent run has no calculable pace", async () => {
+  const runs = Array.from({ length: 9 }, (_, index): CompletedRun => ({
+    ...run,
+    id: createCompletedRunId(`window-run-${index}`),
+    startedAt: createUtcDateTime(`2026-08-${String(index + 1).padStart(2, "0")}T14:00:00Z`),
+    distance: createDistanceMeters(index === 8 ? 0 : 1_000),
+    duration: createDurationSeconds((index + 1) * 60),
+    perceivedEffort: index === 8 ? undefined : "about_right",
+  }));
+  render(
+    <Analyze
+      runs={runs}
+      shoes={[]}
+      distanceUnit="kilometer"
+      timeZone={createIanaTimeZone("America/Los_Angeles")}
+      now={new Date("2026-08-09T20:00:00Z")}
+    />,
+  );
+
+  expect(await screen.findByTestId("recent-pace-trend")).toHaveTextContent(
+    "kilometer:60,120,180,240,300,360,420,480",
+  );
+  const effort = screen.getByRole("list", { name: "Recent run effort sequence" });
+  expect(within(effort).getAllByRole("listitem")).toHaveLength(8);
+  expect(within(effort).queryByText("Aug 1")).not.toBeInTheDocument();
+  expect(within(effort).getByText("Aug 9")).toBeInTheDocument();
+  expect(within(effort).getByText("Not recorded")).toBeInTheDocument();
 });
 
 it("moves between analysis cards and activates chart layouts", async () => {
@@ -158,25 +220,23 @@ it("moves between analysis cards and activates chart layouts", async () => {
   expect(previous).toBeDisabled();
   expect(next).toBeEnabled();
   expect(screen.getByText("Latest run · 1 of 5")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Show Latest run card" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
+  const viewSelector = screen.getByRole("combobox", { name: "Analysis view" });
+  expect(viewSelector).toHaveValue("0");
+  expect(within(viewSelector).getAllByRole("option").map((option) => option.textContent))
+    .toEqual(["Latest run", "Training summary", "Weekly distance", "Recent pace", "Recent effort"]);
 
   fireEvent.click(next);
 
   expect(previous).toBeEnabled();
   expect(screen.getByText("Training summary · 2 of 5")).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Show Training summary card" }),
-  ).toHaveAttribute("aria-current", "true");
+  expect(viewSelector).toHaveValue("1");
 
-  fireEvent.click(screen.getByRole("button", { name: "Show Recent effort card" }));
+  fireEvent.change(viewSelector, { target: { value: "4" } });
 
   expect(screen.getByText("Recent effort · 5 of 5")).toBeInTheDocument();
   expect(next).toBeDisabled();
 
-  fireEvent.click(screen.getByRole("button", { name: "Show Recent pace card" }));
+  fireEvent.change(viewSelector, { target: { value: "3" } });
 
   expect(await screen.findByTestId("recent-pace-trend")).toHaveAttribute(
     "data-active",
@@ -230,9 +290,7 @@ it("synchronizes carousel controls with the visually selected scrolled card", ()
   fireEvent.scroll(carousel);
 
   expect(screen.getByText("Training summary · 2 of 5")).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Show Training summary card" }),
-  ).toHaveAttribute("aria-current", "true");
+  expect(screen.getByRole("combobox", { name: "Analysis view" })).toHaveValue("1");
   expect(
     screen.getByRole("button", { name: "Previous analysis card" }),
   ).toBeEnabled();
