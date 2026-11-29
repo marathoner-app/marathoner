@@ -199,6 +199,9 @@ function TrackViewportFixture() {
       })}
       onUpdateRun={updateRun}
       onDeleteRun={async (id) => {
+        if (new URLSearchParams(window.location.search).has("delete-error")) {
+          throw new Error("The run could not be deleted. Try again.");
+        }
         setRuns((current) => current.filter((run) => run.id !== id));
       }}
     />

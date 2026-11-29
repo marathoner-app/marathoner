@@ -19,6 +19,66 @@ const phoneViewport = { width: 390, height: 844 };
 
 test.use({ viewport: phoneViewport });
 
+test("shows retirement results at the restored shoe-management focus", async ({ page }) => {
+  await page.goto("tests/viewport/track.html?shell=1");
+  const shoeForm = page.getByRole("form", { name: "Add new shoes" });
+  for (const name of ["Daily Trainer", "Long Run Trainer", "Recovery Trainer"]) {
+    await shoeForm.getByRole("textbox", { name: "Shoe name" }).fill(name);
+    await shoeForm.getByRole("button", { name: "Add shoe", exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Retire Recovery Trainer", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Retire shoe", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Shoe Mileage" })).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText("Recovery Trainer retired.");
+  await expect(page.getByRole("status")).toBeInViewport();
+});
+
+test("keeps a failed deletion beside the surviving history record", async ({ page }) => {
+  await page.goto("tests/viewport/track.html?shell=1&history=1&delete-error=1");
+  await page.getByRole("button", { name: "Show all 3 runs" }).click();
+  const deleteButton = page.getByRole("button", { name: "Delete run from 2026-10-19", exact: true });
+  await deleteButton.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete 2026-10-19 run", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(deleteButton).toBeFocused();
+  await expect(page.getByRole("alert")).toBeInViewport();
+  await expect(page.getByRole("alert")).toHaveText("The run could not be deleted. Try again.");
+  await expect(page.getByRole("heading", { name: "2026-10-19", exact: true })).toBeVisible();
+});
+
+test("keeps setup navigation, draft values, and operation feedback visible", async ({ page }) => {
+  await page.goto("tests/viewport/track.html?shell=1");
+  const runForm = page.getByRole("form", { name: "Log a completed run" });
+  await runForm.getByLabel("Distance (miles)").fill("5");
+  await page.getByRole("link", { name: "Add shoes", exact: true }).click();
+  const name = page.getByRole("textbox", { name: "Shoe name" });
+  await expect(name).toBeFocused();
+  const shoeForm = page.getByRole("form", { name: "Add new shoes" });
+  await shoeForm.getByRole("button", { name: "Add shoe", exact: true }).click();
+  await expect(shoeForm.getByRole("alert")).toBeInViewport();
+  await name.fill("Daily Trainer");
+  await shoeForm.getByRole("button", { name: "Add shoe", exact: true }).click();
+  await expect(shoeForm.getByRole("status")).toBeInViewport();
+  await page.getByRole("link", { name: "Return to logging" }).click();
+  await expect(runForm.getByLabel("Run date")).toBeFocused();
+  await expect(runForm.getByLabel("Distance (miles)")).toHaveValue("5");
+  await expect(runForm.getByLabel("Running shoes")).toHaveValue("");
+  await runForm.getByRole("button", { name: "Log Run", exact: true }).click();
+  await expect(runForm.getByRole("alert")).toBeInViewport();
+  await expect(runForm.getByRole("alert")).toHaveText("Choose running shoes for this run.");
+  await runForm.getByLabel("Running shoes").selectOption("viewport-shoe-1");
+  await runForm.getByRole("group", { name: "Elapsed time", exact: true }).getByLabel("Minutes").fill("45");
+  await runForm.getByLabel("Did pain or unusual symptoms affect this run?").selectOption("no");
+  await runForm.getByRole("button", { name: "Log Run", exact: true }).click();
+  await expect(runForm.getByRole("status")).toBeInViewport();
+  await expect(runForm.getByRole("status")).toContainText("Run logged for");
+  await expect(page.getByRole("status")).toHaveCount(1);
+  await expectNoHorizontalOverflow(page, "Track", "after logging with local feedback");
+  await page.getByRole("navigation", { name: "Track sections" }).getByRole("link", { name: "History" }).click();
+  await expect(page.getByRole("heading", { name: "Logged Runs" })).toBeFocused();
+  await expect(page.getByRole("region", { name: "Logged Runs" }).getByText("45:00")).toBeVisible();
+});
+
 async function expectMinimumTouchTargets(
   targets: ReadonlyArray<{ locator: Locator; label: string }>,
 ) {
@@ -246,7 +306,7 @@ async function exerciseTrackWorkflow(page: Page, textSizeLabel: string) {
   await expect(logRun).toBeVisible();
   await logRun.click();
 
-  const runSummary = page.getByText(/5 mi in 45:30 wearing Daily Trainer/);
+  const runSummary = page.getByRole("region", { name: "Logged Runs" }).getByText("45:30");
   await expect(runSummary).toBeVisible();
   await expectNoHorizontalOverflow(
     page,
@@ -378,28 +438,28 @@ test("keeps shoes accessible while run history stays compact and searchable", as
   expect(positions).not.toContain(null);
   expect(positions[0]!.y).toBeLessThan(positions[1]!.y);
 
-  await expect(page.getByText(/^2026-10-21:/)).toBeVisible();
-  await expect(page.getByText(/^2026-10-20:/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "2026-10-21", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2026-10-20", exact: true })).toHaveCount(0);
   const showAll = page.getByRole("button", { name: "Show all 3 runs" });
   await expectMinimumTouchTarget(showAll, "show all run history");
   await showAll.click();
-  await expect(page.getByText(/^2026-10-20:/)).toBeVisible();
-  await expect(page.getByText(/^2026-10-19:/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2026-10-20", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2026-10-19", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Show fewer" }).click();
-  await expect(page.getByText(/^2026-10-20:/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "2026-10-20", exact: true })).toHaveCount(0);
 
   const dateFilter = page.getByLabel("Find by date");
   await expectMinimumTouchTarget(dateFilter, "run-history date filter");
   await dateFilter.fill("2026-10-19");
-  await expect(page.getByText(/^2026-10-19:/)).toBeVisible();
-  await expect(page.getByText(/^2026-10-21:/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "2026-10-19", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2026-10-21", exact: true })).toHaveCount(0);
 
   await dateFilter.fill("2026-10-18");
   await expect(page.getByText("No runs logged on 2026-10-18.")).toBeVisible();
   await page.getByRole("button", { name: "Clear date" }).click();
-  await expect(page.getByText(/^2026-10-21:/)).toBeVisible();
-  await expect(page.getByText(/^2026-10-19:/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "2026-10-21", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2026-10-19", exact: true })).toHaveCount(0);
 
   await expectNoHorizontalOverflow(
     page,
@@ -491,10 +551,10 @@ test("keeps imported-run details usable at phone width", async ({ page }) => {
   await expect(page.getByText("Imported from Garmin via Apple Health")).toBeVisible();
   await expect(
     page.getByText(
-      "2026-10-21: 5 mi, 151 bpm average in 45:05 wearing No shoe. Effort: Not recorded",
+      "No shoe assigned",
     ),
   ).toBeVisible();
-  await expect(page.getByText("Maximum heart rate:")).toBeVisible();
+  await expect(page.getByText("Maximum heart rate")).toBeVisible();
   await expect(page.getByText("176 bpm")).toBeVisible();
   const openDetails = page.getByRole("button", {
     name: /Add details to run from/,

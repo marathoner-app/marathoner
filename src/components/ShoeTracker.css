@@ -8,9 +8,27 @@
   gap: 2rem;
 }
 
-.tracker > .training-error {
-  grid-column: 1 / -1;
-  margin: 0;
+.track-section-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: -0.5rem 0 1.25rem;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.track-section-navigation a,
+.track-return-link,
+.tracker .training-empty-state a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--app-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.tracker :is(h2, h3, input):focus {
+  scroll-margin-block: 5rem;
 }
 
 .entry {
@@ -116,6 +134,10 @@
   grid-column: 1 / -1;
 }
 
+.run-entry-form > .tracker-feedback {
+  grid-column: 1 / -1;
+}
+
 .run-entry-form > .run-submit {
   grid-column: 1 / -1;
   justify-self: end;
@@ -150,18 +172,16 @@
   color: var(--app-muted);
 }
 
-.tracker-status {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 1px;
-  height: 1px;
-  padding: 0;
+.tracker-feedback {
   margin: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+  padding: 0.75rem 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.tracker-feedback--success {
+  color: var(--app-success);
 }
 
 .run-save-recovery,
@@ -254,8 +274,10 @@
 
 @media (max-width: 520px) {
   .imported-run-facts dl {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   }
+
+  .imported-run-facts dl > div:first-child { grid-column: 1 / -1; }
 }
 
 .tracker li {
@@ -281,10 +303,41 @@
   grid-column: 1 / -1;
 }
 
-.run-history-summary {
-  font-size: 0.9375rem;
-  font-weight: 500;
-  line-height: 1.65;
+.run-history-date {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.run-history-metrics,
+.run-history-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 0;
+}
+
+.run-history-metrics dt,
+.run-history-details dt {
+  color: var(--app-muted);
+  font-size: 0.8125rem;
+}
+
+.run-history-metrics dd,
+.run-history-details dd {
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.run-history-metrics dd {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-history-details dd {
+  font-size: 0.875rem;
 }
 
 .run-history-edit {
