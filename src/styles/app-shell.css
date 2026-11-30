@@ -227,7 +227,8 @@
   padding: 2rem clamp(1rem, 3vw, 2.5rem) 2.5rem;
 }
 
-.section-panel-content > .training-page {
+.section-panel-content > .training-page,
+.section-panel-content > .training-read-only > .training-page {
   padding-inline: 0;
 }
 

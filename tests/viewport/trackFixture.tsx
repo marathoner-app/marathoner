@@ -212,6 +212,10 @@ const root = document.querySelector("#root");
 if (root === null) throw new Error("Track viewport fixture root was not found.");
 createRoot(root).render(
   new URLSearchParams(window.location.search).get("shell") === "1" ? (
-    <TrainingFixtureShell activeSection="track"><TrackViewportFixture /></TrainingFixtureShell>
+    <TrainingFixtureShell activeSection="track">
+      <fieldset className="training-read-only">
+        <TrackViewportFixture />
+      </fieldset>
+    </TrainingFixtureShell>
   ) : <TrackViewportFixture />,
 );

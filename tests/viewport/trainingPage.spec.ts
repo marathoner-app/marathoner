@@ -12,6 +12,8 @@ async function readLayout(locator: Locator) {
     const style = window.getComputedStyle(element);
 
     return {
+      left: bounds.left,
+      right: bounds.right,
       width: bounds.width,
       maxWidth: style.maxWidth,
       paddingLeft: style.paddingLeft,
@@ -37,7 +39,7 @@ async function readSurface(locator: Locator) {
 }
 
 async function capturePlan(page: Page) {
-  await page.goto("tests/viewport/plan.html");
+  await page.goto("tests/viewport/plan.html?shell=1");
   const layout = await readLayout(page.locator(".plan-container.training-page"));
   const surface = await readSurface(
     page.locator(".plan-sheet.training-primary-surface"),
@@ -47,7 +49,7 @@ async function capturePlan(page: Page) {
 }
 
 async function captureTrack(page: Page) {
-  await page.goto("tests/viewport/track.html");
+  await page.goto("tests/viewport/track.html?shell=1");
   const layout = await readLayout(page.locator(".track-page.training-page"));
   const surface = await readSurface(
     page.locator(".entry.training-primary-surface"),
