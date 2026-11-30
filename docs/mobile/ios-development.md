@@ -16,16 +16,15 @@ installation, and launch passed on November 12, 2026. The historical first
 App Store Connect upload was version 1.0 build 2. Internal TestFlight build 18
 has since been processed and assigned to the internal group. Builds 19 and 20
 were superseded before upload as the native shell and signed-in experience
-continued to change. Build 21 is the selected successor from merged `main`; it
-adds the customizable desktop Analyze dashboard and the approved dark
-running-journal UI to the continuous native startup, stable-shell
-runner-profile editor, compact native signed-out gateway, cohesive startup
-gate, polished Training check experience, and Marathoner training-ticket Plan
-cards already prepared in the earlier candidates. Its web, closed-beta, native
-boundary, viewport, and unsigned native Release checks pass; the signed archive
-and upload remain pending.
+continued to change. Build 21 was signed, uploaded, processed, assigned to the
+internal group, installed, and exercised on the physical test iPhone. Its
+signed-in cold-start proof passed, but physical review found that Track alone
+retained a duplicate horizontal gutter. #890 / #891 corrected that shared-shell
+alignment defect. Build 22 is the selected successor from merged `main`; its
+web, closed-beta, native-boundary, viewport, and unsigned native Release checks
+pass. The signed archive, upload, and physical proof remain pending.
 Valid beta App Check traffic is observable while enforcement remains off.
-External TestFlight App Review, the build-21 proof matrix, staged App Check
+External TestFlight App Review, the build-22 proof matrix, staged App Check
 enforcement, accessibility, and Android remain open under #122, #140, #161,
 #624, and #691.
 
@@ -359,13 +358,12 @@ compliance answer was recorded, the build advanced to **Ready to Submit**.
 See the
 [dated archive and upload evidence](evidence/2026-11-12-app-store-connect-archive-upload.md).
 That record remains the historical first-upload proof. Later internal builds
-advanced through build 18; build 21 is the selected successor from merged
-`main` for cohesive startup, Training check polish, Marathoner Plan tickets,
-continuous native startup, stable runner-profile editing, a compact native
-signed-out gateway, the customizable desktop Analyze dashboard, the approved
-dark running-journal UI, consolidated owner/J rehearsal, and external
-TestFlight review. External TestFlight App Review and the build-21 release
-matrix remain open;
+advanced through build 18. Build 21 then completed signing, upload, processing,
+internal assignment, installation, and signed-in cold-start proof before
+physical review exposed the Track gutter defect fixed by #890 / #891. Build 22
+is the selected successor from merged `main` for consolidated owner/J
+rehearsal and external TestFlight review. External TestFlight App Review and
+the build-22 release matrix remain open;
 internal availability is not external invitation approval.
 
 After `npm run check:ios` and local signing configuration:
