@@ -264,7 +264,7 @@ describe('plan-approval persistence projection', () => {
         planId,
         commandId: command.commandId,
         envelopeVersion: 1,
-        appProtocolVersion: 1,
+        appProtocolVersion: 2,
         commandSchemaVersion: 1,
         inputSchemaVersion: 'plan-generation-input@1',
         generatorVersion: 'fixture-generator@1.0.0',

@@ -52,7 +52,7 @@ describe('plan-approval client', () => {
     await expect(client.submit(submission)).resolves.toEqual(approved)
     expect(boundary.submit).toHaveBeenCalledWith({
       envelopeVersion: 1,
-      appProtocolVersion: 1,
+      appProtocolVersion: 2,
       commandId,
       command: {
         type: PLAN_APPROVAL_COMMAND_TYPE,

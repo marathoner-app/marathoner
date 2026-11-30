@@ -132,14 +132,16 @@ The following controls are available before a complete remote-control system:
 - follow the scoped Functions rollback procedure after callable Functions have
   been deployed.
 
-The closed-beta methodology control now stops provisional plan, guidance, and
+The closed-beta methodology control stops provisional plan, guidance, and
 adaptation eligibility as one bundle. The guidance control can retire one
-guidance item independently. Their implementation does not count as a live
-rollback rehearsal; follow the
+guidance item independently. The minimum-client-version control can stop
+material writes from an older parsed app protocol while leaving read-only
+command resolution available. None of these implementations counts as a live
+rollback rehearsal by itself; follow the
 [methodology parity and readiness procedure](closed-beta-methodology-parity-and-readiness.md)
-and keep invitations blocked until its dated record passes. Other product
-feature controls and minimum-client-version enforcement remain owned by
-[#120](https://github.com/marathoner-app/marathoner/issues/120). App Check
+and the [minimum-client-version procedure](minimum-client-version.md), and keep
+invitations blocked until their dated records pass. Other product feature
+controls remain owned by [#120](https://github.com/marathoner-app/marathoner/issues/120). App Check
 rollback and enforcement remain owned by
 [#205](https://github.com/marathoner-app/marathoner/issues/205) and
 [#206](https://github.com/marathoner-app/marathoner/issues/206). Do not claim
@@ -151,6 +153,7 @@ Relevant technical procedures:
 - [Beta Functions deployment and rollback](beta-functions-deployment.md)
 - [Account-deletion operator runbook](account-deletion-runbook.md)
 - [Development backup and restore rehearsal](development-backup-and-restore.md)
+- [Minimum client-version control](minimum-client-version.md)
 - [Firebase beta membership boundary](../security/firebase-beta-membership.md)
 
 ## Participant communication patterns

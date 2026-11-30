@@ -170,6 +170,7 @@ const closedBetaSafetyArtifact = loadPinnedClosedBetaSafetyArtifact()
 
 const dependencies = {
   store: new FirestoreMaterialCommandStore(database),
+  compatibilityGate: operatorActivationGate,
   planApproval: {
     activationGate: operatorActivationGate,
     allowProvisionalClosedBeta: useEmulatorPlanApprovalPolicy
@@ -216,6 +217,7 @@ const dependencies = {
 
 const accountDeletionDependencies = {
   accountAccess: new FirebaseAccountAccessManager(getAuth()),
+  compatibilityGate: operatorActivationGate,
   store: new FirestoreAccountDeletionRequestStore(database),
   nowEpochSeconds: () => Math.floor(Date.now() / 1_000),
   log: (entry: AccountDeletionRequestLogEntry) => {

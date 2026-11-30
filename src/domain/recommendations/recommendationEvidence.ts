@@ -99,6 +99,11 @@ export interface ActivationRequestV1 {
   readonly commandProtocolVersion: number;
 }
 
+export interface ProtocolCompatibilityRequestV1 {
+  readonly appProtocolVersion: number;
+  readonly commandProtocolVersion: number;
+}
+
 export type RecommendationContractValidationCode =
   | "invalid_schema_version"
   | "required"
@@ -126,6 +131,19 @@ export type ActivationDecision =
         | "draft_artifact"
         | "artifact_not_approved";
       readonly issues?: readonly RecommendationContractValidationIssue[];
+    };
+
+export type ProtocolCompatibilityDecision =
+  | { readonly allowed: true; readonly reason: "allowed" }
+  | {
+      readonly allowed: false;
+      readonly reason: "invalid_control" | "invalid_request";
+      readonly issues?: readonly RecommendationContractValidationIssue[];
+    }
+  | {
+      readonly allowed: false;
+      readonly reason: "stale_app_protocol" | "stale_command_protocol";
+      readonly minimumVersion: number;
     };
 
 type UnknownRecord = Readonly<Record<string, unknown>>;
@@ -925,6 +943,83 @@ export function validateActivationRequest(
     }
   }
   return issues;
+}
+
+export function validateProtocolCompatibilityRequest(
+  value: unknown,
+): RecommendationContractValidationIssue[] {
+  if (!isRecord(value)) {
+    return [
+      issue(
+        "required",
+        "protocolCompatibilityRequest",
+        "Protocol compatibility request must be an object.",
+      ),
+    ];
+  }
+
+  const issues = unexpectedKeys(
+    value,
+    ["appProtocolVersion", "commandProtocolVersion"],
+    "",
+  );
+  for (const field of ["appProtocolVersion", "commandProtocolVersion"] as const) {
+    if (!isPositiveWholeNumber(value[field])) {
+      issues.push(
+        issue(
+          "invalid_value",
+          field,
+          "Use a positive whole number.",
+        ),
+      );
+    }
+  }
+  return issues;
+}
+
+export function evaluateProtocolCompatibility(
+  control: unknown,
+  request: unknown,
+): ProtocolCompatibilityDecision {
+  const controlIssues = validateOperatorActivationControl(control);
+  if (controlIssues.length > 0) {
+    return {
+      allowed: false,
+      reason: "invalid_control",
+      issues: controlIssues,
+    };
+  }
+  const requestIssues = validateProtocolCompatibilityRequest(request);
+  if (requestIssues.length > 0) {
+    return {
+      allowed: false,
+      reason: "invalid_request",
+      issues: requestIssues,
+    };
+  }
+
+  const validControl = control as OperatorActivationControlV1;
+  const validRequest = request as ProtocolCompatibilityRequestV1;
+  if (
+    validRequest.appProtocolVersion < validControl.minimumAppProtocolVersion
+  ) {
+    return {
+      allowed: false,
+      reason: "stale_app_protocol",
+      minimumVersion: validControl.minimumAppProtocolVersion,
+    };
+  }
+  if (
+    validRequest.commandProtocolVersion <
+    validControl.minimumCommandProtocolVersion
+  ) {
+    return {
+      allowed: false,
+      reason: "stale_command_protocol",
+      minimumVersion: validControl.minimumCommandProtocolVersion,
+    };
+  }
+  return { allowed: true, reason: "allowed" };
 }
 
 export function evaluateActivation(

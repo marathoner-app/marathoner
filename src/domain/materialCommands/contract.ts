@@ -35,7 +35,10 @@ import {
 } from '../activityImport/contract.js'
 
 export const MATERIAL_COMMAND_ENVELOPE_VERSION = 1 as const
-export const MATERIAL_COMMAND_APP_PROTOCOL_VERSION = 1 as const
+export const SUPPORTED_MATERIAL_COMMAND_APP_PROTOCOL_VERSIONS = [1, 2] as const
+export type MaterialCommandAppProtocolVersion =
+  (typeof SUPPORTED_MATERIAL_COMMAND_APP_PROTOCOL_VERSIONS)[number]
+export const MATERIAL_COMMAND_APP_PROTOCOL_VERSION = 2 as const satisfies MaterialCommandAppProtocolVersion
 export const MATERIAL_COMMAND_PROOF_SCHEMA_VERSION = 1 as const
 export const MATERIAL_COMMAND_PROOF_TYPE = 'proof.material-command' as const
 export const MATERIAL_COMMAND_PROOF_VARIANTS = ['default', 'alternate'] as const
@@ -74,7 +77,7 @@ const commandIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/
 
 interface MaterialCommandEnvelopeBase {
   envelopeVersion: typeof MATERIAL_COMMAND_ENVELOPE_VERSION
-  appProtocolVersion: typeof MATERIAL_COMMAND_APP_PROTOCOL_VERSION
+  appProtocolVersion: MaterialCommandAppProtocolVersion
   commandId: string
 }
 
@@ -945,7 +948,11 @@ export function parseMaterialCommand(value: unknown): ParsedMaterialCommand {
     }
   }
 
-  if (value.appProtocolVersion !== MATERIAL_COMMAND_APP_PROTOCOL_VERSION) {
+  if (
+    !SUPPORTED_MATERIAL_COMMAND_APP_PROTOCOL_VERSIONS.includes(
+      value.appProtocolVersion as MaterialCommandAppProtocolVersion,
+    )
+  ) {
     return {
       ok: false,
       result: unsupportedVersionResult(
@@ -955,6 +962,8 @@ export function parseMaterialCommand(value: unknown): ParsedMaterialCommand {
       ),
     }
   }
+  const appProtocolVersion =
+    value.appProtocolVersion as MaterialCommandAppProtocolVersion
 
   const command = value.command
   if (!isRecord(command) || typeof command.type !== 'string') {
@@ -998,7 +1007,7 @@ export function parseMaterialCommand(value: unknown): ParsedMaterialCommand {
       ok: true,
       envelope: {
         envelopeVersion: MATERIAL_COMMAND_ENVELOPE_VERSION,
-        appProtocolVersion: MATERIAL_COMMAND_APP_PROTOCOL_VERSION,
+        appProtocolVersion,
         commandId,
         command: {
           type: MATERIAL_COMMAND_PROOF_TYPE,
@@ -1035,7 +1044,7 @@ export function parseMaterialCommand(value: unknown): ParsedMaterialCommand {
       ok: true,
       envelope: {
         envelopeVersion: MATERIAL_COMMAND_ENVELOPE_VERSION,
-        appProtocolVersion: MATERIAL_COMMAND_APP_PROTOCOL_VERSION,
+        appProtocolVersion,
         commandId,
         command: {
           type: ACCOUNT_DELETION_REQUEST_TYPE,
@@ -1120,7 +1129,7 @@ export function parseMaterialCommand(value: unknown): ParsedMaterialCommand {
       ok: true,
       envelope: {
         envelopeVersion: MATERIAL_COMMAND_ENVELOPE_VERSION,
-        appProtocolVersion: MATERIAL_COMMAND_APP_PROTOCOL_VERSION,
+        appProtocolVersion,
         commandId,
         command: {
           type: PLAN_APPROVAL_COMMAND_TYPE,
@@ -1168,7 +1177,7 @@ export function parseMaterialCommand(value: unknown): ParsedMaterialCommand {
       ok: true,
       envelope: {
         envelopeVersion: MATERIAL_COMMAND_ENVELOPE_VERSION,
-        appProtocolVersion: MATERIAL_COMMAND_APP_PROTOCOL_VERSION,
+        appProtocolVersion,
         commandId,
         command: {
           type: RUN_COMPLETION_COMMAND_TYPE,
@@ -1226,7 +1235,7 @@ export function parseMaterialCommand(value: unknown): ParsedMaterialCommand {
       ok: true,
       envelope: {
         envelopeVersion: MATERIAL_COMMAND_ENVELOPE_VERSION,
-        appProtocolVersion: MATERIAL_COMMAND_APP_PROTOCOL_VERSION,
+        appProtocolVersion,
         commandId,
         command: {
           type: RUN_UPDATE_COMMAND_TYPE,
@@ -1288,7 +1297,7 @@ export function parseMaterialCommand(value: unknown): ParsedMaterialCommand {
       ok: true,
       envelope: {
         envelopeVersion: MATERIAL_COMMAND_ENVELOPE_VERSION,
-        appProtocolVersion: MATERIAL_COMMAND_APP_PROTOCOL_VERSION,
+        appProtocolVersion,
         commandId,
         command: {
           type: RUN_DELETION_COMMAND_TYPE,
@@ -1338,7 +1347,7 @@ export function parseMaterialCommand(value: unknown): ParsedMaterialCommand {
       ok: true,
       envelope: {
         envelopeVersion: MATERIAL_COMMAND_ENVELOPE_VERSION,
-        appProtocolVersion: MATERIAL_COMMAND_APP_PROTOCOL_VERSION,
+        appProtocolVersion,
         commandId,
         command: {
           type: ACTIVITY_IMPORT_COMMAND_TYPE,
@@ -1402,7 +1411,7 @@ export function parseMaterialCommand(value: unknown): ParsedMaterialCommand {
       ok: true,
       envelope: {
         envelopeVersion: MATERIAL_COMMAND_ENVELOPE_VERSION,
-        appProtocolVersion: MATERIAL_COMMAND_APP_PROTOCOL_VERSION,
+        appProtocolVersion,
         commandId,
         command: {
           type: RECOMMENDATION_DECISION_COMMAND_TYPE,
