@@ -150,7 +150,7 @@ describe('completed-run command client', () => {
     expect(boundary.submit).toHaveBeenCalledTimes(2)
     expect(boundary.submit).toHaveBeenNthCalledWith(1, {
       envelopeVersion: 1,
-      appProtocolVersion: 2,
+      appProtocolVersion: 1,
       commandId: completionCommandId,
       command: {
         type: RUN_COMPLETION_COMMAND_TYPE,
@@ -186,7 +186,7 @@ describe('completed-run command client', () => {
 
     expect(boundary.submit).toHaveBeenCalledWith({
       envelopeVersion: 1,
-      appProtocolVersion: 2,
+      appProtocolVersion: 1,
       commandId: completionCommandId,
       command: {
         type: RUN_COMPLETION_COMMAND_TYPE,
@@ -214,7 +214,7 @@ describe('completed-run command client', () => {
     )
     expect(boundary.submit).toHaveBeenCalledWith({
       envelopeVersion: 1,
-      appProtocolVersion: 2,
+      appProtocolVersion: 1,
       commandId: deletionCommandId,
       command: {
         type: RUN_DELETION_COMMAND_TYPE,
@@ -243,7 +243,7 @@ describe('completed-run command client', () => {
     expect(boundary.submit).toHaveBeenCalledTimes(2)
     expect(boundary.submit).toHaveBeenNthCalledWith(1, {
       envelopeVersion: 1,
-      appProtocolVersion: 2,
+      appProtocolVersion: 1,
       commandId: updateCommandId,
       command: {
         type: RUN_UPDATE_COMMAND_TYPE,

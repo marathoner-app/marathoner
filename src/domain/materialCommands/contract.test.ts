@@ -187,14 +187,14 @@ describe('material-command contract', () => {
       envelope: command,
     })
     expect(materialCommandSignature(command)).toBe(
-      '1:2:proof.material-command:1:default',
+      '1:1:proof.material-command:1:default',
     )
   })
 
-  it('continues parsing the prior app protocol for an operator-controlled retirement', () => {
+  it('parses the staged successor app protocol before client activation', () => {
     const command = {
       ...createProofMaterialCommand(commandId),
-      appProtocolVersion: 1 as const,
+      appProtocolVersion: 2 as const,
     }
 
     expect(parseMaterialCommand(command)).toEqual({
@@ -211,7 +211,7 @@ describe('material-command contract', () => {
       envelope: command,
     })
     expect(materialCommandSignature(command)).toBe(
-      '1:2:account.request-deletion:1',
+      '1:1:account.request-deletion:1',
     )
   })
 
@@ -927,7 +927,7 @@ describe('material-command contract', () => {
     ],
     [
       'appProtocolVersion',
-      { appProtocolVersion: MATERIAL_COMMAND_APP_PROTOCOL_VERSION + 1 },
+      { appProtocolVersion: 3 },
       'unsupported-app-protocol-version',
     ],
     [

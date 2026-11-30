@@ -74,7 +74,7 @@ describe('recommendation-decision client', () => {
     expect(boundary.submit).toHaveBeenCalledTimes(2)
     expect(boundary.submit).toHaveBeenNthCalledWith(1, {
       envelopeVersion: 1,
-      appProtocolVersion: 2,
+      appProtocolVersion: 1,
       commandId: acceptedCommandId,
       command: {
         type: RECOMMENDATION_DECISION_COMMAND_TYPE,
@@ -101,7 +101,7 @@ describe('recommendation-decision client', () => {
     )
     expect(boundary.submit).toHaveBeenCalledWith({
       envelopeVersion: 1,
-      appProtocolVersion: 2,
+      appProtocolVersion: 1,
       commandId: declinedCommandId,
       command: {
         type: RECOMMENDATION_DECISION_COMMAND_TYPE,

@@ -38,7 +38,7 @@ export const MATERIAL_COMMAND_ENVELOPE_VERSION = 1 as const
 export const SUPPORTED_MATERIAL_COMMAND_APP_PROTOCOL_VERSIONS = [1, 2] as const
 export type MaterialCommandAppProtocolVersion =
   (typeof SUPPORTED_MATERIAL_COMMAND_APP_PROTOCOL_VERSIONS)[number]
-export const MATERIAL_COMMAND_APP_PROTOCOL_VERSION = 2 as const satisfies MaterialCommandAppProtocolVersion
+export const MATERIAL_COMMAND_APP_PROTOCOL_VERSION = 1 as const satisfies MaterialCommandAppProtocolVersion
 export const MATERIAL_COMMAND_PROOF_SCHEMA_VERSION = 1 as const
 export const MATERIAL_COMMAND_PROOF_TYPE = 'proof.material-command' as const
 export const MATERIAL_COMMAND_PROOF_VARIANTS = ['default', 'alternate'] as const

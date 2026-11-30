@@ -10,9 +10,11 @@
 
 Every authenticated material command is parsed and then checked against the
 server-owned minimums in
-`operatorControls/recommendationActivation`. Protocol 2 is the current app
-protocol. Protocol 1 remains parseable so the operator can retire it by raising
-the minimum and can restore it during recovery.
+`operatorControls/recommendationActivation`. Protocol 2 is the staged successor
+understood by the prepared server, but newly built clients remain on protocol 1
+until that server is deployed. The follow-up client switch makes protocol 2
+current. Protocol 1 remains parseable so the operator can then retire it by
+raising the minimum and can restore it during recovery.
 
 A retired app protocol receives an update-required result before any material
 store is called. Missing, malformed, or unreadable control state fails closed

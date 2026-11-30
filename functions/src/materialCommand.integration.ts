@@ -927,6 +927,10 @@ describe('material-command emulator boundary', () => {
       ...createProofMaterialCommand('proof-command-legacy-retired'),
       appProtocolVersion: 1 as const,
     }
+    const supportedSuccessor = {
+      ...createProofMaterialCommand('proof-command-successor-supported'),
+      appProtocolVersion: 2 as const,
+    }
 
     expect((await submit(committedLegacy)).data).toEqual(
       expect.objectContaining({ status: 'committed', proofCount: 1 }),
@@ -952,10 +956,13 @@ describe('material-command emulator boundary', () => {
     expect((await resolve({ commandId: committedLegacy.commandId })).data).toEqual(
       expect.objectContaining({ status: 'committed', proofCount: 1 }),
     )
+    expect((await submit(supportedSuccessor)).data).toEqual(
+      expect.objectContaining({ status: 'committed', proofCount: 2 }),
+    )
 
     await seedActivationControl()
     expect((await submit(retiredLegacy)).data).toEqual(
-      expect.objectContaining({ status: 'committed', proofCount: 2 }),
+      expect.objectContaining({ status: 'committed', proofCount: 3 }),
     )
   })
 
@@ -1136,12 +1143,12 @@ describe('material-command emulator boundary', () => {
       name: 'stale app protocol',
       arrange: () =>
         seedActivationControl(
-          activationControl({ minimumAppProtocolVersion: 3 }),
+          activationControl({ minimumAppProtocolVersion: 2 }),
         ),
       expected: {
         status: 'unsupported_version',
         code: 'unsupported-app-protocol-version',
-        supportedVersion: 3,
+        supportedVersion: 2,
       },
     },
     {

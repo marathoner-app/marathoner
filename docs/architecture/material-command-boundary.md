@@ -49,7 +49,8 @@ The browser and server share the portable contract in
 Firebase. Every supported envelope contains:
 
 - envelope version `1`;
-- app protocol version `1` or `2`, with newly created commands using `2`;
+- app protocol version `1` or `2`, with newly created commands remaining on
+  `1` until the compatible server is deployed;
 - a client-generated command ID;
 - a supported command type and schema version `1`.
 
