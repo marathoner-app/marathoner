@@ -7,6 +7,7 @@ import {
   type AccountDeletionRequestEnvelope,
   type MaterialCommandResult,
 } from '../../src/domain/materialCommands/contract.js'
+import type { OperatorActivationGate } from './operatorActivationGate.js'
 
 export const RECENT_AUTHENTICATION_MAX_AGE_SECONDS = 5 * 60
 
@@ -39,6 +40,7 @@ export interface AccountAccessManager {
 
 interface AccountDeletionRequestDependencies {
   accountAccess: AccountAccessManager
+  compatibilityGate: Pick<OperatorActivationGate, 'evaluateCompatibility'>
   log: (entry: AccountDeletionRequestLogEntry) => void
   nowEpochSeconds: () => number
   store: AccountDeletionRequestStore
@@ -80,6 +82,29 @@ function outcomeUnknown(commandId: string | null): MaterialCommandResult {
     commandId,
     code: 'resolve-by-command-id',
     message: 'The request outcome is unknown. Resolve its command ID before retrying.',
+  }
+}
+
+function retryable(commandId: string): MaterialCommandResult {
+  return {
+    status: 'retryable_error',
+    commandId,
+    code: 'temporarily-unavailable',
+    message: 'The command service is temporarily unavailable. Retry shortly.',
+  }
+}
+
+function unsupportedMinimum(
+  commandId: string,
+  code: 'unsupported-envelope-version' | 'unsupported-app-protocol-version',
+  supportedVersion: number,
+): MaterialCommandResult {
+  return {
+    status: 'unsupported_version',
+    commandId,
+    code,
+    message: 'Update Marathoner before retrying this command.',
+    supportedVersion,
   }
 }
 
@@ -183,6 +208,36 @@ export async function executeAccountDeletionRequest(
       message: 'The account-deletion endpoint accepts only deletion requests.',
     }
     logResult(dependencies, result, 'unknown')
+    return result
+  }
+
+  try {
+    const compatibilityDecision =
+      await dependencies.compatibilityGate.evaluateCompatibility({
+        appProtocolVersion: parsed.envelope.appProtocolVersion,
+        commandProtocolVersion: parsed.envelope.envelopeVersion,
+      })
+    if (!compatibilityDecision.allowed) {
+      const result =
+        compatibilityDecision.reason === 'stale_app_protocol'
+          ? unsupportedMinimum(
+              parsed.envelope.commandId,
+              'unsupported-app-protocol-version',
+              compatibilityDecision.minimumVersion,
+            )
+          : compatibilityDecision.reason === 'stale_command_protocol'
+            ? unsupportedMinimum(
+                parsed.envelope.commandId,
+                'unsupported-envelope-version',
+                compatibilityDecision.minimumVersion,
+              )
+            : retryable(parsed.envelope.commandId)
+      logResult(dependencies, result, ACCOUNT_DELETION_REQUEST_TYPE)
+      return result
+    }
+  } catch {
+    const result = retryable(parsed.envelope.commandId)
+    logResult(dependencies, result, ACCOUNT_DELETION_REQUEST_TYPE)
     return result
   }
 

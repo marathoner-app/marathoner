@@ -116,9 +116,18 @@ client.
 ## Server command enforcement
 
 The callable material-command boundary reads the persisted activation record at
-decision time before committing a reviewed generated plan. The server derives
-the activation request rather than accepting activation authority from the
-client:
+decision time before every material write. Its minimum app and command protocol
+versions are a global compatibility gate, independent of the recommendation
+capability switches and artifact allowlists. Protocol 2 is parsed as a staged
+successor while newly created commands remain on protocol 1 until the
+compatible server is deployed. A later client-only switch can then make
+protocol 2 current, and raising the operator minimum to 2 can retire the older
+client without another server deploy. Restoring the previous minimum re-enables
+that parsed protocol during recovery.
+
+After the global compatibility decision, reviewed plan and recommendation
+commands also apply their capability-specific controls. The server derives the
+activation request rather than accepting activation authority from the client:
 
 - capability is `generation`;
 - artifact version is the exact plan-generation ruleset version already matched
@@ -127,11 +136,13 @@ client:
 - command protocol version is the parsed material-command envelope version.
 
 The gate collapses missing, malformed, or unreadable control state into one
-fail-closed decision. Disabled generation, stale protocols, draft artifacts,
-and artifacts absent from the exact allowlist also stop the command before the
-plan transaction begins. The participant receives one calm unavailable result;
-logs record only the command type and outcome category, not control contents,
-versions, identifiers, or request payloads.
+fail-closed decision. Stale protocols stop every material command before its
+store is called. Disabled generation, draft artifacts, and artifacts absent
+from the exact allowlist additionally stop plan activation before its
+transaction begins. The participant receives either a typed update-required
+result or one calm temporary-unavailable result; logs record only the command
+type and outcome category, not control contents, versions, identifiers, or
+request payloads.
 
 Firebase Admin SDK writes bypass Firestore Security Rules. Therefore Security
 Rules remain the client-deny boundary, while this callable guard is the

@@ -40,6 +40,47 @@ describe('operator activation gate', () => {
     expect(read).toHaveBeenCalledOnce()
   })
 
+  it('evaluates protocol compatibility without coupling it to a capability', async () => {
+    const read = vi.fn(async () => control())
+    const gate = new OperatorActivationGate({ read })
+
+    await expect(
+      gate.evaluateCompatibility({
+        appProtocolVersion: 1,
+        commandProtocolVersion: 1,
+      }),
+    ).resolves.toEqual({ allowed: true, reason: 'allowed' })
+    expect(read).toHaveBeenCalledOnce()
+  })
+
+  it('returns the persisted minimum and fails closed when compatibility cannot be read', async () => {
+    const staleGate = new OperatorActivationGate({
+      read: async () => ({ ...control(), minimumAppProtocolVersion: 2 }),
+    })
+    await expect(
+      staleGate.evaluateCompatibility({
+        appProtocolVersion: 1,
+        commandProtocolVersion: 1,
+      }),
+    ).resolves.toEqual({
+      allowed: false,
+      reason: 'stale_app_protocol',
+      minimumVersion: 2,
+    })
+
+    const unreadableGate = new OperatorActivationGate({
+      read: async (): Promise<OperatorActivationControlV1> => {
+        throw new Error('control-not-found')
+      },
+    })
+    await expect(
+      unreadableGate.evaluateCompatibility({
+        appProtocolVersion: 1,
+        commandProtocolVersion: 1,
+      }),
+    ).resolves.toEqual({ allowed: false, reason: 'invalid_control' })
+  })
+
   it.each([
     ['disabled', { generation: { enabled: false } }, 'capability_disabled'],
     ['stale app', { minimumAppProtocolVersion: 2 }, 'stale_app_protocol'],

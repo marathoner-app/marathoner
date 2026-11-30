@@ -108,6 +108,12 @@ function dependencies(store = new InMemoryDeletionRequestStore()) {
   return {
     store,
     accountAccess: new InMemoryAccountAccess(),
+    compatibilityGate: {
+      evaluateCompatibility: vi.fn(async () => ({
+        allowed: true,
+        reason: 'allowed',
+      } as const)),
+    },
     log: vi.fn(),
     nowEpochSeconds: () => nowEpochSeconds,
   }
@@ -205,6 +211,50 @@ describe('account-deletion request handler', () => {
       }),
     )
     expect(boundary.store.requestsCreated).toBe(0)
+  })
+
+  it('blocks a retired app protocol before creating or locking a deletion request', async () => {
+    const boundary = dependencies()
+    boundary.compatibilityGate.evaluateCompatibility.mockResolvedValue({
+      allowed: false,
+      reason: 'stale_app_protocol',
+      minimumVersion: 2,
+    })
+    const legacyRequest = {
+      ...createAccountDeletionRequest(commandId),
+      appProtocolVersion: 1 as const,
+    }
+
+    await expect(
+      executeAccountDeletionRequest(validOptions(legacyRequest), boundary),
+    ).resolves.toEqual({
+      status: 'unsupported_version',
+      commandId,
+      code: 'unsupported-app-protocol-version',
+      message: 'Update Marathoner before retrying this command.',
+      supportedVersion: 2,
+    })
+    expect(boundary.store.requestsCreated).toBe(0)
+    expect(boundary.accountAccess.calls).toHaveLength(0)
+  })
+
+  it('fails closed before deletion persistence when the control is unavailable', async () => {
+    const boundary = dependencies()
+    boundary.compatibilityGate.evaluateCompatibility.mockResolvedValue({
+      allowed: false,
+      reason: 'invalid_control',
+    })
+
+    await expect(
+      executeAccountDeletionRequest(validOptions(), boundary),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        status: 'retryable_error',
+        code: 'temporarily-unavailable',
+      }),
+    )
+    expect(boundary.store.requestsCreated).toBe(0)
+    expect(boundary.accountAccess.calls).toHaveLength(0)
   })
 
   it('creates one request, locks the authenticated owner, and returns the original receipt', async () => {

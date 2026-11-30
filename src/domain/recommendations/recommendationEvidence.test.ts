@@ -16,6 +16,7 @@ import {
   RECOMMENDATION_EVIDENCE_SCHEMA_VERSION,
   createRecommendationId,
   evaluateActivation,
+  evaluateProtocolCompatibility,
   validateActivationRequest,
   validateOperatorActivationControl,
   validateRecommendationEvidence,
@@ -388,6 +389,49 @@ describe("recommendation evidence contract", () => {
 });
 
 describe("operator activation control", () => {
+  it("evaluates protocol compatibility independently from capability switches", () => {
+    expect(
+      evaluateProtocolCompatibility(activationControl(), {
+        appProtocolVersion: 3,
+        commandProtocolVersion: 2,
+      }),
+    ).toEqual({ allowed: true, reason: "allowed" });
+    expect(
+      evaluateProtocolCompatibility(activationControl(), {
+        appProtocolVersion: 2,
+        commandProtocolVersion: 2,
+      }),
+    ).toEqual({
+      allowed: false,
+      reason: "stale_app_protocol",
+      minimumVersion: 3,
+    });
+    expect(
+      evaluateProtocolCompatibility(activationControl(), {
+        appProtocolVersion: 3,
+        commandProtocolVersion: 1,
+      }),
+    ).toEqual({
+      allowed: false,
+      reason: "stale_command_protocol",
+      minimumVersion: 2,
+    });
+  });
+
+  it("fails protocol compatibility closed for malformed controls and requests", () => {
+    expect(evaluateProtocolCompatibility({}, {})).toEqual(
+      expect.objectContaining({ allowed: false, reason: "invalid_control" }),
+    );
+    expect(
+      evaluateProtocolCompatibility(activationControl(), {
+        appProtocolVersion: 0,
+        commandProtocolVersion: 2,
+      }),
+    ).toEqual(
+      expect.objectContaining({ allowed: false, reason: "invalid_request" }),
+    );
+  });
+
   it("validates an exact control record with independent capability switches", () => {
     expect(validateOperatorActivationControl(activationControl())).toEqual([]);
 

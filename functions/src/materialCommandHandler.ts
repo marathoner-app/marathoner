@@ -222,6 +222,7 @@ export interface RecommendationDecisionHandlerDependencies {
 
 export interface HandlerDependencies {
   activityImport?: { store: ActivityImportStore }
+  compatibilityGate: Pick<OperatorActivationGate, 'evaluateCompatibility'>
   log: (entry: MaterialCommandLogEntry) => void
   planApproval?: PlanApprovalHandlerDependencies
   recommendationDecision?: RecommendationDecisionHandlerDependencies
@@ -333,6 +334,20 @@ function retryableResult(commandId: string | null): MaterialCommandResult {
   }
 }
 
+function unsupportedMinimumVersionResult(
+  commandId: string,
+  code: 'unsupported-envelope-version' | 'unsupported-app-protocol-version',
+  supportedVersion: number,
+): MaterialCommandResult {
+  return {
+    status: 'unsupported_version',
+    commandId,
+    code,
+    message: 'Update Marathoner before retrying this command.',
+    supportedVersion,
+  }
+}
+
 function outcomeUnknownResult(commandId: string | null): MaterialCommandResult {
   return {
     status: 'outcome_unknown',
@@ -433,6 +448,45 @@ export async function executeMaterialCommand(
   if (!parsed.ok) {
     logResult(dependencies, 'material-command-result', parsed.result, 'unknown')
     return parsed.result
+  }
+  try {
+    const compatibilityDecision =
+      await dependencies.compatibilityGate.evaluateCompatibility({
+        appProtocolVersion: parsed.envelope.appProtocolVersion,
+        commandProtocolVersion: parsed.envelope.envelopeVersion,
+      })
+    if (!compatibilityDecision.allowed) {
+      const result =
+        compatibilityDecision.reason === 'stale_app_protocol'
+          ? unsupportedMinimumVersionResult(
+              parsed.envelope.commandId,
+              'unsupported-app-protocol-version',
+              compatibilityDecision.minimumVersion,
+            )
+          : compatibilityDecision.reason === 'stale_command_protocol'
+            ? unsupportedMinimumVersionResult(
+                parsed.envelope.commandId,
+                'unsupported-envelope-version',
+                compatibilityDecision.minimumVersion,
+              )
+            : retryableResult(parsed.envelope.commandId)
+      logResult(
+        dependencies,
+        'material-command-result',
+        result,
+        parsed.envelope.command.type,
+      )
+      return result
+    }
+  } catch {
+    const result = retryableResult(parsed.envelope.commandId)
+    logResult(
+      dependencies,
+      'material-command-result',
+      result,
+      parsed.envelope.command.type,
+    )
+    return result
   }
   if (isPlanApprovalCommandEnvelope(parsed.envelope)) {
     const planApproval = dependencies.planApproval

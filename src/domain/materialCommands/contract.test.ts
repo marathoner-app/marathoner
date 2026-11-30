@@ -191,6 +191,18 @@ describe('material-command contract', () => {
     )
   })
 
+  it('parses the staged successor app protocol before client activation', () => {
+    const command = {
+      ...createProofMaterialCommand(commandId),
+      appProtocolVersion: 2 as const,
+    }
+
+    expect(parseMaterialCommand(command)).toEqual({
+      ok: true,
+      envelope: command,
+    })
+  })
+
   it('creates the payload-free account-deletion request', () => {
     const command = createAccountDeletionRequest('delete-command-0001')
 
@@ -915,7 +927,7 @@ describe('material-command contract', () => {
     ],
     [
       'appProtocolVersion',
-      { appProtocolVersion: MATERIAL_COMMAND_APP_PROTOCOL_VERSION + 1 },
+      { appProtocolVersion: 3 },
       'unsupported-app-protocol-version',
     ],
     [

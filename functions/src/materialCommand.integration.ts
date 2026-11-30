@@ -917,11 +917,60 @@ describe('material-command emulator boundary', () => {
     expect(proof.data()?.proofCount).toBe(1)
   })
 
+  it('retires and restores a parsed legacy app protocol without blocking receipt recovery', async () => {
+    await signInOwner()
+    const committedLegacy = {
+      ...createProofMaterialCommand('proof-command-legacy-committed'),
+      appProtocolVersion: 1 as const,
+    }
+    const retiredLegacy = {
+      ...createProofMaterialCommand('proof-command-legacy-retired'),
+      appProtocolVersion: 1 as const,
+    }
+    const supportedSuccessor = {
+      ...createProofMaterialCommand('proof-command-successor-supported'),
+      appProtocolVersion: 2 as const,
+    }
+
+    expect((await submit(committedLegacy)).data).toEqual(
+      expect.objectContaining({ status: 'committed', proofCount: 1 }),
+    )
+    await seedActivationControl(
+      activationControl({ minimumAppProtocolVersion: 2 }),
+    )
+
+    expect((await submit(retiredLegacy)).data).toEqual({
+      status: 'unsupported_version',
+      commandId: retiredLegacy.commandId,
+      code: 'unsupported-app-protocol-version',
+      message: 'Update Marathoner before retrying this command.',
+      supportedVersion: 2,
+    })
+    await expect(
+      database
+        .doc(
+          `materialCommandReceipts/${ownerId}/commands/${retiredLegacy.commandId}`,
+        )
+        .get(),
+    ).resolves.toEqual(expect.objectContaining({ exists: false }))
+    expect((await resolve({ commandId: committedLegacy.commandId })).data).toEqual(
+      expect.objectContaining({ status: 'committed', proofCount: 1 }),
+    )
+    expect((await submit(supportedSuccessor)).data).toEqual(
+      expect.objectContaining({ status: 'committed', proofCount: 2 }),
+    )
+
+    await seedActivationControl()
+    expect((await submit(retiredLegacy)).data).toEqual(
+      expect.objectContaining({ status: 'committed', proofCount: 3 }),
+    )
+  })
+
   it('rejects unsupported app and command-schema versions with typed results', async () => {
     await signInOwner()
     const appVersion = await submit({
       ...createProofMaterialCommand('proof-command-app-version'),
-      appProtocolVersion: 2,
+      appProtocolVersion: 3,
     } as unknown as MaterialCommandEnvelope)
     const schemaVersion = await submit({
       ...createProofMaterialCommand('proof-command-schema-version'),
@@ -1064,6 +1113,10 @@ describe('material-command emulator boundary', () => {
     {
       name: 'missing',
       arrange: () => database.doc(OPERATOR_ACTIVATION_CONTROL_PATH).delete(),
+      expected: {
+        status: 'retryable_error',
+        code: 'temporarily-unavailable',
+      },
     },
     {
       name: 'malformed',
@@ -1072,11 +1125,19 @@ describe('material-command emulator boundary', () => {
           ...activationControl(),
           revision: 0,
         }),
+      expected: {
+        status: 'retryable_error',
+        code: 'temporarily-unavailable',
+      },
     },
     {
       name: 'disabled',
       arrange: () =>
         seedActivationControl(activationControl({ generationEnabled: false })),
+      expected: {
+        status: 'authorization_error',
+        code: 'plan-activation-not-available',
+      },
     },
     {
       name: 'stale app protocol',
@@ -1084,6 +1145,11 @@ describe('material-command emulator boundary', () => {
         seedActivationControl(
           activationControl({ minimumAppProtocolVersion: 2 }),
         ),
+      expected: {
+        status: 'unsupported_version',
+        code: 'unsupported-app-protocol-version',
+        supportedVersion: 2,
+      },
     },
     {
       name: 'stale command protocol',
@@ -1091,6 +1157,11 @@ describe('material-command emulator boundary', () => {
         seedActivationControl(
           activationControl({ minimumCommandProtocolVersion: 2 }),
         ),
+      expected: {
+        status: 'unsupported_version',
+        code: 'unsupported-envelope-version',
+        supportedVersion: 2,
+      },
     },
     {
       name: 'non-allowlisted artifact',
@@ -1098,19 +1169,19 @@ describe('material-command emulator boundary', () => {
         seedActivationControl(
           activationControl({ approvedArtifactVersions: [] }),
         ),
+      expected: {
+        status: 'authorization_error',
+        code: 'plan-activation-not-available',
+      },
     },
-  ])('rejects plan approval before persistence for a $name control', async ({ arrange }) => {
+  ])('rejects plan approval before persistence for a $name control', async ({ arrange, expected }) => {
     await arrange()
     await signInOwner()
     const command = approvalCommand('approve-plan-emulator-disabled', null)
 
-    expect((await submit(command)).data).toEqual({
-      status: 'authorization_error',
-      commandId: command.commandId,
-      code: 'plan-activation-not-available',
-      message:
-        'Plan activation is currently unavailable. No training plan was changed.',
-    })
+    expect((await submit(command)).data).toEqual(
+      expect.objectContaining({ commandId: command.commandId, ...expected }),
+    )
     await expect(
       database.collection(`users/${ownerId}/plans`).get(),
     ).resolves.toEqual(expect.objectContaining({ empty: true }))

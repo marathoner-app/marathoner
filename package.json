@@ -43,6 +43,7 @@
     "verify:beta-boundary": "node scripts/verify-live-beta-boundary.mjs",
     "verify:closed-beta-methodology-readiness": "node scripts/check-closed-beta-methodology-readiness.mjs",
     "manage:closed-beta-methodology-controls": "node scripts/manage-closed-beta-methodology-controls.mjs",
+    "manage:minimum-client-version": "node scripts/manage-minimum-client-version.mjs",
     "migrate:founding-beta-member": "node scripts/migrate-founding-beta-member.mjs",
     "migrate:owner-runs-to-beta": "node scripts/migrate-owner-runs-to-beta.mjs",
     "rehearse:development-backup-restore": "node scripts/rehearse-development-backup-restore.mjs",

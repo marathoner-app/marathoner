@@ -18,6 +18,7 @@
 - **Two-client completed-run proof issue:** [#262](https://github.com/marathoner-app/marathoner/issues/262)
 - **Track provider migration issue:** [#346](https://github.com/marathoner-app/marathoner/issues/346)
 - **Owner-development activation issue:** [#347](https://github.com/marathoner-app/marathoner/issues/347)
+- **Minimum client-version issue:** [#894](https://github.com/marathoner-app/marathoner/issues/894)
 
 ## Purpose and scope
 
@@ -48,7 +49,8 @@ The browser and server share the portable contract in
 Firebase. Every supported envelope contains:
 
 - envelope version `1`;
-- app protocol version `1`;
+- app protocol version `1` or `2`, with newly created commands remaining on
+  `1` until the compatible server is deployed;
 - a client-generated command ID;
 - a supported command type and schema version `1`.
 
@@ -64,6 +66,16 @@ project fields anywhere in an envelope.
 No user, owner, or UID field is accepted anywhere in the envelope. The callable
 wrapper derives ownership only from the verified Firebase Authentication
 session.
+
+Parsing support and live availability are intentionally separate. The shared
+parser continues to understand app protocol `1` so an operator can retire and
+restore it without deploying a different server. Before any material store is
+called, the server compares the parsed app and envelope protocols with the
+minimums in `operatorControls/recommendationActivation`. A stale app receives
+the typed update-required result; a stale envelope receives the typed envelope-
+version result. A missing, malformed, or unreadable control returns a temporary
+failure and creates no material record or receipt. Command-ID resolution remains
+available because it is read-only recovery, not a new material write.
 
 ## Server behavior
 

@@ -1,8 +1,11 @@
 import {
   evaluateActivation,
+  evaluateProtocolCompatibility,
   type ActivationDecision,
   type ActivationRequestV1,
   type OperatorActivationControlV1,
+  type ProtocolCompatibilityDecision,
+  type ProtocolCompatibilityRequestV1,
 } from '../../src/domain/recommendations/recommendationEvidence.js'
 
 export interface OperatorActivationControlReader {
@@ -20,6 +23,16 @@ export class OperatorActivationGate {
   async evaluate(request: ActivationRequestV1): Promise<ActivationDecision> {
     try {
       return evaluateActivation(await this.controls.read(), request)
+    } catch {
+      return { allowed: false, reason: 'invalid_control' }
+    }
+  }
+
+  async evaluateCompatibility(
+    request: ProtocolCompatibilityRequestV1,
+  ): Promise<ProtocolCompatibilityDecision> {
+    try {
+      return evaluateProtocolCompatibility(await this.controls.read(), request)
     } catch {
       return { allowed: false, reason: 'invalid_control' }
     }

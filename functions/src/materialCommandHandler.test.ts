@@ -316,6 +316,15 @@ function allowingActivationGate() {
   }
 }
 
+function allowingCompatibilityGate() {
+  return {
+    evaluateCompatibility: vi.fn(async () => ({
+      allowed: true,
+      reason: 'allowed',
+    } as const)),
+  }
+}
+
 function dependencies(
   store = new InMemoryMaterialCommandStore(),
   planApproval?: PlanApprovalHandlerDependencies,
@@ -327,6 +336,7 @@ function dependencies(
 ) {
   return {
     store,
+    compatibilityGate: allowingCompatibilityGate(),
     planApproval,
     runCompletion,
     runDeletion,
@@ -421,7 +431,7 @@ describe('material-command handler', () => {
           authenticatedUserId: ownerId,
           data: {
             ...createProofMaterialCommand(commandId),
-            appProtocolVersion: 2,
+            appProtocolVersion: 3,
           },
         },
         boundary,
@@ -454,6 +464,89 @@ describe('material-command handler', () => {
         boundary,
       ),
     ).resolves.toEqual(expect.objectContaining({ status: 'outcome_unknown' }))
+  })
+
+  it('blocks a parsed legacy protocol before any material write when the operator raises the minimum', async () => {
+    const boundary = dependencies()
+    boundary.compatibilityGate.evaluateCompatibility.mockResolvedValue({
+      allowed: false,
+      reason: 'stale_app_protocol',
+      minimumVersion: 2,
+    })
+    const legacyCommand = {
+      ...createProofMaterialCommand(commandId),
+      appProtocolVersion: 1 as const,
+    }
+
+    await expect(
+      executeMaterialCommand(
+        { authenticatedUserId: ownerId, data: legacyCommand },
+        boundary,
+      ),
+    ).resolves.toEqual({
+      status: 'unsupported_version',
+      commandId,
+      code: 'unsupported-app-protocol-version',
+      message: 'Update Marathoner before retrying this command.',
+      supportedVersion: 2,
+    })
+    expect(boundary.compatibilityGate.evaluateCompatibility).toHaveBeenCalledWith({
+      appProtocolVersion: 1,
+      commandProtocolVersion: 1,
+    })
+    expect(boundary.store.proofCount).toBe(0)
+  })
+
+  it('fails closed before a run write when the control is missing or malformed', async () => {
+    const commit = vi.fn()
+    const boundary = dependencies(
+      new InMemoryMaterialCommandStore(),
+      undefined,
+      { store: { commit } },
+    )
+    boundary.compatibilityGate.evaluateCompatibility.mockResolvedValue({
+      allowed: false,
+      reason: 'invalid_control',
+    })
+
+    await expect(
+      executeMaterialCommand(
+        { authenticatedUserId: ownerId, data: runCompletionCommand },
+        boundary,
+      ),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        status: 'retryable_error',
+        code: 'temporarily-unavailable',
+      }),
+    )
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('maps a retired command protocol to a typed envelope-version result', async () => {
+    const boundary = dependencies()
+    boundary.compatibilityGate.evaluateCompatibility.mockResolvedValue({
+      allowed: false,
+      reason: 'stale_command_protocol',
+      minimumVersion: 2,
+    })
+
+    await expect(
+      executeMaterialCommand(
+        {
+          authenticatedUserId: ownerId,
+          data: createProofMaterialCommand(commandId),
+        },
+        boundary,
+      ),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        status: 'unsupported_version',
+        code: 'unsupported-envelope-version',
+        supportedVersion: 2,
+      }),
+    )
+    expect(boundary.store.proofCount).toBe(0)
   })
 
   it('classifies Firestore permission failures without logging sensitive details', async () => {
