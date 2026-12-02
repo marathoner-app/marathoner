@@ -25,6 +25,11 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   who qualifies for higher mileage can still choose the lower-volume option.
   The founding group's 35-mile base is a historical reference. A runner can
   qualify below that mileage when their recent training fits the opening weeks.
+- Include a three-running-day option in the lower-mileage, finish-oriented
+  plan for runners who want that frequency and can meet its opening demands.
+  Author its weekly volume, individual sessions, recovery spacing and race
+  horizon specifically for three days. The preview should show any additional
+  training and whether it is optional.
 
 After setup, the runner should see what to do this week, why this is their
 starting point, and what would make the next stage appropriate. “I want to
@@ -134,6 +139,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | --- | --- |
 | Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
 | A runner uses planned walk breaks during base building, meets the lower-mileage plan's entry demands, and wants to race with the same approach | Offer the run/walk option. Show planned walk breaks in the long-run and race-day instructions. Training Check credits the completed sessions toward the prescribed work. The runner can reach race day using run/walk throughout. |
+| A runner has five days available, wants three runs per week and already handles the opening week's runs, including the longer outing | Offer the three-day completion option if the schedule allows its recovery spacing and the race horizon fits. Preview the peak time commitment. Training Check counts three prescribed runs as a full week. If the long run exceeds current capacity, offer base building with the same preferred frequency. |
 | One runner enters three minutes running and one minute walking. Another chooses run/walk without entering intervals. | Keep the first runner's three-minute run and one-minute walk. Offer the second runner the entry block's suggested rhythm. After approval and reload, each sees the rhythm they accepted in their workouts. Training Check uses the prescription for the completed session. |
 | Two irregular easy outings and one unusually long effort | Use the repeatable outings and the runner's check-in for placement. One long effort cannot promote them. After an interrupted week, ask whether the log is complete before offering a repeat. |
 | A runner has comfortably sustained 30 miles per week for six weeks. Both marathon options fit their usual running days, volume and long run. | Offer the lower-mileage completion plan and the higher-mileage 20-week plan, show both opening weeks, and let the runner choose. Expect the same options on first install and after base building. |
@@ -197,6 +203,26 @@ own entry rule tied to the demands of its opening weeks.
   or injury and advises against making up missed miles. This supports an
   explicit no-catch-up rule. The source offers no universal number of missed
   days that should trigger regression. [London Marathon medical advice](https://www.londonmarathonevents.co.uk/london-marathon/medical-advice)
+
+### Evidence for three running days
+
+The 2026 London Marathon beginner plan explicitly schedules three runs per
+week for 16 weeks. Its long sessions reach three hours, and its guidance
+allows runners to change weekdays while preserving recovery between runs.
+Galloway's runDisney beginner marathon plan also has three weekly run/walk
+sessions. It puts race day in week 28 and treats cross-training as optional.
+Higdon's 24-week Marathon 3 targets experienced runners and includes two
+cross-training days. The same run count can mean very different commitments.
+[London Marathon beginner plan](https://www.londonmarathonevents.co.uk/sites/default/files/2025-10/2026_TCSLM_Beginner_Training_Plan.pdf),
+[runDisney beginner marathon plan](https://cdn4.parksmedia.wdprapps.disney.com/media/rd/redesign/running-training-programs/Marathon_Training_Program.pdf)
+and [Hal Higdon's Marathon 3](https://www.halhigdon.com/training-programs/marathon-training/marathon-3/).
+
+In the 16 weeks preceding 151,813 completed marathons, 119,452 runners
+averaged 3.4 recorded active days per week. This describes what finishers
+logged. It cannot establish the chance of finishing or comparative injury
+risk for someone assigned exactly three days. Use the evidence for offering
+the choice. Evaluate the original block's entry demands and progression
+separately before enabling it. [Muniz-Pumares et al., Table 1](https://uhra.herts.ac.uk/id/eprint/11487/1/The_TID_of_recreational_runners_-_v3_-_clean.pdf#page=8)
 
 ## Decisions before enabling a new version
 
