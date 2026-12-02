@@ -238,9 +238,11 @@ that builds consistency and confidence before marathon training begins.
 The runner develops consistent easy mileage and a gradually longer weekly run.
 The duration of this phase depends on the starting point and target race date.
 
-The group behind Marathoner built to roughly 45 miles per week before its
-20-week marathon block. This is a reference case for the engine. Each marathon
-block needs entry criteria that reflect its own opening weeks and frequency.
+The group behind Marathoner built to 35 miles per week because the book they
+followed called for that base before starting its 20-week marathon plan.
+This gives the engine a concrete example of a base-building goal tied to a
+particular plan. Each marathon block needs entry criteria that reflect its own
+opening weeks and frequency.
 
 ### 4. Train for the marathon
 
