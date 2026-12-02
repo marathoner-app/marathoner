@@ -43,6 +43,10 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   Explain which target suits their situation and preserve their chosen
   run/walk rhythm. Switching targets requires approval.
 - Offer a lower-mileage completion plan and a higher-mileage 20-week plan.
+  “Completion” means training for a finish with fewer weekly miles. The
+  finish-focused plan has its own entry base, long-run progression, recovery
+  weeks and taper. Offer it for a race date only when the runner's recent
+  training supports its opening demands and the calendar fits the full block.
   The runner can save the 20-week plan as a future goal before qualifying
   for it. Show one attainable base-building milestone tied to a specific
   opening demand and the runner's recent training. Alongside that next
@@ -207,7 +211,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | An experienced runner has sustained 55 miles across six days, has a race 20 weeks away and wants to keep six days | Compare the opening total, usual long outing and expected recovery of the higher-volume variant against that history. If it fits, offer direct entry. If the catalog has no matching variant, identify what it covers and offer an authored maintenance or lower-volume option for approval. |
 | A runner follows the founding group's path from a 5K programme through base building to 35 miles per week | The group used this target before starting Andrew Kastor's 20-week plan. Compare the runner's recent weeks with each Marathoner block's opening demands. A lower-volume runner can qualify for a different block earlier. |
 | A formerly high-mileage runner has a long break, or imports cover only the past weekend | Ask what training they have actually done recently. Preserve the distinction between a confirmed break and missing data. A former peak or empty sync cannot determine the first week. |
-| A first-time runner selects a race eight weeks away | Give an attainable first block and explain the race-date conflict. Accepting the block leaves the runner's actual race date intact unless they choose to change it. |
+| A runner reports no recent running and selects a marathon eight weeks away | Say plainly that Marathoner cannot offer a marathon plan for that date. Explain the missing base and time for the race-specific build. Offer a learn-to-run week now, with a first 5K as a possible milestone and the option to choose a later marathon. Keeping the original event on the calendar does not create a race plan. |
 | A measured four-mile outing took 60 minutes including walks and stops. The watch also reports 52 minutes of moving time. The event's published sweep pace is 13:44 per mile. | Show 15:00 per mile for this outing alongside the 13:44 requirement. Ask how the outing felt. If only moving time is available, accept manually entered elapsed time or leave the comparison pending. Keep the ordinary timed workouts on the schedule. |
 | Several comparable measured outings average 14:30 per mile elapsed. The runner says these were at intended race effort. The event requires 13:44 per mile. | Explain that those outings averaged 46 seconds per mile slower than the course requires. Offer both choices in the same check. If the runner keeps the race, reassess after their next measured outing. Opening the alternative keeps their existing selection. With only one outing or only easy efforts, show the observations and wait for representative evidence. |
 
@@ -247,6 +251,10 @@ own entry rule tied to the demands of its opening weeks.
   marathon phase. Even the base phase opens with a three-mile long run.
   This illustrates both the value of a bridge and why its first week needs
   a stated entry demand. [Novice Supreme](https://www.halhigdon.com/training-programs/marathon-training/novice-supreme/)
+- Higdon's 18-week Novice 1 marathon plan opens with 15 miles across four
+  runs, including a six-mile long run. Even this first-marathon example
+  assumes running capacity on day one. Marathoner's own entry numbers and
+  block length still need to be specified. [Novice 1 marathon plan](https://www.halhigdon.com/training-programs/marathon-training/novice-1-marathon/).
 - The B.A.A.'s four-day example moves from roughly 25 to 40 miles per week.
   Its five-day plan moves from 30 to 45, and it also describes a six-to-seven-day
   schedule. Galloway describes a finish-oriented approach with three running
