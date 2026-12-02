@@ -86,6 +86,14 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   a weekly long run at a repeatable distance. Once that rhythm is
   established, offer the 20-week preview if the opening workouts still fit
   and enough time remains before the race.
+- For a four-day runner who alternates longer and shorter outings on their
+  chosen day, start the bridge with their usual shorter week. Preview a
+  small increase on that day and take the same mileage from one other
+  upcoming easy run. Keep all four running days and that week's total.
+  Show both runs by day with their old and new distances and show the
+  weekly total before and after. Apply the changes together on approval.
+  If the available easy runs cannot spare the miles within the runner's
+  constraints, explain why and keep the current schedule.
 - Keep the runner's chosen long-run day and its planned distance in each
   week when comparing four-day schedules. Start with the way they usually
   divide the remaining miles among their other three runs. The same weekly
@@ -349,6 +357,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 
 | Given | Expected outcome |
 | --- | --- |
+| A runner alternates 12-mile and four-mile Sundays. In their usual shorter week they run six miles Tuesday, six Thursday, four Saturday and four Sunday. Thursday is an upcoming easy run. | As an illustrative first base week, preview Thursday changing from six to five miles and Sunday from four to five. Tuesday and Saturday stay as scheduled. Show 20 miles before and after. Use the shorter week's total as the comparison. The one-mile transfer illustrates the preview and does not set the increment for other runners. |
 | Two runners each average 30 miles across four days. One regularly runs long on Wednesdays. The other runs long every other Wednesday. Both want Wednesday as their long-run day. | If the other entry and calendar checks pass, offer the first runner the four-day preview. For the second, credit their recent running, keep the same goal and offer base building with weekly Wednesday long runs at a repeatable distance. Apply the same readiness check at signup and after base building. |
 | A runner usually runs six miles on Tuesday, Thursday and Saturday, then 12 on Sunday. Another four-day pattern would put five, eight and five miles on those same three days. | Preview the familiar split first. Both example weeks total 30 miles and keep Sunday's 12-mile long run. If both full schedules fit, show each schedule's peak weekday commitment across all 20 weeks and let the runner choose. If a later Thursday exceeds their limit in only the second pattern, offer the first and identify the conflicting Thursday. |
 | A runner wants four days. In a test schedule, week 14 has the most total training time, week 16 has the longest run, and week 12 has the longest weekday session, a 70-minute Thursday. | Show weeks 1 and 14 before approval and identify both individual peaks. If Thursday is capped at 60 minutes, flag week 12 even though both displayed weeks fit. Offer the four-day plan once a feasible arrangement fits the full block. If none fits, explain the conflict and offer a compatible path. |
