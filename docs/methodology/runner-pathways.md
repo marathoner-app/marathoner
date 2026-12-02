@@ -315,7 +315,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | A runner logs 34, 35, 26 and 35 miles. The 26-mile week was a scheduled recovery week completed as planned. Their usual long runs fit the 20-week plan’s opening workouts. | At signup and in Training Check, count all four weeks toward consistency. Compare the four actual totals (130 miles) and recorded or reported long runs with the opening demands. Offer the plan preview when the remaining entry and calendar requirements also fit. |
 | 30 miles over seven days with a recent 16-mile long run, repeated comfortably | If the runner wants seven days, evaluate a compatible high-frequency variant. Seven days says little about how many miles the runner wants to do. Offer maintenance if no race is chosen. Preview any change from 30 miles. |
 | An experienced runner has sustained 55 miles across six days, has a race 20 weeks away and wants to keep six days | Compare the opening total, usual long outing and expected recovery of the higher-volume variant against that history. If it fits, offer direct entry. If the catalog has no matching variant, identify what it covers and offer an authored maintenance or lower-volume option for approval. |
-| After a 5K programme, the founding group usually ran four days a week. Their final four base weeks totaled 25, 28, 31 and 35 miles, respectively, with long runs of roughly 10–15 miles during that month. | Preserve the sequence when comparing their training with the 20-week plan’s opening demands. Only the final week reached 35 miles. Check the proposed first long run against a distance the runner could comfortably repeat. |
+| After a 5K programme, the founding group usually ran four days a week. Their final four base weeks totaled 25, 28, 31 and 35 miles, respectively, with long runs of roughly 10–15 miles during that month. The marathon plan began with five scheduled running days. | Preserve the weekly totals and check the proposed first long run against a distance the runner could repeat. Preview the move from four to five days, including the workout on the additional day. A runner who wants that schedule can accept it when it fits their availability. |
 | A formerly high-mileage runner has a long break, or imports cover only the past weekend | Ask what training they have actually done recently. Preserve the distinction between a confirmed break and missing data. A former peak or empty sync cannot determine the first week. |
 | A runner reports no recent running and selects a marathon eight weeks away | Say plainly that Marathoner cannot offer a marathon plan for that date. Explain the missing base and time for the race-specific build. Offer a learn-to-run week now, with a first 5K as a possible milestone and the option to choose a later marathon. Keeping the original event on the calendar does not create a race plan. |
 | A measured four-mile outing took 60 minutes including walks and stops. The watch also reports 52 minutes of moving time. The event's published sweep pace is 13:44 per mile. | Show 15:00 per mile for this outing alongside the 13:44 requirement. Ask how the outing felt. If only moving time is available, accept manually entered elapsed time or leave the comparison pending. Keep the ordinary timed workouts on the schedule. |
@@ -341,6 +341,9 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 
 Count a linked workout once for adherence. Count distinct recent training,
 including credible unplanned runs, separately when estimating total load.
+For example, a runner completes all five scheduled runs and adds short
+runs on the other two days. Show five of five planned runs completed and
+include all seven in the actual weekly mileage.
 An imported easy run may add to total load even when the runner intentionally
 skipped a different prescribed workout. Preserve that distinction across
 duplicate imports, late-arriving records and retries. Specify boundary tests
@@ -364,7 +367,9 @@ The group used Andrew Kastor's *Running Your First Marathon: The Complete
 20-Week Marathon Training Plan* (2018). The owner recalls that the group
 usually ran four days a week, with long runs of roughly 10–15 miles in the
 final month. Their weekly totals were 25, 28, 31 and 35 miles, in that
-order. They started the plan after the 35-mile week.
+order. After the 35-mile week, the group's schedule moved to five running
+days per week. The owner later chose to add short runs on the other two
+days because he felt they helped keep his legs loose.
 The publisher confirms the book and the length of the plan. The exact
 mileage wording and any minimum time at that base still need verification
 in the book. Marathoner's higher-mileage option needs its own entry rule
@@ -460,7 +465,7 @@ fast for about half of runners in one recreational sample.
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
 | Which measured outings establish a persistent gap? | Specify placement, frequency and what makes multiple race-effort observations comparable. Rehearse an isolated slower outing, easy outings and a repeated race-effort gap. |
-| What are the opening demands for the two chosen marathon plans? | Use the three-day runner described above to draft the finish-focused block and a six/seven-day runner to rehearse the higher-mileage 20-week block. Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Verify that the full schedule fits the intended runner and race date. |
+| What are the opening demands for the two chosen marathon plans? | Draft the finish-focused block around the three-day runner. Rehearse the higher-mileage block with both the founding group’s move from four to five scheduled days and an established six/seven-day runner. Specify the supported frequencies, initial weekly total, usual long outing and consistency window for each. Verify that the full schedule fits the intended runner and race date. |
 | Which other interruptions call for fresh evidence of repeatability? | J's three-week travel break followed by a hard return uses the two post-return weeks specified above. Rehearse other gap lengths and runners who return feeling comfortable before setting a general lookback rule. |
 | How much history demonstrates a consistent week and regular long runs for each marathon block? | Rehearse a four-week baseline plus a longer consistency check against the block's opening demands. Test how much recent history establishes the runner's usual long-run spacing. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |

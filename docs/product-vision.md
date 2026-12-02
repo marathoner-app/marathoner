@@ -240,7 +240,8 @@ The duration of this phase depends on the starting point and target race date.
 
 The group behind Marathoner usually ran four days a week. They ran 25, 28,
 31 and 35 miles in their final four base weeks, then started Andrew
-Kastor's 20-week plan in *Running Your First Marathon*.
+Kastor's 20-week plan in *Running Your First Marathon* and moved to five
+scheduled running days per week.
 This gives the engine a concrete example of a base-building goal tied to a
 particular plan. Each marathon block needs entry criteria that reflect its own
 opening weeks and frequency.
