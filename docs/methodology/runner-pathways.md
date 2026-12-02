@@ -16,6 +16,13 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   training and race day. Judge repeatability in the chosen mode. Completing
   a prescribed run/walk session, including its walk breaks, counts as
   following the workout.
+- The first beta checkpoint for moving from learn-to-run into base building is
+  two recent, representative weeks of comfortable sessions at the runner's
+  usual frequency and in their chosen mode. Ask whether they feel ready and
+  could repeat that pattern. If they do, show the first base-building week.
+  They can accept it or stay in learn-to-run. At signup, count weeks the
+  runner describes from before installing the app. The same checkpoint
+  applies with or without a device. Marathon-block entry has separate demands.
 - Runners can keep the run and walk intervals they already use comfortably.
   If they have no rhythm yet, offer a suggested starting rhythm from their
   entry block. Show both intervals in the plan preview so the runner can
@@ -93,9 +100,10 @@ See the [adaptation contract](../architecture/adaptation-evaluation-contract.md)
    between compatible marathon blocks. Surface any proposed
    change to frequency or load in the preview. Race timing determines which
    block fits on the calendar. It cannot supply missing fitness.
-4. **Give each phase a real exit.** For learn-to-run, the milestone is
-   repeatable comfortable time on feet in the runner's chosen run/walk or
-   continuous mode. Record which they completed. For base building, compare
+4. **Give each phase a real exit.** Use the same two-week learn-to-run
+   checkpoint for initial placement and Training Check. Record the runner's
+   usual pattern, how those sessions felt and their readiness to move on.
+   For entry from base building into a marathon block, compare
    several weeks of recent volume, frequency, longest easy outing and recovery
    with the entry demands of the selected race block. For a distant or
    undated goal, allow a maintenance week at the established baseline.
@@ -138,6 +146,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | Given | Expected outcome |
 | --- | --- |
 | Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
+| A new runner describes two recent weeks of three comfortable run/walk sessions each. An existing runner followed that same pattern. Both say they could repeat it and feel ready for base building. | Offer both runners the same first base-building week for review. An existing runner who declines keeps their current plan. A runner who says they need more time can continue learn-to-run and check in again. |
 | A runner uses planned walk breaks during base building, meets the lower-mileage plan's entry demands, and wants to race with the same approach | Offer the run/walk option. Show planned walk breaks in the long-run and race-day instructions. Training Check credits the completed sessions toward the prescribed work. The runner can reach race day using run/walk throughout. |
 | A runner has five days available, wants three runs per week and already handles the opening week's runs, including the longer outing | Offer the three-day completion option if the schedule allows its recovery spacing and the race horizon fits. Preview the peak time commitment. Training Check counts three prescribed runs as a full week. If the long run exceeds current capacity, offer base building with the same preferred frequency. |
 | One runner enters three minutes running and one minute walking. Another chooses run/walk without entering intervals. | Keep the first runner's three-minute run and one-minute walk. Offer the second runner the entry block's suggested rhythm. After approval and reload, each sees the rhythm they accepted in their workouts. Training Check uses the prescription for the completed session. |
@@ -229,7 +238,8 @@ separately before enabling it. [Muniz-Pumares et al., Table 1](https://uhra.hert
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
 | What are the opening demands for the two chosen marathon plans? | Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Rehearse a lower-volume completion runner and a six/seven-day runner. The higher-volume option has a 20-week race block. |
-| What earns a phase change? | Rehearse a fortnight of repeatable sessions and a comfortable-effort check-in for movement out of the foundation. For entry into a marathon block, rehearse a four-week baseline plus a longer consistency check against that block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
+| How should an interrupted week count at the learn-to-run checkpoint? | The two representative weeks and runner readiness check are agreed for beta. Rehearse a session missed for scheduling, a missing import and a week that felt unusually hard. Decide when to count an earlier representative week and when to check again. |
+| What earns entry into a marathon block? | Rehearse a four-week baseline plus a longer consistency check against the chosen block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |
 | Who can try new rules first? | Rehearse on synthetic and owner-approved internal examples, then record the scope and review decision before participant activation. The current exception covers one limited cohort and pinned rules. [Closed-beta decision](../closed-beta-gate-decision.md) and [broader review](https://github.com/marathoner-app/marathoner/issues/119). |
 
