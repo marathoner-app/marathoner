@@ -17,6 +17,8 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
 - Offer a lower-mileage completion plan and a higher-mileage 20-week plan.
   When both fit, show each opening week and let the runner choose. A runner
   who qualifies for higher mileage can still choose the lower-volume option.
+  The founding group's 35-mile base is a historical reference. A runner can
+  qualify below that mileage when their recent training fits the opening weeks.
 
 After setup, the runner should see what to do this week, why this is their
 starting point, and what would make the next stage appropriate. “I want to
@@ -126,6 +128,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | --- | --- |
 | Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
 | Two irregular easy outings and one unusually long effort | Use the repeatable outings and the runner's check-in for placement. One long effort cannot promote them. After an interrupted week, ask whether the log is complete before offering a repeat. |
+| A runner has comfortably sustained 30 miles per week for six weeks. Both marathon options fit their usual running days, volume and long run. | Offer the lower-mileage completion plan and the higher-mileage 20-week plan, show both opening weeks, and let the runner choose. Expect the same options on first install and after base building. |
 | 30 miles over seven days with a recent 16-mile long run, repeated comfortably | If the runner wants seven days, evaluate a compatible high-frequency variant. Seven days says little about how many miles the runner wants to do. Offer maintenance if no race is chosen. Preview any change from 30 miles. |
 | An experienced runner has sustained 55 miles across six days, has a race 20 weeks away and wants to keep six days | Compare the opening total, usual long outing and expected recovery of the higher-volume variant against that history. If it fits, offer direct entry. If the catalog has no matching variant, identify what it covers and offer an authored maintenance or lower-volume option for approval. |
 | A runner follows the founding group's path from a 5K programme through base building to 35 miles per week | The group used this target before starting Andrew Kastor's 20-week plan. Compare the runner's recent weeks with each Marathoner block's opening demands. A lower-volume runner can qualify for a different block earlier. |
