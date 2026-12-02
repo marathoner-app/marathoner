@@ -77,6 +77,15 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   their race date, available days, long-run preference, time limits and
   recovery spacing. If a later week conflicts, show the week and workout
   and preview any feasible adjustment before approval.
+- In the four-day plan, schedule the training long run on the runner's
+  chosen day each week of the build. Keep that day in recovery weeks and
+  prescribe a shorter run. Completing that week's prescription counts as
+  a completed long run and maintains the weekly rhythm.
+  If the runner currently goes long every other week, keep the four-day
+  plan as their goal. Offer a base-building week that helps them establish
+  a weekly long run at a repeatable distance. Once that rhythm is
+  established, offer the 20-week preview if the opening workouts still fit
+  and enough time remains before the race.
 - Keep the runner's chosen long-run day and its planned distance in each
   week when comparing four-day schedules. Start with the way they usually
   divide the remaining miles among their other three runs. The same weekly
@@ -340,6 +349,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 
 | Given | Expected outcome |
 | --- | --- |
+| Two runners each average 30 miles across four days. One regularly runs long on Wednesdays. The other runs long every other Wednesday. Both want Wednesday as their long-run day. | If the other entry and calendar checks pass, offer the first runner the four-day preview. For the second, credit their recent running, keep the same goal and offer base building with weekly Wednesday long runs at a repeatable distance. Apply the same readiness check at signup and after base building. |
 | A runner usually runs six miles on Tuesday, Thursday and Saturday, then 12 on Sunday. Another four-day pattern would put five, eight and five miles on those same three days. | Preview the familiar split first. Both example weeks total 30 miles and keep Sunday's 12-mile long run. If both full schedules fit, show each schedule's peak weekday commitment across all 20 weeks and let the runner choose. If a later Thursday exceeds their limit in only the second pattern, offer the first and identify the conflicting Thursday. |
 | A runner wants four days. In a test schedule, week 14 has the most total training time, week 16 has the longest run, and week 12 has the longest weekday session, a 70-minute Thursday. | Show weeks 1 and 14 before approval and identify both individual peaks. If Thursday is capped at 60 minutes, flag week 12 even though both displayed weeks fit. Offer the four-day plan once a feasible arrangement fits the full block. If none fits, explain the conflict and offer a compatible path. |
 | Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
@@ -377,6 +387,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | Active safety concern | Suppress ordinary progression and follow the existing symptom response. |
 | Incomplete history, unconfirmed skip, or conflicting reports | Ask one targeted question or keep the last agreed schedule. A missing watch, heart-rate sample, effort rating or sync cannot prove a missed workout. |
 | A runner schedules a one-off skip because no other day fits | Keep the agreed following week. If recent runs feel comfortable and repeatable, continue as planned. If several recent runs felt unusually difficult, Training Check can explain that pattern and offer an easier week for approval. |
+| In the four-day plan, the runner completes a prescribed eight-mile recovery Sunday after a prescribed 12-mile Sunday. | Mark the eight-mile long run complete, record eight actual miles and credit the weekly rhythm. There are no missing miles to make up. |
 | One confirmed scheduling miss between two representative, comfortable learn-to-run weeks | Count both full weeks toward the checkpoint. If the runner feels ready, offer the base-building preview. |
 | One longer outing missed for travel in the alternating three-day plan, with the rest of training feeling normal | For example, a runner comfortably completed 60 minutes and missed the planned 70 minutes. Keep the shorter outing on its original day. Offer 60 minutes on the next scheduled longer day and ask how it felt afterward before proposing further progression. Record the travel miss as missed. |
 | J usually runs 20 minutes on three days. He confirms three weeks off for travel and says his first 20 minutes back felt unusually hard. | Preview a first week back on his usual three days, with shorter easy outings. If the 20-minute run already used one of this week’s days, credit it and shorten the remaining two. At the end of the week, ask how the runs felt and whether he could comfortably repeat them. If comfortable, offer a gradual increase toward 20 minutes for approval. If they still feel hard, offer to repeat or ease the week. Without his feedback, hold the shorter targets. |
@@ -445,9 +456,11 @@ tied to the demands of its opening weeks.
   This illustrates both the value of a bridge and why its first week needs
   a stated entry demand. [Novice Supreme](https://www.halhigdon.com/training-programs/marathon-training/novice-supreme/)
 - Higdon's 18-week Novice 1 marathon plan opens with 15 miles across four
-  runs, including a six-mile long run. Even this first-marathon example
-  assumes running capacity on day one. Marathoner's own entry numbers and
-  block length still need to be specified. [Novice 1 marathon plan](https://www.halhigdon.com/training-programs/marathon-training/novice-1-marathon/).
+  runs, including a six-mile long run. Its weekly long run stays on the
+  calendar during planned stepback weeks at a shorter distance. Even this
+  first-marathon example assumes running capacity on day one. Marathoner's
+  own entry numbers and block length still need to be specified.
+  [Novice 1 marathon plan](https://www.halhigdon.com/training-programs/marathon-training/novice-1-marathon/).
 - The B.A.A.'s four-day example moves from roughly 25 to 40 miles per week.
   Its five-day plan moves from 30 to 45, and it also describes a six-to-seven-day
   schedule. Galloway describes a finish-oriented approach with three running
