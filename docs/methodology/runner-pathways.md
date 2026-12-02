@@ -263,6 +263,13 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   week, keep the two 30-minute outings and the runner's usual shorter easy
   outing. Test the progression through peak training, recovery and taper,
   and the full calendar it requires, before setting eligibility thresholds.
+- **Starting the 20-week plan on a fifth day.** Use a weekly total the
+  runner has shown they can repeat. Keep the first five-day week close to
+  that total by splitting an ordinary easy run across its usual day and
+  the new available day. Preserve the long run's weekday and distance.
+  For example, in a familiar 30-mile week, a six-mile easy run becomes
+  four easy miles on its usual day and two easy miles on the fifth day.
+  Show both outings and the 30-mile total in the opening preview.
 - **Established routine.** A runner reports 30 miles in each of the last four
   weeks, wants to keep seven days, and describes a usual nine-mile long run
   with one recent 16-miler. For a maintenance week, a candidate split of
@@ -336,6 +343,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | One longer outing missed for travel in the alternating three-day plan, with the rest of training feeling normal | For example, a runner comfortably completed 60 minutes and missed the planned 70 minutes. Keep the shorter outing on its original day. Offer 60 minutes on the next scheduled longer day and ask how it felt afterward before proposing further progression. Record the travel miss as missed. |
 | J usually runs 20 minutes on three days. He confirms three weeks off for travel and says his first 20 minutes back felt unusually hard. | Preview a first week back on his usual three days, with shorter easy outings. If the 20-minute run already used one of this week’s days, credit it and shorten the remaining two. At the end of the week, ask how the runs felt and whether he could comfortably repeat them. If comfortable, offer a gradual increase toward 20 minutes for approval. If they still feel hard, offer to repeat or ease the week. Without his feedback, hold the shorter targets. |
 | Other confirmed interruptions or repeated reports of unusual difficulty without a safety signal | Offer an appropriate repeat, hold or easier re-entry block. Explain the evidence and reassess the race horizon. Carry zero missed miles forward. |
+| A runner tries five scheduled days at familiar weekly mileage for the first time | Ask how it felt to run on five days and whether that rhythm feels repeatable. If it does and recent runs support adding miles, preview the increase for approval. If the week felt too demanding or the runner has yet to answer, hold off on adding miles. |
 | A runner new to faster work logs the introductory workout in the 20-week plan | Ask how the faster stretches felt and whether they could comfortably repeat them. If they felt controlled and repeatable, preview the next gradual step for approval. If they felt too hard, offer an easier version. With only a completion record, hold the faster work at the introductory level until the runner gives feedback. |
 | A runner with a four-hour goal completes faster stretches. Later, comparable measured workouts with reported effort or a recent race result support a pace range for this session. | With only easy mileage or a completion record, give the effort cue alone. Rehearse the workout-history and race-result routes independently. For each, show the supported range, its basis and which stretches it applies to. Preserve the four-hour goal and ask how the workout felt before proposing more faster running. |
 | Repeated measured outings at intended race effort show elapsed pace behind the published cutoff | Quantify the observed gap. Proactively offer both reassessment at the next measured outing and exploring a more generous cutoff. A change of race or plan requires the runner's approval. |
