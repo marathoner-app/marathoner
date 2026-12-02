@@ -31,6 +31,11 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   If they have no rhythm yet, offer a suggested starting rhythm from their
   entry block. Show both intervals in the plan preview so the runner can
   accept or adjust them.
+- On the move from learn-to-run into base building, let the runner choose
+  which of their usual running days becomes the long-run day. In the first
+  week, add a small amount of easy time to that outing alone. Keep the other
+  outings at their familiar durations and carry forward their run/walk
+  intervals. Show the proposed duration on the chosen day before approval.
 - Offer a lower-mileage completion plan and a higher-mileage 20-week plan.
   When both fit, show each opening week and let the runner choose. A runner
   who qualifies for higher mileage can still choose the lower-volume option.
@@ -114,9 +119,10 @@ See the [adaptation contract](../architecture/adaptation-evaluation-contract.md)
 5. **Test both the week and its longest session.** From zero, prescribe
    explicit minutes and walk breaks. Once volume is measurable, evaluate
    changes in weekly work and individual long-run exposure separately.
-   In an initial base-building prototype, propose one change at a time
-   (for example, add easy time or add a day), and author repeat and cutback
-   weeks. Exact increments and caps belong in each versioned block.
+   When moving out of learn-to-run, the first base-building increase is time
+   on the chosen long-run day. For later weeks, propose one change at a time
+   and author repeat and cutback weeks. Exact increments and caps belong in
+   each versioned block.
 6. **Approve a meaningful change.** Show what evidence supports repeating,
    advancing, moving the race, or changing frequency. Offer the upcoming
    workouts and the consequence of declining. Only an approved proposal can
@@ -152,6 +158,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
 | A new runner describes two recent weeks of three comfortable run/walk sessions each. An existing runner followed that same pattern. Both say they could repeat it and feel ready for base building. | Offer both runners the same first base-building week for review. An existing runner who declines keeps their current plan. A runner who says they need more time can continue learn-to-run and check in again. |
 | A runner usually runs three days. Across the last three weeks they ran 3, 2 and 3 times, missed the middle week's third run for travel, and feel comfortable and ready. | At signup or in Training Check, count the first and third weeks and offer the first base-building week for review. Leave the missed session in the history as missed. |
+| A runner comfortably does 20 minutes on Monday, Wednesday and Saturday with a familiar run/walk rhythm. They choose Wednesday for their longer outing. | Preview 20 minutes on Monday, a slightly longer easy outing on Wednesday and 20 minutes on Saturday. Use the same run and walk intervals on all three days. After approval, the saved week matches the preview. |
 | A runner uses planned walk breaks during base building, meets the lower-mileage plan's entry demands, and wants to race with the same approach | Offer the run/walk option. Show planned walk breaks in the long-run and race-day instructions. Training Check credits the completed sessions toward the prescribed work. The runner can reach race day using run/walk throughout. |
 | A runner has five days available, wants three runs per week and already handles the opening week's runs, including the longer outing | Offer the three-day completion option if the schedule allows its recovery spacing and the race horizon fits. Preview the peak time commitment. Training Check counts three prescribed runs as a full week. If the long run exceeds current capacity, offer base building with the same preferred frequency. |
 | One runner enters three minutes running and one minute walking. Another chooses run/walk without entering intervals. | Keep the first runner's three-minute run and one-minute walk. Offer the second runner the entry block's suggested rhythm. After approval and reload, each sees the rhythm they accepted in their workouts. Training Check uses the prescription for the completed session. |
