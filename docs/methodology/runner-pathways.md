@@ -80,6 +80,10 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   On the runner's chosen long-run day, alternate a longer outing with a
   shorter, easy outing. Show both weeks in the preview. Training Check
   credits the shorter outing against the workout prescribed for that day.
+  Of the two other running days, let the runner choose which one can
+  gradually grow into a longer easy run. Keep the other regular outing at
+  30 minutes. Before approval, show the chosen weekday and the maximum
+  scheduled duration for that day across the full proposed plan.
   If the runner confirms that travel cost them one longer outing and their
   other runs still feel normal, keep the upcoming easy week in place. For
   the next scheduled longer outing, offer the last longer duration they
@@ -230,6 +234,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | A runner reviewing a time-based week wants to understand a distance-based alternative. Their workout history includes timed sessions with no recorded mileage. | Explain when each workout ends, why either target might fit, and how their walk breaks count. Keeping minutes preserves the approved week. Choosing miles opens a preview for approval. The comparison labels any estimates and leaves unknown distances blank. |
 | A runner uses planned walk breaks during base building, meets the lower-mileage plan's entry demands, and wants to race with the same approach | Offer the run/walk option. Show planned walk breaks in the long-run and race-day instructions. Training Check credits the completed sessions toward the prescribed work. The runner can reach race day using run/walk throughout. |
 | A runner has five days available, wants three runs per week and already handles the opening week's runs, including the longer outing | Offer the three-day completion option if the schedule allows its recovery spacing and the race horizon fits. Preview the peak time commitment. Training Check counts three prescribed runs as a full week. If the long run exceeds current capacity, offer base building with the same preferred frequency. |
+| A runner chooses Tuesday, Thursday and Sunday. Sunday is their long-run day and Thursday has room for a longer easy run later in the plan. | Start both regular outings at 30 minutes. Keep Tuesday at 30, build Thursday gradually and preserve Sunday's alternating schedule. Before approval, show Thursday's peak minutes from the full schedule. If the runner chooses Tuesday to grow instead, update the weekday assignments and preview together. |
 | One runner enters three minutes running and one minute walking. Another chooses run/walk without entering intervals. | Keep the first runner's three-minute run and one-minute walk. Offer the second runner the entry block's suggested rhythm. After approval and reload, each sees the rhythm they accepted in their workouts. Training Check uses the prescription for the completed session. |
 | Two irregular easy outings and one unusually long effort | Use the repeatable outings and the runner's check-in for placement. One long effort cannot promote them. After an interrupted week, ask whether the log is complete before offering a repeat. |
 | A runner consistently runs three days a week, goes long every other Wednesday and meets the other entry demands for the finish-focused plan. | Offer the three-day plan. Show the longer Wednesday and the shorter, easy Wednesday on the same three-day schedule. Completing all three prescribed outings in either week earns full run adherence. For a different plan that calls for weekly long runs, show building that rhythm as a base-building milestone. |
