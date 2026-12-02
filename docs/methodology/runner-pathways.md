@@ -36,6 +36,11 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   week, add a small amount of easy time to that outing alone. Keep the other
   outings at their familiar durations and carry forward their run/walk
   intervals. Show the proposed duration on the chosen day before approval.
+- Start early base workouts in minutes and show distance covered when known.
+  Marathoner should raise the choice of distance targets and explain why the
+  runner might consider it. Give a recommendation for their situation, show
+  what it would mean for their next week, and let them keep their timed plan
+  or approve a switch. Keep their chosen run/walk rhythm in either preview.
 - Offer a lower-mileage completion plan and a higher-mileage 20-week plan.
   When both fit, show each opening week and let the runner choose. A runner
   who qualifies for higher mileage can still choose the lower-volume option.
@@ -129,6 +134,22 @@ See the [adaptation contract](../architecture/adaptation-evaluation-contract.md)
    replace an active plan revision. The same entry rule should yield the
    same marathon block whether the runner just installed or graduated into it.
 
+### How to explain minutes and miles to a runner
+
+Use a familiar outing to explain what tells the runner they are done. For
+example, “If you have 20 minutes before work, run/walk until the timer ends.
+If you want to cover your familiar two-mile loop, run/walk until you finish
+the loop. How long that takes can vary. Your walk breaks count in both.”
+
+When presenting the choice, give a reason that matters this week. A runner
+who wants a predictable time commitment can keep using minutes. Someone
+considering a marathon plan written in miles may want to see how its routes
+and weekly distances compare with their recent outings. In that preview,
+name the actual target for each workout. Label any estimate based on the
+runner's recent easy outings, including walk breaks. If the distance is
+unknown, explain the choice using a timer and a measured route. The runner
+can continue training with time alone.
+
 ### Two first-week fixtures for internal review
 
 These examples make the proposed behavior testable before the workout tables
@@ -159,6 +180,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | A new runner describes two recent weeks of three comfortable run/walk sessions each. An existing runner followed that same pattern. Both say they could repeat it and feel ready for base building. | Offer both runners the same first base-building week for review. An existing runner who declines keeps their current plan. A runner who says they need more time can continue learn-to-run and check in again. |
 | A runner usually runs three days. Across the last three weeks they ran 3, 2 and 3 times, missed the middle week's third run for travel, and feel comfortable and ready. | At signup or in Training Check, count the first and third weeks and offer the first base-building week for review. Leave the missed session in the history as missed. |
 | A runner comfortably does 20 minutes on Monday, Wednesday and Saturday with a familiar run/walk rhythm. They choose Wednesday for their longer outing. | Preview 20 minutes on Monday, a slightly longer easy outing on Wednesday and 20 minutes on Saturday. Use the same run and walk intervals on all three days. After approval, the saved week matches the preview. |
+| A runner reviewing a time-based week wants to understand a distance-based alternative. Their workout history includes timed sessions with no recorded mileage. | Explain when each workout ends, why either target might fit, and how their walk breaks count. Keeping minutes preserves the approved week. Choosing miles opens a preview for approval. The comparison labels any estimates and leaves unknown distances blank. |
 | A runner uses planned walk breaks during base building, meets the lower-mileage plan's entry demands, and wants to race with the same approach | Offer the run/walk option. Show planned walk breaks in the long-run and race-day instructions. Training Check credits the completed sessions toward the prescribed work. The runner can reach race day using run/walk throughout. |
 | A runner has five days available, wants three runs per week and already handles the opening week's runs, including the longer outing | Offer the three-day completion option if the schedule allows its recovery spacing and the race horizon fits. Preview the peak time commitment. Training Check counts three prescribed runs as a full week. If the long run exceeds current capacity, offer base building with the same preferred frequency. |
 | One runner enters three minutes running and one minute walking. Another chooses run/walk without entering intervals. | Keep the first runner's three-minute run and one-minute walk. Offer the second runner the entry block's suggested rhythm. After approval and reload, each sees the rhythm they accepted in their workouts. Training Check uses the prescription for the completed session. |
@@ -250,6 +272,7 @@ separately before enabling it. [Muniz-Pumares et al., Table 1](https://uhra.hert
 
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
+| When should Marathoner proactively offer a personal minutes-versus-miles comparison? | Introduce the idea briefly with the first base week. Decide whether to offer the full comparison during early base or when the runner first previews a block written in miles. |
 | What are the opening demands for the two chosen marathon plans? | Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Rehearse a lower-volume completion runner and a six/seven-day runner. The higher-volume option has a 20-week race block. |
 | How far back can a representative week count after a longer break? | The single scheduling miss between two full weeks is settled. Rehearse a longer break and an unusually hard return week before setting a lookback limit or re-entry rule. |
 | What earns entry into a marathon block? | Rehearse a four-week baseline plus a longer consistency check against the chosen block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
