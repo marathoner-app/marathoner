@@ -80,6 +80,11 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   On the runner's chosen long-run day, alternate a longer outing with a
   shorter, easy outing. Show both weeks in the preview. Training Check
   credits the shorter outing against the workout prescribed for that day.
+  If the runner confirms that travel cost them one longer outing and their
+  other runs still feel normal, keep the upcoming easy week in place. For
+  the next scheduled longer outing, offer the last longer duration they
+  completed comfortably. Use how that repeat felt to decide when to offer
+  another increase.
   Author its weekly volume, individual sessions, recovery spacing and race
   horizon specifically for three days. The preview should show any additional
   training and whether it is optional.
@@ -238,6 +243,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | Active safety concern | Suppress ordinary progression and follow the existing symptom response. |
 | Incomplete history, unconfirmed skip, or conflicting reports | Ask one targeted question or keep the last agreed schedule. A missing watch, heart-rate sample, effort rating or sync cannot prove a missed workout. |
 | One confirmed scheduling miss between two representative, comfortable learn-to-run weeks | Count both full weeks toward the checkpoint. If the runner feels ready, offer the base-building preview. |
+| One longer outing missed for travel in the alternating three-day plan, with the rest of training feeling normal | For example, a runner comfortably completed 60 minutes and missed the planned 70 minutes. Keep the shorter outing on its original day. Offer 60 minutes on the next scheduled longer day and ask how it felt afterward before proposing further progression. Record the travel miss as missed. |
 | Other confirmed interruptions or repeated reports of unusual difficulty without a safety signal | Offer an appropriate repeat, hold or easier re-entry block. Explain the evidence and reassess the race horizon. Carry zero missed miles forward. |
 | Repeated measured outings at intended race effort show elapsed pace behind the published cutoff | Quantify the observed gap. Proactively offer both reassessment at the next measured outing and exploring a more generous cutoff. A change of race or plan requires the runner's approval. |
 | Sessions completed as planned and current work feels repeatable | Continue the agreed block until its checkpoint. One easy outing or a completed calendar week is insufficient evidence for promotion. |
