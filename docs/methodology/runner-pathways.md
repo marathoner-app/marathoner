@@ -52,6 +52,10 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   outings within the runner's chosen weekly schedule. Show how their elapsed
   pace, including planned walk breaks and stops, compares with the event's
   published requirement. Keep their chosen run/walk rhythm on those outings.
+  If several comparable outings at the runner's reported race effort show a
+  persistent gap, state the difference in pace. Offer to keep the race and
+  reassess after the next measured outing, or explore a race with a more
+  generous cutoff. Looking at alternatives preserves the current race and plan.
 - Include a three-running-day option in the lower-mileage, finish-oriented
   plan for runners who want that frequency and can meet its opening demands.
   Author its weekly volume, individual sessions, recovery spacing and race
@@ -199,6 +203,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | A formerly high-mileage runner has a long break, or imports cover only the past weekend | Ask what training they have actually done recently. Preserve the distinction between a confirmed break and missing data. A former peak or empty sync cannot determine the first week. |
 | A first-time runner selects a race eight weeks away | Give an attainable first block and explain the race-date conflict. Accepting the block leaves the runner's actual race date intact unless they choose to change it. |
 | A measured four-mile outing took 60 minutes including walks and stops. The watch also reports 52 minutes of moving time. The event's published sweep pace is 13:44 per mile. | Show 15:00 per mile for this outing alongside the 13:44 requirement. Ask how the outing felt. If only moving time is available, accept manually entered elapsed time or leave the comparison pending. Keep the ordinary timed workouts on the schedule. |
+| Several comparable measured outings average 14:30 per mile elapsed. The runner says these were at intended race effort. The event requires 13:44 per mile. | Explain that those outings averaged 46 seconds per mile slower than the course requires. Offer both choices in the same check. If the runner keeps the race, reassess after their next measured outing. Opening the alternative keeps their existing selection. With only one outing or only easy efforts, show the observations and wait for representative evidence. |
 
 ## What Training Check needs to decide
 
@@ -208,6 +213,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | Incomplete history, unconfirmed skip, or conflicting reports | Ask one targeted question or keep the last agreed schedule. A missing watch, heart-rate sample, effort rating or sync cannot prove a missed workout. |
 | One confirmed scheduling miss between two representative, comfortable learn-to-run weeks | Count both full weeks toward the checkpoint. If the runner feels ready, offer the base-building preview. |
 | Other confirmed interruptions or repeated reports of unusual difficulty without a safety signal | Offer an appropriate repeat, hold or easier re-entry block. Explain the evidence and reassess the race horizon. Carry zero missed miles forward. |
+| Repeated measured outings at intended race effort show elapsed pace behind the published cutoff | Quantify the observed gap. Proactively offer both reassessment at the next measured outing and exploring a more generous cutoff. A change of race or plan requires the runner's approval. |
 | Sessions completed as planned and current work feels repeatable | Continue the agreed block until its checkpoint. One easy outing or a completed calendar week is insufficient evidence for promotion. |
 | Entry demands of the next block met across the required window and the runner confirms readiness | Offer a side-by-side preview of the current and proposed week. Advance on approval. If declined, retain the active revision and offer the next check-in. |
 
@@ -311,7 +317,7 @@ fast for about half of runners in one recreational sample.
 
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
-| Which outings should be measured, and how should Training Check explain a persistent gap? | Specify placement and frequency within the block. Rehearse a runner whose easy runs are slower than race pace and one whose repeated outings at intended race effort fall behind the cutoff. Define how to describe the evidence and offer a next step. |
+| Which measured outings establish a persistent gap? | Specify placement, frequency and what makes multiple race-effort observations comparable. Rehearse an isolated slower outing, easy outings and a repeated race-effort gap. |
 | What are the opening demands for the two chosen marathon plans? | Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Rehearse a lower-volume completion runner and a six/seven-day runner. The higher-volume option has a 20-week race block. |
 | How far back can a representative week count after a longer break? | The single scheduling miss between two full weeks is settled. Rehearse a longer break and an unusually hard return week before setting a lookback limit or re-entry rule. |
 | What earns entry into a marathon block? | Rehearse a four-week baseline plus a longer consistency check against the chosen block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
