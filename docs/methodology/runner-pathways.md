@@ -188,7 +188,7 @@ runner's recent easy outings, including walk breaks. If the distance is
 unknown, explain the choice using a timer and a measured route. The runner
 can continue base building with time alone.
 
-### Two first-week fixtures for internal review
+### Opening weeks for internal review
 
 These examples make the proposed behavior testable before the workout tables
 are chosen. They are fictional inputs and outputs for the design rehearsal.
@@ -201,6 +201,14 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   reports that the first week's sessions were too difficult, offer an easier
   or repeated week, even if every session was marked complete. A report of
   pain exits this flow.
+- **First marathon after base building.** Draft the three-day finish-focused
+  block around a runner who consistently runs or run/walks three days each
+  week. Two comfortable outings take 30 minutes each. On their chosen
+  long-run day, an hour is familiar every other week. For the opening
+  preview, use 30, 30 and 60 minutes in the longer week. In the lighter
+  week, keep the two 30-minute outings and the runner's usual shorter easy
+  outing. Test the progression through peak training, recovery and taper,
+  and the full calendar it requires, before setting eligibility thresholds.
 - **Established routine.** A runner reports 30 miles in each of the last four
   weeks, wants to keep seven days, and describes a usual nine-mile long run
   with one recent 16-miler. For a maintenance week, a candidate split of
@@ -355,7 +363,7 @@ fast for about half of runners in one recreational sample.
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
 | Which measured outings establish a persistent gap? | Specify placement, frequency and what makes multiple race-effort observations comparable. Rehearse an isolated slower outing, easy outings and a repeated race-effort gap. |
-| What are the opening demands for the two chosen marathon plans? | Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Rehearse a lower-volume completion runner and a six/seven-day runner. The higher-volume option has a 20-week race block. |
+| What are the opening demands for the two chosen marathon plans? | Use the three-day runner described above to draft the finish-focused block and a six/seven-day runner to rehearse the higher-mileage 20-week block. Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Verify that the full schedule fits the intended runner and race date. |
 | How far back can a representative week count after a longer break? | The single scheduling miss between two full weeks is settled. Rehearse a longer break and an unusually hard return week before setting a lookback limit or re-entry rule. |
 | How much history demonstrates a consistent week and regular long runs for each marathon block? | Rehearse a four-week baseline plus a longer consistency check against the block's opening demands. Test how much recent history establishes the runner's usual long-run spacing. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |
