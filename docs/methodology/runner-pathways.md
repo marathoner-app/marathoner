@@ -11,9 +11,11 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
 
 - A race date is optional. Give the runner a real first week and let them
   add a date later. Save the undated plan on both clients.
-- Runners may enter base building using planned walk breaks or continuous
-  running. Ask which goal they chose and judge repeatability in that mode.
-  Completing the planned walk breaks counts as completing the workout.
+- Runners may choose planned walk breaks or continuous running for base
+  building. The lower-mileage marathon plan supports that choice through
+  training and race day. Judge repeatability in the chosen mode. Completing
+  a prescribed run/walk session, including its walk breaks, counts as
+  following the workout.
 - Offer a lower-mileage completion plan and a higher-mileage 20-week plan.
   When both fit, show each opening week and let the runner choose. A runner
   who qualifies for higher mileage can still choose the lower-volume option.
@@ -127,6 +129,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | Given | Expected outcome |
 | --- | --- |
 | Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
+| A runner uses planned walk breaks during base building, meets the lower-mileage plan's entry demands, and wants to race with the same approach | Offer the run/walk option. Show planned walk breaks in the long-run and race-day instructions. Training Check credits the completed sessions toward the prescribed work. The runner can reach race day using run/walk throughout. |
 | Two irregular easy outings and one unusually long effort | Use the repeatable outings and the runner's check-in for placement. One long effort cannot promote them. After an interrupted week, ask whether the log is complete before offering a repeat. |
 | A runner has comfortably sustained 30 miles per week for six weeks. Both marathon options fit their usual running days, volume and long run. | Offer the lower-mileage completion plan and the higher-mileage 20-week plan, show both opening weeks, and let the runner choose. Expect the same options on first install and after base building. |
 | 30 miles over seven days with a recent 16-mile long run, repeated comfortably | If the runner wants seven days, evaluate a compatible high-frequency variant. Seven days says little about how many miles the runner wants to do. Offer maintenance if no race is chosen. Preview any change from 30 miles. |
@@ -194,7 +197,6 @@ own entry rule tied to the demands of its opening weeks.
 
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
-| How far does the run/walk option extend? | Support both modes through entry to base building. Decide whether to author a completion-oriented run/walk marathon block in the first catalog. |
 | What are the opening demands for the two chosen marathon plans? | Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Rehearse a lower-volume completion runner and a six/seven-day runner. The higher-volume option has a 20-week race block. |
 | What earns a phase change? | Rehearse a fortnight of repeatable sessions and a comfortable-effort check-in for movement out of the foundation. For entry into a marathon block, rehearse a four-week baseline plus a longer consistency check against that block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |
