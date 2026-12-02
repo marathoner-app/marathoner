@@ -23,6 +23,10 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   They can accept it or stay in learn-to-run. At signup, count weeks the
   runner describes from before installing the app. The same checkpoint
   applies with or without a device. Marathon-block entry has separate demands.
+- The two representative weeks can fall on either side of a week shortened
+  by a scheduling conflict. Count both full weeks when the runner confirms
+  why they missed the session and still feels comfortable repeating their
+  usual pattern.
 - Runners can keep the run and walk intervals they already use comfortably.
   If they have no rhythm yet, offer a suggested starting rhythm from their
   entry block. Show both intervals in the plan preview so the runner can
@@ -147,6 +151,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | --- | --- |
 | Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
 | A new runner describes two recent weeks of three comfortable run/walk sessions each. An existing runner followed that same pattern. Both say they could repeat it and feel ready for base building. | Offer both runners the same first base-building week for review. An existing runner who declines keeps their current plan. A runner who says they need more time can continue learn-to-run and check in again. |
+| A runner usually runs three days. Across the last three weeks they ran 3, 2 and 3 times, missed the middle week's third run for travel, and feel comfortable and ready. | At signup or in Training Check, count the first and third weeks and offer the first base-building week for review. Leave the missed session in the history as missed. |
 | A runner uses planned walk breaks during base building, meets the lower-mileage plan's entry demands, and wants to race with the same approach | Offer the run/walk option. Show planned walk breaks in the long-run and race-day instructions. Training Check credits the completed sessions toward the prescribed work. The runner can reach race day using run/walk throughout. |
 | A runner has five days available, wants three runs per week and already handles the opening week's runs, including the longer outing | Offer the three-day completion option if the schedule allows its recovery spacing and the race horizon fits. Preview the peak time commitment. Training Check counts three prescribed runs as a full week. If the long run exceeds current capacity, offer base building with the same preferred frequency. |
 | One runner enters three minutes running and one minute walking. Another chooses run/walk without entering intervals. | Keep the first runner's three-minute run and one-minute walk. Offer the second runner the entry block's suggested rhythm. After approval and reload, each sees the rhythm they accepted in their workouts. Training Check uses the prescription for the completed session. |
@@ -164,7 +169,8 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | --- | --- |
 | Active safety concern | Suppress ordinary progression and follow the existing symptom response. |
 | Incomplete history, unconfirmed skip, or conflicting reports | Ask one targeted question or keep the last agreed schedule. A missing watch, heart-rate sample, effort rating or sync cannot prove a missed workout. |
-| Confirmed interruption or repeated reports of unusual difficulty without a safety signal | Offer an appropriate repeat, hold or easier re-entry block. Explain the evidence and reassess the race horizon. Carry zero missed miles forward. |
+| One confirmed scheduling miss between two representative, comfortable learn-to-run weeks | Count both full weeks toward the checkpoint. If the runner feels ready, offer the base-building preview. |
+| Other confirmed interruptions or repeated reports of unusual difficulty without a safety signal | Offer an appropriate repeat, hold or easier re-entry block. Explain the evidence and reassess the race horizon. Carry zero missed miles forward. |
 | Sessions completed as planned and current work feels repeatable | Continue the agreed block until its checkpoint. One easy outing or a completed calendar week is insufficient evidence for promotion. |
 | Entry demands of the next block met across the required window and the runner confirms readiness | Offer a side-by-side preview of the current and proposed week. Advance on approval. If declined, retain the active revision and offer the next check-in. |
 
@@ -238,7 +244,7 @@ separately before enabling it. [Muniz-Pumares et al., Table 1](https://uhra.hert
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
 | What are the opening demands for the two chosen marathon plans? | Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Rehearse a lower-volume completion runner and a six/seven-day runner. The higher-volume option has a 20-week race block. |
-| How should an interrupted week count at the learn-to-run checkpoint? | The two representative weeks and runner readiness check are agreed for beta. Rehearse a session missed for scheduling, a missing import and a week that felt unusually hard. Decide when to count an earlier representative week and when to check again. |
+| How far back can a representative week count after a longer break? | The single scheduling miss between two full weeks is settled. Rehearse a longer break and an unusually hard return week before setting a lookback limit or re-entry rule. |
 | What earns entry into a marathon block? | Rehearse a four-week baseline plus a longer consistency check against the chosen block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |
 | Who can try new rules first? | Rehearse on synthetic and owner-approved internal examples, then record the scope and review decision before participant activation. The current exception covers one limited cohort and pinned rules. [Closed-beta decision](../closed-beta-gate-decision.md) and [broader review](https://github.com/marathoner-app/marathoner/issues/119). |
