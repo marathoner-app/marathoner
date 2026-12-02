@@ -42,6 +42,11 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   automatically show their own week in miles alongside its opening week.
   Explain which target suits their situation and preserve their chosen
   run/walk rhythm. Switching targets requires approval.
+- Keep base building separate from marathon-specific training. During base
+  building, help the runner establish a repeatable training week and a
+  regular longer outing. At signup, credit a runner who already has that
+  base. Offer the opening week of a marathon plan when their recent training
+  supports its demands and the full block fits before their race.
 - Offer a lower-mileage completion plan and a higher-mileage 20-week plan.
   “Completion” means training for a finish with fewer weekly miles. The
   finish-focused plan has its own entry base, long-run progression, recovery
@@ -136,9 +141,10 @@ See the [adaptation contract](../architecture/adaptation-evaluation-contract.md)
 4. **Give each phase a real exit.** Use the same two-week learn-to-run
    checkpoint for initial placement and Training Check. Record the runner's
    usual pattern, how those sessions felt and their readiness to move on.
-   For entry from base building into a marathon block, compare
-   several weeks of recent volume, frequency, longest easy outing and recovery
-   with the entry demands of the selected race block. For a distant or
+   For entry from base building into a marathon block, compare recent weekly
+   volume, running frequency, repeated longer outings and recovery with that
+   block's opening weeks. Ask how long the usual longer outing is and how
+   often the runner does it. For a distant or
    undated goal, allow a maintenance week at the established baseline.
 5. **Test both the week and its longest session.** From zero, prescribe
    explicit minutes and walk breaks. Once volume is measurable, evaluate
@@ -205,6 +211,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | A runner has five days available, wants three runs per week and already handles the opening week's runs, including the longer outing | Offer the three-day completion option if the schedule allows its recovery spacing and the race horizon fits. Preview the peak time commitment. Training Check counts three prescribed runs as a full week. If the long run exceeds current capacity, offer base building with the same preferred frequency. |
 | One runner enters three minutes running and one minute walking. Another chooses run/walk without entering intervals. | Keep the first runner's three-minute run and one-minute walk. Offer the second runner the entry block's suggested rhythm. After approval and reload, each sees the rhythm they accepted in their workouts. Training Check uses the prescription for the completed session. |
 | Two irregular easy outings and one unusually long effort | Use the repeatable outings and the runner's check-in for placement. One long effort cannot promote them. After an interrupted week, ask whether the log is complete before offering a repeat. |
+| A runner completes a first 5K, then establishes a consistent weekly routine and regular longer outings during base building. Another runner reports the same training at signup. | Credit the 5K as a milestone. Once the routine supports a marathon plan's opening weeks, offer both runners the same preview if the full block fits. If the race is too soon for any supported block, explain the date conflict and offer a later target while keeping an achievable week available now. |
 | The completion plan fits today. A runner chooses the 20-week plan as their goal. Their recent long outings fit its opening week, but they have sustained its weekly volume for only one week. | Show the completion plan's opening week with a start option. For the saved goal, explain that consistency at the current volume is the next milestone and preview a repeatable base week. On reload, show the same goal. At a later check, if the entry demands and calendar fit, offer the 20-week opening week for approval. |
 | A runner has comfortably sustained 30 miles per week for six weeks. Both marathon options fit their usual running days, volume and long run. | Offer the lower-mileage completion plan and the higher-mileage 20-week plan, show both opening weeks, and let the runner choose. Expect the same options on first install and after base building. |
 | 30 miles over seven days with a recent 16-mile long run, repeated comfortably | If the runner wants seven days, evaluate a compatible high-frequency variant. Seven days says little about how many miles the runner wants to do. Offer maintenance if no race is chosen. Preview any change from 30 miles. |
@@ -282,7 +289,8 @@ The 2026 London Marathon beginner plan explicitly schedules three runs per
 week for 16 weeks. Its long sessions reach three and a half hours, and its guidance
 allows runners to change weekdays while preserving recovery between runs.
 Galloway's runDisney beginner marathon plan also has three weekly run/walk
-sessions. It puts race day in week 28 and treats cross-training as optional.
+sessions. It describes longer outings spaced seven to fourteen days apart,
+puts race day in week 28 and treats cross-training as optional.
 Higdon's 24-week Marathon 3 targets experienced runners and includes two
 cross-training days. The same run count can mean very different commitments.
 [London Marathon beginner plan](https://www.londonmarathonevents.co.uk/sites/default/files/2025-10/2026_TCSLM_Beginner_Training_Plan.pdf),
@@ -334,7 +342,7 @@ fast for about half of runners in one recreational sample.
 | Which measured outings establish a persistent gap? | Specify placement, frequency and what makes multiple race-effort observations comparable. Rehearse an isolated slower outing, easy outings and a repeated race-effort gap. |
 | What are the opening demands for the two chosen marathon plans? | Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Rehearse a lower-volume completion runner and a six/seven-day runner. The higher-volume option has a 20-week race block. |
 | How far back can a representative week count after a longer break? | The single scheduling miss between two full weeks is settled. Rehearse a longer break and an unusually hard return week before setting a lookback limit or re-entry rule. |
-| What earns entry into a marathon block? | Rehearse a four-week baseline plus a longer consistency check against the chosen block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
+| How much history demonstrates a consistent week and regular long runs for each marathon block? | Rehearse a four-week baseline plus a longer consistency check against the block's opening demands. Compare weekly and alternate-week long runs. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |
 | Who can try new rules first? | Rehearse on synthetic and owner-approved internal examples, then record the scope and review decision before participant activation. The current exception covers one limited cohort and pinned rules. [Closed-beta decision](../closed-beta-gate-decision.md) and [broader review](https://github.com/marathoner-app/marathoner/issues/119). |
 
