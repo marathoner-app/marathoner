@@ -168,6 +168,10 @@ See the [adaptation contract](../architecture/adaptation-evaluation-contract.md)
 2. **Separate ability from preference.** Ask for desired running days and
    available weekdays separately. Use only days the runner made available
    and include their long-run preference when the block has a long run.
+   A runner with five required runs can add a short run to either or both
+   of the other days. Show each on its chosen calendar date as “Optional”
+   and preserve that label on reload. An optional run can pass without a
+   missed-workout flag or a make-up suggestion.
    Let the runner optionally set a firm time limit for
    any weekday. Check every week of the proposed plan before approval. For
    each conflict, show the week, day, planned duration and limit. A workout
@@ -341,9 +345,17 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 
 Count a linked workout once for adherence. Count distinct recent training,
 including credible unplanned runs, separately when estimating total load.
-For example, a runner completes all five scheduled runs and adds short
-runs on the other two days. Show five of five planned runs completed and
-include all seven in the actual weekly mileage.
+For a calendar with five required runs and two optional runs, calculate
+weekly adherence from the required workouts. Add the actual distance of
+each completed optional run to weekly mileage and Training Check's load.
+
+| Example week with five required runs totaling 30 miles | Required runs completed | Actual miles |
+| --- | --- | ---: |
+| All five done, both optional runs skipped | 5/5 | 30 |
+| All five done, one optional run logged at 2 miles | 5/5 | 32 |
+| All five done, both optional runs logged at 2 miles each | 5/5 | 34 |
+| One required 4-mile run missed, both optional runs logged at 2 miles each | 4/5 | 30 |
+
 An imported easy run may add to total load even when the runner intentionally
 skipped a different prescribed workout. Preserve that distinction across
 duplicate imports, late-arriving records and retries. Specify boundary tests
