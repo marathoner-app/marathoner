@@ -77,6 +77,14 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   their race date, available days, long-run preference, time limits and
   recovery spacing. If a later week conflicts, show the week and workout
   and preview any feasible adjustment before approval.
+- Keep the runner's chosen long-run day and its planned distance in each
+  week when comparing four-day schedules. Start with the way they usually
+  divide the remaining miles among their other three runs. The same weekly
+  total can support three similar runs or one longer outing and two shorter
+  ones. A longer weekday run is optional. When both patterns fit all 20
+  weeks, preview the more familiar one first and let the runner choose.
+  Show each pattern's longest weekday run with its date, miles and estimated
+  time. If only one fits, offer it and explain where the other conflicts.
 - Before the runner chooses, show week one alongside the busiest training
   week. Use total time in required training runs to identify the busiest
   week and show the race separately. For each week list the runs by
@@ -332,6 +340,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 
 | Given | Expected outcome |
 | --- | --- |
+| A runner usually runs six miles on Tuesday, Thursday and Saturday, then 12 on Sunday. Another four-day pattern would put five, eight and five miles on those same three days. | Preview the familiar split first. Both example weeks total 30 miles and keep Sunday's 12-mile long run. If both full schedules fit, show each schedule's peak weekday commitment across all 20 weeks and let the runner choose. If a later Thursday exceeds their limit in only the second pattern, offer the first and identify the conflicting Thursday. |
 | A runner wants four days. In a test schedule, week 14 has the most total training time, week 16 has the longest run, and week 12 has the longest weekday session, a 70-minute Thursday. | Show weeks 1 and 14 before approval and identify both individual peaks. If Thursday is capped at 60 minutes, flag week 12 even though both displayed weeks fit. Offer the four-day plan once a feasible arrangement fits the full block. If none fits, explain the conflict and offer a compatible path. |
 | Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
 | A new runner describes two recent weeks of three comfortable run/walk sessions each. An existing runner followed that same pattern. Both say they could repeat it and feel ready for base building. | Offer both runners the same first base-building week for review. An existing runner who declines keeps their current plan. A runner who says they need more time can continue learn-to-run and check in again. |
