@@ -73,17 +73,23 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   the opening weeks.
 - A runner who has done all their running at an easy effort can start the
   20-week plan when their mileage, usual long runs, schedule and race date
-  fit. Use their experience to choose the first faster workout. For example,
+  fit. Let them choose easy effort for all five training days throughout
+  the full 20 weeks. Keep that preference as the long runs build and the
+  plan tapers. If they opt in to faster running later, preview the change
+  to an upcoming familiar run before applying it. For example,
   compare their familiar four easy miles with four miles that start easy,
   include brief controlled faster stretches with easy jogging between them,
   and finish easy. The preview shows how many stretches, how long each
   lasts, what the effort should feel like and how to recover between them.
   The versioned workout supplies those details.
 - Save an optional marathon finish-time goal separately from workout pacing.
-  For a runner aiming for four hours with only easy runs in their history,
-  introduce the first faster stretches with an effort cue such as “Pick
-  up the pace to an effort you could repeat on the next stretch.” Keep that cue when
-  adding a pace range. Offer a range for the particular workout once
+  A runner can choose all easy runs and still aim for four hours. Explain
+  the option with a cue such as “Short faster stretches let you practice
+  picking up the pace and settling into a quicker rhythm. You can keep
+  training at easy effort and try them later.” If they opt in, introduce
+  the stretches with a cue such as “Pick up the pace to an effort you
+  could repeat on the next stretch.” Keep that cue when adding a pace
+  range. Offer a range for the particular workout once
   comparable recent efforts or a representative recent race result support
   it. Show which workouts or race informed the range. Changing the goal
   alone leaves workout pacing in place.
@@ -271,8 +277,9 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   four easy miles on its usual day and two easy miles on the fifth day.
   Show both outings and the 30-mile total in the opening preview. If the
   runner is also new to faster work, prescribe all five runs at an easy
-  effort that first week. Once they say five days feels manageable,
-  preview brief faster stretches within the familiar four-mile run.
+  effort that first week. Once they say five days feels manageable and
+  opt in to faster running, preview brief faster stretches within the
+  familiar four-mile run.
   That run still totals four miles, the new two-mile day stays easy,
   and the week still totals 30 miles.
 - **Established routine.** A runner reports 30 miles in each of the last four
@@ -348,7 +355,8 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | One longer outing missed for travel in the alternating three-day plan, with the rest of training feeling normal | For example, a runner comfortably completed 60 minutes and missed the planned 70 minutes. Keep the shorter outing on its original day. Offer 60 minutes on the next scheduled longer day and ask how it felt afterward before proposing further progression. Record the travel miss as missed. |
 | J usually runs 20 minutes on three days. He confirms three weeks off for travel and says his first 20 minutes back felt unusually hard. | Preview a first week back on his usual three days, with shorter easy outings. If the 20-minute run already used one of this week’s days, credit it and shorten the remaining two. At the end of the week, ask how the runs felt and whether he could comfortably repeat them. If comfortable, offer a gradual increase toward 20 minutes for approval. If they still feel hard, offer to repeat or ease the week. Without his feedback, hold the shorter targets. |
 | Other confirmed interruptions or repeated reports of unusual difficulty without a safety signal | Offer an appropriate repeat, hold or easier re-entry block. Explain the evidence and reassess the race horizon. Carry zero missed miles forward. |
-| A runner tries five scheduled days at familiar weekly mileage for the first time | Ask how the five-day rhythm felt. If the week felt too demanding or feedback is missing, keep any increase on hold. Once the runner says five days feels manageable, use their experience with faster running to choose the next proposal. For a runner new to it, introduce faster stretches within one usual easy run and keep the weekly total steady. For a runner already familiar with faster work, recent runs may support a mileage increase. Preview the change for approval. |
+| A runner tries five scheduled days at familiar weekly mileage for the first time | Ask how the five-day rhythm felt. If the week felt too demanding or feedback is missing, keep any increase on hold. If five days feels manageable, honor the runner’s effort preference. Keep an all-easy plan easy. When the runner opts in to faster work, preview introductory stretches within a familiar easy run at the same weekly mileage. Recent runs may support a separate mileage increase under the usual progression rules. |
+| A runner chooses all easy runs and saves a four-hour goal. They revisit the plan midway through the 20 weeks. | Verify that every prescribed training run through the taper uses easy effort and that the goal and preference survive reload. A positive check-in or a new race result preserves that choice. If they later opt in, show the first changed workout for approval. Dismissing the preview keeps their all-easy schedule. |
 | A runner new to faster work logs the introductory workout in the 20-week plan | Ask how the faster stretches felt and whether they could comfortably repeat them. If they felt controlled and repeatable, preview the next gradual step for approval. If they felt too hard, offer an easier version. With only a completion record, hold the faster work at the introductory level until the runner gives feedback. |
 | A runner with a four-hour goal completes faster stretches. Later, comparable measured workouts with reported effort or a recent race result support a pace range for this session. | With only easy mileage or a completion record, give the effort cue alone. Rehearse the workout-history and race-result routes independently. For each, show the supported range, its basis and which stretches it applies to. Preserve the four-hour goal and ask how the workout felt before proposing more faster running. |
 | Repeated measured outings at intended race effort show elapsed pace behind the published cutoff | Quantify the observed gap. Proactively offer both reassessment at the next measured outing and exploring a more generous cutoff. A change of race or plan requires the runner's approval. |
@@ -394,7 +402,9 @@ usually ran four days a week, with long runs of roughly 10–15 miles in the
 final month. Their weekly totals were 25, 28, 31 and 35 miles, in that
 order. After the 35-mile week, the group's schedule moved to five running
 days per week. The owner later chose to add short runs on the other two
-days because he felt they helped keep his legs loose.
+days because he felt they helped keep his legs loose. He reports training
+entirely at easy effort for his first marathon, finishing in 5 hours
+48 minutes, and feeling that the process was easy for him.
 The publisher confirms the book and the length of the plan. The exact
 mileage wording and any minimum time at that base still need verification
 in the book. Marathoner's higher-mileage option needs its own entry rule

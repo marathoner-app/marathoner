@@ -248,9 +248,10 @@ opening weeks and frequency.
 
 ### 4. Train for the marathon
 
-The runner enters a versioned marathon-specific progression with long
-runs, easy running, appropriate quality work, recovery, cutback periods, and a
-taper.
+The runner enters a versioned marathon-specific progression with long runs,
+easy running, recovery, cutback periods, and a taper. In the five-day,
+20-week plan, the runner can keep every training run easy or opt in to
+faster workouts later, including when they have a finish-time goal.
 
 ### 5. Prepare for race day
 
