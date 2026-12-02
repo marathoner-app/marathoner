@@ -47,6 +47,11 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   who qualifies for higher mileage can still choose the lower-volume option.
   The founding group's 35-mile base is a historical reference. A runner can
   qualify below that mileage when their recent training fits the opening weeks.
+- For the lower-mileage completion plan, when the selected race has a cutoff,
+  default to regular workouts in minutes and include occasional measured
+  outings within the runner's chosen weekly schedule. Show how their elapsed
+  pace, including planned walk breaks and stops, compares with the event's
+  published requirement. Keep their chosen run/walk rhythm on those outings.
 - Include a three-running-day option in the lower-mileage, finish-oriented
   plan for runners who want that frequency and can meet its opening demands.
   Author its weekly volume, individual sessions, recovery spacing and race
@@ -149,7 +154,7 @@ and weekly distances compare with their recent outings. In that preview,
 name the actual target for each workout. Label any estimate based on the
 runner's recent easy outings, including walk breaks. If the distance is
 unknown, explain the choice using a timer and a measured route. The runner
-can continue training with time alone.
+can continue base building with time alone.
 
 ### Two first-week fixtures for internal review
 
@@ -193,6 +198,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | A runner follows the founding group's path from a 5K programme through base building to 35 miles per week | The group used this target before starting Andrew Kastor's 20-week plan. Compare the runner's recent weeks with each Marathoner block's opening demands. A lower-volume runner can qualify for a different block earlier. |
 | A formerly high-mileage runner has a long break, or imports cover only the past weekend | Ask what training they have actually done recently. Preserve the distinction between a confirmed break and missing data. A former peak or empty sync cannot determine the first week. |
 | A first-time runner selects a race eight weeks away | Give an attainable first block and explain the race-date conflict. Accepting the block leaves the runner's actual race date intact unless they choose to change it. |
+| A measured four-mile outing took 60 minutes including walks and stops. The watch also reports 52 minutes of moving time. The event's published sweep pace is 13:44 per mile. | Show 15:00 per mile for this outing alongside the 13:44 requirement. Ask how the outing felt. If only moving time is available, accept manually entered elapsed time or leave the comparison pending. Keep the ordinary timed workouts on the schedule. |
 
 ## What Training Check needs to decide
 
@@ -292,7 +298,7 @@ interpreting that difference. An easy long run can be slower than race pace,
 and reaching halfway on schedule leaves the second half untested.
 [CIM course rules](https://runcim.org/general-information-faqs/).
 
-For a proposed beta comparison, show the required elapsed pace beside the
+For the beta comparison, show the required elapsed pace beside the
 runner's recent measured distances, elapsed times and reported effort. A
 runner can supply a known route manually. A recent race result can add
 context alongside several weeks of training. Explain what remains uncertain
@@ -305,7 +311,7 @@ fast for about half of runners in one recreational sample.
 
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
-| How should the completion plan handle a race cutoff for a runner who prefers minutes? | Consider keeping time-based workouts and adding measured outings to compare progress with the event's requirements. Rehearse a three-hour outing well short of halfway, an easy outing slower than intended race pace, and a runner with only duration data. Keep race-specific policy open for owner review. |
+| Which outings should be measured, and how should Training Check explain a persistent gap? | Specify placement and frequency within the block. Rehearse a runner whose easy runs are slower than race pace and one whose repeated outings at intended race effort fall behind the cutoff. Define how to describe the evidence and offer a next step. |
 | What are the opening demands for the two chosen marathon plans? | Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Rehearse a lower-volume completion runner and a six/seven-day runner. The higher-volume option has a 20-week race block. |
 | How far back can a representative week count after a longer break? | The single scheduling miss between two full weeks is settled. Rehearse a longer break and an unusually hard return week before setting a lookback limit or re-entry rule. |
 | What earns entry into a marathon block? | Rehearse a four-week baseline plus a longer consistency check against the chosen block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
