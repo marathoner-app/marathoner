@@ -68,8 +68,9 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   whenever it currently fits. Saving a goal preserves the active schedule.
   When both fit, show each opening week and let the runner choose. A runner
   who qualifies for higher mileage can still choose the lower-volume option.
-  The founding group's 35-mile base is a historical reference. A runner can
-  qualify below that mileage when their recent training fits the opening weeks.
+  The founding group's single 35-mile peak week is a historical reference.
+  A runner can qualify below that mileage when their recent training fits
+  the opening weeks.
 - A runner who has done all their running at an easy effort can start the
   20-week plan when their mileage, usual long runs, schedule and race date
   fit. Use their experience to choose the first faster workout. For example,
@@ -314,7 +315,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | A runner logs 34, 35, 26 and 35 miles. The 26-mile week was a scheduled recovery week completed as planned. Their usual long runs fit the 20-week plan’s opening workouts. | At signup and in Training Check, count all four weeks toward consistency. Compare the four actual totals (130 miles) and recorded or reported long runs with the opening demands. Offer the plan preview when the remaining entry and calendar requirements also fit. |
 | 30 miles over seven days with a recent 16-mile long run, repeated comfortably | If the runner wants seven days, evaluate a compatible high-frequency variant. Seven days says little about how many miles the runner wants to do. Offer maintenance if no race is chosen. Preview any change from 30 miles. |
 | An experienced runner has sustained 55 miles across six days, has a race 20 weeks away and wants to keep six days | Compare the opening total, usual long outing and expected recovery of the higher-volume variant against that history. If it fits, offer direct entry. If the catalog has no matching variant, identify what it covers and offer an authored maintenance or lower-volume option for approval. |
-| A runner follows the founding group's path from a 5K programme toward 35 miles per week, with long runs of roughly 10–15 miles in the final month of base building | Use this history to rehearse the opening week of Marathoner’s 20-week plan. Check the proposed long run against what this runner regularly repeats. Runners with a different base can qualify when the opening demands fit. |
+| After a 5K programme, the founding group built their base on four running days a week. Long runs were roughly 10–15 miles in the final month. They reached 35 miles once, in the week before marathon training. | Record 35 miles for that week alone. Use the actual preceding weeks and the long runs the runner could repeat when comparing their training with the 20-week plan’s opening demands. |
 | A formerly high-mileage runner has a long break, or imports cover only the past weekend | Ask what training they have actually done recently. Preserve the distinction between a confirmed break and missing data. A former peak or empty sync cannot determine the first week. |
 | A runner reports no recent running and selects a marathon eight weeks away | Say plainly that Marathoner cannot offer a marathon plan for that date. Explain the missing base and time for the race-specific build. Offer a learn-to-run week now, with a first 5K as a possible milestone and the option to choose a later marathon. Keeping the original event on the calendar does not create a race plan. |
 | A measured four-mile outing took 60 minutes including walks and stops. The watch also reports 52 minutes of moving time. The event's published sweep pace is 13:44 per mile. | Show 15:00 per mile for this outing alongside the 13:44 requirement. Ask how the outing felt. If only moving time is available, accept manually entered elapsed time or leave the comparison pending. Keep the ordinary timed workouts on the schedule. |
@@ -360,13 +361,13 @@ and how to calculate a range for a given effort.
 [V.O2 guidance on training paces](https://support.vdoto2.com/v-o2-faq/).
 
 The group used Andrew Kastor's *Running Your First Marathon: The Complete
-20-Week Marathon Training Plan* (2018) and deliberately built to 35 miles
-per week before starting. The owner recalls that the group's long runs were
-roughly 10–15 miles in the month before the plan began. The publisher
-confirms the book and the length of the plan. The exact mileage wording and
-any minimum time at that base still need verification in the book.
-Marathoner's higher-mileage option needs its
-own entry rule tied to the demands of its opening weeks.
+20-Week Marathon Training Plan* (2018). The owner recalls that the group
+usually ran four days a week, with long runs of roughly 10–15 miles in the
+final month. They built up to one 35-mile week and then began the plan.
+The publisher confirms the book and the length of the plan. The exact
+mileage wording and any minimum time at that base still need verification
+in the book. Marathoner's higher-mileage option needs its own entry rule
+tied to the demands of its opening weeks.
 [Publisher listing](https://www.sourcebooks.com/9781939754301-running-your-first-marathon-tp.html)
 
 - The NHS beginner programme uses three spaced sessions and permits repeating
