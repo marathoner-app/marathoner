@@ -86,6 +86,13 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   a weekly long run at a repeatable distance. Once that rhythm is
   established, offer the 20-week preview if the opening workouts still fit
   and enough time remains before the race.
+- At signup and in Training Check, look at the last four weeks together
+  to see whether long runs at the opening workload are a repeatable part
+  of the runner's week. Include running they report from before signup.
+  Ask how the outings felt and credit shorter long runs completed as
+  planned in recovery weeks. Two consecutive runs at the opening distance
+  alone do not establish that the runner has settled into a weekly rhythm.
+  When the history is unclear, ask about the runner's usual pattern.
 - For a four-day runner who alternates longer and shorter outings on their
   chosen day, start the bridge with their usual shorter week. Preview a
   small increase on that day and take the same mileage from one other
@@ -357,6 +364,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 
 | Given | Expected outcome |
 | --- | --- |
+| A four-day plan opens with a 10-mile long run. One runner reports Sunday runs of 10, 10, 7 and 10 miles, including a planned recovery Sunday, and feels comfortable repeating that workload. Another usually alternates 12, 5, 12 and 5 miles on Sundays. | Offer the first runner the preview if the remaining entry and calendar checks pass. For the second, keep the plan as their goal and preview a base week to establish a weekly long run. Apply the same decision to an existing runner and a new runner reporting this history at signup. |
 | A runner alternates 12-mile and four-mile Sundays. In their usual shorter week they run six miles Tuesday, six Thursday, four Saturday and four Sunday. Thursday is an upcoming easy run. | As an illustrative first base week, preview Thursday changing from six to five miles and Sunday from four to five. Tuesday and Saturday stay as scheduled. Show 20 miles before and after. Use the shorter week's total as the comparison. The one-mile transfer illustrates the preview and does not set the increment for other runners. |
 | Two runners each average 30 miles across four days. One regularly runs long on Wednesdays. The other runs long every other Wednesday. Both want Wednesday as their long-run day. | If the other entry and calendar checks pass, offer the first runner the four-day preview. For the second, credit their recent running, keep the same goal and offer base building with weekly Wednesday long runs at a repeatable distance. Apply the same readiness check at signup and after base building. |
 | A runner usually runs six miles on Tuesday, Thursday and Saturday, then 12 on Sunday. Another four-day pattern would put five, eight and five miles on those same three days. | Preview the familiar split first. Both example weeks total 30 miles and keep Sunday's 12-mile long run. If both full schedules fit, show each schedule's peak weekday commitment across all 20 weeks and let the runner choose. If a later Thursday exceeds their limit in only the second pattern, offer the first and identify the conflicting Thursday. |
@@ -550,7 +558,7 @@ fast for about half of runners in one recreational sample.
 | Which measured outings establish a persistent gap? | Specify placement, frequency and what makes multiple race-effort observations comparable. Rehearse an isolated slower outing, easy outings and a repeated race-effort gap. |
 | What are the opening demands for the two chosen marathon plans? | Draft the finish-focused block around the three-day runner. Author the beta four-day 20-week schedule and rehearse it alongside the founding group’s move to five days and an established six/seven-day runner. Specify the initial weekly total, usual long outing and consistency window for each schedule. Verify the full build and taper against the runner’s calendar. |
 | Which other interruptions call for fresh evidence of repeatability? | J's three-week travel break followed by a hard return uses the two post-return weeks specified above. Rehearse other gap lengths and runners who return feeling comfortable before setting a general lookback rule. |
-| How much history demonstrates a consistent week and regular long runs for each marathon block? | Rehearse a four-week baseline plus a longer consistency check against the block's opening demands. Test how much recent history establishes the runner's usual long-run spacing. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
+| How much history demonstrates a consistent week and regular long runs for each marathon block? | For the four-day 20-week plan, assess weekly long-run rhythm across the last four weeks. Rehearse incomplete histories and isolated interruptions before specifying those cases. For other blocks, test the evidence window against their own opening demands. Load ranges and caps still need versioned decisions. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |
 | Who can try new rules first? | Rehearse on synthetic and owner-approved internal examples, then record the scope and review decision before participant activation. The current exception covers one limited cohort and pinned rules. [Closed-beta decision](../closed-beta-gate-decision.md) and [broader review](https://github.com/marathoner-app/marathoner/issues/119). |
 
