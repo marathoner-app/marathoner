@@ -128,7 +128,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | Two irregular easy outings and one unusually long effort | Use the repeatable outings and the runner's check-in for placement. One long effort cannot promote them. After an interrupted week, ask whether the log is complete before offering a repeat. |
 | 30 miles over seven days with a recent 16-mile long run, repeated comfortably | If the runner wants seven days, evaluate a compatible high-frequency variant. Seven days says little about how many miles the runner wants to do. Offer maintenance if no race is chosen. Preview any change from 30 miles. |
 | An experienced runner has sustained 55 miles across six days, has a race 20 weeks away and wants to keep six days | Compare the opening total, usual long outing and expected recovery of the higher-volume variant against that history. If it fits, offer direct entry. If the catalog has no matching variant, identify what it covers and offer an authored maintenance or lower-volume option for approval. |
-| A runner follows the founding group's path from a 5K programme through base building to 35 miles per week | The book called for this base before its 20-week plan. For Marathoner's own plans, compare the runner's recent weeks with each block's opening demands. A lower-volume runner can qualify for a different block earlier. |
+| A runner follows the founding group's path from a 5K programme through base building to 35 miles per week | The group used this target before starting Andrew Kastor's 20-week plan. Compare the runner's recent weeks with each Marathoner block's opening demands. A lower-volume runner can qualify for a different block earlier. |
 | A formerly high-mileage runner has a long break, or imports cover only the past weekend | Ask what training they have actually done recently. Preserve the distinction between a confirmed break and missing data. A former peak or empty sync cannot determine the first week. |
 | A first-time runner selects a race eight weeks away | Give an attainable first block and explain the race-date conflict. Accepting the block leaves the runner's actual race date intact unless they choose to change it. |
 
@@ -151,11 +151,13 @@ for the first included and first excluded local dates of every lookback.
 
 ## Evidence behind the choices
 
-The founder recalls that the book used by the group specified building to
-35 miles per week before its 20-week plan. The title, edition and any required
-duration at that mileage are unverified. Treat this as a design reference
-for the higher-mileage option. Marathoner's entry rule still needs to
-specify what recent training demonstrates readiness for its opening weeks.
+The group used Andrew Kastor's *Running Your First Marathon: The Complete
+20-Week Marathon Training Plan* (2018) and deliberately built to 35 miles
+per week before starting. The publisher confirms the book and the length of
+the plan. The exact mileage wording and any minimum time at that base still
+need verification in the book. Marathoner's higher-mileage option needs its
+own entry rule tied to the demands of its opening weeks.
+[Publisher listing](https://www.sourcebooks.com/9781939754301-running-your-first-marathon-tp.html)
 
 - The NHS beginner programme uses three spaced sessions and permits repeating
   weeks. Its endpoint is 30 minutes of running at the runner's own pace.
