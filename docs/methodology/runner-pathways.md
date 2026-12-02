@@ -185,9 +185,13 @@ See the [adaptation contract](../architecture/adaptation-evaluation-contract.md)
    usual pattern, how those sessions felt and their readiness to move on.
    For entry from base building into a marathon block, compare recent weekly
    volume, running frequency, repeated longer outings and recovery with that
-   block's opening weeks. Ask how long the usual longer outing is and how
-   often the runner does it. For a distant or
-   undated goal, allow a maintenance week at the established baseline.
+   block's opening weeks. A scheduled recovery week completed as planned
+   counts toward consistency. Use its actual mileage and long outing in
+   the workload comparison. If a lighter week appears only in an import,
+   ask whether it was planned and completed before counting it as recovery.
+   Ask how long the usual longer outing is and how often the runner does
+   it. For a distant or undated goal, allow a maintenance week at the
+   established baseline.
 5. **Test both the week and its longest session.** From zero, prescribe
    explicit minutes and walk breaks. Once volume is measurable, evaluate
    changes in weekly work and individual long-run exposure separately.
@@ -291,6 +295,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | A runner completes a first 5K, then establishes a consistent weekly routine and regular longer outings during base building. Another runner reports the same training at signup. | Credit the 5K as a milestone. Once the routine supports a marathon plan's opening weeks, offer both runners the same preview if the full block fits. If the race is too soon for any supported block, explain the date conflict and offer a later target while keeping an achievable week available now. |
 | The completion plan fits today. A runner chooses the 20-week plan as their goal. Their recent long outings fit its opening week, but they have sustained its weekly volume for only one week. | Show the completion plan's opening week with a start option. For the saved goal, explain that consistency at the current volume is the next milestone and preview a repeatable base week. On reload, show the same goal. At a later check, if the entry demands and calendar fit, offer the 20-week opening week for approval. |
 | A runner has comfortably sustained 30 miles per week for six weeks. Both marathon options fit their usual running days, volume and long run. | Offer the lower-mileage completion plan and the higher-mileage 20-week plan, show both opening weeks, and let the runner choose. Expect the same options on first install and after base building. |
+| A runner logs 34, 35, 26 and 35 miles. The 26-mile week was a scheduled recovery week completed as planned. Their usual long runs fit the 20-week plan’s opening workouts. | At signup and in Training Check, count all four weeks toward consistency. Compare the four actual totals (130 miles) and recorded or reported long runs with the opening demands. Offer the plan preview when the remaining entry and calendar requirements also fit. |
 | 30 miles over seven days with a recent 16-mile long run, repeated comfortably | If the runner wants seven days, evaluate a compatible high-frequency variant. Seven days says little about how many miles the runner wants to do. Offer maintenance if no race is chosen. Preview any change from 30 miles. |
 | An experienced runner has sustained 55 miles across six days, has a race 20 weeks away and wants to keep six days | Compare the opening total, usual long outing and expected recovery of the higher-volume variant against that history. If it fits, offer direct entry. If the catalog has no matching variant, identify what it covers and offer an authored maintenance or lower-volume option for approval. |
 | A runner follows the founding group's path from a 5K programme through base building to 35 miles per week | The group used this target before starting Andrew Kastor's 20-week plan. Compare the runner's recent weeks with each Marathoner block's opening demands. A lower-volume runner can qualify for a different block earlier. |
