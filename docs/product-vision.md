@@ -238,9 +238,9 @@ that builds consistency and confidence before marathon training begins.
 The runner develops consistent easy mileage and a gradually longer weekly run.
 The duration of this phase depends on the starting point and target race date.
 
-The group behind Marathoner usually ran four days a week. They built up to
-one 35-mile week, then started Andrew Kastor's 20-week plan in
-*Running Your First Marathon*.
+The group behind Marathoner usually ran four days a week. They ran 25, 28,
+31 and 35 miles in their final four base weeks, then started Andrew
+Kastor's 20-week plan in *Running Your First Marathon*.
 This gives the engine a concrete example of a base-building goal tied to a
 particular plan. Each marathon block needs entry criteria that reflect its own
 opening weeks and frequency.
