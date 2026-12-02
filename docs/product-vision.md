@@ -220,9 +220,10 @@ the first week for a new runner, an intermittent runner and someone already
 running most days. It connects the criteria for entering a plan with the
 evidence Training Check would use to offer the next phase.
 
-Marathoner learns the runner's race date, current weekly mileage, longest recent
-run, recent performance when available, available training days, preferred
-long-run day, running frequency, and schedule constraints.
+Marathoner can propose a first week before the runner chooses a race date.
+Setup covers current weekly mileage, longest recent run, recent performance
+when available, available training days, preferred long-run day, running
+frequency, and schedule constraints.
 
 If the requested race date does not allow a responsible progression, Marathoner
 must say so and recommend a later race or a different immediate goal.
@@ -264,7 +265,7 @@ product.
 
 The initial onboarding inputs are expected to include:
 
-- target race date;
+- target race date, when the runner has chosen one;
 - current weekly mileage;
 - current running frequency;
 - longest recent run;

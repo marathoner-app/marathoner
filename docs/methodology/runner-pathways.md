@@ -7,6 +7,10 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
 
 ## What a runner should get on day one
 
+**Owner decision, December 2.** A race date is optional. Give the runner a
+real first week and let them add a date later. Save the undated plan on both
+clients without a placeholder race.
+
 After setup, the runner should see what to do this week, why this is their
 starting point, and what would make the next stage appropriate. “I want to
 finish a marathon” is enough to express the long-term goal. “I can run for
@@ -111,9 +115,10 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 
 | Given | Expected outcome |
 | --- | --- |
-| Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion, under the proposed date policy. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
+| Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
 | Two irregular easy outings and one unusually long effort | Use the repeatable outings and the runner's check-in for placement. One long effort cannot promote them. After an interrupted week, ask whether the log is complete before offering a repeat. |
 | 30 miles over seven days with a recent 16-mile long run, repeated comfortably | If the runner wants seven days, evaluate a compatible high-frequency variant. Seven days says little about how many miles the runner wants to do. Offer maintenance if no race is chosen. Preview any change from 30 miles. |
+| An experienced runner has sustained 55 miles across six days, has a race 20 weeks away and wants to keep six days | Compare the opening total, usual long outing and expected recovery of the higher-volume variant against that history. If it fits, offer direct entry. If the catalog has no matching variant, identify what it covers and offer an authored maintenance or lower-volume option for approval. |
 | A runner reaches roughly 45 miles per week through a 5K-oriented phase and a base phase | Once they have sustained the entry demands and want the race block, offer a compatible 20-week proposal. Another runner whose lower-volume block begins around 25 miles can qualify for that block earlier. |
 | A formerly high-mileage runner has a long break, or imports cover only the past weekend | Ask what training they have actually done recently. Preserve the distinction between a confirmed break and missing data. A former peak or empty sync cannot determine the first week. |
 | A first-time runner selects a race eight weeks away | Give an attainable first block and explain the race-date conflict. Accepting the block leaves the runner's actual race date intact unless they choose to change it. |
@@ -169,7 +174,6 @@ for the first included and first excluded local dates of every lookback.
 
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
-| Does the first week need a race date? | Allow undated foundation, base and maintenance. Ask for a date when placing a race and taper on the calendar. Persist the undated state through approval, reopen and sync. |
 | What counts as a successful first milestone? | Offer continuous easy time and intentional run/walk as explicit choices. A runner can aim for a measured 5K. Later blocks must declare which modes they support. |
 | How many marathon variants and which frequencies come first? | Prototype a completion-focused moderate-volume option and an established six/seven-day option. Choose whether a three-day run/walk race block belongs in this first catalog. Provide a repeatable foundation/base option while a race variant is unavailable. |
 | What earns a phase change? | Rehearse a fortnight of repeatable sessions and a comfortable-effort check-in for movement out of the foundation. For entry into a marathon block, rehearse a four-week baseline plus a longer consistency check against that block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
