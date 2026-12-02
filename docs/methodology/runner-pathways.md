@@ -1,0 +1,186 @@
+# From a first run to a marathon plan
+
+**Design proposal, December 2, 2026.** This is the working brief for the
+[planning and adaptation tracker](https://github.com/marathoner-app/marathoner/issues/902).
+It describes original rules to author, test and review. The live beta still
+uses its [pinned provisional methodology](artifacts/closed-beta-provisional-methodology/0.2.0/manifest.json).
+
+## What a runner should get on day one
+
+After setup, the runner should see what to do this week, why this is their
+starting point, and what would make the next stage appropriate. “I want to
+finish a marathon” is enough to express the long-term goal. “I can run for
+ten minutes with breaks” is useful information for building the first week.
+Neither answer needs a watch or a race prediction.
+
+| Starting point | Proposed first week and next decision |
+| --- | --- |
+| No recent running | If the runner reports being comfortable walking and the symptom check clears, offer a short, time-based walk/run block on available, spaced days. Show the actual intervals and allow manual logging. At the weekly check, ask whether the runner could comfortably repeat the sessions. |
+| Occasional runs without a dependable weekly routine | Ask about a typical recent outing, walking breaks and gaps. Start with repeatable easy sessions at the level the runner describes. Someone already comfortable running for 25 minutes twice a week can begin with that capability and work on consistency. |
+| Established easy running and a modest long run | Start in base building if the runner can repeat easy sessions but has yet to sustain the workload of their chosen marathon block. Show the next milestone in concrete terms, such as repeating a week comfortably or building a regular longer outing. |
+| Sustained high mileage on six or seven days | Offer direct entry to a compatible marathon block when the calendar fits, or a maintenance block at the runner's established level while they wait. Preview frequency, total mileage and the longest run before approval. Let the runner choose a lower-volume option if they want one. |
+| Returning after a break | Ask when they last ran regularly, what they can comfortably do now and whether symptoms are affecting running. Place from the current answer. Preserve the old training history for context. |
+| Race is too soon, or only one or two days are available | Explain which demand of the desired block cannot fit. Offer an achievable foundation or maintenance week if an authored option fits and invite the runner to change the date, goal or days. Keep the actual race visible if they want to retain it. |
+
+An active pain or unusual-symptom report goes to the existing safety flow
+before the app considers progression. This pathway covers adult recreational
+training. Clinical return-to-running and other groups outside the current
+scope need their own decisions.
+
+## What the current engine actually does
+
+The active plan family requires eight consistent weeks, about 25 miles per
+week, four running days, a recent long run of about nine miles, an exact
+race date 18–22 whole weeks from the plan start, and a specific pattern of
+weekdays. Its 18-week core can follow up to four lead-in weeks. Those weeks
+start around 25 miles. They cannot bridge the gap from someone's first runs.
+An experienced runner can clear all the minimums and still receive the same
+four-day schedule. A runner with five available days can fail the exact
+weekday pattern. [Plan artifact](artifacts/beta-rules/0.3.0-draft/beta-rules.json)
+and [generation contract](../architecture/plan-generation-contract.md).
+
+Training Check verifies the prescribed run count against four. It uses
+associated completed runs and the current and next core weeks for its
+decisions. The supported material changes are reschedule, hold and repeat.
+Increasing the range on onboarding fields alone cannot make it evaluate
+a two-day foundation or a seven-day marathon week. Two discrepancies in
+the existing effort and week windows have [separate reproductions](https://github.com/marathoner-app/marathoner/issues/907).
+See the [adaptation contract](../architecture/adaptation-evaluation-contract.md).
+
+## Placement and progression rules to prototype
+
+1. **Establish a recent baseline.** Ask about the last four complete weeks,
+   including weeks off, how many days were actually run, a recent longest
+   outing and when it occurred, and the duration or distance the runner can
+   comfortably repeat. Capture walking breaks and a recent interruption.
+   Show an import as an editable summary with dates covered. Missing history
+   means unknown. A runner who explicitly reports zero supplies a valid
+   baseline. Clarify discrepancies such as positive mileage with zero days.
+2. **Separate ability from preference.** Ask for desired running days and
+   available weekdays separately. Include long-run preference where the
+   block has a long run. Build only from dates the runner offered. When no
+   arrangement fits, name the specific conflict and offer a valid alternative.
+3. **Choose a block by its actual demands.** Each original block declares
+   its entry evidence, session types, frequency range, first-week load,
+   longest session, progression and exit criteria. Select a compatible
+   block using recent repeatable exposure and desired frequency. Prefer the
+   runner's existing rhythm when multiple blocks fit. Surface any proposed
+   change to frequency or load in the preview. Race timing determines which
+   block fits on the calendar. It cannot supply missing fitness.
+4. **Give each phase a real exit.** For learn-to-run, the milestone is
+   repeatable comfortable time on feet in the runner's chosen run/walk or
+   continuous mode. Record which they completed. For base building, compare
+   several weeks of recent volume, frequency, longest easy outing and recovery
+   with the entry demands of the selected race block. For a distant or
+   undated goal, allow a maintenance week at the established baseline.
+5. **Test both the week and its longest session.** From zero, prescribe
+   explicit minutes and walk breaks. Once volume is measurable, evaluate
+   changes in weekly work and individual long-run exposure separately.
+   In an initial base-building prototype, propose one change at a time
+   (for example, add easy time or add a day), and author repeat and cutback
+   weeks. Exact increments and caps belong in each versioned block.
+6. **Approve a meaningful change.** Show what evidence supports repeating,
+   advancing, moving the race, or changing frequency. Offer the upcoming
+   workouts and the consequence of declining. Only an approved proposal can
+   replace an active plan revision. The same entry rule should yield the
+   same marathon block whether the runner just installed or graduated into it.
+
+### Two first-week fixtures for internal review
+
+These examples make the proposed behavior testable before the workout tables
+are chosen. They are fictional inputs and outputs for the design rehearsal.
+
+- **First runs.** A runner with no recent running reports comfortable walking,
+  chooses three nonconsecutive days and has no race date. An illustrative
+  session is five minutes walking, four repetitions of one minute of easy
+  running and two minutes walking, then five minutes walking. The preview
+  shows 22 minutes total and four running minutes per outing. If the runner
+  reports that the first week's sessions were too difficult, offer an easier
+  or repeated week, even if every session was marked complete. A report of
+  pain exits this flow.
+- **Established routine.** A runner reports 30 miles in each of the last four
+  weeks, wants to keep seven days, and describes a usual nine-mile long run
+  with one recent 16-miler. For a maintenance week, a candidate split of
+  3, 4, 3, 4, 3, 4 and 9 miles totals 30. It preserves frequency and the
+  typical long outing. The 16-mile outlier supplies context. It does not set
+  next week's long-run target. Changing the runner's preference to five days
+  should produce a new preview that checks individual session sizes before
+  redistributing the mileage.
+
+### Example acceptance cases
+
+| Given | Expected outcome |
+| --- | --- |
+| Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion, under the proposed date policy. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
+| Two irregular easy outings and one unusually long effort | Use the repeatable outings and the runner's check-in for placement. One long effort cannot promote them. After an interrupted week, ask whether the log is complete before offering a repeat. |
+| 30 miles over seven days with a recent 16-mile long run, repeated comfortably | If the runner wants seven days, evaluate a compatible high-frequency variant. Seven days says little about how many miles the runner wants to do. Offer maintenance if no race is chosen. Preview any change from 30 miles. |
+| A runner reaches roughly 45 miles per week through a 5K-oriented phase and a base phase | Once they have sustained the entry demands and want the race block, offer a compatible 20-week proposal. Another runner whose lower-volume block begins around 25 miles can qualify for that block earlier. |
+| A formerly high-mileage runner has a long break, or imports cover only the past weekend | Ask what training they have actually done recently. Preserve the distinction between a confirmed break and missing data. A former peak or empty sync cannot determine the first week. |
+| A first-time runner selects a race eight weeks away | Give an attainable first block and explain the race-date conflict. Accepting the block leaves the runner's actual race date intact unless they choose to change it. |
+
+## What Training Check needs to decide
+
+| Evidence, in priority order | Proposed response |
+| --- | --- |
+| Active safety concern | Suppress ordinary progression and follow the existing symptom response. |
+| Incomplete history, unconfirmed skip, or conflicting reports | Ask one targeted question or keep the last agreed schedule. A missing watch, heart-rate sample, effort rating or sync cannot prove a missed workout. |
+| Confirmed interruption or repeated reports of unusual difficulty without a safety signal | Offer an appropriate repeat, hold or easier re-entry block. Explain the evidence and reassess the race horizon. Carry zero missed miles forward. |
+| Sessions completed as planned and current work feels repeatable | Continue the agreed block until its checkpoint. One easy outing or a completed calendar week is insufficient evidence for promotion. |
+| Entry demands of the next block met across the required window and the runner confirms readiness | Offer a side-by-side preview of the current and proposed week. Advance on approval. If declined, retain the active revision and offer the next check-in. |
+
+Count a linked workout once for adherence. Count distinct recent training,
+including credible unplanned runs, separately when estimating total load.
+An imported easy run may add to total load even when the runner intentionally
+skipped a different prescribed workout. Preserve that distinction across
+duplicate imports, late-arriving records and retries. Specify boundary tests
+for the first included and first excluded local dates of every lookback.
+
+## Evidence behind the choices
+
+- The NHS beginner programme uses three spaced sessions and permits repeating
+  weeks. Its endpoint is 30 minutes of running at the runner's own pace.
+  A timed foundation can serve runners with very different paces. [NHS Couch to 5K](https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/)
+- Hal Higdon's Novice Supreme combines a 12-week base phase with an 18-week
+  marathon phase. Even the base phase opens with a three-mile long run.
+  This illustrates both the value of a bridge and why its first week needs
+  a stated entry demand. [Novice Supreme](https://www.halhigdon.com/training-programs/marathon-training/novice-supreme/)
+- The B.A.A.'s four-day example moves from roughly 25 to 40 miles per week.
+  Its five-day plan moves from 30 to 45, and it also describes a six-to-seven-day
+  schedule. Galloway describes a finish-oriented approach with three running
+  days, walking or cross-training, and an existing run/walk base. These are
+  examples for comparing demands. Marathoner should author its own workouts.
+  [B.A.A. marathon plans](https://www.baa.org/races/boston-marathon/info-for-athletes/boston-marathon-training/)
+  and [Galloway programme FAQ](https://www.jeffgalloway.com/02/training-group-faq-getting-you-to-the-finish-line-injury-free/)
+- A randomized trial in novices found no reduction in injury incidence from
+  a 13-week programme using 10% weekly progression compared with an eight-week
+  programme. A separate observational study of 5,205 runners found higher
+  overuse injury rates when a session exceeded the longest run in the prior
+  30 days by over 10%. It found no association with week-to-week distance
+  ratio. These studies examine different exposures. Neither validates a
+  universal progression rate, transition threshold or safe cutoff for a new
+  runner. [Buist et al.](https://pubmed.ncbi.nlm.nih.gov/17940147/) and
+  [Frandsen et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110/)
+- London Marathon's medical director advises a gradual return after illness
+  or injury and advises against making up missed miles. This supports an
+  explicit no-catch-up rule. The source offers no universal number of missed
+  days that should trigger regression. [London Marathon medical advice](https://www.londonmarathonevents.co.uk/london-marathon/medical-advice)
+
+## Decisions before enabling a new version
+
+| Product choice | Proposed starting decision and consequence |
+| --- | --- |
+| Does the first week need a race date? | Allow undated foundation, base and maintenance. Ask for a date when placing a race and taper on the calendar. Persist the undated state through approval, reopen and sync. |
+| What counts as a successful first milestone? | Offer continuous easy time and intentional run/walk as explicit choices. A runner can aim for a measured 5K. Later blocks must declare which modes they support. |
+| How many marathon variants and which frequencies come first? | Prototype a completion-focused moderate-volume option and an established six/seven-day option. Choose whether a three-day run/walk race block belongs in this first catalog. Provide a repeatable foundation/base option while a race variant is unavailable. |
+| What earns a phase change? | Rehearse a fortnight of repeatable sessions and a comfortable-effort check-in for movement out of the foundation. For entry into a marathon block, rehearse a four-week baseline plus a longer consistency check against that block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
+| What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |
+| Who can try new rules first? | Rehearse on synthetic and owner-approved internal examples, then record the scope and review decision before participant activation. The current exception covers one limited cohort and pinned rules. [Closed-beta decision](../closed-beta-gate-decision.md) and [broader review](https://github.com/marathoner-app/marathoner/issues/119). |
+
+The first implementation boundary is [intake and placement](https://github.com/marathoner-app/marathoner/issues/904),
+paired with the entry contract in [block generation](https://github.com/marathoner-app/marathoner/issues/905).
+[Training Check](https://github.com/marathoner-app/marathoner/issues/906) consumes
+those same block definitions. Resolve [calendar boundaries](https://github.com/marathoner-app/marathoner/issues/872)
+and [availability semantics](https://github.com/marathoner-app/marathoner/issues/873)
+where they affect the contracts. Exercise manual entry, placement, proposal,
+approval, import or logging, repeat, advancement and decline on web and iOS.
+Existing plans must continue to load and replay under their recorded versions.

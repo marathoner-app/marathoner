@@ -215,6 +215,11 @@ successful product outcome rather than a failed retention event.
 
 ### 1. Assessment and feasibility
 
+The [runner pathway design](methodology/runner-pathways.md) works through
+the first week for a new runner, an intermittent runner and someone already
+running most days. It connects the criteria for entering a plan with the
+evidence Training Check would use to offer the next phase.
+
 Marathoner learns the runner's race date, current weekly mileage, longest recent
 run, recent performance when available, available training days, preferred
 long-run day, running frequency, and schedule constraints.
@@ -231,6 +236,10 @@ that builds consistency and confidence before marathon training begins.
 
 The runner develops consistent easy mileage and a gradually longer weekly run.
 The duration of this phase depends on the starting point and target race date.
+
+The group behind Marathoner built to roughly 45 miles per week before its
+20-week marathon block. This is a reference case for the engine. Each marathon
+block needs entry criteria that reflect its own opening weeks and frequency.
 
 ### 4. Train for the marathon
 
