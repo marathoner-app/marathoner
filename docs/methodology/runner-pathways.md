@@ -250,6 +250,9 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   proposed distance against repeatable runs, weekday time limits and recovery
   spacing. If 30 miles cannot fit, explain which constraint prevents it.
   Opening the comparison leaves the current plan in place until approval.
+  The runner can start the 24-mile week and save 30 miles per week as a
+  goal. Show the current weekly target and saved goal separately on reload.
+  Completing all five prescribed runs earns full credit at 24 miles.
 
   In this example the seven distances run from Monday through Sunday. The
   runner drops Monday and Friday, both three-mile runs. These are example
@@ -308,6 +311,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | J usually runs 20 minutes on three days. He confirms three weeks off for travel and says his first 20 minutes back felt unusually hard. | Preview a first week back on his usual three days, with shorter easy outings. If the 20-minute run already used one of this week’s days, credit it and shorten the remaining two. At the end of the week, ask how the runs felt and whether he could comfortably repeat them. If comfortable, offer a gradual increase toward 20 minutes for approval. If they still feel hard, offer to repeat or ease the week. Without his feedback, hold the shorter targets. |
 | Other confirmed interruptions or repeated reports of unusual difficulty without a safety signal | Offer an appropriate repeat, hold or easier re-entry block. Explain the evidence and reassess the race horizon. Carry zero missed miles forward. |
 | Repeated measured outings at intended race effort show elapsed pace behind the published cutoff | Quantify the observed gap. Proactively offer both reassessment at the next measured outing and exploring a more generous cutoff. A change of race or plan requires the runner's approval. |
+| The runner has an approved five-day, 24-mile week and a saved goal of 30 miles per week | Ask how repeatable the recent runs felt and which day has room to grow. When the evidence, weekday limits and recovery spacing support a step, preview one gradual increase on that day. Show the old and proposed distance and weekly total. Keep the current week and goal if the runner declines or no step fits. Apply an accepted increase only once. |
 | Sessions completed as planned and current work feels repeatable | Continue the agreed block until its checkpoint. One easy outing or a completed calendar week is insufficient evidence for promotion. |
 | Entry demands of the next block met across the required window and the runner confirms readiness | Offer a side-by-side preview of the current and proposed week. Advance on approval. If declined, retain the active revision and offer the next check-in. |
 
