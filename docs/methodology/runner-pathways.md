@@ -253,7 +253,7 @@ own entry rule tied to the demands of its opening weeks.
 ### Evidence for three running days
 
 The 2026 London Marathon beginner plan explicitly schedules three runs per
-week for 16 weeks. Its long sessions reach three hours, and its guidance
+week for 16 weeks. Its long sessions reach three and a half hours, and its guidance
 allows runners to change weekdays while preserving recovery between runs.
 Galloway's runDisney beginner marathon plan also has three weekly run/walk
 sessions. It puts race day in week 28 and treats cross-training as optional.
@@ -270,10 +270,42 @@ risk for someone assigned exactly three days. Use the evidence for offering
 the choice. Evaluate the original block's entry demands and progression
 separately before enabling it. [Muniz-Pumares et al., Table 1](https://uhra.herts.ac.uk/id/eprint/11487/1/The_TID_of_recreational_runners_-_v3_-_clean.pdf#page=8)
 
+### Timed long runs and race cutoffs
+
+London's beginner plan offers a three-hour outing or 16–18 miles in week
+12, then three and a half hours or 18–20 miles in week 13. The alternatives
+can represent different distances for different runners. The plan also
+offers a half-marathon rehearsal. The runDisney beginner plan uses timed
+weekday sessions and distance targets for its weekend long runs. These are
+two established approaches. They do not establish a universal duration or
+distance that predicts a finish inside a cutoff.
+[London beginner plan, weeks 10–13](https://www.londonmarathonevents.co.uk/sites/default/files/2025-10/2026_TCSLM_Beginner_Training_Plan.pdf#page=4)
+and [runDisney beginner plan](https://cdn4.parksmedia.wdprapps.disney.com/media/rd/redesign/running-training-programs/Marathon_Training_Program.pdf#page=6).
+
+Use the selected event's published clock and course rules for a comparison.
+Sacramento's California International Marathon reopens roads behind a sweep
+moving at 13:44 per mile. It leaves the start at 7:30 a.m. and reaches the
+finish at 1:30 p.m. For a six-hour marathon, halfway on even pace is three
+hours, including walks and stops. A runner who covers 12 miles in three
+elapsed hours averages 15:00 per mile on that outing. Effort matters when
+interpreting that difference. An easy long run can be slower than race pace,
+and reaching halfway on schedule leaves the second half untested.
+[CIM course rules](https://runcim.org/general-information-faqs/).
+
+For a proposed beta comparison, show the required elapsed pace beside the
+runner's recent measured distances, elapsed times and reported effort. A
+runner can supply a known route manually. A recent race result can add
+context alongside several weeks of training. Explain what remains uncertain
+when distance or endurance evidence is missing. Even a common formula based
+on shorter race results projected marathon finishes at least ten minutes too
+fast for about half of runners in one recreational sample.
+[Vickers and Vertosick](https://doi.org/10.1186/s13102-016-0052-y).
+
 ## Decisions before enabling a new version
 
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
+| How should the completion plan handle a race cutoff for a runner who prefers minutes? | Consider keeping time-based workouts and adding measured outings to compare progress with the event's requirements. Rehearse a three-hour outing well short of halfway, an easy outing slower than intended race pace, and a runner with only duration data. Keep race-specific policy open for owner review. |
 | What are the opening demands for the two chosen marathon plans? | Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Rehearse a lower-volume completion runner and a six/seven-day runner. The higher-volume option has a 20-week race block. |
 | How far back can a representative week count after a longer break? | The single scheduling miss between two full weeks is settled. Rehearse a longer break and an unusually hard return week before setting a lookback limit or re-entry rule. |
 | What earns entry into a marathon block? | Rehearse a four-week baseline plus a longer consistency check against the chosen block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
