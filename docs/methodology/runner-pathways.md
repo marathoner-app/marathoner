@@ -243,9 +243,27 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   with one recent 16-miler. For a maintenance week, a candidate split of
   3, 4, 3, 4, 3, 4 and 9 miles totals 30. It preserves frequency and the
   typical long outing. The 16-mile outlier supplies context. It does not set
-  next week's long-run target. Changing the runner's preference to five days
-  should produce a new preview that checks individual session sizes before
-  redistributing the mileage.
+  next week's long-run target. If the runner chooses five days, show the
+  usual distances on those five days first and total them. Let the runner
+  request a comparison that keeps 30 miles. Show each outing's usual miles,
+  proposed miles and difference, alongside both weekly totals. Check each
+  proposed distance against repeatable runs, weekday time limits and recovery
+  spacing. If 30 miles cannot fit, explain which constraint prevents it.
+  Opening the comparison leaves the current plan in place until approval.
+
+  In this example the seven distances run from Monday through Sunday. The
+  runner drops Monday and Friday, both three-mile runs. These are example
+  distances for a runner whose recent history and schedule support either
+  five-day option.
+
+  | Run day | Usual distance on five days | Keep 30 miles | Change |
+  | --- | ---: | ---: | ---: |
+  | Tuesday | 4 mi | 6 mi | +2 mi |
+  | Wednesday | 3 mi | 4 mi | +1 mi |
+  | Thursday | 4 mi | 6 mi | +2 mi |
+  | Saturday | 4 mi | 5 mi | +1 mi |
+  | Sunday | 9 mi | 9 mi | 0 mi |
+  | **Weekly total** | **24 mi** | **30 mi** | **+6 mi** |
 
 ### Example acceptance cases
 
