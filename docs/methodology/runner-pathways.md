@@ -78,6 +78,14 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   and finish easy. The preview shows how many stretches, how long each
   lasts, what the effort should feel like and how to recover between them.
   The versioned workout supplies those details.
+- Save an optional marathon finish-time goal separately from workout pacing.
+  For a runner aiming for four hours with only easy runs in their history,
+  introduce the first faster stretches with an effort cue such as “Pick
+  up the pace to an effort you could repeat on the next stretch.” Keep that cue when
+  adding a pace range. Offer a range for the particular workout once
+  comparable recent efforts or a representative recent race result support
+  it. Show which workouts or race informed the range. Changing the goal
+  alone leaves workout pacing in place.
 - For the lower-mileage completion plan, when the selected race has a cutoff,
   default to regular workouts in minutes and include occasional measured
   outings within the runner's chosen weekly schedule. Show how their elapsed
@@ -324,6 +332,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | J usually runs 20 minutes on three days. He confirms three weeks off for travel and says his first 20 minutes back felt unusually hard. | Preview a first week back on his usual three days, with shorter easy outings. If the 20-minute run already used one of this week’s days, credit it and shorten the remaining two. At the end of the week, ask how the runs felt and whether he could comfortably repeat them. If comfortable, offer a gradual increase toward 20 minutes for approval. If they still feel hard, offer to repeat or ease the week. Without his feedback, hold the shorter targets. |
 | Other confirmed interruptions or repeated reports of unusual difficulty without a safety signal | Offer an appropriate repeat, hold or easier re-entry block. Explain the evidence and reassess the race horizon. Carry zero missed miles forward. |
 | A runner new to faster work logs the introductory workout in the 20-week plan | Ask how the faster stretches felt and whether they could comfortably repeat them. If they felt controlled and repeatable, preview the next gradual step for approval. If they felt too hard, offer an easier version. With only a completion record, hold the faster work at the introductory level until the runner gives feedback. |
+| A runner with a four-hour goal completes faster stretches. Later, comparable measured workouts with reported effort or a recent race result support a pace range for this session. | With only easy mileage or a completion record, give the effort cue alone. Rehearse the workout-history and race-result routes independently. For each, show the supported range, its basis and which stretches it applies to. Preserve the four-hour goal and ask how the workout felt before proposing more faster running. |
 | Repeated measured outings at intended race effort show elapsed pace behind the published cutoff | Quantify the observed gap. Proactively offer both reassessment at the next measured outing and exploring a more generous cutoff. A change of race or plan requires the runner's approval. |
 | The runner has an approved five-day, 24-mile week and a saved goal of 30 miles per week | Ask how repeatable the recent runs felt and which day has room to grow. When the evidence, weekday limits and recovery spacing support a step, preview one gradual increase on that day. Show the old and proposed distance and weekly total. Keep the current week and goal if the runner declines or no step fits. Apply an accepted increase only once. |
 | Sessions completed as planned and current work feels repeatable | Continue the agreed block until its checkpoint. One easy outing or a completed calendar week is insufficient evidence for promotion. |
@@ -343,6 +352,12 @@ short stretches of faster running with easy jogging between them. Marathoner
 uses that format as a reference for workout design. Its entry rule and
 feedback check are beta product decisions.
 [London Marathon Events on varying pace](https://www.londonmarathonevents.co.uk/london-marathon-events/training/ready-run-faster-heres-how-nail-fartlek-training).
+
+V.O2 describes setting workout intensities from current fitness and identifies
+a representative recent race as a useful input. Marathoner will need its own
+tested rules for which workouts and races qualify, how recent they must be
+and how to calculate a range for a given effort.
+[V.O2 guidance on training paces](https://support.vdoto2.com/v-o2-faq/).
 
 The group used Andrew Kastor's *Running Your First Marathon: The Complete
 20-Week Marathon Training Plan* (2018) and deliberately built to 35 miles
