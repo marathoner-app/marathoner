@@ -43,6 +43,11 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   Explain which target suits their situation and preserve their chosen
   run/walk rhythm. Switching targets requires approval.
 - Offer a lower-mileage completion plan and a higher-mileage 20-week plan.
+  The runner can save the 20-week plan as a future goal before qualifying
+  for it. Show one attainable base-building milestone tied to a specific
+  opening demand and the runner's recent training. Alongside that next
+  step, show the completion plan's opening week and the option to start it
+  whenever it currently fits. Saving a goal preserves the active schedule.
   When both fit, show each opening week and let the runner choose. A runner
   who qualifies for higher mileage can still choose the lower-volume option.
   The founding group's 35-mile base is a historical reference. A runner can
@@ -196,6 +201,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | A runner has five days available, wants three runs per week and already handles the opening week's runs, including the longer outing | Offer the three-day completion option if the schedule allows its recovery spacing and the race horizon fits. Preview the peak time commitment. Training Check counts three prescribed runs as a full week. If the long run exceeds current capacity, offer base building with the same preferred frequency. |
 | One runner enters three minutes running and one minute walking. Another chooses run/walk without entering intervals. | Keep the first runner's three-minute run and one-minute walk. Offer the second runner the entry block's suggested rhythm. After approval and reload, each sees the rhythm they accepted in their workouts. Training Check uses the prescription for the completed session. |
 | Two irregular easy outings and one unusually long effort | Use the repeatable outings and the runner's check-in for placement. One long effort cannot promote them. After an interrupted week, ask whether the log is complete before offering a repeat. |
+| The completion plan fits today. A runner chooses the 20-week plan as their goal. Their recent long outings fit its opening week, but they have sustained its weekly volume for only one week. | Show the completion plan's opening week with a start option. For the saved goal, explain that consistency at the current volume is the next milestone and preview a repeatable base week. On reload, show the same goal. At a later check, if the entry demands and calendar fit, offer the 20-week opening week for approval. |
 | A runner has comfortably sustained 30 miles per week for six weeks. Both marathon options fit their usual running days, volume and long run. | Offer the lower-mileage completion plan and the higher-mileage 20-week plan, show both opening weeks, and let the runner choose. Expect the same options on first install and after base building. |
 | 30 miles over seven days with a recent 16-mile long run, repeated comfortably | If the runner wants seven days, evaluate a compatible high-frequency variant. Seven days says little about how many miles the runner wants to do. Offer maintenance if no race is chosen. Preview any change from 30 miles. |
 | An experienced runner has sustained 55 miles across six days, has a race 20 weeks away and wants to keep six days | Compare the opening total, usual long outing and expected recovery of the higher-volume variant against that history. If it fits, offer direct entry. If the catalog has no matching variant, identify what it covers and offer an authored maintenance or lower-volume option for approval. |
