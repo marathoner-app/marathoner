@@ -144,9 +144,16 @@ See the [adaptation contract](../architecture/adaptation-evaluation-contract.md)
    means unknown. A runner who explicitly reports zero supplies a valid
    baseline. Clarify discrepancies such as positive mileage with zero days.
 2. **Separate ability from preference.** Ask for desired running days and
-   available weekdays separately. Include long-run preference where the
-   block has a long run. Build only from dates the runner offered. When no
-   arrangement fits, name the specific conflict and offer a valid alternative.
+   available weekdays separately. Use only days the runner made available
+   and include their long-run preference when the block has a long run.
+   Let the runner optionally set a firm time limit for
+   any weekday. Check every week of the proposed plan before approval. For
+   each conflict, show the week, day, planned duration and limit. A workout
+   exactly at the limit fits. For distance-based workouts, label estimated
+   durations and identify unknowns when pace evidence is missing.
+   Evaluate alternative days against the runner's availability, other time
+   limits, chosen long-run day and the block's recovery spacing. Show which
+   alternatives fit and let the runner choose. When none fit, explain why.
 3. **Choose a block by its actual demands.** Each original block declares
    its entry evidence, session types, frequency range, first-week load,
    longest session, progression and exit criteria. Find the compatible
@@ -235,6 +242,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 | A runner uses planned walk breaks during base building, meets the lower-mileage plan's entry demands, and wants to race with the same approach | Offer the run/walk option. Show planned walk breaks in the long-run and race-day instructions. Training Check credits the completed sessions toward the prescribed work. The runner can reach race day using run/walk throughout. |
 | A runner has five days available, wants three runs per week and already handles the opening week's runs, including the longer outing | Offer the three-day completion option if the schedule allows its recovery spacing and the race horizon fits. Preview the peak time commitment. Training Check counts three prescribed runs as a full week. If the long run exceeds current capacity, offer base building with the same preferred frequency. |
 | A runner chooses Tuesday, Thursday and Sunday. Sunday is their long-run day and Thursday has room for a longer easy run later in the plan. | Start both regular outings at 30 minutes. Keep Tuesday at 30, build Thursday gradually and preserve Sunday's alternating schedule. Before approval, show Thursday's peak minutes from the full schedule. If the runner chooses Tuesday to grow instead, update the weekday assignments and preview together. |
+| In a test schedule, the runner caps Thursdays at 45 minutes. The only Thursdays exceeding the limit are 50 minutes in week 8 and 55 in week 12. | List both weeks before approval. A 45-minute Thursday fits. Offer swapping the growing outing with Tuesday's short outing if the resulting schedule fits every week. If Tuesday also has a 45-minute limit and no other arrangement fits, show the conflict and let the runner review their options. With no Thursday limit, duration alone raises no Thursday conflict. |
 | One runner enters three minutes running and one minute walking. Another chooses run/walk without entering intervals. | Keep the first runner's three-minute run and one-minute walk. Offer the second runner the entry block's suggested rhythm. After approval and reload, each sees the rhythm they accepted in their workouts. Training Check uses the prescription for the completed session. |
 | Two irregular easy outings and one unusually long effort | Use the repeatable outings and the runner's check-in for placement. One long effort cannot promote them. After an interrupted week, ask whether the log is complete before offering a repeat. |
 | A runner consistently runs three days a week, goes long every other Wednesday and meets the other entry demands for the finish-focused plan. | Offer the three-day plan. Show the longer Wednesday and the shorter, easy Wednesday on the same three-day schedule. Completing all three prescribed outings in either week earns full run adherence. For a different plan that calls for weekly long runs, show building that rhythm as a base-building milestone. |
