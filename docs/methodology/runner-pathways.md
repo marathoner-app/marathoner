@@ -7,9 +7,16 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
 
 ## What a runner should get on day one
 
-**Owner decision, December 2.** A race date is optional. Give the runner a
-real first week and let them add a date later. Save the undated plan on both
-clients without a placeholder race.
+**Owner decisions, December 2**
+
+- A race date is optional. Give the runner a real first week and let them
+  add a date later. Save the undated plan on both clients.
+- Runners may enter base building using planned walk breaks or continuous
+  running. Ask which goal they chose and judge repeatability in that mode.
+  Completing the planned walk breaks counts as completing the workout.
+- Offer a lower-mileage completion plan and a higher-mileage 20-week plan.
+  When both fit, show each opening week and let the runner choose. A runner
+  who qualifies for higher mileage can still choose the lower-volume option.
 
 After setup, the runner should see what to do this week, why this is their
 starting point, and what would make the next stage appropriate. “I want to
@@ -25,6 +32,7 @@ Neither answer needs a watch or a race prediction.
 | Sustained high mileage on six or seven days | Offer direct entry to a compatible marathon block when the calendar fits, or a maintenance block at the runner's established level while they wait. Preview frequency, total mileage and the longest run before approval. Let the runner choose a lower-volume option if they want one. |
 | Returning after a break | Ask when they last ran regularly, what they can comfortably do now and whether symptoms are affecting running. Place from the current answer. Preserve the old training history for context. |
 | Race is too soon, or only one or two days are available | Explain which demand of the desired block cannot fit. Offer an achievable foundation or maintenance week if an authored option fits and invite the runner to change the date, goal or days. Keep the actual race visible if they want to retain it. |
+| No days currently available | Save the goal and starting point, leave workouts unscheduled, and let the runner add their first available day later. |
 
 An active pain or unusual-symptom report goes to the existing safety flow
 before the app considers progression. This pathway covers adult recreational
@@ -66,9 +74,10 @@ See the [adaptation contract](../architecture/adaptation-evaluation-contract.md)
    arrangement fits, name the specific conflict and offer a valid alternative.
 3. **Choose a block by its actual demands.** Each original block declares
    its entry evidence, session types, frequency range, first-week load,
-   longest session, progression and exit criteria. Select a compatible
-   block using recent repeatable exposure and desired frequency. Prefer the
-   runner's existing rhythm when multiple blocks fit. Surface any proposed
+   longest session, progression and exit criteria. Find the compatible
+   options using recent repeatable exposure and desired frequency. Put the
+   closest match to the runner's existing rhythm first. Let them choose
+   between compatible marathon blocks. Surface any proposed
    change to frequency or load in the preview. Race timing determines which
    block fits on the calendar. It cannot supply missing fitness.
 4. **Give each phase a real exit.** For learn-to-run, the milestone is
@@ -174,8 +183,8 @@ for the first included and first excluded local dates of every lookback.
 
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
-| What counts as a successful first milestone? | Offer continuous easy time and intentional run/walk as explicit choices. A runner can aim for a measured 5K. Later blocks must declare which modes they support. |
-| How many marathon variants and which frequencies come first? | Prototype a completion-focused moderate-volume option and an established six/seven-day option. Choose whether a three-day run/walk race block belongs in this first catalog. Provide a repeatable foundation/base option while a race variant is unavailable. |
+| How far does the run/walk option extend? | Support both modes through entry to base building. Decide whether to author a completion-oriented run/walk marathon block in the first catalog. |
+| What are the opening demands for the two chosen marathon plans? | Specify the sustainable frequency range, initial weekly total, usual long outing and consistency window for each. Rehearse a lower-volume completion runner and a six/seven-day runner. The higher-volume option has a 20-week race block. |
 | What earns a phase change? | Rehearse a fortnight of repeatable sessions and a comfortable-effort check-in for movement out of the foundation. For entry into a marathon block, rehearse a four-week baseline plus a longer consistency check against that block's opening demands. Test the day and value on either side of every boundary. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |
 | Who can try new rules first? | Rehearse on synthetic and owner-approved internal examples, then record the scope and review decision before participant activation. The current exception covers one limited cohort and pinned rules. [Closed-beta decision](../closed-beta-gate-decision.md) and [broader review](https://github.com/marathoner-app/marathoner/issues/119). |
