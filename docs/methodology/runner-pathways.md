@@ -71,6 +71,22 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   The founding group's single 35-mile peak week is a historical reference.
   A runner can qualify below that mileage when their recent training fits
   the opening weeks.
+- Include a four-day version of the higher-mileage 20-week plan in the
+  first beta. Author its progression for four running days. Offer it when
+  the runner's base supports the opening workouts and all 20 weeks fit
+  their race date, available days, long-run preference, time limits and
+  recovery spacing. If a later week conflicts, show the week and workout
+  and preview any feasible adjustment before approval.
+- Before the runner chooses, show week one alongside the busiest training
+  week. Use total time in required training runs to identify the busiest
+  week and show the race separately. For each week list the runs by
+  day and date, with distance, duration, weekly totals and the long run
+  marked. Across the full plan, call out the longest training run and the
+  most time needed for a Monday–Friday workout, with their dates, even
+  when they fall outside the busiest week. Label durations estimated from
+  the runner's pace. If missing evidence prevents identifying a peak or
+  checking a firm time limit, say what is unknown and ask for a recent
+  comparable run with a known distance and elapsed time.
 - A runner who has done all their running at an easy effort can start the
   20-week plan when their mileage, usual long runs, schedule and race date
   fit. Let them choose easy effort for all five training days throughout
@@ -316,6 +332,7 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
 
 | Given | Expected outcome |
 | --- | --- |
+| A runner wants four days. In a test schedule, week 14 has the most total training time, week 16 has the longest run, and week 12 has the longest weekday session, a 70-minute Thursday. | Show weeks 1 and 14 before approval and identify both individual peaks. If Thursday is capped at 60 minutes, flag week 12 even though both displayed weeks fit. Offer the four-day plan once a feasible arrangement fits the full block. If none fits, explain the conflict and offer a compatible path. |
 | Zero recent miles, no race date, three nonconsecutive days, no device | A real first week with timed intervals and manual completion. Finishing a run/walk session records that session's outcome. Continuous 30 minutes and a measured 5 km are separate accomplishments. |
 | A new runner describes two recent weeks of three comfortable run/walk sessions each. An existing runner followed that same pattern. Both say they could repeat it and feel ready for base building. | Offer both runners the same first base-building week for review. An existing runner who declines keeps their current plan. A runner who says they need more time can continue learn-to-run and check in again. |
 | A runner usually runs three days. Across the last three weeks they ran 3, 2 and 3 times, missed the middle week's third run for travel, and feel comfortable and ready. | At signup or in Training Check, count the first and third weeks and offer the first base-building week for review. Leave the missed session in the history as missed. |
@@ -500,7 +517,7 @@ fast for about half of runners in one recreational sample.
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
 | Which measured outings establish a persistent gap? | Specify placement, frequency and what makes multiple race-effort observations comparable. Rehearse an isolated slower outing, easy outings and a repeated race-effort gap. |
-| What are the opening demands for the two chosen marathon plans? | Draft the finish-focused block around the three-day runner. Rehearse the higher-mileage block with both the founding group’s move from four to five scheduled days and an established six/seven-day runner. Specify the supported frequencies, initial weekly total, usual long outing and consistency window for each. Verify that the full schedule fits the intended runner and race date. |
+| What are the opening demands for the two chosen marathon plans? | Draft the finish-focused block around the three-day runner. Author the beta four-day 20-week schedule and rehearse it alongside the founding group’s move to five days and an established six/seven-day runner. Specify the initial weekly total, usual long outing and consistency window for each schedule. Verify the full build and taper against the runner’s calendar. |
 | Which other interruptions call for fresh evidence of repeatability? | J's three-week travel break followed by a hard return uses the two post-return weeks specified above. Rehearse other gap lengths and runners who return feeling comfortable before setting a general lookback rule. |
 | How much history demonstrates a consistent week and regular long runs for each marathon block? | Rehearse a four-week baseline plus a longer consistency check against the block's opening demands. Test how much recent history establishes the runner's usual long-run spacing. Exact windows, load ranges, caps and missing-data handling need a versioned decision before generation. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |
