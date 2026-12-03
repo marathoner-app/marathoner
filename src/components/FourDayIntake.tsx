@@ -10,13 +10,24 @@ export interface FourDayIntakeValues {
 export default function FourDayIntake({
   onCompare,
   onEdit,
+  accountToday,
 }: {
+  accountToday?: string;
   onCompare: (values: FourDayIntakeValues) => void;
   onEdit: () => void;
 }) {
   const [example, setExample] = useState(false);
   const [revision, setRevision] = useState(0);
-  const today = new Date().toLocaleDateString("en-CA");
+  const accountMode = accountToday !== undefined;
+  const today = accountToday ?? new Date().toLocaleDateString("en-CA");
+
+  function exampleRaceDate() {
+    if (!accountMode) return "2027-05-23";
+    const firstMonday = new Date(today + "T00:00:00Z");
+    firstMonday.setUTCDate(firstMonday.getUTCDate() + ((8 - firstMonday.getUTCDay()) % 7));
+    firstMonday.setUTCDate(firstMonday.getUTCDate() + 20 * 7 - 1);
+    return firstMonday.toISOString().slice(0, 10);
+  }
 
   function reset(useExample: boolean) {
     onEdit();
@@ -143,17 +154,23 @@ export default function FourDayIntake({
           <legend>Race and available time</legend>
           <div className="four-day-fields">
             <label>
-              Rehearsal date{" "}
+              {accountMode ? "Earliest available start" : "Rehearsal date"}{" "}
               <input
                 name="start"
                 type="date"
                 required
-                defaultValue={example ? "2027-01-04" : today}
+                min={accountMode ? today : undefined}
+                defaultValue={example && !accountMode ? "2027-01-04" : today}
               />
             </label>
             <label>
               Sunday race date{" "}
-              <input name="race" type="date" required defaultValue={example ? "2027-05-23" : ""} />
+              <input
+                name="race"
+                type="date"
+                required
+                defaultValue={example ? exampleRaceDate() : ""}
+              />
             </label>
             <label>
               Recent elapsed pace (minutes:seconds per mile){" "}
@@ -167,9 +184,11 @@ export default function FourDayIntake({
             </label>
           </div>
           <p>
-            The rehearsal date acts as today for plan selection and later week changes. The full
-            block must fit from that date onward. Include walk breaks and stops in your pace. A time
-            limit needs a comparable elapsed pace.
+            {accountMode
+              ? "The full block must fit from your earliest available start."
+              : "The rehearsal date acts as today for plan selection and later week changes. The full block must fit from that date onward."}{" "}
+            Include walk breaks and stops in your pace. A time limit needs a comparable elapsed
+            pace.
           </p>
         </fieldset>
         <button type="submit">Compare four-day plans</button>

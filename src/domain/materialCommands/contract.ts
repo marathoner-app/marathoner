@@ -837,7 +837,7 @@ function isExpectedActivePlanRevision(value: unknown): value is number | null {
   return value === null || (Number.isSafeInteger(value) && Number(value) >= 0)
 }
 
-function canonicalJson(value: unknown): string {
+export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') {
     const serialized = JSON.stringify(value)
     if (serialized === undefined) {

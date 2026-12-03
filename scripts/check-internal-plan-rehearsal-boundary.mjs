@@ -19,6 +19,7 @@ const closedBetaProvisionalBuildText = [
 const forbiddenBuildText = [
   'Internal draft plan rehearsal',
   'Four-day marathon plan rehearsal',
+  'internalFourDayAccountPlan',
   'Internal draft adaptation rehearsal',
   'Internal live adaptation history',
   'Pain and unusual-symptom escalation',

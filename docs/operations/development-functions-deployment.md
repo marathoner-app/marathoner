@@ -88,6 +88,14 @@ to true. Enable it only for a separately approved owner-dogfood proof using the
 paired development dogfood client. It does not approve methodology, accept or
 decline a recommendation, or authorize a plan mutation.
 
+`MARATHONER_INTERNAL_FOUR_DAY_ACCOUNT_PLANS_ENABLED` controls account saves
+for the internal four-day marathon planner. It defaults to false. The
+`internalFourDayAccountPlan` callable is available on the emulator and,
+when enabled, in the development project. It loads and saves the authenticated
+member’s internal rehearsal under their user document. The existing active
+training plan has its own approval workflow. The standalone preview can run
+without this callable.
+
 ## Draft adaptation command preparation
 
 Issue #671 prepares the development-only activation boundary but does not

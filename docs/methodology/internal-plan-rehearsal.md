@@ -173,8 +173,12 @@ applied to the pinned packet and exercised here before later broader use.
 Open **Four-day marathon plan rehearsal** on the internal Home screen. For
 a local preview without an account, start the development server and open
 `/tests/viewport/fourDayPlan.html`. Both entry points use the same form.
-The comparison uses the numbers entered there. All choices and adjustments
-last only while the rehearsal is open.
+Both compare the numbers entered in the form. The standalone preview keeps
+choices in memory until the page closes. On signed-in internal Home, an
+approved development runner can save a separate four-day plan to their
+account when the four-day callable is enabled. Reopening Home loads the
+accepted calendar, its scheduling priority and any accepted week changes.
+Comparing candidates, viewing proposed changes or declining them makes no write.
 
 Use **Load the 32-mile example** to compare two openings on the runner’s
 usual Tuesday, Thursday, Saturday and Sunday schedule. They normally run
@@ -193,5 +197,13 @@ and seven comfortable miles on Tuesday instead to keep 33. The accepted
 calendar changes only after you apply a preview. Week seven stays at 34.
 
 This exercise uses four self-reported training days, easy outings and a
-Sunday race. The rehearsal date stands in for today. The calendars and
-readiness decisions are documented in [the pathway research](https://github.com/marathoner-app/marathoner/pull/908).
+Sunday race. The standalone preview allows a simulated date. For account
+saves, the server checks today in the runner’s profile time zone. Only
+future training weeks qualify for changes. Once a runner approves a week,
+reopening uses its saved distances. If two devices edit the plan, the
+runner can reload the latest revision before making another choice.
+
+The signed-in feature uses Auth, App Check and a development-only callable.
+The local integration suite exercises saves and restores on Firebase emulators
+with `npm run test:material-commands`. The calendars and readiness decisions
+are documented in [the pathway research](https://github.com/marathoner-app/marathoner/pull/908).

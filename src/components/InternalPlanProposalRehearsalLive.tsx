@@ -16,6 +16,7 @@ import {
   type UserId,
   type UserProfile,
 } from "../domain/training";
+import { createFirebaseFourDayAccountPlanClient } from "../services/firebaseFourDayAccountPlanClient";
 import InternalDogfoodJourneyOverview from "./InternalDogfoodJourneyOverview";
 import InternalAdaptationHistoryInspector from "./InternalAdaptationHistoryInspector";
 import InternalAdaptationScenarioRehearsal from "./InternalAdaptationScenarioRehearsal";
@@ -82,6 +83,7 @@ export default function InternalPlanProposalRehearsalLive({
   onSessionPlanProjectionChange,
   onSessionAdaptationStateChange,
 }: InternalPlanProposalRehearsalLiveProps) {
+  const fourDayClient = useMemo(() => createFirebaseFourDayAccountPlanClient(ownerId), [ownerId]);
   const [profileSource, setProfileSource] =
     useState<InternalPlanRehearsalProfileSource>("saved_profile");
   const [feedbackSessionRevision, setFeedbackSessionRevision] = useState(0);
@@ -146,7 +148,9 @@ export default function InternalPlanProposalRehearsalLive({
         sessionDraftPlan={sessionDraftPlan}
         isSessionAdaptationActive={isSessionAdaptationActive}
       />
-      <InternalFourDayPlanRehearsal key={ownerId} />
+      <InternalFourDayPlanRehearsal
+        account={{ ownerId, client: fourDayClient, timeZone: profile?.timeZone ?? utcTimeZone }}
+      />
       <InternalPlanProposalRehearsal
         profile={profile}
         ruleSet={ruleSet}

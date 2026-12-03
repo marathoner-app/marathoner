@@ -61,14 +61,25 @@ describe("internal four-day Training Check", () => {
     await user.click(screen.getByRole("button", { name: "Keep current week" }));
     expect(onApply).not.toHaveBeenCalled();
     await user.click(preview);
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Tuesday comfortable easy distance (miles)" }), {
-      target: { value: "7" },
-    });
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: "Tuesday comfortable easy distance (miles)" }),
+      {
+        target: { value: "7" },
+      },
+    );
     expect(screen.queryByRole("button", { name: /Apply this week/ })).toBeNull();
     await user.click(preview);
     expect(totals().getAllByText("33 mi")).toHaveLength(2);
     expect(onApply).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Apply this week in rehearsal" }));
-    expect(onApply).toHaveBeenCalledExactlyOnceWith([7, 6, 6, 14]);
+    expect(onApply).toHaveBeenCalledExactlyOnceWith({
+      kind: "apply",
+      weekNumber: 6,
+      proposedMiles: [7, 6, 6, 14],
+      secondsPerMile: 600,
+      minuteLimits: [70, 60, 60, 140],
+      comfortableEasyMiles: [7, null, null],
+      feelsRecovered: true,
+    });
   });
 });

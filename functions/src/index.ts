@@ -68,6 +68,7 @@ import {
   INTERNAL_ADAPTATION_RECOMMENDATIONS_ENABLED_PARAM,
   shouldEnableInternalAdaptationRecommendations,
 } from './internalAdaptationRecommendationActivation.js'
+import { accountPlanStorageEnabled, executeFourDayAccountPlan } from './fourDayAccountPlan.js'
 import { executeInternalAdaptationRecommendation } from './internalAdaptationRecommendationHandler.js'
 import { executeClosedBetaAdaptationRecommendation } from './closedBetaAdaptationRecommendationHandler.js'
 import { loadPinnedInternalAdaptationArtifacts } from './pinnedInternalAdaptationArtifacts.js'
@@ -110,6 +111,13 @@ const emulatorPlanApprovalPolicy: readonly PlanApprovalArtifactPolicyRecord[] = 
   },
 ]
 const functionsEmulator = process.env.FUNCTIONS_EMULATOR === 'true'
+const fourDayAccountPlansEnabled = defineBoolean(
+  'MARATHONER_INTERNAL_FOUR_DAY_ACCOUNT_PLANS_ENABLED',
+  {
+    default: false,
+    description: 'Enables account-backed four-day plan rehearsals in the development project.',
+  },
+)
 const internalAdaptationRecommendationsEnabled = defineBoolean(
   INTERNAL_ADAPTATION_RECOMMENDATIONS_ENABLED_PARAM,
   {
@@ -359,6 +367,23 @@ export const resolveMaterialCommand = onCall(
       },
       dependencies,
     ),
+)
+
+export const internalFourDayAccountPlan = onCall(
+  { enforceAppCheck: false, invoker: 'public' },
+  (request) =>
+    executeFourDayAccountPlan({
+      database,
+      ownerId: request.auth?.uid ?? null,
+      appVerified: request.app !== undefined || functionsEmulator,
+      enabled: accountPlanStorageEnabled({
+        projectId: gcloudProject.value(),
+        functionsEmulator,
+        firestoreEmulator: Boolean(process.env.FIRESTORE_EMULATOR_HOST),
+        optedIn: fourDayAccountPlansEnabled.value(),
+      }),
+      data: request.data,
+    }),
 )
 
 export const generateInternalAdaptationRecommendation = onCall(
