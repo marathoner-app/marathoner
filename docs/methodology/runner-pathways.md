@@ -263,8 +263,13 @@ considers the latest four associated runs within the 14 calendar dates ending
 on the evaluation date, using each run’s recorded local date. Older completions
 still establish how long it has been since a runner last completed a planned
 run. The current evaluator supports rescheduling, holding progression and
-repeating a week. Two-day foundation weeks and seven-day marathon weeks still
-need phase-specific evaluation rules. [Training Check regressions](https://github.com/marathoner-app/marathoner/issues/907)
+repeating a week. A separate development rehearsal now evaluates a
+two-outing consistency week against the two dates the runner accepted.
+Each outing keeps its own familiar duration, including any walk breaks.
+A runner can report a completed outing manually. A missed outing creates
+no extra workout. Progression from this two-day routine and evaluation of
+seven-day marathon weeks remain open. [Two-day rehearsal](internal-plan-rehearsal.md#two-familiar-easy-runs),
+[Training Check regressions](https://github.com/marathoner-app/marathoner/issues/907)
 and [adaptation contract](../architecture/adaptation-evaluation-contract.md).
 
 ## Placement and progression rules to prototype

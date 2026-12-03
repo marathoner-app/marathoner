@@ -109,6 +109,12 @@ It stores a starter week at `users/{uid}/internalRehearsals/learnToRun` when
 the runner accepts a preview. A weekly check-in writes a revised week only
 when the runner accepts the repeat or easier option.
 
+The development callable `internalTwoDayFoundation` stores a runner's
+accepted two-day week at `users/{uid}/internalRehearsals/twoDayFoundation`.
+Runner Setup and Training Check both read this record. The development
+flag `MARATHONER_INTERNAL_TWO_DAY_FOUNDATION_ENABLED` defaults to false
+outside the emulators.
+
 ## Draft adaptation command preparation
 
 Issue #671 prepares the development-only activation boundary but does not

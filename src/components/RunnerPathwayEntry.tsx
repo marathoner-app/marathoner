@@ -7,10 +7,12 @@ import {
 } from "../domain/training/dates";
 import { createFirebaseFirstBaseWeekClient } from "../services/firebaseFirstBaseWeekClient";
 import { createFirebaseLearnToRunClient } from "../services/firebaseLearnToRunClient";
+import { createFirebaseTwoDayFoundationClient } from "../services/firebaseTwoDayFoundationClient";
 import FirstBaseWeekRehearsal from "./FirstBaseWeekRehearsal";
 import LearnToRunRehearsal from "./LearnToRunRehearsal";
+import TwoDayFoundationRehearsal from "./TwoDayFoundationRehearsal";
 
-type Pathway = "first-runs" | "base";
+type Pathway = "first-runs" | "two-days" | "base";
 interface RunnerPathwayEntryProps {
   readonly entryPoint: "setup" | "training-check";
   readonly ownerId: string;
@@ -20,6 +22,7 @@ interface RunnerPathwayEntryProps {
 export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: RunnerPathwayEntryProps) {
   const id = useId();
   const baseButton = useRef<HTMLButtonElement>(null);
+  const twoDayButton = useRef<HTMLButtonElement>(null);
   const [deviceZone] = useState(() => {
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return isIanaTimeZone(detected) ? detected : createIanaTimeZone("UTC");
@@ -33,6 +36,10 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
   );
   const starterClient = useMemo(
     () => createFirebaseLearnToRunClient(ownerId, deviceZone),
+    [ownerId, deviceZone],
+  );
+  const twoDayClient = useMemo(
+    () => createFirebaseTwoDayFoundationClient(ownerId, deviceZone),
     [ownerId, deviceZone],
   );
 
@@ -68,11 +75,31 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
             <LearnToRunRehearsal
               today={today}
               client={starterClient}
+              onOpenTwoDayWeek={() => {
+                open("two-days");
+                twoDayButton.current?.focus();
+              }}
               onOpenBaseWeek={() => {
                 open("base");
                 baseButton.current?.focus();
               }}
             />
+          )}
+        </div>
+      </section>
+      <section className="first-base-week-entry">
+        <button
+          ref={twoDayButton}
+          type="button"
+          aria-expanded={active === "two-days"}
+          aria-controls={id + "-two-days"}
+          onClick={() => open(active === "two-days" ? null : "two-days")}
+        >
+          {entryPoint === "setup" ? "Keep my two usual runs" : "Training Check for my two-day week"}
+        </button>
+        <div id={id + "-two-days"} hidden={active !== "two-days"}>
+          {active === "two-days" && (
+            <TwoDayFoundationRehearsal key={ownerId} today={today} client={twoDayClient} />
           )}
         </div>
       </section>

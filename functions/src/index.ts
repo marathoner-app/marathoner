@@ -69,6 +69,7 @@ import {
   shouldEnableInternalAdaptationRecommendations,
 } from './internalAdaptationRecommendationActivation.js'
 import { accountPlanStorageEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { executeTwoDayFoundation } from './twoDayFoundation.js'
 import { executeLearnToRun } from './learnToRun.js'
 import { executeFirstBaseWeek } from './firstBaseWeek.js'
 import { executeFourDayAccountPlan } from './fourDayAccountPlan.js'
@@ -128,6 +129,10 @@ const firstBaseWeekEnabled = defineBoolean('MARATHONER_INTERNAL_FIRST_BASE_WEEK_
 const learnToRunEnabled = defineBoolean('MARATHONER_INTERNAL_LEARN_TO_RUN_ENABLED', {
   default: false,
   description: 'Enables account-backed learn-to-run weeks in the development rehearsal.',
+})
+const twoDayFoundationEnabled = defineBoolean('MARATHONER_INTERNAL_TWO_DAY_FOUNDATION_ENABLED', {
+  default: false,
+  description: 'Enables two-day foundation weeks in the development rehearsal.',
 })
 const internalAdaptationRecommendationsEnabled = defineBoolean(
   INTERNAL_ADAPTATION_RECOMMENDATIONS_ENABLED_PARAM,
@@ -403,6 +408,7 @@ function rehearsalPlanCallable<Plan>(
 export const internalFourDayAccountPlan = rehearsalPlanCallable(fourDayAccountPlansEnabled, executeFourDayAccountPlan)
 export const internalFirstBaseWeek = rehearsalPlanCallable(firstBaseWeekEnabled, executeFirstBaseWeek)
 export const internalLearnToRun = rehearsalPlanCallable(learnToRunEnabled, executeLearnToRun)
+export const internalTwoDayFoundation = rehearsalPlanCallable(twoDayFoundationEnabled, executeTwoDayFoundation)
 
 export const generateInternalAdaptationRecommendation = onCall(
   { enforceAppCheck: false, invoker: 'public' },

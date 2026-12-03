@@ -1,71 +1,35 @@
-import type { DateOnly, IanaTimeZone } from "../domain/training/dates";
+import type { IanaTimeZone } from "../domain/training/dates";
 import {
   decodeSavedLearnToRun,
   LEARN_TO_RUN_VERSION,
   type LearnToRunAction,
   type SavedLearnToRun,
 } from "../domain/training/learnToRun";
+import {
+  createReviewedWeekClient,
+  type ReviewedWeekClient,
+  type ReviewedWeekRequest,
+  type WeekTransport,
+} from "./reviewedWeekClient";
 
 export type { SavedLearnToRun, LearnToRunAction };
-export interface LearnToRunClient {
-  load(): Promise<SavedLearnToRun | null>;
-  save(
-    expectedRevision: number,
-    action: LearnToRunAction,
-    reviewDate: DateOnly,
-    requestId: string,
-  ): Promise<SavedLearnToRun>;
-}
-
-export type LearnToRunRequest =
-  | { action: "load"; expectedOwnerId: string }
-  | {
-      action: "save";
-      expectedOwnerId: string;
-      expectedRevision: number;
-      requestId: string;
-      mutation: {
-        version: typeof LEARN_TO_RUN_VERSION;
-        action: LearnToRunAction;
-        reviewDate: DateOnly;
-        deviceTimeZone: IanaTimeZone;
-      };
-    };
+export type LearnToRunClient = ReviewedWeekClient<
+  LearnToRunAction,
+  SavedLearnToRun
+>;
+export type LearnToRunRequest = ReviewedWeekRequest<
+  LearnToRunAction,
+  typeof LEARN_TO_RUN_VERSION
+>;
 
 export function createLearnToRunClient(
   ownerId: string,
-  transport: {
-    currentOwner(): string | null;
-    call(request: LearnToRunRequest): Promise<unknown>;
-  },
+  transport: WeekTransport<LearnToRunRequest>,
   deviceTimeZone: IanaTimeZone,
 ): LearnToRunClient {
-  function checkOwner() {
-    if (!ownerId || transport.currentOwner() !== ownerId) {
-      throw new Error("Your signed-in account changed. Reopen the learn-to-run week for this account.");
-    }
-  }
-  async function request(envelope: LearnToRunRequest) {
-    checkOwner();
-    const response = await transport.call(envelope);
-    checkOwner();
-    if (!response || typeof response !== "object" || !("plan" in response)) {
-      throw new Error("The learn-to-run service returned an unreadable response.");
-    }
-    return response.plan === null ? null : decodeSavedLearnToRun(response.plan);
-  }
-
-  return {
-    load: () => request({ action: "load", expectedOwnerId: ownerId }),
-    async save(expectedRevision, action, reviewDate, requestId) {
-      const saved = await request({
-        action: "save", expectedOwnerId: ownerId, expectedRevision, requestId,
-        mutation: { version: LEARN_TO_RUN_VERSION, deviceTimeZone, reviewDate, action },
-      });
-      if (!saved || saved.revision !== expectedRevision + 1) {
-        throw new Error("The learn-to-run save could not be confirmed. Reopen your saved week.");
-      }
-      return saved;
-    },
-  };
+  return createReviewedWeekClient(ownerId, transport, deviceTimeZone, {
+    name: "learn-to-run",
+    version: LEARN_TO_RUN_VERSION,
+    decode: decodeSavedLearnToRun,
+  });
 }
