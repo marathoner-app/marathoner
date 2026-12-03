@@ -109,6 +109,14 @@ describe('methodology artifact build boundary', () => {
     },
   )
 
+  it.each([{}, { allowProvisionalPlanDogfood: true }, { allowClosedBetaProvisionalMethodology: true }])(
+    'keeps the five-day opening rehearsal out of distributed builds', async (flags) => {
+      const directory = await createBuild('Five-day opening rehearsal')
+      const leaks = await findInternalPlanRehearsalLeaks(directory, flags)
+      expect(leaks.map(leak => leak.forbiddenText)).toEqual(['Five-day opening rehearsal'])
+    },
+  )
+
   it('rejects a build that combines both private boundaries', async () => {
     const directory = await createBuild('ordinary build')
 

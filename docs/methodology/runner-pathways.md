@@ -493,6 +493,31 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   | Sunday | 9 mi | 9 mi | 0 mi |
   | **Weekly total** | **24 mi** | **30 mi** | **+6 mi** |
 
+### Five-day opening rehearsal
+
+The [development preview](internal-plan-rehearsal.md#try-a-five-day-opening)
+shows how the runner's usual mileage compares with the five required
+outings. Once the runner chooses an opening, their log shows how many
+miles they actually ran, including any optional outings.
+
+| Starting week | What the runner can compare | What stays familiar |
+| --- | --- | --- |
+| Four days, 30 repeatable miles | Split a six-mile Tuesday into four on Tuesday and two on Wednesday. All five outings together still total 30. | Thursday and Saturday stay at six miles each. The runner keeps their 12-mile Sunday. |
+| Seven days, 30 repeatable miles | Remove the two three-mile days. The remaining five total 24. The runner can also inspect the 30-mile redistribution above and see any weekday that exceeds its limit. | Both five-day options keep the usual nine-mile Sunday. A single historical 16-miler does not move that target. |
+
+The four-day runner's 30-mile opening is an authored example. The founding
+group's 25, 28, 31 and 35 miles describe a build across four weeks. They do
+not establish a repeatable 35-mile week or supply a universal entry threshold.
+All five required outings in these examples are easy. An extra easy run
+contributes its actual miles, and an unrun optional day costs no completion
+credit. See the [worked credit examples](#five-day-weekly-credit).
+
+This rehearsal checks the opening week only. Validating the busiest week,
+the intervening training and recovery, taper, and the runner's race date
+remains necessary before offering a five-day marathon plan. The rehearsal
+neither prescribes week two nor treats five completed outings as permission
+to increase mileage or introduce faster work.
+
 ### Four-day 20-week rehearsal
 
 This is a fictional calendar for reviewing the four-day option in
@@ -932,6 +957,8 @@ either preview preserves the active revision.
 | The runner has an approved five-day, 24-mile week and a saved goal of 30 miles per week | Ask how repeatable the recent runs felt and which day has room to grow. When the evidence, weekday limits and recovery spacing support a step, preview one gradual increase on that day. Show the old and proposed distance and weekly total. Keep the current week and goal if the runner declines or no step fits. Apply an accepted increase only once. |
 | Sessions completed as planned and current work feels repeatable | Continue the agreed block until its checkpoint. One easy outing or a completed calendar week is insufficient evidence for promotion. |
 | Entry demands of the next block met across the required window and the runner confirms readiness | Offer a side-by-side preview of the current and proposed week. Advance on approval. If declined, retain the active revision and offer the next check-in. |
+
+### Five-day weekly credit
 
 Count a linked workout once for adherence. Count distinct recent training,
 including credible unplanned runs, separately when estimating total load.

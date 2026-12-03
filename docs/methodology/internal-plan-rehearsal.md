@@ -516,3 +516,32 @@ The signed-in feature uses Auth, App Check and a development-only callable.
 The local integration suite exercises saves and restores on Firebase emulators
 with `npm run test:material-commands`. The calendars and readiness decisions
 are documented in [the pathway research](https://github.com/marathoner-app/marathoner/pull/908).
+
+## Try a five-day opening
+
+Run `npm run dev` and open `/tests/viewport/fiveDayOpening.html`. The
+two examples work without a sign-in and reset on refresh. Choosing an
+opening here changes only the practice week. It does not generate a
+20-week plan, save an account preference or change a runner's active plan.
+
+- **Four-day runner.** Compare a familiar 30-mile week with the five-day
+  opening. Tuesday's six easy miles become four on Tuesday and two on
+  Wednesday. Thursday and Saturday stay at six, Sunday stays at twelve,
+  and the week still totals 30. The founding group's four weeks of 25,
+  28, 31 and 35 miles are a separate example of training history. The
+  final 35 alone does not show that 35 is repeatable.
+- **Seven-day runner.** The five retained runs total 24 miles. Compare
+  keeping 30 and look at what changes on Tuesday, Wednesday, Thursday
+  and Saturday. Sunday stays at nine miles in both versions. At the
+  example runner's elapsed pace of ten minutes per mile, a firm
+  45-minute Thursday fits the four-mile outing and rules out the six.
+  Comparing the options leaves any previously chosen week in place.
+- **Practice logging.** Choose the four-day runner's five-day opening,
+  log all five required runs, and leave both optional days empty. Expect
+  five of five and 30 actual miles. Enter two optional miles on each
+  free day. Mileage goes to 34 and completion stays at five of five.
+  An optional run cannot replace a missed required workout.
+
+Every opening run is easy. Faster work remains a separate, later choice.
+The [worked examples](runner-pathways.md#five-day-opening-rehearsal)
+explain which questions this first week leaves open.
