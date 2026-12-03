@@ -1,5 +1,5 @@
 import {
-  BASE_BLOCK_VERSION, evaluateBaseBlockCheck, replayBaseBlock, type BaseBlockReview,
+  baseBlockReview, evaluateBaseBlockCheck, replayBaseBlock, type BaseBlockReview,
 } from "./baseBlock.js";
 import {
   decodeBaseWeekCheck, evaluateBaseWeekCheck, type BaseWeekCheckAction,
@@ -31,7 +31,7 @@ export function reviewBaseProgress(
     kind: "preview",
     progress: {
       followUp: saved.followUp,
-      baseReviews: [...state.reviews, { version: BASE_BLOCK_VERSION, reviewDate: today, action: check }],
+      baseReviews: [...state.reviews, baseBlockReview(state, check, today)],
     },
   };
 }

@@ -24,6 +24,7 @@ const forbiddenBuildText = [
   'first-base-week@1',
   'base-week-check@1',
   'base-block@1',
+  'base-block@2',
   'internalLearnToRun',
   'learn-to-run@1',
   'internalTwoDayFoundation',

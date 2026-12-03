@@ -108,10 +108,90 @@ test("can take a lighter week and review the balance of the week at a comfortabl
     await reportWeek(page, "comfortable");
     await acceptDuration(page, "build", minutes);
   }
-  const balance = await reportWeek(page, "comfortable");
+  await reportWeek(page, "comfortable");
+  const balance = page.getByLabel("Schedule for next week");
   await expect(balance.locator('option[value="build"]')).toHaveCount(0);
-  await expect(page.getByText(/you can keep wednesday at 30 minutes/i)).toContainText(
-    /Monday \(20 min\) or Saturday \(20 min\)/,
-  );
-  await acceptDuration(page, "repeat", 30);
+  await balance.selectOption("repeat");
+  await page.getByLabel(/Could you comfortably repeat/).selectOption("yes");
+  await page.getByRole("button", { name: "Preview next week" }).click();
+  await expect(page.getByText("70 minutes this week")).toBeVisible();
+});
+
+for (const [day, date, outcome] of [
+  ["Monday", "Jan 18", "difficult"],
+  ["Saturday", "Jan 23", "travel_miss"],
+]) {
+  test(`compares, accepts and eases the longer ${day} while preserving Wednesday`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("tests/viewport/firstBaseWeek.html?entry=training-check&stage=second-day");
+    await page.getByRole("button", { name: "Check in on this week" }).click();
+    const outings = page.getByRole("combobox", { name: /^(Monday|Wednesday|Saturday),/ });
+    for (const outing of await outings.all()) await outing.selectOption("comfortable");
+    await page.getByLabel(/Any unusual pain/).selectOption("clear");
+    await page.getByLabel("Compare adding time on").selectOption(day.toLowerCase());
+    const table = page.getByRole("table", { name: "Compare next week" });
+    await expect(table.getByRole("row", { name: new RegExp("^" + day + ",") })).toContainText(date);
+    await expect(table.getByRole("row", { name: new RegExp("^" + day + ",") })).toContainText(/20.*22/);
+    await expect(table.getByRole("row").filter({ hasText: "Wednesday" })).toContainText(/30.*30/);
+    await expect(table).toContainText(/70.*72/);
+
+    await page.getByText("Compare with a marathon plan", { exact: true }).click();
+    const opening = page.getByLabel("Which opening week would you like to work toward?");
+    await opening.selectOption("three-day");
+    await expect(page.getByText(/The draft starts with two 30-minute easy outings/)).toContainText(day);
+    await opening.selectOption("35/14-longerThursday");
+    await expect(page.getByText(/This opening schedules/)).toContainText(/6 miles on Tuesday, 9 miles on Thursday, 6 miles on Saturday, 14 miles on Sunday/);
+    await page.getByLabel("Schedule for next week").selectOption("build_second");
+    await page.getByLabel(/Could you comfortably repeat/).selectOption("yes");
+    await page.getByRole("button", { name: "Preview next week" }).click();
+    await expect(page.getByText("72 minutes this week")).toBeVisible();
+    await page.getByRole("button", { name: "Accept this week" }).click();
+    const schedule = page.getByRole("list", { name: "Your next three outings" });
+    await expect(schedule.getByRole("listitem").filter({ hasText: day })).toContainText("22 min");
+
+    await page.getByRole("button", { name: "Move to the end of the base week" }).click();
+    await page.getByRole("button", { name: "Check in on this week" }).click();
+    for (const weekday of ["Monday", "Wednesday", "Saturday"]) {
+      await page.getByRole("combobox", { name: new RegExp("^" + weekday + ",") })
+        .selectOption(weekday === day ? outcome : "comfortable");
+    }
+    await page.getByLabel(/Any unusual pain/).selectOption("clear");
+    await page.getByLabel("Schedule for next week").selectOption("ease_second");
+    await page.getByLabel(/Could you comfortably repeat/).selectOption("yes");
+    await page.getByRole("button", { name: "Preview next week" }).click();
+    await expect(schedule.getByRole("listitem").filter({ hasText: day })).toContainText("20 min");
+    await expect(schedule.getByRole("listitem").filter({ hasText: "Wednesday" })).toContainText("30 min");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+}
+
+test("a runner can build the same ordinary day to the completion opening across check-ins", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("tests/viewport/firstBaseWeek.html?entry=training-check&stage=second-day");
+  // The runner chooses to repeat 26 for a week after three increases.
+  for (const [index, minutes] of [22, 24, 26, 26, 28, 30].entries()) {
+    if (index > 0) await page.getByRole("button", { name: "Move to the end of the base week" }).click();
+    await page.getByRole("button", { name: "Check in on this week" }).click();
+    for (const day of ["Monday", "Wednesday", "Saturday"]) {
+      await page.getByRole("combobox", { name: new RegExp("^" + day + ",") }).selectOption("comfortable");
+    }
+    await page.getByLabel(/Any unusual pain/).selectOption("clear");
+    if (index === 0) await page.getByLabel("Compare adding time on").selectOption("saturday");
+    if (index === 1) await page.getByRole("checkbox", { name: /work toward.*30.minute easy outing/i }).check();
+    const schedule = page.getByLabel("Schedule for next week");
+    if (index === 0) await schedule.selectOption("build_second");
+    else if (index === 3) {
+      await expect(schedule.locator('option[value="build_second_toward_30"]')).toHaveCount(0);
+      await schedule.selectOption("repeat");
+    } else await schedule.selectOption("build_second_toward_30");
+    await page.getByLabel(/Could you comfortably repeat/).selectOption("yes");
+    await page.getByRole("button", { name: "Preview next week" }).click();
+    await page.getByRole("button", { name: "Accept this week" }).click();
+    const next = page.getByRole("list", { name: "Your next three outings" });
+    await expect(next.getByRole("listitem").filter({ hasText: "Monday" })).toContainText("20 min");
+    await expect(next.getByRole("listitem").filter({ hasText: "Wednesday" })).toContainText("30 min");
+    await expect(next.getByRole("listitem").filter({ hasText: "Saturday" })).toContainText(minutes + " min");
+  }
+  await reportWeek(page, "comfortable");
+  await expect(page.getByLabel("Schedule for next week").locator('option[value="build_second_toward_30"]')).toHaveCount(0);
 });

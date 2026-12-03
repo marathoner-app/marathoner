@@ -1,6 +1,7 @@
 import { canonicalJson } from "../materialCommands/contract.js";
+import { BASE_SECOND_DAY_VERSION } from "./baseBlock.js";
 import {
-  BASE_WEEK_CHECK_VERSION, isBaseWeekCheckAction, type BaseWeekCheckAction,
+  BASE_WEEK_CHECK_VERSION, isBaseWeekCheckAction, isSecondDayChoice, type BaseWeekCheckAction,
 } from "./baseWeekCheck.js";
 import { decodeBaseProgress, reviewBaseProgress, type SavedBaseProgress } from "./baseWeekProgress.js";
 import { isDateOnly, isIanaTimeZone, type DateOnly, type IanaTimeZone } from "./dates.js";
@@ -40,9 +41,13 @@ export function isFirstBaseWeekAcceptance(value: unknown): value is FirstBaseWee
   );
 }
 
+export function baseCheckMutationVersion(check: BaseWeekCheckAction) {
+  return isSecondDayChoice(check.choice) ? BASE_SECOND_DAY_VERSION : BASE_WEEK_CHECK_VERSION;
+}
+
 export type FirstBaseWeekMutation = { readonly deviceTimeZone: IanaTimeZone } & (
   | { readonly acceptance: FirstBaseWeekAcceptance }
-  | { readonly version: typeof BASE_WEEK_CHECK_VERSION; readonly check: BaseWeekCheckAction; readonly reviewDate: DateOnly }
+  | { readonly version: ReturnType<typeof baseCheckMutationVersion>; readonly check: BaseWeekCheckAction; readonly reviewDate: DateOnly }
 );
 
 export function isFirstBaseWeekMutation(value: unknown): value is FirstBaseWeekMutation {
@@ -50,8 +55,9 @@ export function isFirstBaseWeekMutation(value: unknown): value is FirstBaseWeekM
       !("deviceTimeZone" in value) || !isIanaTimeZone(value.deviceTimeZone)) return false;
   const count = Object.keys(value).length;
   if ("acceptance" in value) return count === 2 && isFirstBaseWeekAcceptance(value.acceptance);
-  return count === 4 && "version" in value && value.version === BASE_WEEK_CHECK_VERSION &&
-    "check" in value && isBaseWeekCheckAction(value.check) && "reviewDate" in value && isDateOnly(value.reviewDate);
+  return count === 4 && "check" in value && isBaseWeekCheckAction(value.check) &&
+    "version" in value && value.version === baseCheckMutationVersion(value.check) &&
+    "reviewDate" in value && isDateOnly(value.reviewDate);
 }
 
 export function acceptedFirstBaseWeek(

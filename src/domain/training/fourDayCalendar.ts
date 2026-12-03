@@ -114,6 +114,15 @@ const schedules: readonly (readonly [FourDayOpening, readonly AuthoredWeek[]])[]
 const splits: readonly FourDaySplit[] = ["similar", "longerThursday"];
 const dayInMilliseconds = 86_400_000;
 
+function weekMiles([similar, longerThursday, sunday]: AuthoredWeek, split: FourDaySplit): FourRuns {
+  return [...(split === "similar" ? similar : longerThursday), sunday];
+}
+
+// Base runners can compare the opening workouts before they have a race date.
+export const fourDayOpenings = schedules.flatMap(([opening, weeks]) =>
+  splits.map((split) => ({ opening, split, miles: weekMiles(weeks[0], split) })),
+);
+
 function dateBeforeSunday(sunday: number, daysBefore: number): string {
   return new Date(sunday - daysBefore * dayInMilliseconds).toISOString().slice(0, 10);
 }
@@ -127,10 +136,9 @@ export function fourDayCalendars(raceDate: string): readonly FourDayCalendar[] {
     splits.map((split) => ({
       opening,
       split,
-      weeks: schedule.map(([similar, longerThursday, sundayMiles], index): FourDayWeek => {
+      weeks: schedule.map((week, index): FourDayWeek => {
         const weeksBeforeRace = schedule.length - 1 - index;
         const sunday = race.getTime() - weeksBeforeRace * 7 * dayInMilliseconds;
-        const shorterRuns = split === "similar" ? similar : longerThursday;
         return {
           number: index + 1,
           dates: [
@@ -139,7 +147,7 @@ export function fourDayCalendars(raceDate: string): readonly FourDayCalendar[] {
             dateBeforeSunday(sunday, 1),
             dateBeforeSunday(sunday, 0),
           ],
-          miles: [...shorterRuns, sundayMiles],
+          miles: weekMiles(week, split),
           race: weeksBeforeRace === 0,
         };
       }),

@@ -322,9 +322,31 @@ three dates and durations from the latest accepted week.
 
 The runner can dismiss the preview or accept it and reopen the schedule.
 The signed-in rehearsal keeps the original plan and the runner's dated
-reports on their account. The next block will need to turn the review of
-the other days into a choice of workouts and compare the resulting routine
-with the opening of the runner's preferred marathon plan.
+reports on their account.
+
+### Choose the second day
+
+Open `/tests/viewport/firstBaseWeek.html?entry=training-check&stage=second-day`
+to start with a fictional runner who has already accepted 20 minutes on
+Monday, 30 on Wednesday and 20 on Saturday. Check in and mark the three
+outings comfortable. Compare keeping the 70-minute week with giving either
+Monday or Saturday two more minutes. Review the dates, the 72-minute total
+and the three-minute run/one-minute walk rhythm. Try dismissing the preview,
+then choose and accept the week.
+
+After that week, report a hard or missed 22-minute outing with the other
+two comfortable. The next preview returns that day to 20 and keeps
+Wednesday at 30. With three comfortable outings instead, try holding or
+choosing to build the same day toward the three-day plan's 30-minute easy
+outing. Check the proposed and current schedules each time. At the goal,
+compare the other ordinary outing and the longer outing with the opening week.
+
+**Compare with a marathon plan** lets the runner choose a draft opening
+for reference, including before a race date is known. The three-day
+example uses minutes. The four-day examples use the actual opening miles
+for each authored variant and invite a comparison with measured easy runs.
+Marathon readiness depends on the full opening week, the runner’s recent
+training and the time available before the race.
 
 ## Compare the four-day marathon openings
 

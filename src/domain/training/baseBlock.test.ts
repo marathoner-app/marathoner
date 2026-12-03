@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BASE_BLOCK_VERSION, evaluateBaseBlockCheck, replayBaseBlock, type BaseBlockReview, type BaseBlockState } from "./baseBlock";
-import { evaluateBaseWeekCheck, type BaseWeekCheckAction, type BaseWeekOpening } from "./baseWeekCheck";
+import { BASE_BLOCK_VERSION, BASE_SECOND_DAY_VERSION, baseBlockReview, evaluateBaseBlockCheck, replayBaseBlock, type BaseBlockState } from "./baseBlock";
+import { decodeBaseWeekCheck, evaluateBaseWeekCheck, isBaseWeekCheckAction, type BaseWeekCheckAction, type BaseWeekOpening } from "./baseWeekCheck";
 import { createDateOnly } from "./dates";
 import { evaluateFirstBaseWeek } from "./firstBaseWeek";
 
@@ -31,9 +31,9 @@ function block(
   const first = evaluateBaseWeekCheck(opening, answer(opening, firstChoice), opening.workouts[2].date);
   if (first.kind !== "preview") throw new Error(first.reason);
   const followUp = first.check;
-  function accept(state: BaseBlockState, choice: Choice, outcomes: Outcomes = comfortable) {
-    const action = answer(state.week, choice, outcomes);
-    const review: BaseBlockReview = { action, reviewDate: state.week.workouts[2].date, version: BASE_BLOCK_VERSION };
+  function accept(state: BaseBlockState, choice: Choice, outcomes: Outcomes = comfortable, secondDay?: BaseWeekCheckAction["secondDay"]) {
+    const action = { ...answer(state.week, choice, outcomes), ...(secondDay ? { secondDay } : {}) };
+    const review = baseBlockReview(state, action, state.week.workouts[2].date);
     return replayBaseBlock(opening, followUp, [...state.reviews, review]);
   }
   function options(state: BaseBlockState, outcomes: Outcomes = comfortable) {
@@ -139,5 +139,162 @@ describe("repeatable early base building", () => {
       [valid, valid], [valid, { ...valid, action: { ...action, choice: "advance" } }],
     ]) expect(() => replayBaseBlock(opening, followUp, invalid)).toThrow();
     expect(replayBaseBlock(opening, followUp, [valid]).reviews).toEqual([valid]);
+  });
+});
+
+describe("choosing a second day after ten comfortable minutes of progress", () => {
+  function atBalance(minutes: readonly number[] = [20, 20, 20]) {
+    const path = block(minutes);
+    let balance = path.start;
+    for (const choice of ["build", "repeat", "build", "build"] as const) balance = path.accept(balance, choice);
+    return { ...path, balance };
+  }
+
+  it.each(["monday", "saturday"] as const)("previews %s alongside repeating the same dated week", (day) => {
+    const { opening, followUp, accept, balance } = atBalance();
+    const keep = accept(balance, "repeat");
+    const grow = accept(balance, "build_second", comfortable, day);
+    expect(keep.week.totalMinutes).toBe(70);
+    expect(grow.week.totalMinutes).toBe(72);
+    expect(grow.week.mode).toEqual(opening.mode);
+    expect(grow.secondDay).toBe(day);
+    expect(grow.week.workouts).toEqual(keep.week.workouts.map((run) => ({
+      ...run, minutes: run.day === day ? 22 : run.minutes,
+    })));
+    expect(grow.reviews.slice(-1)[0].version).toBe(BASE_SECOND_DAY_VERSION);
+    expect(replayBaseBlock(opening, followUp, JSON.parse(JSON.stringify(grow.reviews)))).toEqual(grow);
+    expect(balance.secondDay).toBeNull();
+    expect(balance.week.totalMinutes).toBe(70);
+  });
+
+  it("uses actual outing durations and keeps the extended day across subsequent comfortable holds", () => {
+    const { accept, balance } = atBalance([24, 17, 35]);
+    const next = accept(balance, "build_second", comfortable, "monday");
+    let held = next;
+    for (let i = 0; i < 4; i++) held = accept(held, "repeat");
+    expect(held.week.workouts.map((run) => run.minutes)).toEqual([19, 45, 24]);
+    expect(held.reviews.slice(-1)[0].version).toBe(BASE_SECOND_DAY_VERSION);
+    expect(() => accept(held, "build_second", comfortable, "saturday")).toThrow();
+    expect(() => accept(held, "build_second", comfortable, "monday")).toThrow();
+    expect(() => accept(held, "build")).toThrow();
+    expect(accept(held, "ease_second").week.workouts.map((run) => run.minutes)).toEqual([17, 45, 24]);
+  });
+
+  it.each(["ease_second", "repeat"] as const)("can choose 30 as the weekday goal and take a %s week after three increases", (recovery) => {
+    const { accept, balance, opening, followUp } = atBalance();
+    const at22 = accept(balance, "build_second", comfortable, "monday");
+    expect(at22.secondDayTargetMinutes).toBeNull();
+    expect(accept(at22, "repeat").secondDayTargetMinutes).toBeNull();
+    const at24 = accept(at22, "build_second_toward_30");
+    expect(at24).toMatchObject({ secondDay: "monday", secondDayTargetMinutes: 30, previousComfortableSecondPeak: 22 });
+    const at26 = accept(at24, "build_second_toward_30");
+    expect(at26).toMatchObject({ suggestEasierSecondWeek: true, easierSecondMinutes: 24 });
+    expect(() => accept(at26, "build_second_toward_30")).toThrow(/lighter week/);
+    const afterRecovery = accept(at26, recovery);
+    expect(afterRecovery.previousComfortableSecondPeak).toBe(26);
+    const steady = recovery === "ease_second" ? accept(afterRecovery, "build_second_toward_30") : afterRecovery;
+    expect(steady.suggestEasierSecondWeek).toBe(false);
+    const at28 = accept(steady, "build_second_toward_30");
+    const at30 = accept(at28, "build_second_toward_30");
+    expect(at30.week.workouts.map((run) => run.minutes)).toEqual([30, 30, 20]);
+    expect(at30.week.mode).toEqual(opening.mode);
+    expect(at30.previousComfortableSecondPeak).toBe(28);
+    expect(() => accept(at30, "build_second_toward_30")).toThrow(/already covers/);
+    const confirmed = accept(at30, "repeat");
+    expect(confirmed.previousComfortableSecondPeak).toBe(30);
+    expect(replayBaseBlock(opening, followUp, JSON.parse(JSON.stringify(confirmed.reviews)))).toEqual(confirmed);
+  });
+
+  it.each(["difficult", "travel_miss"] as const)("retains the weekday goal after a %s at 24 and after easing back to the original 20", (outcome) => {
+    const { accept, balance } = atBalance();
+    const at22 = accept(balance, "build_second", comfortable, "saturday");
+    const at24 = accept(at22, "build_second_toward_30");
+    const report = ["comfortable", "comfortable", outcome] as const;
+    expect(() => accept(at24, "repeat", report)).toThrow();
+    expect(() => accept(at24, "build_second_toward_30", report)).toThrow();
+    const backTo22 = accept(at24, "ease_second", report);
+    expect(backTo22.week.workouts.map((run) => run.minutes)).toEqual([20, 30, 22]);
+    expect(backTo22.previousComfortableSecondPeak).toBe(22);
+    const baseline = accept(backTo22, "ease_second", report);
+    expect(baseline).toMatchObject({ secondDay: "saturday", secondDayTargetMinutes: 30 });
+    expect(baseline.week.workouts.map((run) => run.minutes)).toEqual([20, 30, 20]);
+    const travel = ["comfortable", "comfortable", "travel_miss"] as const;
+    expect(accept(baseline, "repeat", travel).week.totalMinutes).toBe(70);
+    expect(() => accept(baseline, "ease", travel)).toThrow();
+    expect(accept(baseline, "build_second_toward_30").week.workouts.map((run) => run.minutes)).toEqual([20, 30, 22]);
+  });
+
+  it("offers just one minute when needed and only offers the goal to a weekday below 30", () => {
+    const { accept, balance } = atBalance([27, 34, 35]);
+    const near = accept(balance, "build_second", comfortable, "saturday");
+    const capped = accept(near, "build_second_toward_30");
+    expect(capped.week.workouts.map((run) => run.minutes)).toEqual([34, 45, 30]);
+    expect(capped.week.totalMinutes).toBe(near.week.totalMinutes + 1);
+    expect(() => accept(balance, "build_second_toward_30")).toThrow();
+    const above = accept(balance, "build_second", comfortable, "monday");
+    expect(() => accept(above, "build_second_toward_30")).toThrow(/already covers/);
+    expect(accept(above, "repeat").secondDayTargetMinutes).toBeNull();
+    const action = answer(near.week, "build_second_toward_30");
+    for (const overrides of [
+      { safety: "concern" }, { repeatable: false }, { secondDay: "monday" },
+      { results: answer(near.week, "repeat", ["comfortable", "comfortable", "unknown"]).results },
+      { results: answer(near.week, "repeat", ["comfortable", "comfortable", "partial"]).results },
+    ] as const) {
+      expect(evaluateBaseBlockCheck(near, { ...action, ...overrides }, near.week.workouts[2].date).kind).toBe("hold");
+    }
+  });
+
+  it.each(["travel_miss", "difficult"] as const)("keeps the selected day's %s and offers its earlier time", (outcome) => {
+    const { accept, balance } = atBalance();
+    const raised = accept(balance, "build_second", comfortable, "saturday");
+    const report = ["comfortable", "comfortable", outcome] as const;
+    expect(() => accept(raised, "repeat", report)).toThrow();
+    expect(() => accept(raised, "ease", report)).toThrow();
+    const next = accept(raised, "ease_second", report);
+    expect(next.secondDay).toBeNull();
+    expect(next.week.workouts.map((run) => run.minutes)).toEqual([20, 30, 20]);
+    expect(next.lastCheck.action.results[2]).toEqual({ date: raised.week.workouts[2].date, outcome });
+    expect(accept(next, "build_second", comfortable, "monday").secondDay).toBe("monday");
+    for (const unclear of ["partial", "unknown", "missed"] as const) {
+      expect(() => accept(raised, "ease_second", ["comfortable", "comfortable", unclear])).toThrow();
+    }
+    expect(() => accept(raised, "ease_second", ["partial", "comfortable", outcome])).toThrow();
+  });
+
+  it("requires the balance milestone, the runner's actual day, all three dated outcomes and explicit readiness", () => {
+    const { opening, start, balance, accept } = atBalance();
+    expect(() => accept(start, "build_second", comfortable, "monday")).toThrow();
+    expect(() => accept(balance, "build_second", comfortable, "wednesday")).toThrow();
+    expect(() => accept(balance, "build_second", comfortable, "thursday")).toThrow();
+    expect(() => accept(balance, "ease_second")).toThrow();
+    const action = { ...answer(balance.week, "build_second"), secondDay: "monday" as const };
+    const due = balance.week.workouts[2].date;
+    for (const fields of [
+      { repeatable: false }, { safety: "concern" }, { safety: "unknown" },
+      { results: answer(opening, "repeat").results },
+      { results: answer(balance.week, "build_second", ["comfortable", "travel_miss", "comfortable"]).results },
+    ] as const) expect(evaluateBaseBlockCheck(balance, { ...action, ...fields }, due).kind).toBe("hold");
+    expect(evaluateBaseBlockCheck(balance, action, balance.week.workouts[0].date).kind).toBe("hold");
+    const impossible = atBalance([1_440, 17, 20]);
+    expect(() => impossible.accept(impossible.balance, "build_second", comfortable, "saturday")).toThrow();
+  });
+
+  it("keeps old decisions strict and rejects missing, forged and downgraded ordinary-day records", () => {
+    const { opening, followUp, balance, accept } = atBalance();
+    const action = answer(balance.week, "build_second");
+    for (const malformed of [
+      action, { ...action, secondDay: "funday" }, { ...action, choice: "ease_second", secondDay: "monday" },
+      { ...action, choice: "build", secondDay: "saturday" },
+    ]) expect(isBaseWeekCheckAction(malformed)).toBe(false);
+    const select = { ...action, secondDay: "monday" as const };
+    expect(evaluateBaseWeekCheck(opening, { ...answer(opening, "build_second"), secondDay: "monday" }, opening.workouts[2].date).kind).toBe("hold");
+    expect(() => decodeBaseWeekCheck(opening, { ...followUp, action: { ...followUp.action, choice: "build_second", secondDay: "monday" } })).toThrow();
+    expect(() => replayBaseBlock(opening, followUp, [...balance.reviews, {
+      version: BASE_BLOCK_VERSION, reviewDate: balance.week.workouts[2].date, action: select,
+    }])).toThrow(/version/);
+    const raised = accept(balance, "build_second", comfortable, "monday");
+    expect(() => replayBaseBlock(opening, followUp, [...raised.reviews, {
+      version: BASE_BLOCK_VERSION, reviewDate: raised.week.workouts[2].date, action: answer(raised.week, "repeat"),
+    }])).toThrow(/version/);
   });
 });

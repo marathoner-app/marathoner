@@ -193,3 +193,33 @@
 .first-base-week details p {
   padding-block: 0.5rem;
 }
+
+.base-week-comparison {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.base-week-comparison caption {
+  padding-block-end: 0.5rem;
+  text-align: start;
+  font-weight: 650;
+}
+
+.base-week-comparison :is(th, td) {
+  padding: 0.55rem 0.25rem;
+  border-bottom: 1px solid var(--app-border);
+  text-align: end;
+}
+
+.base-week-comparison th:first-child {
+  width: 42%;
+  text-align: start;
+}
+
+.base-week-comparison th small {
+  display: block;
+  font-weight: 400;
+}
