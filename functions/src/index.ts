@@ -68,7 +68,9 @@ import {
   INTERNAL_ADAPTATION_RECOMMENDATIONS_ENABLED_PARAM,
   shouldEnableInternalAdaptationRecommendations,
 } from './internalAdaptationRecommendationActivation.js'
-import { accountPlanStorageEnabled, executeFourDayAccountPlan } from './fourDayAccountPlan.js'
+import { accountPlanStorageEnabled } from './rehearsalPlanStore.js'
+import { executeFirstBaseWeek } from './firstBaseWeek.js'
+import { executeFourDayAccountPlan } from './fourDayAccountPlan.js'
 import { executeInternalAdaptationRecommendation } from './internalAdaptationRecommendationHandler.js'
 import { executeClosedBetaAdaptationRecommendation } from './closedBetaAdaptationRecommendationHandler.js'
 import { loadPinnedInternalAdaptationArtifacts } from './pinnedInternalAdaptationArtifacts.js'
@@ -118,6 +120,10 @@ const fourDayAccountPlansEnabled = defineBoolean(
     description: 'Enables account-backed four-day plan rehearsals in the development project.',
   },
 )
+const firstBaseWeekEnabled = defineBoolean('MARATHONER_INTERNAL_FIRST_BASE_WEEK_ENABLED', {
+  default: false,
+  description: 'Enables account-backed first base weeks in the development rehearsal.',
+})
 const internalAdaptationRecommendationsEnabled = defineBoolean(
   INTERNAL_ADAPTATION_RECOMMENDATIONS_ENABLED_PARAM,
   {
@@ -381,6 +387,23 @@ export const internalFourDayAccountPlan = onCall(
         functionsEmulator,
         firestoreEmulator: Boolean(process.env.FIRESTORE_EMULATOR_HOST),
         optedIn: fourDayAccountPlansEnabled.value(),
+      }),
+      data: request.data,
+    }),
+)
+
+export const internalFirstBaseWeek = onCall(
+  { enforceAppCheck: false, invoker: 'public' },
+  (request) =>
+    executeFirstBaseWeek({
+      database,
+      ownerId: request.auth?.uid ?? null,
+      appVerified: request.app !== undefined || functionsEmulator,
+      enabled: accountPlanStorageEnabled({
+        projectId: gcloudProject.value(),
+        functionsEmulator,
+        firestoreEmulator: Boolean(process.env.FIRESTORE_EMULATOR_HOST),
+        optedIn: firstBaseWeekEnabled.value(),
       }),
       data: request.data,
     }),

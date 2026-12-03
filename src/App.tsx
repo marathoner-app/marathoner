@@ -78,6 +78,10 @@ const InternalPlanProposalRehearsal =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/InternalPlanProposalRehearsalLive"))
     : null;
+const FirstBaseWeekEntry =
+  isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
+    ? lazy(() => import("./components/FirstBaseWeekEntry"))
+    : null;
 const InternalSessionPlanNotice =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/InternalSessionPlanNotice"))
@@ -717,7 +721,18 @@ function AuthenticatedExperience({
             profile={training.profile}
             onSave={training.saveProfile}
             onClose={closeOnboarding}
-          />
+          >
+            {FirstBaseWeekEntry && (
+              <Suspense fallback={null}>
+                <FirstBaseWeekEntry
+                  key={ownerId}
+                  ownerId={ownerId}
+                  entryPoint="setup"
+                  timeZone={training.profile?.timeZone}
+                />
+              </Suspense>
+            )}
+          </RunnerOnboarding>
         )}
 
         {!activeSection && training.status === "loading" && (
@@ -810,6 +825,16 @@ function AuthenticatedExperience({
 
         {!activeSection && hasReadableTraining && showExistingHomeBehindOnboarding && (
           <div className="home-training-support">
+          {FirstBaseWeekEntry && !showOnboarding && (
+            <Suspense fallback={null}>
+              <FirstBaseWeekEntry
+                key={ownerId}
+                ownerId={ownerId}
+                entryPoint="training-check"
+                timeZone={training.profile?.timeZone}
+              />
+            </Suspense>
+          )}
           {runsReady &&
             InternalSessionTodayComparison &&
             sessionPlanProjection &&

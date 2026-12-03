@@ -358,6 +358,14 @@ can continue base building with time alone.
 These examples make the proposed behavior testable before the workout tables
 are chosen. They are fictional inputs and outputs for the design rehearsal.
 
+- **First week of base building.** In the development rehearsal, a runner
+  reports their last three completed weeks in setup or Training Check. Two
+  comfortable full weeks separated by a travel miss support a preview when
+  the runner feels ready and can repeat the routine. For three usual
+  20-minute outings, the first draft adds two easy minutes on the chosen
+  day, taking the week from 60 to 62 minutes. Walk breaks count toward
+  those totals. The two-minute step is a choice for this provisional
+  block. [Try the worked example](internal-plan-rehearsal.md#first-base-week).
 - **First runs.** A runner with no recent running reports comfortable walking,
   chooses three nonconsecutive days and has no race date. An illustrative
   session is five minutes walking, four repetitions of one minute of easy

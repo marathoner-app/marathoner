@@ -96,6 +96,13 @@ member’s internal rehearsal under their user document. The existing active
 training plan has its own approval workflow. The standalone preview can run
 without this callable.
 
+`MARATHONER_INTERNAL_FIRST_BASE_WEEK_ENABLED` enables account storage for the
+first learn-to-run to base-building preview in the development project. The
+`internalFirstBaseWeek` callable defaults to disabled outside the emulator,
+uses the runner’s approved development membership and writes an internal
+rehearsal record on explicit acceptance. Runner setup and Training Check read
+that same record. The beta app continues to use its pinned methodology.
+
 ## Draft adaptation command preparation
 
 Issue #671 prepares the development-only activation boundary but does not
