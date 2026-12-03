@@ -1,9 +1,9 @@
 import { useState } from "react";
+import { evaluateBaseBlockCheck, type BaseBlockState } from "../domain/training/baseBlock";
 import {
   evaluateBaseWeekCheck,
   type BaseWeekOpening,
   type BaseWeekCheckAction,
-  type SavedBaseWeekCheck,
 } from "../domain/training/baseWeekCheck";
 import type { DateOnly } from "../domain/training/dates";
 import MinutesAndMiles from "./MinutesAndMiles";
@@ -40,26 +40,31 @@ function ordinaryTravelMiss(opening: BaseWeekOpening, results: BaseWeekCheckActi
 
 interface CheckFormProps {
   opening: BaseWeekOpening;
+  block?: BaseBlockState;
   today: DateOnly;
   review(action: BaseWeekCheckAction): void;
   cancel(): void;
   onReviewRoutine?: () => void;
 }
 
-export function BaseWeekCheckForm({ opening, today, review, cancel, onReviewRoutine }: CheckFormProps) {
+export function BaseWeekCheckForm({ opening, block, today, review, cancel, onReviewRoutine }: CheckFormProps) {
   const [byDate, setByDate] = useState<Partial<Record<DateOnly, Outcome>>>({});
   const [safety, setSafety] = useState<BaseWeekCheckAction["safety"] | "">("");
   const [choice, setChoice] = useState<BaseWeekCheckAction["choice"] | "">("");
   const [repeat, setRepeat] = useState("");
-  const longer = opening.workouts.find((outing) => outing.longer)!;
-  const results = opening.workouts.map(({ date }) => ({ date, outcome: byDate[date] ?? "unknown" }));
+  const week = block?.week ?? opening;
+  const longer = week.workouts.find((outing) => outing.longer)!;
+  const results = week.workouts.map(({ date }) => ({ date, outcome: byDate[date] ?? "unknown" }));
   const safetyHold = safety === "concern" || safety === "unknown";
-  const answered = opening.workouts.every(({ date }) => Boolean(byDate[date]));
+  const answered = week.workouts.every(({ date }) => Boolean(byDate[date]));
   const showOptions = answered && safety === "clear";
   // Ask about repeatability only after a runner sees and chooses a supported schedule.
   const offers = choices.map((choice) => {
     const action: BaseWeekCheckAction = { choice, results, safety: safety || "unknown", repeatable: true };
-    return { action, decision: evaluateBaseWeekCheck(opening, action, today) };
+    const decision = block
+      ? evaluateBaseBlockCheck(block, action, today)
+      : evaluateBaseWeekCheck(opening, action, today);
+    return { action, decision };
   });
   const options = offers.flatMap(({ action, decision }) => {
     if (decision.kind === "hold") return [];
@@ -67,17 +72,23 @@ export function BaseWeekCheckForm({ opening, today, review, cancel, onReviewRout
     return [{ action, minutes: next.minutes }];
   });
   const selected = options.find((option) => option.action.choice === choice);
-  const missedDay = ordinaryTravelMiss(opening, results);
+  const missedDay = ordinaryTravelMiss(week, results);
+  const easier = options.find(({ action }) => action.choice === "ease");
+  const comfortableWeek = showOptions && options.length > 0 && results.every(({ outcome }) => outcome === "comfortable");
+  const otherDays = week.workouts
+    .filter((run) => !run.longer)
+    .map((run) => `${dayName(run.day)} (${run.minutes} min)`)
+    .join(" or ");
   function clearChoice() {
     setChoice("");
     setRepeat("");
   }
   return (
-    <section aria-label="First base week check-in">
-      <h2>How did your first base week feel?</h2>
+    <section aria-label={block ? "Base week check-in" : "First base week check-in"}>
+      <h2>{block ? "How did this base week feel?" : "How did your first base week feel?"}</h2>
       <fieldset>
         <legend>Your three outings</legend>
-        {opening.workouts.map(({ date, minutes, longer: isLonger }) => (
+        {week.workouts.map(({ date, minutes, longer: isLonger }) => (
           <label key={date}>
             {showDate(date)} · {minutes} min{isLonger && " · Longer outing"}
             <select
@@ -120,10 +131,26 @@ export function BaseWeekCheckForm({ opening, today, review, cancel, onReviewRout
           Review my usual routine
         </button>
       )}
+      {showOptions && !options.length && block && !onReviewRoutine && (
+        <p>You can review your recent training in Runner profile on Home. Your saved week stays available here.</p>
+      )}
       {showOptions && options.length > 0 && missedDay && (
         <p>
           You missed {missedDay} for travel. There’s nothing to make up. On {dayName(longer.day)}, you can
-          repeat {longer.minutes} minutes or return to your familiar {longer.usualMinutes}.
+          repeat {longer.minutes} minutes{easier && ` or return to your familiar ${easier.minutes}`}.
+        </p>
+      )}
+      {comfortableWeek && block?.suggestEasierWeek && !block.reviewOtherDays && easier && (
+        <p>
+          You’ve increased your {dayName(longer.day)} outing three times. We suggest an easier week
+          at {easier.minutes} minutes. You can also repeat {longer.minutes} minutes. Check in after
+          that week to decide whether to add time again.
+        </p>
+      )}
+      {comfortableWeek && block?.reviewOtherDays && (
+        <p>
+          You can keep {dayName(longer.day)} at {longer.minutes} minutes. For the next step, consider
+          whether {otherDays} has room for a longer outing.
         </p>
       )}
       {showOptions && options.length > 0 && (
@@ -139,7 +166,9 @@ export function BaseWeekCheckForm({ opening, today, review, cancel, onReviewRout
             <option value="">Choose a duration</option>
             {options.map(({ action, minutes }) => (
               <option key={action.choice} value={action.choice}>
-                {dayName(longer.day)} · {minutes} min · {choiceLabels[action.choice]}
+                {dayName(longer.day)} · {minutes} min · {action.choice === "build" && block && minutes <= block.previousComfortablePeak
+                  ? "Return to a previously comfortable duration"
+                  : choiceLabels[action.choice]}
               </option>
             ))}
           </select>
@@ -175,28 +204,26 @@ export function BaseWeekCheckForm({ opening, today, review, cancel, onReviewRout
   );
 }
 
-export function BaseWeekFollowUpSchedule({
-  opening,
-  check,
-}: {
-  opening: BaseWeekOpening;
-  check: SavedBaseWeekCheck;
-}) {
+export function BaseWeekFollowUpSchedule({ block }: { block: BaseBlockState }) {
+  const { reviewedWeek: opening, lastCheck: check } = block;
   const { workouts, totalMinutes, mode } = check.week;
   const longer = opening.workouts.find((outing) => outing.longer)!;
+  const approvedLonger = workouts.find((outing) => outing.longer)!;
   const day = dayName(longer.day);
   const outcome = check.action.results.find(({ date }) => date === longer.date)!.outcome;
   const missedDay = ordinaryTravelMiss(opening, check.action.results);
   const priorTotal = opening.workouts.reduce((sum, outing) => sum + outing.minutes, 0);
   let reason = "You chose to repeat the same three easy outings.";
   if (outcome === "travel_miss") {
-    reason = `You missed ${day} for travel. Your next ${day} returns to your familiar ${longer.usualMinutes} minutes.`;
+    reason = `You missed ${day} for travel. Your next ${day} is ${approvedLonger.minutes} easy minutes.`;
   } else if (outcome === "difficult") {
-    reason = `The longer outing felt unusually hard. Your next ${day} returns to your familiar ${longer.usualMinutes} minutes.`;
+    reason = `The longer outing felt unusually hard. Your next ${day} is ${approvedLonger.minutes} easy minutes.`;
   } else if (check.action.choice === "ease") {
-    reason = `You chose your familiar ${longer.usualMinutes} minutes on ${day}. Both other outings keep their usual durations.`;
+    reason = `You chose your familiar ${approvedLonger.minutes} minutes on ${day}. Both other outings keep their usual durations.`;
   } else if (check.action.choice === "build") {
-    reason = `All three outings felt comfortable. This adds two easy minutes on ${day}.`;
+    reason = approvedLonger.minutes <= block.previousComfortablePeak
+      ? `All three outings felt comfortable. Your next ${day} returns to a familiar ${approvedLonger.minutes} minutes.`
+      : `All three outings felt comfortable. This adds two easy minutes on ${day}.`;
   }
   return (
     <>

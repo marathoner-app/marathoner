@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { evaluateBaseWeekCheck, type BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
+import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
+import { reviewBaseProgress, savedBaseBlock } from "../domain/training/baseWeekProgress";
 import { acceptedFirstBaseWeekCheck } from "../domain/training/firstBaseWeekAccount";
 import type { DateOnly } from "../domain/training/dates";
 import {
@@ -341,31 +342,40 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
         savedTitle={(record) => record.followUp ? "Your next base week" : "Accepted first base week"}
         previewLabel="Next base week preview"
         previewTitle={() => "Your next base week"}
-        form={({ review, cancel }) => (
-          <BaseWeekCheckForm today={today} opening={saved.week} review={review} cancel={cancel} onReviewRoutine={restart} />
+        form={({ saved: record, review, cancel }) => record && (
+          <BaseWeekCheckForm
+            today={today}
+            opening={record.week}
+            block={savedBaseBlock(record.week, record)}
+            review={review}
+            cancel={cancel}
+            onReviewRoutine={record.followUp ? undefined : restart}
+          />
         )}
-        summary={(record, preview) => (
-          <>
-            {record.followUp
-              ? <BaseWeekFollowUpSchedule opening={record.week} check={record.followUp} />
-              : <WeekSchedule week={record.week} />}
-            {!preview && (
-              <p>{client && !sessionOnly ? "Saved to your rehearsal account." : "Accepted for this preview session."}</p>
-            )}
-            {!record.followUp && !preview && (
-              <button type="button" onClick={restart}>Review another week</button>
-            )}
-          </>
-        )}
+        summary={(record, preview) => {
+          const block = savedBaseBlock(record.week, record);
+          return (
+            <>
+              {block ? <BaseWeekFollowUpSchedule block={block} /> : <WeekSchedule week={record.week} />}
+              {!preview && (
+                <p>{client && !sessionOnly ? "Saved to your rehearsal account." : "Accepted for this preview session."}</p>
+              )}
+              {!block && !preview && (
+                <button type="button" onClick={restart}>Review another week</button>
+              )}
+            </>
+          );
+        }}
         nextCheck={(record) => {
-          if (record.followUp) return null;
-          const date = record.week.workouts[record.week.workouts.length - 1].date;
+          const { workouts } = savedBaseBlock(record.week, record)?.week ?? record.week;
+          const date = workouts[workouts.length - 1].date;
           return { date, notice: `Check in after your outing on ${showDate(date)}.` };
         }}
-        evaluate={(_record, action, date) => {
-          const decision = evaluateBaseWeekCheck(saved.week, action, date);
+        evaluate={(record, action, date) => {
+          if (!record) return { kind: "hold", reason: "Load your saved base week before checking in." };
+          const decision = reviewBaseProgress(record.week, record, action, date);
           if (decision.kind === "hold") return decision;
-          return { kind: "preview", plan: { ...saved, revision: saved.revision + 1, followUp: decision.check } };
+          return { kind: "preview", plan: { ...record, revision: record.revision + 1, ...decision.progress } };
         }}
         save={async (revision, action, date, id) => {
           const record = client && !sessionOnly

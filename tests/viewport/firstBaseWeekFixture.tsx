@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import FirstBaseWeekRehearsal from "../../src/components/FirstBaseWeekRehearsal";
 import { createDateOnly } from "../../src/domain/training/dates";
 import type { FirstBaseWeekInput } from "../../src/domain/training/firstBaseWeek";
+import { addDays } from "../../src/domain/training/rehearsalWeekCalendar";
 import ExampleCalendar from "./ExampleCalendar";
 import "../../src/index.css";
 
@@ -28,7 +29,7 @@ if (!root) throw new Error("The first base week preview needs a root element.");
 createRoot(root).render(
   <ExampleCalendar
     initialDate={intakeDate}
-    nextDate={(today) => today === intakeDate ? checkInDate : null}
+    nextDate={(today) => today === intakeDate ? checkInDate : addDays(today, 7)}
     advanceLabel="Move to the end of the base week"
   >
     {(today) => (

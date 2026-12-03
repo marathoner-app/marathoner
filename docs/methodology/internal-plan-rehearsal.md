@@ -307,9 +307,24 @@ For a runner coming back after time off, start in their saved return week.
 Once they have accepted its first base week, the same check-in is available
 after the final scheduled outing.
 
-This check covers the first decision after starting base building. A full
-sequence of base weeks with recovery and a transition into marathon training
-still needs its own rules.
+## Review successive base weeks
+
+In the same example, accept 24 minutes on Wednesday. Advance the example
+calendar another week and open Training Check again. Each check uses the
+three dates and durations from the latest accepted week.
+
+| Try this | Expected result |
+| --- | --- |
+| All three outings felt comfortable, including the 24-minute Wednesday | Preview 26 on Wednesday. Monday and Saturday still take 20 minutes each. |
+| The next 26-minute Wednesday was missed for travel, and both other days felt normal | Preview returning to the last comfortable 24. The missed Wednesday stays in the report. |
+| The 22-, 24- and 26-minute increases all felt comfortable | Choose a lighter 24-minute Wednesday or repeat 26. Check in again after that week. |
+| Wednesday eventually reaches a comfortable 30 minutes from an initial 20 | Hold the longer outing and review which other day has room to grow. Starting from 35 minutes puts that review at 45 instead. |
+
+The runner can dismiss the preview or accept it and reopen the schedule.
+The signed-in rehearsal keeps the original plan and the runner's dated
+reports on their account. The next block will need to turn the review of
+the other days into a choice of workouts and compare the resulting routine
+with the opening of the runner's preferred marathon plan.
 
 ## Compare the four-day marathon openings
 

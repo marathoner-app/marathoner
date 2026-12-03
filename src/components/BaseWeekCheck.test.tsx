@@ -2,6 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createDateOnly } from "../domain/training/dates";
+import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
+import { savedBaseBlock } from "../domain/training/baseWeekProgress";
 import { FIRST_BASE_WEEK_VERSION } from "../domain/training/firstBaseWeek";
 import { acceptedFirstBaseWeek, acceptedFirstBaseWeekCheck } from "../domain/training/firstBaseWeekAccount";
 import { evaluateReturnWeek, RETURN_WEEK_VERSION, type SavedReturnWeek } from "../domain/training/returnWeek";
@@ -12,6 +14,7 @@ import ReturnWeekRehearsal from "./ReturnWeekRehearsal";
 
 const firstDate = createDateOnly("2026-12-07");
 const friday = createDateOnly("2026-12-11");
+const secondFriday = createDateOnly("2026-12-18");
 const opening = acceptedFirstBaseWeek(
   {
     version: FIRST_BASE_WEEK_VERSION,
@@ -34,8 +37,8 @@ const opening = acceptedFirstBaseWeek(
   1,
 );
 
-function directAccount() {
-  let record = opening;
+function directAccount(initial = opening) {
+  let record = initial;
   return {
     load: vi.fn(async () => record),
     save: vi.fn(),
@@ -48,17 +51,29 @@ function directAccount() {
 const button = (name: string) => screen.getByRole("button", { name });
 const select = (name: string | RegExp) => screen.getByRole("combobox", { name });
 type User = ReturnType<typeof userEvent.setup>;
-async function report(user: User, longer: string) {
+async function report(user: User, longer: string, dates = [7, 9, 11]) {
   await user.click(await screen.findByRole("button", { name: "Check in on this week" }));
-  await user.selectOptions(select(/^Monday, Dec 7/), "comfortable");
-  await user.selectOptions(select(/^Wednesday, Dec 9/), longer);
-  await user.selectOptions(select(/^Friday, Dec 11/), "comfortable");
+  await user.selectOptions(select(new RegExp(`^Monday, Dec ${dates[0]} ·`)), "comfortable");
+  await user.selectOptions(select(new RegExp(`^Wednesday, Dec ${dates[1]} ·`)), longer);
+  await user.selectOptions(select(new RegExp(`^Friday, Dec ${dates[2]} ·`)), "comfortable");
   await user.selectOptions(select(/Any unusual pain/), "clear");
 }
 async function preview(user: User, choice: string) {
   await user.selectOptions(select("Longer outing next week"), choice);
   await user.selectOptions(select(/Could you comfortably repeat/), "yes");
   await user.click(button("Preview next week"));
+}
+
+function comfortableHistory(choices: BaseWeekCheckAction["choice"][]) {
+  let saved = opening;
+  for (const choice of choices) {
+    const week = savedBaseBlock(saved.week, saved)?.week ?? saved.week;
+    saved = acceptedFirstBaseWeekCheck(saved, {
+      results: week.workouts.map(({ date }) => ({ date, outcome: "comfortable" })),
+      choice, safety: "clear", repeatable: true,
+    }, week.workouts[2].date);
+  }
+  return saved;
 }
 
 describe("Training Check after the first base week", () => {
@@ -97,6 +112,35 @@ describe("Training Check after the first base week", () => {
     const saved = await screen.findByRole("region", { name: "Accepted next base week" });
     expect(saved).toHaveTextContent("64 minutes this week");
     expect(screen.queryByRole("button", { name: "Check in on this week" })).toBeNull();
+  });
+
+  it("checks the active dated week when a returning runner reopens Setup, and preserves it on decline", async () => {
+    const user = userEvent.setup();
+    const client = directAccount(comfortableHistory(["build"]));
+    render(<FirstBaseWeekRehearsal entryPoint="setup" today={secondFriday} client={client} />);
+    await report(user, "comfortable", [14, 16, 18]);
+    expect(screen.getByRole("heading", { name: "How did this base week feel?" })).toBeVisible();
+    expect(select(/^Wednesday, Dec 16 · 24 min/)).toBeVisible();
+    await preview(user, "build");
+    expect(screen.getByRole("region", { name: "Next base week preview" })).toHaveTextContent(
+      /Wednesday, Dec 23.*26 min.*Previously 24 min/,
+    );
+    await user.click(button("Keep my saved week"));
+    expect(client.saveCheck).not.toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "Accepted next base week" })).toHaveTextContent("64 minutes this week");
+  });
+
+  it("lets a runner leave a later review on hold without reopening or replacing their original week", async () => {
+    const user = userEvent.setup();
+    const client = directAccount(comfortableHistory(["build"]));
+    render(<FirstBaseWeekRehearsal entryPoint="training-check" today={secondFriday} client={client} />);
+    await report(user, "partial", [14, 16, 18]);
+    expect(screen.getByText(/Runner profile on Home/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Review my usual routine" })).toBeNull();
+    await user.click(button("Back to saved week"));
+    expect(screen.getByRole("region", { name: "Accepted next base week" })).toHaveTextContent("64 minutes this week");
+    expect(client.save).not.toHaveBeenCalled();
+    expect(client.saveCheck).not.toHaveBeenCalled();
   });
 
   it("offers the familiar shorter outing after a hard longer run and withdraws the offer for symptoms or an unknown outcome", async () => {
@@ -157,6 +201,32 @@ describe("Training Check after the first base week", () => {
     expect(client.saveCheck).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    {
+      history: ["build", "build"] as const, current: 26, easier: 24,
+      guidance: /increased your Wednesday outing three times/i,
+    },
+    {
+      history: ["build", "build", "repeat", "build", "build"] as const, current: 30, easier: 28,
+      guidance: /keep Wednesday at 30 minutes.*Monday \(20 min\).*Friday \(20 min\)/i,
+    },
+  ])("explains why to hold or ease at $current minutes after the runner's check-in", async ({ history, current, easier, guidance }) => {
+    const user = userEvent.setup();
+    const saved = comfortableHistory([...history]);
+    const block = savedBaseBlock(saved.week, saved)!;
+    render(<FirstBaseWeekRehearsal entryPoint="training-check" today={block.week.workouts[2].date} client={directAccount(saved)} />);
+    await user.click(await screen.findByRole("button", { name: "Check in on this week" }));
+    const outings = screen.getByRole("group", { name: "Your three outings" });
+    for (const field of within(outings).getAllByRole("combobox")) await user.selectOptions(field, "comfortable");
+    expect(screen.queryByText(guidance)).toBeNull();
+    await user.selectOptions(select(/Any unusual pain/), "clear");
+    expect(screen.getByText(guidance)).toBeVisible();
+    const options = within(select("Longer outing next week"));
+    expect(options.getByRole("option", { name: new RegExp(`Wednesday · ${current} min`) })).toBeVisible();
+    expect(options.getByRole("option", { name: new RegExp(`Wednesday · ${easier} min`) })).toBeVisible();
+    expect(options.queryByRole("option", { name: /Add two easy minutes/ })).toBeNull();
+  });
+
   it("continues from the return record after a travel miss and restores the accepted choice with its original intervals", async () => {
     const user = userEvent.setup();
     let record: SavedReturnWeek = {
@@ -198,10 +268,18 @@ describe("Training Check after the first base week", () => {
       expect.any(String),
     );
     view.unmount();
-    render(<ReturnWeekRehearsal today={friday} client={client} />);
+    const reopened = render(<ReturnWeekRehearsal today={friday} client={client} />);
     const saved = await screen.findByRole("region", { name: "Saved return week" });
     expect(saved).toHaveTextContent("60 minutes this week");
     expect(saved).toHaveTextContent("120 seconds running and 45 seconds walking");
     expect(screen.queryByRole("button", { name: "Check in on this week" })).toBeNull();
+    reopened.rerender(<ReturnWeekRehearsal today={secondFriday} client={client} />);
+    await report(user, "comfortable", [14, 16, 18]);
+    await preview(user, "build");
+    await user.click(button("Accept this week"));
+    const continued = await screen.findByRole("region", { name: "Saved return week" });
+    expect(continued).toHaveTextContent(/Wednesday, Dec 23.*22 min.*Previously 20 min/);
+    expect(continued).toHaveTextContent("120 seconds running and 45 seconds walking");
+    expect(client.save).toHaveBeenCalledTimes(2);
   });
 });
