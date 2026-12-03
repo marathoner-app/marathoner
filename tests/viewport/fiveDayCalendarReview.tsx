@@ -1,17 +1,20 @@
 import { useId, useState } from "react";
-import { buildFiveDayMarathonCalendar } from "../../src/domain/training/fiveDayMarathonCalendar";
+import type { DateOnly } from "../../src/domain/training/dates";
+import type { FiveDayMarathonCalendar } from "../../src/domain/training/fiveDayMarathonCalendar";
 import { evaluateFiveDayMarathonFit, fiveDayMarathonEvidence } from "../../src/domain/training/fiveDayMarathonFit";
 import type { FiveDayOpeningOption, FiveDayScenario } from "../../src/domain/training/fiveDayOpening";
 
-const calendar = buildFiveDayMarathonCalendar();
 const phases = { opening: "Opening", build: "Build", recovery: "Recovery", taper: "Taper", race: "Race week" };
 const displayDate = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" });
 const formatDate = (date: string) => displayDate.format(new Date(date + "T12:00:00Z"));
 const dayName = (day: string) => day[0].toUpperCase() + day.slice(1);
 
-export function FiveDayCalendarReview({ scenario, chosen, limitThursday, onLimitThursdayChange, paceKnown, onPaceKnownChange, onFamiliarWeek }: {
+export function FiveDayCalendarReview({ calendar, scenario, chosen, chosenRaceDate, onChooseRace, limitThursday, onLimitThursdayChange, paceKnown, onPaceKnownChange, onFamiliarWeek }: {
+  calendar: FiveDayMarathonCalendar;
   scenario: FiveDayScenario;
   chosen?: FiveDayOpeningOption;
+  chosenRaceDate: DateOnly | null;
+  onChooseRace: (date: DateOnly) => void;
   limitThursday: boolean;
   onLimitThursdayChange: (limited: boolean) => void;
   paceKnown: boolean;
@@ -19,9 +22,7 @@ export function FiveDayCalendarReview({ scenario, chosen, limitThursday, onLimit
   onFamiliarWeek: () => void;
 }) {
   const [weekNumber, setWeekNumber] = useState(1);
-  const [accepted, setAccepted] = useState(false);
   const titleId = useId();
-  if (!calendar) throw new Error("The five-day practice calendar needs a valid race date.");
   const seven = scenario === "seven-day";
   const limit = seven ? 45 : 60;
   const fit = evaluateFiveDayMarathonFit(calendar, {
@@ -38,7 +39,7 @@ export function FiveDayCalendarReview({ scenario, chosen, limitThursday, onLimit
     <p className="opening-label">Development preview · Unreviewed draft</p>
     <h2 id={titleId}>Five-day marathon calendar rehearsal</h2>
     <p>This original draft schedules easy runs on Tuesday, Wednesday, Thursday, Saturday and Sunday. Sunday stays the long-run day. The example starts {formatDate(calendar.startDate)} for a race on {formatDate(calendar.raceDate)}.</p>
-    <p>Week two repeats the opening. Before adding mileage, Training Check should ask how five running days felt. Later weeks show planned targets. This preview does not run that check-in or start an increase.</p>
+    <p>Week two repeats the opening. This table shows the original draft. Choose an opening and use Training Check beside your practice log to see the week you actually choose after trying five days.</p>
     {seven && <div className="calendar-context">
       <h3>Your familiar five-day week</h3>
       <p>Keeping the distances you usually run on these five days gives you 24 miles, including a nine-mile Sunday. Your longer-term goal is 30 miles per week.</p>
@@ -82,10 +83,10 @@ export function FiveDayCalendarReview({ scenario, chosen, limitThursday, onLimit
         <button type="button" onClick={onFamiliarWeek}>{seven ? "See the familiar 24-mile opening" : "See the familiar opening"}</button>
       </div> : <p>Your reported training supports the opening week, and the required dates fit the schedule limits you supplied. Later targets depend on how training goes. This draft still needs independent review.</p>}
       <p>Faster work is optional. Extra runs count toward actual mileage only. They cannot replace required outings or establish readiness for an increase.</p>
-      {accepted ? <div className="calendar-context" role="status">
+      {chosenRaceDate === calendar.raceDate ? <div className="calendar-context" role="status">
         <strong>Calendar chosen in this practice session.</strong>
         <p>{fit.fits ? "Your opening-week log is unchanged." : "These current limits need attention. Comparing them leaves your earlier practice choice in place."}</p>
-      </div> : <button className="opening-primary" type="button" disabled={!fit.fits} onClick={() => { if (fit.fits) setAccepted(true); }}>Choose this 20-week practice calendar</button>}
+      </div> : <button className="opening-primary" type="button" disabled={!fit.fits} onClick={() => { if (fit.fits) onChooseRace(calendar.raceDate); }}>Choose this 20-week practice calendar</button>}
       <small>Practice choices reset on refresh. Your account and live plan stay unchanged.</small>
     </section>
   </section>;
