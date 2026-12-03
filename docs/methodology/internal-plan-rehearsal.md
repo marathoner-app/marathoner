@@ -574,3 +574,33 @@ This exercise checks a calendar against reported distances, availability
 and time limits. It neither records actual training across the full block
 nor confirms that a runner can finish the marathon. The first two weeks
 let the runner try the new frequency before any mileage increase is due.
+
+### Review the first week of five runs
+
+Open `/tests/viewport/fiveDayOpening.html?check=1#training-check`. It
+starts with the four-day runner's split opening chosen for practice. The
+log and check-in answers start empty. For the runner whose five familiar
+days total 24 miles, use
+`/tests/viewport/fiveDayOpening.html?start=seven&check=1#training-check`.
+
+1. Log all five required runs. Leave how the week felt unanswered, or
+   report that five days felt unusually hard. Review the option to hold
+   the week. Cancel the preview. The targets and actual mileage stay put.
+2. Say the week felt manageable and that you would repeat it. The
+   30-mile runner can still keep the whole week easy. Try the optional
+   effort comparison. Inspect Tuesday, January 12, and Sunday, January 17.
+   Tuesday stays four miles and Sunday stays twelve. Accepting changes
+   only the upcoming practice week. If you separately chose the race
+   calendar, the race is still May 23.
+3. For the 24-mile runner, log all five runs and an extra run of your
+   choice. Remove one required outing and check that the extra miles
+   stay visible while completion drops to four of five. Restore the
+   outing, report a comfortable and repeatable week, and try adding one
+   mile to Thursday. With the 45-minute limit, the proposed 50 minutes
+   will not fit. Compare another ordinary day. Confirm that only one
+   day changes, Sunday stays at nine and the proposed total is 25. A
+   preview never enrolls this runner in the 20-week race calendar.
+
+The [first five-day check-in rules](runner-pathways.md#first-training-check-after-trying-five-days)
+explain what the log can establish and what still requires the runner's
+answer. Refreshing clears the practice session.

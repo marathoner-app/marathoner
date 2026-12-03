@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   buildFiveDayOpening, type FiveDayOpeningOption, type FiveDayScenario,
@@ -7,6 +7,9 @@ import {
   summarizeFiveDayOpeningCredit, type FiveDayOpeningReports,
 } from "../../src/domain/training/fiveDayOpeningCredit";
 import type { Weekday } from "../../src/domain/training/types";
+import { buildFiveDayMarathonCalendar } from "../../src/domain/training/fiveDayMarathonCalendar";
+import type { DateOnly } from "../../src/domain/training/dates";
+import { FiveDayTrainingCheckReview } from "./fiveDayTrainingCheckReview";
 import { FiveDayCalendarReview } from "./fiveDayCalendarReview";
 import "../../src/styles/global.css";
 import "./fiveDayOpening.css";
@@ -29,7 +32,10 @@ function OpeningTable({ option, usualTotal }: { option: FiveDayOpeningOption; us
   </table>;
 }
 
-function PracticeLog({ choice }: { choice: FiveDayOpeningOption }) {
+function PracticeLog({ choice, openingStartDate, raceDate, limitThursday, paceKnown, active }: {
+  choice: FiveDayOpeningOption; openingStartDate: DateOnly; raceDate: DateOnly | null;
+  limitThursday: number | null; paceKnown: boolean; active: boolean;
+}) {
   const [reports, setReports] = useState<FiveDayOpeningReports>({});
   const [optionalDays, setOptionalDays] = useState<Weekday[]>([]);
   const required = choice.days.filter(({ miles }) => miles > 0);
@@ -40,7 +46,7 @@ function PracticeLog({ choice }: { choice: FiveDayOpeningOption }) {
     for (const { day, miles } of required) next[day] = { outcome: "completed", actualMiles: miles };
     return next;
   });
-  return <section className="opening-card opening-log" aria-label="Chosen practice week">
+  return <><section className="opening-card opening-log" aria-label="Chosen practice week">
     <div>
       <p className="opening-label">Chosen practice week</p>
       <h2>Five easy runs · {distance(choice.totalMiles)}</h2>
@@ -81,17 +87,24 @@ function PracticeLog({ choice }: { choice: FiveDayOpeningOption }) {
         </div>;
       })}
     </fieldset>
-  </section>;
+  </section>
+    {choice.id !== "redistribute" && <FiveDayTrainingCheckReview opening={choice} reports={reports}
+      openingStartDate={openingStartDate} raceDate={raceDate} limitThursday={limitThursday}
+      paceKnown={paceKnown} active={active} />}
+  </>;
 }
 
-function RunnerOpening({ scenario }: { scenario: FiveDayScenario }) {
+function RunnerOpening({ scenario, active }: { scenario: FiveDayScenario; active: boolean }) {
   const seven = scenario === "seven-day";
   const headingId = useId();
   const [compareTotal, setCompareTotal] = useState(false);
   const [limitThursday, setLimitThursday] = useState(false);
   const [paceKnown, setPaceKnown] = useState(true);
   const thursdayLimit = seven ? 45 : 60;
-  const [chosen, setChosen] = useState<FiveDayOpeningOption>();
+  const [chosen, setChosen] = useState<FiveDayOpeningOption | undefined>(() =>
+    active && new URLSearchParams(window.location.search).get("check") === "1"
+      ? buildFiveDayOpening(scenario).options[0] : undefined);
+  const [chosenRaceDate, setChosenRaceDate] = useState<DateOnly | null>(null);
   const [showCalendar, setShowCalendar] = useState(() => new URLSearchParams(window.location.search).get("calendar") === "1");
   const { options, usualTotalMiles } = buildFiveDayOpening(scenario, {
     dayLimitsMinutes: limitThursday ? { thursday: thursdayLimit } : {},
@@ -105,8 +118,8 @@ function RunnerOpening({ scenario }: { scenario: FiveDayScenario }) {
       {showCalendar ? "Return to the opening week" : "Review the 20-week calendar"}
     </button>
     <div hidden={!showCalendar}>
-      <FiveDayCalendarReview scenario={scenario} chosen={chosen} limitThursday={limitThursday}
-        onLimitThursdayChange={setLimitThursday} paceKnown={paceKnown} onPaceKnownChange={setPaceKnown} onFamiliarWeek={() => { setCompareTotal(false); setShowCalendar(false); }} />
+      <FiveDayCalendarReview calendar={exampleCalendar} scenario={scenario} chosen={chosen} limitThursday={limitThursday}
+        chosenRaceDate={chosenRaceDate} onChooseRace={setChosenRaceDate} onLimitThursdayChange={setLimitThursday} paceKnown={paceKnown} onPaceKnownChange={setPaceKnown} onFamiliarWeek={() => { setCompareTotal(false); setShowCalendar(false); }} />
     </div>
     <div hidden={showCalendar}><div className="opening-grid">
       <section className="opening-card opening-story" aria-labelledby={headingId}>
@@ -151,13 +164,24 @@ function RunnerOpening({ scenario }: { scenario: FiveDayScenario }) {
           : "Exploring leaves the usual week unchanged. Choosing an opening affects only this practice page."}</small>
       </section>
     </div></div>
-    {chosen && <PracticeLog key={chosen.id} choice={chosen} />}
+    {chosen && <PracticeLog key={chosen.id} choice={chosen} openingStartDate={exampleCalendar.startDate}
+      raceDate={chosenRaceDate} limitThursday={limitThursday ? thursdayLimit : null} paceKnown={paceKnown} active={active} />}
   </>;
 }
+
+function defaultCalendar() {
+  const example = buildFiveDayMarathonCalendar();
+  if (!example) throw new Error("The five-day rehearsal requires a valid example calendar.");
+  return example;
+}
+const exampleCalendar = defaultCalendar();
 
 export function FiveDayOpeningFixture() {
   const [scenario, setScenario] = useState<FiveDayScenario>(() =>
     new URLSearchParams(window.location.search).get("start") === "seven" ? "seven-day" : "four-day");
+  useEffect(() => {
+    if (window.location.hash === "#training-check") document.getElementById("training-check")?.scrollIntoView();
+  }, []);
   return <main className="opening-page">
     <header>
       <p className="opening-label"><span className="marathoner-wordmark">Marathoner.</span> / Plan rehearsal</p>
@@ -169,7 +193,7 @@ export function FiveDayOpeningFixture() {
         onClick={() => setScenario(name)} aria-pressed={scenario === name}>{name === "four-day" ? "Four-day runner" : "Seven-day runner"}</button>)}
     </div>
     {(["four-day", "seven-day"] as const).map(name =>
-      <div key={name} hidden={scenario !== name}><RunnerOpening scenario={name} /></div>)}
+      <div key={name} hidden={scenario !== name}><RunnerOpening scenario={name} active={scenario === name} /></div>)}
   </main>;
 }
 

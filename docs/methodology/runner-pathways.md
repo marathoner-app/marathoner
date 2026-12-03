@@ -516,6 +516,38 @@ Choosing an opening practices one week. The runner can separately inspect
 the full calendar below. Completing five outings alone does not establish
 that the new rhythm felt manageable or that the runner wants faster work.
 
+### First Training Check after trying five days
+
+This development rehearsal looks at the opening week once. Ask two
+questions separately. How did the five-day schedule feel? Would the runner
+repeat it? Five completed runs alone cannot answer either question. A
+missing report, a missed required run, an unusually hard week or reluctance
+to repeat the schedule keeps the runner on the hold option. Show the dates,
+distances and Sunday long run before they decide. Holding the week carries
+no obligation to complete it if their circumstances change.
+
+| Practice runner | What they can compare after a comfortable, repeatable week |
+| --- | --- |
+| Split four days into five at 30 miles | Keep every run easy, or expressly opt in to short pickups inside the usual four-mile Tuesday. Both choices total 30 miles and keep the 12-mile Sunday. A time goal does not select faster work. |
+| Kept five familiar days totaling 24 miles, with a 30-mile goal | Keep the week or choose one ordinary outing to grow by one mile. For example, four miles becoming five makes a 25-mile week and leaves the nine-mile Sunday alone. At ten elapsed minutes per mile, that Thursday would take 50 minutes. With a firm 45-minute limit the four-mile outing fits and that increase does not. |
+
+**Optional Tuesday workout.** For this first rehearsal the owner chose
+four 20-second pickups. Start and finish at an easy effort. During each
+pickup, run at a controlled effort you feel you could repeat. Jog easily
+for at least 90 seconds between pickups and longer if you need it. All
+of this fits inside the usual four miles. The runner can leave out a
+pickup, keep the run entirely easy or try faster work later. Ask how
+this outing felt before suggesting any more faster work. The [research
+notes](#evidence-behind-the-choices) give the source comparisons and
+limits of the evidence for this unreviewed draft.
+
+Extra outings count toward what the runner actually did. For example, 24
+required miles and six optional miles make 30 actual miles. The runner's
+chosen next week still starts at 24. Previewing a change leaves it there.
+Acceptance affects only the upcoming practice week. Keep the race choice,
+the opening-week log and the longer-term goal intact. The rehearsal does
+not decide a second increase or make up for an outing that was missed.
+
 ### Five-day 20-week rehearsal
 
 The worked calendar starts a runner who can comfortably repeat 30 miles per
@@ -1052,6 +1084,14 @@ short stretches of faster running with easy jogging between them. Marathoner
 uses that format as a reference for workout design. Its entry rule and
 feedback check are beta product decisions.
 [London Marathon Events on varying pace](https://www.londonmarathonevents.co.uk/london-marathon-events/training/ready-run-faster-heres-how-nail-fartlek-training).
+
+New York Road Runners includes four relaxed 20-second strides with easy
+jogging in the warm-up for its
+[low-mileage 5K plan, page 4](https://webassets.nyrr.org/nyrrsitecoreblob/nyrr/pdf/training-guides/5k-training-plan_low-2020-5k-pr-series_2-rd5.pdf#page=4).
+That gives us an example of a brief pickup by feel. Whether to introduce
+it after a change in running frequency, and how much recovery to allow
+in a marathon runner's easy outing, are separate product decisions that
+still need independent review.
 
 V.O2 describes setting workout intensities from current fitness and identifies
 a representative recent race as a useful input. Marathoner will need its own
