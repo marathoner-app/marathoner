@@ -137,5 +137,28 @@ it('rechecks the local date, persists the two post-return weeks and reopens the 
     ] },
   })
   expect((await execute(load(ownerId))).plan).toEqual(plan)
+  const lastDate = plan.week.workouts[2].date
+  const check: Extract<ReturnWeekAction, { kind: 'base_check' }> = {
+    kind: 'base_check', check: {
+      results: plan.week.workouts.map(({ date, minutes }) => ({ date, outcome: minutes === 22 ? 'travel_miss' : 'comfortable' })),
+      safety: 'clear', repeatable: true, choice: 'ease',
+    },
+  }
+  const followUp = save(ownerId, plan.revision, check, lastDate)
+  await expect(execute(followUp)).rejects.toMatchObject({ code: 'invalid-argument' })
+  clock = new Date(lastDate + 'T20:00:00Z')
+  const [checked, retried] = await Promise.all([execute(followUp), execute(followUp)])
+  expect(checked.plan).toMatchObject({
+    ...plan, revision: plan.revision + 1,
+    followUp: { action: check.check, reviewDate: lastDate, week: {
+      mode: start.mode, totalMinutes: 60,
+      workouts: [{ day: 'monday', minutes: 20 }, { day: 'wednesday', minutes: 20 }, { day: 'friday', minutes: 20 }],
+    } },
+  })
+  expect(retried.plan).toEqual(checked.plan)
+  await expect(execute({ ...followUp, requestId: randomUUID() })).rejects.toMatchObject({ code: 'aborted' })
+  await expect(execute({ ...followUp, requestId: randomUUID(), expectedRevision: plan.revision + 1 }))
+    .rejects.toMatchObject({ code: 'invalid-argument' })
+  expect((await execute(load(ownerId))).plan).toEqual(checked.plan)
   expect((await db.doc(`users/${ownerId}/internalRehearsals/firstBaseWeek`).get()).exists).toBe(false)
 })

@@ -97,6 +97,7 @@ describe("first base week at signup and Training Check", () => {
     let record: Awaited<ReturnType<FirstBaseWeekClient["load"]>> = null;
     const client = {
       load: vi.fn(async () => record),
+      saveCheck: vi.fn(),
       save: vi.fn<FirstBaseWeekClient["save"]>(async (revision, input, reviewDate, weekStart) => {
         record = acceptedFirstBaseWeek(
           { version: FIRST_BASE_WEEK_VERSION, input, reviewDate, weekStart },
@@ -131,6 +132,7 @@ describe("first base week at signup and Training Check", () => {
     const user = userEvent.setup();
     const client = {
       load: vi.fn(async () => null),
+      saveCheck: vi.fn(),
       save: vi.fn().mockRejectedValue(new Error("stale revision")),
     };
     render(
@@ -165,7 +167,7 @@ describe("first base week at signup and Training Check", () => {
 
   it("only opens the session-only fallback after a deliberate choice when account loading fails", async () => {
     const user = userEvent.setup();
-    const client = { load: vi.fn().mockRejectedValue(new Error("offline")), save: vi.fn() };
+    const client = { load: vi.fn().mockRejectedValue(new Error("offline")), save: vi.fn(), saveCheck: vi.fn() };
     render(
       <FirstBaseWeekRehearsal
         entryPoint="training-check"

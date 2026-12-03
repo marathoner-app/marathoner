@@ -1,5 +1,6 @@
 import {
   acceptedFirstBaseWeek,
+  acceptedFirstBaseWeekCheck,
   decodeSavedFirstBaseWeek,
   isFirstBaseWeekMutation,
 } from '../../src/domain/training/firstBaseWeekAccount.js'
@@ -11,11 +12,19 @@ export function executeFirstBaseWeek(call: RehearsalPlanCall) {
     decode: decodeSavedFirstBaseWeek,
     isMutation: isFirstBaseWeekMutation,
     fallbackTimeZone: (mutation) => mutation.deviceTimeZone,
-    next(current, { acceptance }, today) {
-      if (acceptance.reviewDate !== today) {
+    next(current, mutation, today) {
+      const reviewDate = 'acceptance' in mutation ? mutation.acceptance.reviewDate : mutation.reviewDate
+      if (reviewDate !== today) {
         throw new Error('The check-in date has changed. Review your recent weeks and preview the dates again.')
       }
-      return acceptedFirstBaseWeek(acceptance, (current?.revision ?? 0) + 1)
+      if ('check' in mutation) {
+        if (!current) throw new Error('Accept a first base week before reviewing its outings.')
+        return acceptedFirstBaseWeekCheck(current, mutation.check, today)
+      }
+      if (current?.followUp) {
+        throw new Error('A follow-up is already saved for this base week. Reopen your saved schedule.')
+      }
+      return acceptedFirstBaseWeek(mutation.acceptance, (current?.revision ?? 0) + 1)
     },
   })
 }

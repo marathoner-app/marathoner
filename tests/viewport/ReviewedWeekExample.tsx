@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { createDateOnly, type DateOnly } from "../../src/domain/training/dates";
 import { addDays } from "../../src/domain/training/rehearsalWeekCalendar";
 import type { ReviewedWeekClient } from "../../src/services/reviewedWeekClient";
+import ExampleCalendar from "./ExampleCalendar";
 
 interface ExampleProps<Action, Plan extends { revision: number }> {
   evaluate(current: Plan | null, action: Action, date: DateOnly):
@@ -13,7 +14,6 @@ interface ExampleProps<Action, Plan extends { revision: number }> {
 export default function ReviewedWeekExample<Action, Plan extends { revision: number }>({
   evaluate, children,
 }: ExampleProps<Action, Plan>) {
-  const [today, setToday] = useState(createDateOnly("2026-12-07"));
   const [client] = useState<ReviewedWeekClient<Action, Plan>>(() => {
     let record: Plan | null = null;
     return {
@@ -29,16 +29,12 @@ export default function ReviewedWeekExample<Action, Plan extends { revision: num
   });
 
   return (
-    <>
-      <aside className="first-base-week" aria-label="Example calendar">
-        <div className="first-base-actions">
-          <span>Example date <time dateTime={today}>{today}</time></span>
-          <button type="button" onClick={() => setToday((date) => addDays(date, 7))}>
-            Move ahead one week
-          </button>
-        </div>
-      </aside>
-      {children(today, client)}
-    </>
+    <ExampleCalendar
+      initialDate={createDateOnly("2026-12-07")}
+      nextDate={(today) => addDays(today, 7)}
+      advanceLabel="Move ahead one week"
+    >
+      {(today) => children(today, client)}
+    </ExampleCalendar>
   );
 }

@@ -1,4 +1,5 @@
 import { FIRST_BASE_WEEK_VERSION, type FirstBaseWeekInput } from "../domain/training/firstBaseWeek";
+import { BASE_WEEK_CHECK_VERSION, type BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
 import {
   decodeSavedFirstBaseWeek,
   type FirstBaseWeekMutation,
@@ -12,6 +13,9 @@ export interface FirstBaseWeekClient {
   save(
     expectedRevision: number, input: FirstBaseWeekInput,
     reviewDate: DateOnly, weekStart: DateOnly, requestId: string,
+  ): Promise<SavedFirstBaseWeek>;
+  saveCheck(
+    expectedRevision: number, check: BaseWeekCheckAction, reviewDate: DateOnly, requestId: string,
   ): Promise<SavedFirstBaseWeek>;
 }
 
@@ -44,20 +48,20 @@ export function createFirstBaseWeekClient(
     }
     return response.plan === null ? null : decodeSavedFirstBaseWeek(response.plan);
   }
+  async function save(expectedRevision: number, requestId: string, mutation: FirstBaseWeekMutation) {
+    const saved = await request({ action: "save", expectedOwnerId: ownerId, expectedRevision, requestId, mutation });
+    if (!saved || saved.revision !== expectedRevision + 1 || ("check" in mutation && !saved.followUp)) {
+      throw new Error("The base week save could not be confirmed. Reopen the saved week.");
+    }
+    return saved;
+  }
   return {
     load: () => request({ action: "load", expectedOwnerId: ownerId }),
-    async save(expectedRevision, input, reviewDate, weekStart, requestId) {
-      const saved = await request({
-        action: "save", expectedOwnerId: ownerId, expectedRevision, requestId,
-        mutation: {
-          acceptance: { version: FIRST_BASE_WEEK_VERSION, input, reviewDate, weekStart },
-          deviceTimeZone,
-        },
-      });
-      if (!saved || saved.revision !== expectedRevision + 1) {
-        throw new Error("The base week save could not be confirmed. Reopen the saved week.");
-      }
-      return saved;
-    },
+    save: (revision, input, reviewDate, weekStart, requestId) => save(revision, requestId, {
+      acceptance: { version: FIRST_BASE_WEEK_VERSION, input, reviewDate, weekStart }, deviceTimeZone,
+    }),
+    saveCheck: (revision, check, reviewDate, requestId) => save(revision, requestId, {
+      version: BASE_WEEK_CHECK_VERSION, check, reviewDate, deviceTimeZone,
+    }),
   };
 }

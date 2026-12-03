@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { evaluateBaseWeekCheck, type BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
+import { acceptedFirstBaseWeekCheck } from "../domain/training/firstBaseWeekAccount";
 import type { DateOnly } from "../domain/training/dates";
 import {
   evaluateFirstBaseWeek,
@@ -14,6 +16,8 @@ import {
 import type { Weekday } from "../domain/training/types";
 import type { FirstBaseWeekClient, SavedFirstBaseWeek } from "../services/firstBaseWeekClient";
 import MinutesAndMiles from "./MinutesAndMiles";
+import { BaseWeekCheckForm, BaseWeekFollowUpSchedule } from "./BaseWeekCheck";
+import { ReviewedWeekSession } from "./ReviewedWeekRehearsal";
 import "./FirstBaseWeekRehearsal.css";
 
 const weekdays: readonly Weekday[] = [
@@ -327,6 +331,56 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
     entryPoint === "setup" ? "Choose your first base week" : "Check readiness for base building";
   const qualifyingIndices = review ? qualifyingFirstBaseWeekIndices(review.input.weeks) : [];
   const safetyHold = review?.decision.kind === "hold" && review.decision.reason === "safety";
+  if (saved && !editing && busy !== "load" && !storageError) {
+    return (
+      <ReviewedWeekSession<BaseWeekCheckAction, SavedFirstBaseWeek>
+        initial={saved}
+        today={today}
+        label={heading}
+        savedLabel={saved.followUp ? "Accepted next base week" : "Accepted first base week"}
+        savedTitle={(record) => record.followUp ? "Your next base week" : "Accepted first base week"}
+        previewLabel="Next base week preview"
+        previewTitle={() => "Your next base week"}
+        form={({ review, cancel }) => (
+          <BaseWeekCheckForm today={today} opening={saved.week} review={review} cancel={cancel} onReviewRoutine={restart} />
+        )}
+        summary={(record, preview) => (
+          <>
+            {record.followUp
+              ? <BaseWeekFollowUpSchedule opening={record.week} check={record.followUp} />
+              : <WeekSchedule week={record.week} />}
+            {!preview && (
+              <p>{client && !sessionOnly ? "Saved to your rehearsal account." : "Accepted for this preview session."}</p>
+            )}
+            {!record.followUp && !preview && (
+              <button type="button" onClick={restart}>Review another week</button>
+            )}
+          </>
+        )}
+        nextCheck={(record) => {
+          if (record.followUp) return null;
+          const date = record.week.workouts[record.week.workouts.length - 1].date;
+          return { date, notice: `Check in after your outing on ${showDate(date)}.` };
+        }}
+        evaluate={(_record, action, date) => {
+          const decision = evaluateBaseWeekCheck(saved.week, action, date);
+          if (decision.kind === "hold") return decision;
+          return { kind: "preview", plan: { ...saved, revision: saved.revision + 1, followUp: decision.check } };
+        }}
+        save={async (revision, action, date, id) => {
+          const record = client && !sessionOnly
+            ? await client.saveCheck(revision, action, date, id)
+            : acceptedFirstBaseWeekCheck(saved, action, date);
+          setSaved(record);
+          return record;
+        }}
+        reload={() => {
+          setBusy("load");
+          setLoad((attempt) => attempt + 1);
+        }}
+      />
+    );
+  }
   return (
     <section className="first-base-week" aria-label={heading}>
       {!review && !(saved && !editing) && <h2>{heading}</h2>}
@@ -359,17 +413,6 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
             </button>
           )}
         </div>
-      )}
-      {saved && !editing && (
-        <section aria-label="Accepted first base week">
-          <h2>Accepted first base week</h2>
-          <WeekSchedule week={saved.week} />
-          <p>
-            {client && !sessionOnly
-              ? "Saved to your rehearsal account."
-              : "Accepted for this preview session."}
-          </p>
-        </section>
       )}
       {busy !== "load" && !storageError && !editing && (
         <>
