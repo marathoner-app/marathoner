@@ -145,9 +145,26 @@ describe("remaining calendar after an approved longer-outing choice", () => {
     const w8 = a.state().reports.find(r => r.week === 8)!;
     const history = apply(fixture, a.history(), { kind: "report", report: { ...w8, safety: "concern" } }, a.end(10));
     expect(compare(fixture, replay(fixture, history), a.end(10))).toMatchObject({ status: "waiting", reason: expect.stringMatching(/safety concern/) });
+    const action = { kind: "remaining" as const, week: 10, targetDate: a.longDate(11), minutes: 115 };
+    expect(() => apply(fixture, history, action, a.end(10))).toThrow();
     const corrected = apply(fixture, history, { kind: "report", report: w8 }, a.end(10));
     expect(compare(fixture, replay(fixture, corrected), a.end(10)).status).toBe("ready");
+    expect(apply(fixture, corrected, action, a.end(10))).toHaveLength(corrected.length + 1);
   });
+
+  it.each(["difficult", "travel_miss", "partial", "unknown"] as const)(
+    "rejects generic and rolling changes after a %s longer outing even after the lighter week", outcome => {
+      const a = weekNine();
+      a.report(9, outcome);
+      a.report(10, "comfortable", outcome === "difficult" ? { recovered: true } : {});
+      for (const kind of ["repeat", "resume", "remaining"] as const) {
+        for (const week of [9, 10]) {
+          for (const minutes of [75, 95, 115]) {
+            expect(() => a.submit({ kind, week, minutes, targetDate: a.longDate(11) }, 10)).toThrow();
+          }
+        }
+      }
+    });
 
   it.each(["difficult", "partial", "unknown", "missed", "travel_miss"] as const)(
     "withholds the next choice if either week has a %s ordinary outing", outcome => {
@@ -161,4 +178,54 @@ describe("remaining calendar after an approved longer-outing choice", () => {
         expect(compare(fixture, a.state(), a.end(10))).toMatchObject({ status: "waiting", selected: { minutes: 95 } });
       }
     });
+
+  it.each([
+    { day: "sunday", targets: [75, 75, 75, 75, 75], extraSlots: [2, 3, 4, 5, 6] },
+    { day: "thursday", targets: [95, 115, 135, 155, 175], extraSlots: [2, 2, 2, 2, 2] },
+  ] as const)("rehearses one decision per $day outing all the way to taper", ({ day, targets, extraSlots }) => {
+    const input: ThreeDayCalendarInput = day === "sunday" ? fixture :
+      { ...fixture, longDay: day, growingDay: "sunday", dayLimitsMinutes: { thursday: 210, sunday: 55 } };
+    const a = account(75, input);
+    let previousMinutes = 75;
+    const firstCalendar = evaluateThreeDayCalendar(input);
+    for (const [i, minutes] of targets.entries()) {
+      const source = 7 + 2 * i, target = source + 2;
+      const before = a.state().calendar.weeks;
+      const action = { kind: "remaining" as const, week: source + 1, targetDate: a.longDate(target), minutes };
+      a.report(source);
+      expect(() => a.submit(action, source)).toThrow();
+      a.report(source + 1, "comfortable", { recovered: true });
+      const result = compare(input, a.state(), a.end(source + 1));
+      if (result.status !== "ready") throw new Error(result.reason);
+      expect(result.confirmed).toMatchObject({ minutes: previousMinutes, date: a.longDate(source) });
+      expect(result.slots[0]).toMatchObject({ week: target, date: a.longDate(target), originalMinutes:
+        firstCalendar.weeks[target - 1].workouts.find(run => run.role === "long")!.minutes });
+      expect(result.extraSlots).toBe(extraSlots[i]);
+      expect(result.extraDays).toBe(extraSlots[i] * 14);
+      expect(result.daysToTaper).toBe(64 - 14 * i);
+      expect(result.daysToRace).toBe(84 - 14 * i);
+      for (const forged of [{ ...action, minutes: result.slots[0].originalMinutes }, { ...action, targetDate: a.end(20) }]) {
+        expect(() => a.submit(forged, source + 1)).toThrow();
+      }
+      expect(() => apply(input, a.history(), action, a.longDate(target))).toThrow();
+      a.submit(action, source + 1);
+      expect(() => a.submit(action, source + 1)).toThrow();
+      const after = replay(input, JSON.parse(JSON.stringify(a.history())));
+      expect(after.calendar.weeks).toEqual(before.map(week => week.week !== target ? week : {
+        ...week, totalMinutes: week.totalMinutes - result.slots[0].originalMinutes + minutes,
+        workouts: week.workouts.map(run => run.date === action.targetDate ? { ...run, minutes } : run),
+      }));
+      expect(after.reports.some(report => report.week === target)).toBe(false);
+      previousMinutes = minutes;
+    }
+    const selected = { date: a.longDate(17), minutes: previousMinutes };
+    expect(compare(input, a.state(), a.end(16))).toMatchObject({ status: "terminal", selected,
+      finalOuting: { date: selected.date, targetMinutes: previousMinutes, outcome: "unknown" } });
+    for (const outcome of ["comfortable", "difficult", "partial", "travel_miss"] as const) {
+      a.report(17, outcome);
+      expect(compare(input, a.state(), a.end(17))).toMatchObject({ status: "terminal", selected, finalOuting: { outcome } });
+      expect(() => a.submit({ kind: "remaining", week: 17, targetDate: a.longDate(19), minutes: previousMinutes }, 17)).toThrow();
+    }
+    expect(a.state().calendar.weeks.slice(17)).toEqual(firstCalendar.weeks.slice(17));
+  });
 });

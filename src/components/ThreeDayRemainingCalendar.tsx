@@ -23,6 +23,19 @@ function CalendarDates({ taper, race, today }: { taper: DateOnly; race: DateOnly
     {" "}Your selected race date {race < today ? "was" : "is"} {relativeDate(race, today)} ({displayCalendarDate(race)}).</p>;
 }
 
+function FinalOuting({ outing }: { outing: Extract<RemainingCalendarComparison, { status: "terminal" }>["finalOuting"] }) {
+  const reports = {
+    comfortable: `You reported completing all ${outing.targetMinutes} minutes comfortably.`,
+    difficult: `You reported completing all ${outing.targetMinutes} minutes. It felt unusually hard and counts as completed.`,
+    partial: "You reported completing part of this outing. The actual minutes are unknown.",
+    travel_miss: "You reported missing this outing for travel.",
+    missed: "You reported missing this outing.",
+    unknown: "You have not reported the outcome of this outing.",
+  };
+  return <p>Your calendar lists {outing.targetMinutes} minutes for the final longer outing on {displayCalendarDate(outing.date)}.
+    {" "}{reports[outing.outcome]}</p>;
+}
+
 interface SaveProps {
   client: Pick<ThreeDayCalendarAccount, "saveCheck">;
   onSaved: (calendar: SavedThreeDayCalendar) => void;
@@ -45,6 +58,9 @@ function NextOutingChoice({ comparison, revision, client, onSaved, reload }: Sav
   const ordinary = comparison.remaining[0].workouts.filter(run => run.role !== "long");
   const repeat = comparison.confirmed.minutes;
   const holdTotal = next.originalWeekTotal - next.originalMinutes + repeat;
+  const last = comparison.slots[comparison.slots.length - 1];
+  // Repeating this outing leaves one fewer date to take the remaining steps.
+  const repeatPeak = comparison.slots.at(-2)?.stepMinutes ?? repeat;
   useEffect(() => {
     if (open) firstChoice.current?.focus();
     else if (restoreFocus.current) { trigger.current?.focus(); restoreFocus.current = false; }
@@ -74,12 +90,16 @@ function NextOutingChoice({ comparison, revision, client, onSaved, reload }: Sav
       <p>Current target {next.originalMinutes} minutes · Week {next.week} total {next.originalWeekTotal} minutes.</p>
       <p>{ordinary.map(run => `${displayDay(run.day)} ${run.minutes} min`).join(" · ")}. Both other outings stay in place.
         {next.measured && " The longer outing stays a measured outing."}</p>
+      <p>The original peak is {comparison.peakMinutes} minutes on {displayCalendarDate(last.date)}.
+        The comparisons below assume you feel comfortable, recover and choose one step on each later longer day.</p>
       <label><span><input ref={firstChoice} type="radio" name={id} checked={minutes === repeat}
         aria-describedby={id + "-repeat"} onChange={() => setMinutes(repeat)} /> Repeat {repeat} minutes</span></label>
-      <small id={id + "-repeat"}>{holdTotal} minutes for week {next.week}.</small>
+      <small id={id + "-repeat"}>{holdTotal} minutes for week {next.week}. Possible peak {repeatPeak} minutes,
+        {" "}{comparison.peakMinutes - repeatPeak} minutes below the original peak.</small>
       <label><span><input type="radio" name={id} checked={minutes === next.stepMinutes}
         aria-describedby={id + "-step"} onChange={() => setMinutes(next.stepMinutes)} /> Try {next.stepMinutes} minutes</span></label>
-      <small id={id + "-step"}>{next.stepWeekTotal} minutes for week {next.week}.</small>
+      <small id={id + "-step"}>{next.stepWeekTotal} minutes for week {next.week}. Possible peak {last.stepMinutes} minutes,
+        {" "}{comparison.peakMinutes - last.stepMinutes} minutes below the original peak.</small>
       <p>Saving changes one dated target. Later weeks, taper and race stay as scheduled.</p>
       <div className="first-base-actions">
         <button type="button" disabled={minutes === null} onClick={() => void save()}>Save this outing</button>
@@ -118,6 +138,7 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
     {receipt || <p>You selected {selected.minutes} minutes for {displayCalendarDate(selected.date)}.</p>}
     <h5>No further build targets to change</h5>
     <p>{comparison.reason}</p>
+    <FinalOuting outing={comparison.finalOuting} />
     <CalendarDates taper={comparison.taperStart} race={comparison.raceDate} today={today} />
     <p>The calendar alone cannot establish readiness to race or predict a finish.</p>
   </section>;
@@ -163,8 +184,8 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
       From {displayCalendarDate(today)}, that is {comparison.daysToTaper} days to taper and {comparison.daysToRace} days
       to your race on {displayCalendarDate(comparison.raceDate)}.</p>
 
-    {!laterChoice && <NextOutingChoice key={`${accepted.revision}-${today}`} comparison={comparison} revision={accepted.revision} client={client}
-      onSaved={saved => { focusReceipt.current = true; onSaved(saved); }} reload={reload} />}
+    <NextOutingChoice key={`${accepted.revision}-${today}`} comparison={comparison} revision={accepted.revision} client={client}
+      onSaved={saved => { focusReceipt.current = true; onSaved(saved); }} reload={reload} />
 
     <table className="base-week-comparison three-day-opening">
       <caption>Longer outings before taper</caption>

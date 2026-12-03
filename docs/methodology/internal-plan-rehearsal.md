@@ -462,6 +462,15 @@ Expand **Compare a later race date**. From the 75-minute example the comparison
 shows April 25. From 95 it shows April 11. Reopen the calendar. Simply comparing
 must leave every target and the selected race unchanged.
 
+To follow one runner through February, start from **After repeating 75 in week 9**.
+Review January 10 and save 95 minutes. Reopen and check that only week 11 changed.
+Use **Advance one training week** to report the actual outing and the following
+lighter week. With all three outings comfortable in both weeks, confirm recovery.
+Try repeating 95 in week 13, then taking 115 in week 15 and 135 in week 17.
+Each needs fresh reports and a separate approval. The four resulting weekly
+totals are 175, 175, 200 and 220 minutes. After the final approval the runner can
+still report what they did. No further build change should be available.
+
 Open **Reopen during taper**. This runner last checked in during week 10 and
 has no newer outcomes on record. The rehearsal should recognize the current
 date, keep the taper and race, and explain why there is no longer outing left

@@ -51,3 +51,44 @@ for (const evidence of ["selected", "unknown"]) {
     await expect(page.getByText(/^Your race is/)).toContainText("Mar 14, 2027");
   });
 }
+
+test("each later save changes just one long run, requires a new report, and stops at the final build date", async ({page}) => {
+  await page.goto(url + "&week9=repeat");
+  const view = comparison(page);
+  const check = page.getByRole("region", { name: "Marathon Training Check" });
+  const summaries = schedule(page).locator("summary");
+  const initial = await summaries.allTextContents();
+  expect(initial).toHaveLength(20);
+  const expected = [...initial];
+  const advance = page.getByRole("button", {name: "Advance one training week"});
+  const open = view.getByRole("button", {name: "Review next longer outing"});
+  for (const [week, choice, total] of [[11, 95, 175], [13, 95, 175], [15, 115, 200], [17, 135, 220]]) {
+    await open.click();
+    await view.getByRole("radio", {name: `${week === 13 ? "Repeat" : "Try"} ${choice} minutes`, exact:true}).check();
+    await expect(summaries).toHaveText(expected);
+    await view.getByRole("button", {name: "Save this outing"}).click();
+    expected[week - 1] = initial[week - 1].replace(/\d+ training min$/, total + " training min");
+    await expect(summaries).toHaveText(expected);
+    await page.getByRole("button", {name:"Reopen practice calendar"}).click();
+    await expect(view.getByRole("heading", {name: "Saved longer outing"})).toBeVisible();
+    await expect(summaries).toHaveText(expected);
+    await expect(open).toHaveCount(0);
+    for (const n of [week, week + 1]) {
+      await advance.click();
+      await expect(check.getByLabel("Training week")).toHaveValue(String(n));
+      const outcomes = check.getByRole("combobox", {name:/^Outcome for /});
+      await expect(outcomes).toHaveCount(3);
+      for (const outing of await outcomes.all()) await outing.selectOption("comfortable");
+      await check.getByLabel("Any pain or unusual symptoms?").selectOption("clear");
+      if (n !== week && week < 17) await check.getByLabel(/feel back to your usual running/).selectOption("yes");
+      await check.getByRole("button", {name:"Preview Training Check"}).click();
+      await expect(open).toHaveCount(0);
+      await check.getByRole("button", {name:"Save weekly report"}).click();
+      await expect(check.getByRole("heading", {name:"Saved weekly report"})).toBeVisible();
+      await expect(summaries).toHaveText(expected);
+    }
+  }
+  await expect(view.getByRole("heading", {name:"No further build targets to change"})).toBeVisible();
+  await expect(open).toHaveCount(0);
+  await expect(page.getByText(/^Your race is/)).toContainText("Mar 14, 2027");
+});

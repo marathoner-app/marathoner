@@ -220,7 +220,7 @@ it.each([['travel_miss', 60, 75], ['travel_miss', 60, 60], ['difficult', 75, 95]
 
 // Continue from saved W9 examples on both account paths with the same
 // recovery report and account-loading command used by the app.
-it.each(['firstBaseWeek','returnWeek'] as const)('records recovery after week 9 and leaves later printed targets unchanged from %s', async source => {
+it.each(['firstBaseWeek','returnWeek'] as const)('holds or steps one dated long outing at a time through taper from %s', async source => {
   const { execute, request, input, baseRef, seed, owner, raceRef, load } = await fixture(source)
   const proposed = {...input, dayLimitsMinutes: {thursday:50}, ordinarySwapWeeks:[15,17]}
   const { weeks } = evaluateThreeDayCalendar(proposed)
@@ -252,7 +252,7 @@ it.each(['firstBaseWeek','returnWeek'] as const)('records recovery after week 9 
     action:'save', expectedOwnerId:request.expectedOwnerId, requestId:randomUUID(), expectedRevision:plan.revision,
     mutation:{version:progressing ? THREE_DAY_CHECK_VERSION : oldVersion, deviceTimeZone:'UTC', action},
   })
-  const expectedWeeks = replayThreeDayTraining(proposed, plan.trainingChecks).calendar.weeks
+  let expectedWeeks = replayThreeDayTraining(proposed, plan.trainingChecks).calendar.weeks
   const persist = async (action: ThreeDayTrainingAction, n: number) => {
     const revision = plan.revision
     plan = (await execute(command(action),end(n))).plan!
@@ -265,19 +265,66 @@ it.each(['firstBaseWeek','returnWeek'] as const)('records recovery after week 9 
     expect(replayThreeDayTraining(restored!.input, restored!.trainingChecks).calendar.weeks).toEqual(expectedWeeks)
   }
 
-  await persist(report(9),9)
-  await persist(report(10),10)
-  const next = {kind:'remaining' as const,week:10,targetDate:longer(11).date,minutes:progressing ? 115 : 60}
-  await expect(execute(command(next),end(10))).rejects.toMatchObject({code:'invalid-argument'})
-  await persist(report(10,{recovered:false}),10)
-  await expect(execute(command(next),end(10))).rejects.toMatchObject({code:'invalid-argument'})
-  await persist(report(10,{recovered:true}),10)
-  // Both new and previously installed clients must preserve the printed outings
-  // when recording recovery. Reopening during taper must not backfill any run.
+  for (const [i, n] of [11,13,15,17].entries()) {
+    const day = longer(n)
+    const newMinutes = progressing ? [115,135,155,175][i] : 60
+    const action = {kind:'remaining' as const,week:n - 1,targetDate:day.date,minutes:newMinutes}
+    await persist(report(n - 2),n - 2)
+    await persist(report(n - 1),n - 1)
+    await expect(execute(command(action),end(n - 1))).rejects.toMatchObject({code:'invalid-argument'})
+    await persist(report(n - 1,{recovered:false}),n - 1)
+    await expect(execute(command(action),end(n - 1))).rejects.toMatchObject({code:'invalid-argument'})
+    await persist(report(n - 1,{recovered:true}),n - 1)
+    // Declining to choose leaves the original printed duration in place. Merely
+    // reporting comfort and recovery also leaves every date and duration intact.
+    await reopen()
+    expect(expectedWeeks[n - 1].workouts).toEqual(weeks[n - 1].workouts)
+
+    if (n === 11) {
+      expect((await execute(load,end(18))).plan).toEqual(plan)
+      expect(expectedWeeks.slice(9)).toEqual(weeks.slice(9))
+      await expect(execute(command(action),end(18))).rejects.toMatchObject({code:'invalid-argument'})
+      for (const outcome of ['difficult','travel_miss'] as const) {
+        await persist(report(9,{results:weeks[8].workouts.map(run => ({
+          date:run.date, outcome:run.role === 'long' ? outcome : 'comfortable',
+        }))}),10)
+        await expect(execute(command({...action,minutes:progressing ? 115 : 75}),end(10)))
+          .rejects.toMatchObject({code:'invalid-argument'})
+        await expect(execute(command({...action,kind:'repeat',week:9}),end(10)))
+          .rejects.toMatchObject({code:'invalid-argument'})
+        await reopen()
+      }
+      await persist(report(9,{safety:'concern'}),10)
+      await expect(execute(command(action),end(10))).rejects.toMatchObject({code:'invalid-argument'})
+      await reopen()
+      await persist(report(9),10)
+    }
+    await expect(execute(command(action),day.date)).rejects.toMatchObject({code:'invalid-argument'})
+    await expect(execute(command({...action,targetDate:weeks[n].workouts[2].date}),end(n - 1)))
+      .rejects.toMatchObject({code:'invalid-argument'})
+    await expect(execute(command({...action,minutes:day.minutes!}),end(n - 1)))
+      .rejects.toMatchObject({code:'invalid-argument'})
+    const save = command(action)
+    plan = (await execute(save,end(n - 1))).plan!
+    expect(plan.trainingChecks!.at(-1)).toMatchObject({version:THREE_DAY_CHECK_VERSION, action})
+    expect((await execute(save,end(n))).plan).toEqual(plan)
+    await expect(execute({...save,requestId:randomUUID()},end(n - 1))).rejects.toMatchObject({code:'aborted'})
+    await expect(execute({...save,mutation:{...save.mutation,action:{...action,minutes:day.minutes!}}},end(n - 1)))
+      .rejects.toMatchObject({code:'already-exists'})
+    expectedWeeks = expectedWeeks.map(w => w.week !== n ? w : {...w,totalMinutes:w.totalMinutes - day.minutes! + newMinutes,
+      workouts:w.workouts.map(run => run.date === day.date ? {...run,minutes:newMinutes} : run),
+    })
+    await reopen()
+  }
+  const lastMinutes = progressing ? 175 : 60
+  await persist(report(17),17)
+  await persist(report(18),18)
+  for (const n of [18,19,20]) {
+    await expect(execute(command({kind:'remaining',week:17,targetDate:end(n),minutes:lastMinutes}),end(18)))
+      .rejects.toMatchObject({code:'invalid-argument'})
+  }
   await reopen()
-  expect((await execute(load,end(18))).plan).toEqual(plan)
-  expect(expectedWeeks.slice(9)).toEqual(weeks.slice(9))
-  await expect(execute(command(next),end(18))).rejects.toMatchObject({code:'invalid-argument'})
+  expect(expectedWeeks.slice(17)).toEqual(weeks.slice(17))
   expect((await owner.get()).get('raceGoal')).toBe('Keep my original goal')
   expect((await baseRef.get()).data()).toEqual(seed)
 })

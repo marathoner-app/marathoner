@@ -3,7 +3,7 @@ import { addDays } from "./rehearsalWeekCalendar.js";
 import {
   evaluateThreeDayCalendar, type ThreeDayCalendarInput, type ThreeDayCalendarWeek, type ThreeDayCalendarWorkout,
 } from "./threeDayCalendar.js";
-import type { ThreeDayTrainingReport, ThreeDayTrainingState } from "./threeDayTrainingCheck.js";
+import type { ThreeDayTrainingOutcome, ThreeDayTrainingReport, ThreeDayTrainingState } from "./threeDayTrainingCheck.js";
 
 interface BuildingSlot {
   readonly week: number;
@@ -23,6 +23,7 @@ export type RemainingCalendarComparison =
   | { readonly status: "waiting"; readonly reason: string; readonly selected: SelectedOuting;
       readonly nextOriginal?: SelectedOuting & { readonly week: number } }
   | { readonly status: "terminal"; readonly reason: string; readonly selected: SelectedOuting;
+      readonly finalOuting: { readonly date: DateOnly; readonly targetMinutes: number; readonly outcome: ThreeDayTrainingOutcome };
       readonly taperStart: DateOnly; readonly raceDate: DateOnly }
   | {
     readonly status: "ready";
@@ -109,13 +110,19 @@ export function compareThreeDayRemainingCalendar(
   const concern = state.reports.some(r => r.safety === "concern" && (r.week >= chosenWeek.week ||
     (!legacyReplay && sinceChoice.some(({ action }) => action.kind === "report" && action.report.week === r.week))));
   if (today >= taperStart || !next) {
+    const finalWeek = state.calendar.weeks.filter(week => week.phase === "building").at(-1);
+    const finalRun = longOuting(finalWeek);
+    if (!finalWeek || !finalRun) return waiting("There is no final building date to review.");
+    const finalReport = state.reports.find(report => report.week === finalWeek.week);
+    const outcome = finalReport?.results.find(row => row.date === finalRun.date)?.outcome ?? "unknown";
     const timing = today > input.raceDate ? "The scheduled race date has passed." :
       today === input.raceDate ? "Today is the scheduled race date." :
       today >= taperStart ? "Taper has started." : "You have selected the final building outing before taper.";
     const reason = (concern ? "You reported a safety concern. Pause training and follow up. " : "") +
       timing +
       " There is no further longer date to change. Do not add missed minutes to taper or race week. The race date stays in place.";
-    return { status: "terminal", selected, reason, taperStart, raceDate: input.raceDate };
+    return { status: "terminal", selected, reason, taperStart, raceDate: input.raceDate,
+      finalOuting: { date: finalRun.date, targetMinutes: finalRun.minutes, outcome } };
   }
   if (!lighter || lighter.phase !== "lighter" || !familiar) {
     return waiting("The calendar no longer contains the following lighter week. Review the latest schedule.");

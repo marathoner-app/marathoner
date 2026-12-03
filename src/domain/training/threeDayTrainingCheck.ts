@@ -272,7 +272,8 @@ function validatedChange(state: ThreeDayTrainingState, input: ThreeDayCalendarIn
   if (action.kind === "remaining") {
     const comparison = compareThreeDayRemainingCalendar(input, state, reviewDate, legacy);
     if (comparison.status !== "ready" || comparison.baseWeek.week !== action.week) return null;
-    if (adjustmentOn(state, comparison.confirmed.date)?.kind !== "resume") return null;
+    // In the original rehearsal this choice could follow only the first resumption.
+    if (legacy && adjustmentOn(state, comparison.confirmed.date)?.kind !== "resume") return null;
     const next = comparison.slots[0];
     if (!next || (action.minutes !== comparison.confirmed.minutes && action.minutes !== next.stepMinutes)) return null;
     return { week: next.week, date: next.date, beforeMinutes: next.originalMinutes };

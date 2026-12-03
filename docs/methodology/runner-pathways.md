@@ -1275,6 +1275,20 @@ Each time a runner repeats, one more two-week slot passes without advancing thro
 the original durations. A runner who keeps repeating 75 through February still
 has a longest reported outing of 75 in this example.
 
+The owner chose to keep **repeat or one step** available at each eligible check-in,
+even when the original peak no longer fits. Show the gap alongside both choices.
+For example, after a comfortable 75 in week 9, trying 95 in week 11 could leave
+room for a 155-minute peak. Repeating 75 in week 11 could leave room for 135.
+Those are 55 and 75 minutes short of the original 210. Both assume every later
+step goes comfortably. Review the two actual weeks and recovery again before
+offering another change. Neither choice schedules those later steps.
+
+Keep the familiar base week and the later-race comparison available. A runner
+with missing evidence, unusual difficulty or a safety concern gets an explanation
+of what needs attention. A date passing does not turn the original target into
+evidence or create extra training minutes. Leave the race unchanged while they
+consider what to do next.
+
 Keep the final scheduled build outing distinct from the final **completed** build
 outing. Selecting February 21 does not establish that the runner completed it.
 Taper starts February 22. There is no remaining place in this race calendar to
