@@ -22,6 +22,8 @@ const forbiddenBuildText = [
   'internalFourDayAccountPlan',
   'internalFirstBaseWeek',
   'first-base-week@1',
+  'internalLearnToRun',
+  'learn-to-run@1',
   'Internal draft adaptation rehearsal',
   'Internal live adaptation history',
   'Pain and unusual-symptom escalation',

@@ -114,6 +114,7 @@ async function seedOwnedData(
     ],
     [`users/${userId}/internalRehearsals/fourDay`, { ownerId: userId, plan: { revision: 1 } }],
     [`users/${userId}/internalRehearsals/firstBaseWeek`, { ownerId: userId, plan: { revision: 1 } }],
+    [`users/${userId}/internalRehearsals/learnToRun`, { ownerId: userId, plan: { revision: 1 } }],
     [`users/${userId}/runs/run-one`, { schemaVersion: 1, userId }],
     [`users/${userId}/shoes/shoe-one`, { schemaVersion: 1, userId }],
     [

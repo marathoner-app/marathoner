@@ -366,14 +366,18 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   day, taking the week from 60 to 62 minutes. Walk breaks count toward
   those totals. The two-minute step is a choice for this provisional
   block. [Try the worked example](internal-plan-rehearsal.md#first-base-week).
-- **First runs.** A runner with no recent running reports comfortable walking,
-  chooses three nonconsecutive days and has no race date. An illustrative
-  session is five minutes walking, four repetitions of one minute of easy
-  running and two minutes walking, then five minutes walking. The preview
-  shows 22 minutes total and four running minutes per outing. If the runner
-  reports that the first week's sessions were too difficult, offer an easier
-  or repeated week, even if every session was marked complete. A report of
-  pain exits this flow.
+- **First runs.** A runner with no recent running, or someone who has tried a
+  few outings and chooses an easy start, can rehearse a first week without a
+  race date. They confirm they can comfortably walk for the proposed outing
+  and choose three spaced days. The suggested outing is five minutes walking,
+  four repetitions of one minute running easily and two minutes walking,
+  then five minutes walking. Those 22 minutes include four running minutes.
+  The development rehearsal also accepts a familiar rhythm, keeping complete
+  intervals within those same time budgets. A difficult week can lead to
+  fewer repetitions. A travel miss can lead to a repeat. If all three dates
+  passed with zero outings, the runner can confirm walking comfort and
+  review the same workouts on fresh dates. A symptom report pauses the
+  recommendation. [Try the first run/walk week](internal-plan-rehearsal.md#first-runwalk-week).
 - **First marathon after base building.** Draft the three-day finish-focused
   block around a runner who consistently runs or run/walks three days each
   week. Two comfortable outings take 30 minutes each. On their chosen
@@ -912,9 +916,13 @@ in the book. Marathoner's higher-mileage option needs its own entry rule
 tied to the demands of its opening weeks.
 [Publisher listing](https://www.sourcebooks.com/9781939754301-running-your-first-marathon-tp.html)
 
-- The NHS beginner programme uses three spaced sessions and permits repeating
-  weeks. Its endpoint is 30 minutes of running at the runner's own pace.
-  A timed foundation can serve runners with very different paces. [NHS Couch to 5K](https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/)
+- The NHS beginner programme uses three spaced run/walk outings, includes
+  five-minute walks at the beginning and end, and allows repeating a week.
+  Its first outing takes 28 minutes and 30 seconds and the programme builds
+  toward 30 minutes of running at the runner’s own pace. Marathoner’s shorter
+  22-minute example, the limits for familiar intervals and the one-repetition
+  reduction after difficulty are original provisional choices for review.
+  [NHS Couch to 5K](https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/)
 - Hal Higdon's Novice Supreme combines a 12-week base phase with an 18-week
   marathon phase. Even the base phase opens with a three-mile long run.
   This illustrates both the value of a bridge and why its first week needs

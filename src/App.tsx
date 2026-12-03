@@ -78,9 +78,9 @@ const InternalPlanProposalRehearsal =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/InternalPlanProposalRehearsalLive"))
     : null;
-const FirstBaseWeekEntry =
+const RunnerPathwayEntry =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
-    ? lazy(() => import("./components/FirstBaseWeekEntry"))
+    ? lazy(() => import("./components/RunnerPathwayEntry"))
     : null;
 const InternalSessionPlanNotice =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
@@ -722,9 +722,9 @@ function AuthenticatedExperience({
             onSave={training.saveProfile}
             onClose={closeOnboarding}
           >
-            {FirstBaseWeekEntry && (
+            {RunnerPathwayEntry && (
               <Suspense fallback={null}>
-                <FirstBaseWeekEntry
+                <RunnerPathwayEntry
                   key={ownerId}
                   ownerId={ownerId}
                   entryPoint="setup"
@@ -825,9 +825,9 @@ function AuthenticatedExperience({
 
         {!activeSection && hasReadableTraining && showExistingHomeBehindOnboarding && (
           <div className="home-training-support">
-          {FirstBaseWeekEntry && !showOnboarding && (
+          {RunnerPathwayEntry && !showOnboarding && (
             <Suspense fallback={null}>
-              <FirstBaseWeekEntry
+              <RunnerPathwayEntry
                 key={ownerId}
                 ownerId={ownerId}
                 entryPoint="training-check"
