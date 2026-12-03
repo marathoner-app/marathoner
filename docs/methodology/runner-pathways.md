@@ -83,6 +83,10 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   show that commitment before approval. Also show a lighter opening if
   its full schedule fits. At signup and in Training Check, distinguish
   this routine from a single 16-miler or 40 miles spread over more days.
+- Use the same choice for a four-day runner who comfortably repeats 35
+  miles with a weekly 14-mile long run. Show a familiar opening and the
+  lighter 30-mile options that fit. Evaluate the actual outings and time
+  commitments through race week before offering a route for approval.
 - In the four-day plan, schedule the training long run on the runner's
   chosen day each week of the build. Keep that day in recovery weeks and
   prescribe a shorter run. Completing that week's prescription counts as
@@ -513,6 +517,80 @@ plus a 26.2-mile event.
 
 Compare elapsed seconds to the limit before rounding for display.
 
+#### A 35-mile opening with a weekly 14-mile long run
+
+This runner's familiar week is seven easy miles on Tuesday, Thursday and
+Saturday, then 14 on Sunday. They comfortably repeat those four outings
+and average 10 minutes per mile elapsed. Show that 35-mile opening first
+and let them compare the compatible 30-mile starts. Check each weekday
+individually. For example, the lighter 30-mile week with a 12-mile Sunday
+can still call for eight miles on Thursday if they choose that split.
+
+In this original example the busiest training week totals **41 miles**.
+That figure is a candidate for reviewing workload and availability. Both
+splits keep the weekly total, the chosen Sunday and its distance, with one
+20-mile long run three weeks before the race. Each split lists Tuesday,
+Thursday and Saturday in that order. All dates are in 2027.
+
+| Week | Sunday | Focus | Similar-length runs | Longer Thursday | Sunday miles | Training miles |
+| ---: | --- | --- | --- | --- | ---: | ---: |
+| 1 | Jan 10 | Opening | 7 / 7 / 7 | 6 / 9 / 6 | 14 | 35 |
+| 2 | Jan 17 | Build | 7 / 7 / 7 | 6 / 9 / 6 | 14 | 35 |
+| 3 | Jan 24 | Build | 7 / 7 / 7 | 6 / 9 / 6 | 15 | 36 |
+| 4 | Jan 31 | Recovery | 6 / 6 / 5 | 5 / 7 / 5 | 12 | 29 |
+| 5 | Feb 7 | Build | 7 / 7 / 7 | 6 / 9 / 6 | 15 | 36 |
+| 6 | Feb 14 | Build | 7 / 8 / 7 | 7 / 9 / 6 | 15 | 37 |
+| 7 | Feb 21 | Build | 7 / 8 / 7 | 7 / 9 / 6 | 16 | 38 |
+| 8 | Feb 28 | Recovery | 6 / 6 / 6 | 5 / 8 / 5 | 13 | 31 |
+| 9 | Mar 7 | Build | 7 / 7 / 7 | 6 / 9 / 6 | 16 | 37 |
+| 10 | Mar 14 | Build | 7 / 8 / 7 | 7 / 9 / 6 | 16 | 38 |
+| 11 | Mar 21 | Build | 7 / 8 / 7 | 6 / 10 / 6 | 17 | 39 |
+| 12 | Mar 28 | Recovery | 6 / 7 / 6 | 6 / 8 / 5 | 13 | 32 |
+| 13 | Apr 4 | Build | 7 / 8 / 7 | 6 / 10 / 6 | 17 | 39 |
+| 14 | Apr 11 | Build | 7 / 8 / 7 | 6 / 10 / 6 | 18 | 40 |
+| 15 | Apr 18 | Busiest week | 7 / 8 / 7 | 6 / 10 / 6 | 19 | 41 |
+| 16 | Apr 25 | Recovery | 6 / 6 / 6 | 5 / 8 / 5 | 14 | 32 |
+| 17 | May 2 | Longest run | 7 / 7 / 6 | 6 / 8 / 6 | 20 | 40 |
+| 18 | May 9 | Taper | 6 / 6 / 6 | 5 / 8 / 5 | 14 | 32 |
+| 19 | May 16 | Taper | 5 / 5 / 4 | 4 / 6 / 4 | 10 | 24 |
+| 20 | May 23 | Race | 4 / 3 / 2 | 3 / 4 / 2 | 26.2 race | 9 |
+
+| Run | Familiar opening | Busiest training week |
+| --- | --- | --- |
+| Tuesday | Jan 5 · 7 mi · 70 min | Apr 13 · 7 mi · 70 min |
+| Thursday | Jan 7 · 7 mi · 70 min | Apr 15 · 8 mi · 80 min |
+| Saturday | Jan 9 · 7 mi · 70 min | Apr 17 · 7 mi · 70 min |
+| Sunday long run | Jan 10 · 14 mi · 2 hr 20 min | Apr 18 · 19 mi · 3 hr 10 min |
+| Weekly total | 35 mi · 5 hr 50 min | 41 mi · 6 hr 50 min |
+
+With a longer Thursday, the other three runs take 60, 90 and 60 minutes
+in week one and 60, 100 and 60 minutes in the busiest week. The longest
+weekday on the familiar split is eight miles (80 minutes), first on
+February 11. The longer Thursday reaches ten miles (100 minutes), first
+on March 18. Either lighter opening takes 50 minutes less in the opening
+week and 20 minutes less in the busiest week for this runner. All three
+openings reach 20 miles on May 2 at an estimated 3 hr 20 min.
+
+At this pace the familiar split fits a 90-minute Thursday limit throughout.
+The longer-Thursday split fits exactly on nine-mile Thursdays. Only March
+18 and April 1, 8 and 15 go over, each by 10 minutes. Preview the familiar
+split in those four weeks if the other three days still fit, or offer it
+throughout. Check recovery spacing across each changed week's boundaries.
+
+A runner whose comparable elapsed pace is 12:30 per mile fits a three-hour
+Sunday window in the opening week at 2 hr 55 min. Eleven later Sundays
+conflict. The lighter openings also reach the 20-mile peak, so check the
+whole calendar of any proposed alternative.
+
+| Weeks | Sunday dates | Miles | Estimated time | Available |
+| --- | --- | ---: | --- | --- |
+| 3, 5, 6 | Jan 24, Feb 7 and Feb 14 | 15 | 3 hr 8 min | 3 hr |
+| 7, 9, 10 | Feb 21, Mar 7 and Mar 14 | 16 | 3 hr 20 min | 3 hr |
+| 11, 13 | Mar 21 and Apr 4 | 17 | 3 hr 33 min | 3 hr |
+| 14 | Apr 11 | 18 | 3 hr 45 min | 3 hr |
+| 15 | Apr 18 | 19 | 3 hr 58 min | 3 hr |
+| 17 | May 2 | 20 | 4 hr 10 min | 3 hr |
+
 #### A 40-mile opening with a weekly 16-mile long run
 
 This runner regularly completes eight easy miles on Tuesday, Thursday and
@@ -791,7 +869,7 @@ fast for about half of runners in one recreational sample.
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
 | Which measured outings establish a persistent gap? | Specify placement, frequency and what makes multiple race-effort observations comparable. Rehearse an isolated slower outing, easy outings and a repeated race-effort gap. |
-| What are the opening demands for the marathon options? | The owner chose one 20-mile training run for the four-day option. The [four-day rehearsal](#four-day-20-week-rehearsal) compares 10- and 12-mile openings at 30 miles per week with a 16-mile opening at 40 miles and a build above that baseline. Review the exact loads before versioning the block. Draft the three-day finish-focused block and compare the five-day transition and six/seven-day runner against their own schedules. |
+| What are the opening demands for the marathon options? | The owner chose one 20-mile training run for the four-day option. The [four-day rehearsal](#four-day-20-week-rehearsal) now covers 30-mile weeks with 10- or 12-mile long runs, a 35-mile week with a 14-mile long run and a 40-mile week with a 16-mile long run. Review the exact loads before versioning the block. Draft the three-day finish-focused block and compare the five-day transition and six/seven-day runner against their own schedules. |
 | Which other interruptions call for fresh evidence of repeatability? | J's three-week travel break followed by a hard return uses the two post-return weeks specified above. Rehearse other gap lengths and runners who return feeling comfortable before setting a general lookback rule. |
 | How much history demonstrates a consistent week and regular long runs for each marathon block? | For the four-day 20-week plan, assess weekly long-run rhythm across the last four weeks, using the pre-trip routine for the confirmed travel example above. Rehearse incomplete histories and other interruptions. For other blocks, test the evidence window against their own opening demands. Load ranges and caps still need versioned decisions. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |
