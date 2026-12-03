@@ -215,9 +215,15 @@ successful product outcome rather than a failed retention event.
 
 ### 1. Assessment and feasibility
 
-Marathoner learns the runner's race date, current weekly mileage, longest recent
-run, recent performance when available, available training days, preferred
-long-run day, running frequency, and schedule constraints.
+The [runner pathway design](methodology/runner-pathways.md) works through
+the first week for a new runner, an intermittent runner and someone already
+running most days. It connects the criteria for entering a plan with the
+evidence Training Check would use to offer the next phase.
+
+Marathoner can propose a first week before the runner chooses a race date.
+Setup covers current weekly mileage, longest recent run, recent performance
+when available, available training days, preferred long-run day, running
+frequency, and schedule constraints.
 
 If the requested race date does not allow a responsible progression, Marathoner
 must say so and recommend a later race or a different immediate goal.
@@ -232,11 +238,20 @@ that builds consistency and confidence before marathon training begins.
 The runner develops consistent easy mileage and a gradually longer weekly run.
 The duration of this phase depends on the starting point and target race date.
 
+The group behind Marathoner usually ran four days a week. They ran 25, 28,
+31 and 35 miles in their final four base weeks, then started Andrew
+Kastor's 20-week plan in *Running Your First Marathon* and moved to five
+scheduled running days per week.
+This gives the engine a concrete example of a base-building goal tied to a
+particular plan. Each marathon block needs entry criteria that reflect its own
+opening weeks and frequency.
+
 ### 4. Train for the marathon
 
-The runner enters a versioned marathon-specific progression with long
-runs, easy running, appropriate quality work, recovery, cutback periods, and a
-taper.
+The runner enters a versioned marathon-specific progression with long runs,
+easy running, recovery, cutback periods, and a taper. In the five-day,
+20-week plan, the runner can keep every training run easy or opt in to
+faster workouts later, including when they have a finish-time goal.
 
 ### 5. Prepare for race day
 
@@ -255,7 +270,7 @@ product.
 
 The initial onboarding inputs are expected to include:
 
-- target race date;
+- target race date, when the runner has chosen one;
 - current weekly mileage;
 - current running frequency;
 - longest recent run;
