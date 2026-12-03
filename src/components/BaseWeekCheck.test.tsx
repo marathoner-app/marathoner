@@ -355,6 +355,128 @@ describe("Training Check after the first base week", () => {
     expect(options.queryByRole("option", { name: /Work toward/ })).toBeNull();
   });
 
+  it("compares reported comfort with both opening weeks before scheduling either next step", async () => {
+    const user = userEvent.setup();
+    const step = "build_second_toward_30";
+    const saved = comfortableSecondDayHistory([step, step, "repeat", step, step]);
+    const block = savedBaseBlock(saved.week, saved)!;
+    const client = directAccount(saved);
+    render(<FirstBaseWeekRehearsal entryPoint="training-check" today={block.week.workouts[2].date} client={client} />);
+    await user.click(await screen.findByRole("button", { name: "Check in on this week" }));
+    const openingWeeks = within(screen.getByRole("table", { name: "Your week and the draft three-day opening" }));
+    expect(openingWeeks.getByRole("row", { name: /^Monday/ })).toHaveTextContent(/30 min scheduled.*28 min reported comfortable.*2 min to build/);
+    expect(openingWeeks.getByRole("row", { name: /^Friday/ })).toHaveTextContent(/20 min reported comfortable.*10 min to build/);
+    expect(openingWeeks.getByRole("row", { name: /^Total/ })).toHaveTextContent(/80 min scheduled.*120 min.*60 min \+ your shorter outing/);
+
+    const shorter = screen.getByRole("spinbutton", { name: "Usual shorter Wednesday (minutes)" });
+    await user.type(shorter, "60");
+    expect(shorter).toBeInvalid();
+    await user.clear(shorter);
+    await user.type(shorter, "20");
+    expect(screen.getByText(/The draft comparison uses 20 minutes/)).toHaveTextContent(/following base week returns to 30 minutes/);
+    await user.clear(shorter);
+    await user.type(shorter, "30");
+    expect(openingWeeks.getByRole("row", { name: /^Total/ })).toHaveTextContent(/80 min scheduled.*120 min.*90 min/);
+
+    const reports = within(screen.getByRole("group", { name: "Your three outings" })).getAllByRole("combobox");
+    for (const field of reports) await user.selectOptions(field, "comfortable");
+    await user.selectOptions(select(/Any unusual pain/), "clear");
+    expect(openingWeeks.getByRole("row", { name: /^Monday/ })).toHaveTextContent(/30 min reported comfortable.*Duration covered/);
+    expect(screen.getByText(/We suggest building Friday first/)).toBeVisible();
+    const schedule = select("Schedule for next week");
+    expect(schedule).toHaveValue("");
+    expect(within(schedule).getByRole("option", { name: /Keep this week · 80 min/ })).toBeVisible();
+    await user.selectOptions(schedule, "build_bridge_easy");
+    const proposed = within(screen.getByRole("table", { name: "Compare next week" }));
+    expect(proposed.getByRole("row", { name: /^Friday/ })).toHaveTextContent(/20 min22 min/);
+    expect(proposed.getByRole("row", { name: /^Wednesday/ })).toHaveTextContent(/30 min30 min/);
+    expect(proposed.getByRole("row", { name: /^Weekly total/ })).toHaveTextContent(/80 min82 min/);
+    await user.selectOptions(schedule, "build_bridge_long");
+    expect(proposed.getByRole("row", { name: /^Friday/ })).toHaveTextContent(/20 min20 min/);
+    expect(proposed.getByRole("row", { name: /^Wednesday/ })).toHaveTextContent(/30 min32 min/);
+    const familiar = screen.getByRole("list", { name: "Following familiar week" });
+    expect(familiar).toHaveTextContent(/Wednesday, .*30 min/);
+    expect(screen.getByText("80 minutes in the familiar week")).toBeVisible();
+    await user.selectOptions(select(/Could you comfortably repeat/), "yes");
+    await user.click(button("Preview next week"));
+    expect(client.saveCheck).not.toHaveBeenCalled();
+    const previewRegion = screen.getByRole("region", { name: "Next base week preview" });
+    expect(previewRegion).toHaveTextContent(/Your longer Wednesday is scheduled for 32 easy minutes/);
+    expect(previewRegion).toHaveTextContent("80 minutes in the familiar week");
+    await user.click(button("Keep my saved week"));
+    expect(screen.getByRole("region", { name: "Accepted next base week" })).toHaveTextContent("80 minutes this week");
+    expect(client.saveCheck).not.toHaveBeenCalled();
+  });
+
+  it("returns the longer outing to its familiar slot and preserves the runner’s actual report", async () => {
+    const user = userEvent.setup();
+    const step = "build_second_toward_30";
+    const saved = comfortableSecondDayHistory([step, step, "repeat", step, step, "build_bridge_long"]);
+    const block = savedBaseBlock(saved.week, saved)!;
+    const client = directAccount(saved);
+    render(<FirstBaseWeekRehearsal entryPoint="training-check" today={block.week.workouts[2].date} client={client} />);
+    await reportCurrentWeek(user);
+    const input = select(/^Wednesday, .*32 min/);
+    await user.selectOptions(input, "travel_miss");
+    const schedule = select("Schedule for next week");
+    expect(within(schedule).getAllByRole("option")).toHaveLength(2);
+    expect(screen.getByText(/Your next Wednesday is the familiar 30-minute outing/)).toBeVisible();
+    await user.selectOptions(schedule, "return_bridge_familiar");
+    await user.selectOptions(select(/Could you comfortably repeat/), "yes");
+    await user.click(button("Preview next week"));
+    await user.click(button("Accept this week"));
+    const week = await screen.findByRole("region", { name: "Accepted next base week" });
+    expect(week).toHaveTextContent("This is your familiar week. Your Wednesday is 30 easy minutes.");
+    expect(week).toHaveTextContent(/80 minutes this week/);
+    await user.click(within(week).getByText("Your reported outings"));
+    expect(within(week).getByText(/Missed for travel/)).toBeVisible();
+    expect(client.saveCheck).toHaveBeenCalledOnce();
+  });
+
+  it("offers 32 again or 34 after the comfortable familiar week and shows the following 30 in both previews", async () => {
+    const user = userEvent.setup();
+    const step = "build_second_toward_30";
+    const saved = comfortableSecondDayHistory([step, step, "repeat", step, step, "build_bridge_long", "return_bridge_familiar"]);
+    const block = savedBaseBlock(saved.week, saved)!;
+    render(<FirstBaseWeekRehearsal entryPoint="training-check" today={block.week.workouts[2].date} client={directAccount(saved)} />);
+    await reportCurrentWeek(user);
+    const schedule = select("Schedule for next week");
+    const choices = within(schedule);
+    expect(choices.getByRole("option", { name: /Wednesday · 32 min · Repeat/ })).toBeVisible();
+    expect(choices.getByRole("option", { name: /Wednesday · 34 min · Build/ })).toBeVisible();
+    for (const choice of ["repeat_bridge_long", "build_bridge_long"]) {
+      await user.selectOptions(schedule, choice);
+      expect(screen.getByRole("list", { name: "Following familiar week" })).toHaveTextContent(/Wednesday, .*30 min/);
+    }
+    const openingWeeks = within(screen.getByRole("table", { name: "Your week and the draft three-day opening" }));
+    expect(openingWeeks.getByRole("row", { name: /^Total/ })).toHaveTextContent(/80 min scheduled.*120 min.*90 min/);
+    expect(openingWeeks.getByRole("row", { name: /^Wednesday/ })).toHaveTextContent(
+      /30 min scheduled.*30 min reported comfortable.*32 min on your last comfortable longer outing.*28 min to build/,
+    );
+    expect(screen.queryByRole("spinbutton", { name: /Usual shorter/ })).toBeNull();
+  });
+
+  it("uses a new comfortable longer outing as evidence and keeps the earlier one if the new outing was missed", async () => {
+    const user = userEvent.setup();
+    const step = "build_second_toward_30";
+    const saved = comfortableSecondDayHistory([step, step, "repeat", step, step, "build_bridge_long", "return_bridge_familiar", "build_bridge_long"]);
+    const block = savedBaseBlock(saved.week, saved)!;
+    render(<FirstBaseWeekRehearsal entryPoint="training-check" today={block.week.workouts[2].date} client={directAccount(saved)} />);
+    await reportCurrentWeek(user);
+    const longerRow = () => within(screen.getByRole("table", { name: "Your week and the draft three-day opening" }))
+      .getByRole("row", { name: /^Wednesday/ });
+    expect(longerRow()).toHaveTextContent(/34 min on your last comfortable longer outing.*26 min to build/);
+    await user.selectOptions(select(/^Wednesday, .*34 min/), "travel_miss");
+    expect(longerRow()).toHaveTextContent(/34 min scheduled.*32 min on your last comfortable longer outing.*28 min to build/);
+    await user.selectOptions(select("Schedule for next week"), "return_bridge_familiar");
+    await user.selectOptions(select(/Could you comfortably repeat/), "yes");
+    await user.click(button("Preview next week"));
+    await user.click(button("Accept this week"));
+    const accepted = await screen.findByRole("region", { name: "Accepted next base week" });
+    await user.click(within(accepted).getByText("Compare with the three-day opening"));
+    expect(longerRow()).toHaveTextContent(/30 min scheduled.*32 min on your last comfortable longer outing.*28 min to build/);
+  });
+
   it("continues from the return record after a travel miss and restores the accepted choice with its original intervals", async () => {
     const user = userEvent.setup();
     let record: SavedReturnWeek = {
@@ -410,4 +532,35 @@ describe("Training Check after the first base week", () => {
     expect(continued).toHaveTextContent("120 seconds running and 45 seconds walking");
     expect(client.save).toHaveBeenCalledTimes(2);
   });
+});
+
+it("recognizes the opening rhythm after the first confirmed longer/lighter pair", async () => {
+  const user = userEvent.setup();
+  let saved = acceptedFirstBaseWeek({
+    version: FIRST_BASE_WEEK_VERSION, reviewDate: firstDate, weekStart: firstDate,
+    input: {
+      ...opening.input,
+      outings: opening.input.outings.map((run) => ({ ...run, minutes: run.day === "wednesday" ? 56 : 30 })),
+    },
+  }, 1);
+  for (const choice of ["repeat", "build_bridge_long", "return_bridge_familiar"] as const) {
+    const week = savedBaseBlock(saved.week, saved)?.week ?? saved.week;
+    saved = acceptedFirstBaseWeekCheck(saved, {
+      choice, safety: "clear", repeatable: true,
+      results: week.workouts.map((run) => ({ date: run.date, outcome: "comfortable" })),
+    }, week.workouts[2].date);
+  }
+  const client = directAccount(saved);
+  const currentWeek = savedBaseBlock(saved.week, saved)!.week;
+  render(<FirstBaseWeekRehearsal entryPoint="training-check" today={currentWeek.workouts[2].date} client={client} />);
+  await user.click(await screen.findByRole("button", { name: "Check in on this week" }));
+  await user.click(screen.getByText("Recent training and race timing"));
+  expect(screen.getByText(/reports have yet to show/)).toBeVisible();
+  for (const field of within(screen.getByRole("group", { name: "Your three outings" })).getAllByRole("combobox")) {
+    await user.selectOptions(field, "comfortable");
+  }
+  await user.selectOptions(select(/Any unusual pain/), "clear");
+  expect(screen.getByText(/Your opening rhythm looks familiar/)).toHaveTextContent(/Dec 23, 2026.*Dec 30, 2026/);
+  expect(screen.getByText(/full three-day calendar is still in development/)).toBeVisible();
+  expect(client.saveCheck).not.toHaveBeenCalled();
 });

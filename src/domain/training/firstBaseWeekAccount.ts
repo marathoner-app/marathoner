@@ -1,7 +1,7 @@
 import { canonicalJson } from "../materialCommands/contract.js";
-import { BASE_SECOND_DAY_VERSION } from "./baseBlock.js";
+import { BASE_COMPLETION_BRIDGE_VERSION, BASE_SECOND_DAY_VERSION } from "./baseBlock.js";
 import {
-  BASE_WEEK_CHECK_VERSION, isBaseWeekCheckAction, isSecondDayChoice, type BaseWeekCheckAction,
+  BASE_WEEK_CHECK_VERSION, isBaseWeekCheckAction, isBridgeChoice, isSecondDayChoice, type BaseWeekCheckAction,
 } from "./baseWeekCheck.js";
 import { decodeBaseProgress, reviewBaseProgress, type SavedBaseProgress } from "./baseWeekProgress.js";
 import { isDateOnly, isIanaTimeZone, type DateOnly, type IanaTimeZone } from "./dates.js";
@@ -42,6 +42,7 @@ export function isFirstBaseWeekAcceptance(value: unknown): value is FirstBaseWee
 }
 
 export function baseCheckMutationVersion(check: BaseWeekCheckAction) {
+  if (isBridgeChoice(check.choice)) return BASE_COMPLETION_BRIDGE_VERSION;
   return isSecondDayChoice(check.choice) ? BASE_SECOND_DAY_VERSION : BASE_WEEK_CHECK_VERSION;
 }
 

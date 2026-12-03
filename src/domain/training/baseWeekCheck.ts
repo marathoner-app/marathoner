@@ -16,7 +16,7 @@ export interface BaseWeekCheckAction {
   readonly safety: FirstBaseWeekInput["safety"];
   /** The runner's assessment of the targets in the option being previewed. */
   readonly repeatable: boolean | null;
-  readonly choice: "repeat" | "build" | "ease" | "build_second" | "ease_second" | "build_second_toward_30";
+  readonly choice: "repeat" | "build" | "ease" | "build_second" | "ease_second" | "build_second_toward_30" | BridgeChoice;
   /** Only an initial extension of an ordinary outing requires a weekday choice. */
   readonly secondDay?: Weekday;
 }
@@ -41,6 +41,13 @@ function fields(value: unknown, keys: readonly string[]): value is Record<string
     Object.keys(value).length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
 }
 
+const bridgeChoices = ["build_bridge_easy", "build_bridge_long", "ease_bridge_easy", "ease_bridge_long", "return_bridge_familiar", "repeat_bridge_long"] as const;
+export type BridgeChoice = typeof bridgeChoices[number];
+
+export function isBridgeChoice(choice: unknown): choice is BridgeChoice {
+  return bridgeChoices.some((candidate) => candidate === choice);
+}
+
 export function isSecondDayChoice(choice: unknown) {
   return choice === "build_second" || choice === "build_second_toward_30" || choice === "ease_second";
 }
@@ -55,7 +62,7 @@ export function isBaseWeekCheckAction(value: unknown): value is BaseWeekCheckAct
       outcomes.some((outcome) => outcome === item.outcome)) &&
     (value.safety === "clear" || value.safety === "concern" || value.safety === "unknown") &&
     (value.repeatable === null || typeof value.repeatable === "boolean") &&
-    (value.choice === "repeat" || value.choice === "build" || value.choice === "ease" ||
+    (value.choice === "repeat" || value.choice === "build" || value.choice === "ease" || isBridgeChoice(value.choice) ||
       (isSecondDayChoice(value.choice) && (value.choice !== "build_second" || isWeekday(value.secondDay))));
 }
 
@@ -110,7 +117,7 @@ export function evaluateBaseWeekCheck(
 ): CheckDecision {
   const issue = baseWeekEvidenceHold(opening, action, today);
   if (issue) return hold(issue);
-  if (isSecondDayChoice(action.choice)) {
+  if (isSecondDayChoice(action.choice) || isBridgeChoice(action.choice)) {
     return hold("Review your base-building progress before changing a second day.");
   }
   const { workouts } = opening;

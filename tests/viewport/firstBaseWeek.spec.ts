@@ -195,3 +195,41 @@ test("a runner can build the same ordinary day to the completion opening across 
   await reportWeek(page, "comfortable");
   await expect(page.getByLabel("Schedule for next week").locator('option[value="build_second_toward_30"]')).toHaveCount(0);
 });
+
+test("compares both marathon opening weeks and previews the longer/lighter rhythm on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("tests/viewport/firstBaseWeek.html?entry=training-check&stage=three-day-opening");
+  await page.getByRole("button", { name: "Check in on this week" }).click();
+  const opening = page.getByRole("region", { name: "Three-day marathon opening" });
+  const comparison = opening.getByRole("table");
+  await expect(comparison.getByRole("rowheader", { name: "Total" })).toBeVisible();
+  await expect(comparison.getByRole("row").last()).toContainText(/80 min scheduled.*120 min.*60 min \+ your shorter outing/);
+  await opening.getByLabel(/Usual shorter Wednesday/).fill("30");
+  await expect(comparison.getByRole("row").last()).toContainText(/80 min scheduled.*120 min.*90 min/);
+
+  await opening.getByText("Recent training and race timing", { exact: true }).click();
+  const race = opening.getByLabel("Compare a race date (optional)");
+  await race.fill("2027-03-13");
+  await expect(opening.getByRole("status")).toHaveText(/too little time/);
+  await race.fill("2027-03-15");
+  await expect(opening.getByRole("status")).toHaveText(/2 full weeks/);
+  await race.fill("");
+
+  for (const field of await page.getByRole("group", { name: "Your three outings" }).getByRole("combobox").all()) {
+    await field.selectOption("comfortable");
+  }
+  await page.getByLabel(/Any unusual pain/).selectOption("clear");
+  await expect(page.getByText(/We suggest building Monday first/)).toBeVisible();
+  const choice = page.getByLabel("Schedule for next week");
+  await choice.selectOption("build_bridge_easy");
+  const next = page.getByRole("table", { name: "Compare next week" });
+  await expect(next.getByRole("row", { name: /^Monday,/ })).toContainText(/20 min.*22 min/);
+  await choice.selectOption("build_bridge_long");
+  await expect(next.getByRole("row", { name: /^Wednesday,/ })).toContainText(/30 min.*32 min/);
+  await expect(page.getByRole("list", { name: "Following familiar week" })).toContainText(/Wednesday.*30 min/);
+  await page.getByLabel(/Could you comfortably repeat/).selectOption("yes");
+  await page.getByRole("button", { name: "Preview next week" }).click();
+  await page.getByRole("button", { name: "Keep my saved week" }).click();
+  await expect(page.getByRole("list", { name: "Your next three outings" }).getByRole("listitem").filter({ hasText: "Wednesday" })).toContainText("30 min");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

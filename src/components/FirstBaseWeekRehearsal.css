@@ -223,3 +223,14 @@
   display: block;
   font-weight: 400;
 }
+
+.three-day-opening th:first-child {
+  width: 22%;
+}
+
+.three-day-opening td small {
+  display: block;
+  margin-block-start: 0.25rem;
+  font-size: 0.85em;
+  line-height: 1.3;
+}

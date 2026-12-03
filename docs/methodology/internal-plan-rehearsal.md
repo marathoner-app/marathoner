@@ -348,6 +348,24 @@ for each authored variant and invite a comparison with measured easy runs.
 Marathon readiness depends on the full opening week, the runner’s recent
 training and the time available before the race.
 
+### Compare the full three-day opening
+
+Open `/tests/viewport/firstBaseWeek.html?entry=training-check&stage=three-day-opening`.
+The practice account has accepted Monday at 20 minutes, Wednesday at 30
+and Saturday at 30. The last comfortable Saturday was 28. Open the
+check-in and compare the 80-minute calendar with the draft longer week.
+Enter 30 as this runner’s familiar shorter Wednesday to see the 90-minute
+lighter week alongside the 120-minute longer week.
+
+Report the three outings comfortable. Compare adding two easy minutes to
+Monday with trying 32 on Wednesday. Choosing Wednesday shows the following
+familiar 30-minute Wednesday before acceptance. Dismiss the preview to check
+the original dates, or accept and advance the example week. After both
+comfortable weeks, compare repeating 32 with trying 34. A travel miss on
+the longer outing should preserve the familiar week and the missed date in
+the report. Under **Recent training and race timing**, compare a race less
+than a fortnight away with a later date, then clear it and keep building.
+
 ## Compare the four-day marathon openings
 
 Open **Four-day marathon plan rehearsal** on the internal Home screen. For

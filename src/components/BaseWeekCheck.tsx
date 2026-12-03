@@ -7,8 +7,10 @@ import {
   type SavedBaseWeekCheck,
 } from "../domain/training/baseWeekCheck";
 import type { DateOnly } from "../domain/training/dates";
+import { addDays } from "../domain/training/rehearsalWeekCalendar";
 import type { Weekday } from "../domain/training/types";
 import BasePlanOpeningComparison from "./BasePlanOpeningComparison";
+import ThreeDayOpeningComparison from "./ThreeDayOpeningComparison";
 import MinutesAndMiles from "./MinutesAndMiles";
 
 type Outcome = BaseWeekCheckAction["results"][number]["outcome"];
@@ -27,6 +29,12 @@ const choiceLabels: Record<BaseWeekCheckAction["choice"], string> = {
   build_second: "Add two easy minutes",
   ease_second: "Return to a familiar duration",
   build_second_toward_30: "Work toward the 30-minute easy outing",
+  build_bridge_easy: "Build the remaining easy outing",
+  build_bridge_long: "Build the longer outing",
+  ease_bridge_easy: "Take a lighter easy outing",
+  ease_bridge_long: "Take a lighter long day",
+  return_bridge_familiar: "Return to your familiar week",
+  repeat_bridge_long: "Repeat your comfortable longer outing",
 };
 const dates = new Intl.DateTimeFormat("en-US", {
   weekday: "long",
@@ -98,6 +106,26 @@ function WeekComparison({ steady, extended, day, comparePlanOpenings }: WeekComp
   );
 }
 
+/** Compare the following lighter week before accepting the week with the longer outing. */
+function FollowingFamiliarWeek({ week, minutes }: { week: SavedBaseWeekCheck["week"]; minutes: number }) {
+  const longer = week.workouts.find((run) => run.longer)!;
+  return (
+    <div>
+      <p>
+        After {showDate(longer.date)} at {longer.minutes} minutes, your next check-in returns the longer day
+        to {minutes} familiar minutes.
+      </p>
+      <ul aria-label="Following familiar week" className="first-base-schedule">
+        {week.workouts.map((outing) => {
+          const date = addDays(outing.date, 7);
+          return <li key={date}><time dateTime={date}>{showDate(date)}</time> <strong>{outing.longer ? minutes : outing.minutes} min</strong></li>;
+        })}
+      </ul>
+      <p><strong>{week.totalMinutes - longer.minutes + minutes} minutes in the familiar week</strong></p>
+    </div>
+  );
+}
+
 interface CheckFormProps {
   opening: BaseWeekOpening;
   block?: BaseBlockState;
@@ -123,16 +151,24 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
   const showOptions = answered && safety === "clear";
   // Ask about repeatability only after a runner sees and chooses a supported schedule.
   const evidence: Omit<BaseWeekCheckAction, "choice"> = { results, safety: safety || "unknown", repeatable: true };
-  const actions: BaseWeekCheckAction[] = [
-    { ...evidence, choice: "repeat" },
-    { ...evidence, choice: "build" },
-    { ...evidence, choice: "ease" },
-  ];
-  if (block?.secondDay) {
-    actions.push({ ...evidence, choice: "ease_second" }, { ...evidence, choice: "build_second_toward_30" });
-  } else if (block?.reviewOtherDays) {
-    for (const outing of week.workouts.filter((run) => !run.longer)) {
-      actions.push({ ...evidence, choice: "build_second", secondDay: outing.day });
+  const bridge = block?.completionBridge;
+  const actions: BaseWeekCheckAction[] = [{ ...evidence, choice: "repeat" }];
+  if (bridge) {
+    for (const choice of ["build_bridge_easy", "build_bridge_long", "return_bridge_familiar", "repeat_bridge_long", "ease_bridge_easy", "ease_bridge_long"] as const) {
+      actions.push({ ...evidence, choice });
+    }
+    const previousTarget = week.workouts.find((run) => run.day === block.secondDay);
+    if (previousTarget && ["difficult", "travel_miss"].includes(byDate[previousTarget.date] ?? "")) {
+      actions.push({ ...evidence, choice: "ease_second" });
+    }
+  } else {
+    actions.push({ ...evidence, choice: "build" }, { ...evidence, choice: "ease" });
+    if (block?.secondDay) {
+      actions.push({ ...evidence, choice: "ease_second" }, { ...evidence, choice: "build_second_toward_30" });
+    } else if (block?.reviewOtherDays) {
+      for (const outing of week.workouts.filter((run) => !run.longer)) {
+        actions.push({ ...evidence, choice: "build_second", secondDay: outing.day });
+      }
     }
   }
   const offers = actions.map((action) => ({
@@ -141,14 +177,17 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
   }));
   const options = offers.flatMap(({ action, decision }) => {
     if (decision.kind === "hold") return [];
-    const targetDay = action.choice === "build_second" ? action.secondDay
-      : action.choice === "ease_second" || action.choice === "build_second_toward_30" ? block?.secondDay : longer.day;
-    const next = decision.check.week.workouts.find((outing) => outing.day === targetDay)!;
+    const datedWeek = decision.check.week.workouts;
+    const next = datedWeek.find((run, index) => run.minutes !== week.workouts[index].minutes) ??
+      datedWeek.find((run) => run.longer)!;
     return [{ action, next, week: decision.check.week }];
   });
   const extensions = options.filter((option) => option.action.choice === "build_second");
   const extension = extensions.find((option) => option.next.day === compareDay) ?? extensions[0];
   const steady = options.find((option) => option.action.choice === "repeat");
+  const holdDecision = bridge?.longCycle?.phase === "long"
+    ? offers.find(({ action }) => action.choice === "return_bridge_familiar")!.decision
+    : offers[0].decision;
   const towardTarget = options.find((option) => option.action.choice === "build_second_toward_30");
   const selectable = options.filter((option) => {
     if (option.action.choice === "build_second") return option === extension;
@@ -159,10 +198,14 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
   const missedDay = ordinaryTravelMiss(week, results);
   const easier = options.find(({ action }) => action.choice === "ease");
   const comfortableWeek = showOptions && options.length > 0 && results.every(({ outcome }) => outcome === "comfortable");
-  const weeklyChoice = Boolean(extension || block?.secondDay);
+  const weeklyChoice = Boolean(extension || block?.secondDay || bridge);
   const secondRelief = options.find((option) => option.action.choice === "ease_second");
   const extendedOuting = week.workouts.find((outing) => outing.day === block?.secondDay);
   const extendedOutcome = extendedOuting && byDate[extendedOuting.date];
+  const bridgeEasy = options.find(({ action }) => action.choice === "build_bridge_easy");
+  const bridgeLong = options.find(({ action }) => action.choice === "build_bridge_long");
+  const familiarNext = options.find(({ action }) => action.choice === "return_bridge_familiar");
+  const repeatLong = options.find(({ action }) => action.choice === "repeat_bridge_long");
   function clearChoice() {
     setChoice("");
     setRepeat("");
@@ -172,7 +215,7 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
       <h2>{block ? "How did this base week feel?" : "How did your first base week feel?"}</h2>
       <fieldset>
         <legend>Your three outings</legend>
-        {extendedOuting && <p>
+        {extendedOuting && !bridge && <p>
           How did the full {extendedOuting.minutes} minutes on {dayName(extendedOuting.day)} feel?
         </p>}
         {week.workouts.map(({ date, day, minutes, longer: isLonger }) => (
@@ -210,8 +253,9 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
           <option value="unknown">Unsure</option>
         </select>
       </label>
-      {(safetyHold || (showOptions && options.length === 0)) && offers[0].decision.kind === "hold" && (
-        <p role="status">{offers[0].decision.reason}</p>
+      {block && bridge && <ThreeDayOpeningComparison block={block} results={results} />}
+      {(safetyHold || (showOptions && options.length === 0)) && holdDecision.kind === "hold" && (
+        <p role="status">{holdDecision.reason}</p>
       )}
       {showOptions && !options.length && onReviewRoutine && (
         <button type="button" onClick={onReviewRoutine}>
@@ -282,12 +326,46 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
           Check in after that week before building toward 30 again.
         </p>
       )}
-      {comfortableWeek && extendedOuting?.minutes === SECOND_DAY_TARGET_MINUTES && block?.secondDayTargetMinutes && (
+      {comfortableWeek && extendedOuting?.minutes === SECOND_DAY_TARGET_MINUTES && block?.secondDayTargetMinutes &&
+        block.previousComfortableSecondPeak !== SECOND_DAY_TARGET_MINUTES && (
         <p>
           You’ve comfortably completed the three-day plan’s 30-minute easy outing on {dayName(extendedOuting.day)}.
-          You can keep this week. The opening also calls for another 30-minute outing and a familiar longer day.
+          You can keep this week.
         </p>
       )}
+      {comfortableWeek && bridgeEasy && (
+        <p>
+          We suggest building {dayName(bridgeEasy.next.day)} first so both easy outings feel familiar at 30 minutes.
+          {bridgeLong && ` You can build your longer ${dayName(bridgeLong.next.day)} outing instead.`}
+          {" "}Only the outing you choose changes.
+        </p>
+      )}
+      {comfortableWeek && !bridgeEasy && bridgeLong && (
+        <p>You can keep this week or build your longer {dayName(bridgeLong.next.day)} outing toward the draft opening.</p>
+      )}
+      {showOptions && familiarNext && (
+        <p>
+          Your next {dayName(familiarNext.next.day)} is the familiar {familiarNext.next.minutes}-minute outing.
+          Check in after that week before choosing another longer outing.
+        </p>
+      )}
+      {showOptions && repeatLong && (
+        <p>You can repeat your comfortable {repeatLong.next.minutes}-minute {dayName(repeatLong.next.day)} on the next longer week.</p>
+      )}
+      {comfortableWeek && bridge?.suggestEasierWeek && !familiarNext && (
+        <p>After three comfortable increases, hold this week’s durations or choose a lighter outing before building again.</p>
+      )}
+      {showOptions && bridge && options.filter(({ action }) => action.choice === "ease_bridge_easy" ||
+        action.choice === "ease_bridge_long").map(({ action, next }) => {
+        const run = week.workouts.find((outing) => outing.day === next.day)!;
+        const outcome = byDate[run.date];
+        const dayProgress = bridge.days.find((outing) => outing.day === next.day);
+        let note = "";
+        if (outcome === "travel_miss") note = `You missed ${dayName(run.day)} for travel.`;
+        else if (outcome === "difficult") note = `The ${run.minutes}-minute outing on ${dayName(run.day)} felt unusually hard.`;
+        else if (comfortableWeek && !bridge.suggestEasierWeek && dayProgress?.suggestEasierWeek) note = `After three comfortable increases on ${dayName(run.day)}, try a lighter week or hold.`;
+        return note && <p key={action.choice}>{note} You can return to {next.minutes} minutes on that day.</p>;
+      })}
       {showOptions && secondRelief && (extendedOutcome === "travel_miss" || extendedOutcome === "difficult") && (
         <p>
           {extendedOutcome === "travel_miss" ? "You missed the extended outing for travel." : "The extended outing felt unusually hard."}
@@ -318,6 +396,12 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
             })}
           </select>
         </label>
+      )}
+      {showOptions && steady && selected && (selected.action.choice === "build_bridge_easy" || selected.action.choice === "build_bridge_long" || selected.action.choice === "repeat_bridge_long") && (
+        <WeekComparison steady={steady.week} extended={selected.week} day={selected.next.day} />
+      )}
+      {showOptions && selected && (selected.action.choice === "build_bridge_long" || selected.action.choice === "repeat_bridge_long") && (
+        <FollowingFamiliarWeek week={selected.week} minutes={bridge?.longCycle?.familiarMinutes ?? longer.minutes} />
       )}
       {showOptions && selected && (
         <label>
@@ -360,7 +444,7 @@ export function BaseWeekFollowUpSchedule({ block }: { block: BaseBlockState }) {
   const outcome = check.action.results.find(({ date }) => date === longer.date)!.outcome;
   const missedDay = ordinaryTravelMiss(opening, check.action.results);
   const priorTotal = opening.workouts.reduce((sum, outing) => sum + outing.minutes, 0);
-  const targetOuting = block.secondDayTargetMinutes && workouts.find((outing) => outing.day === block.secondDay);
+  const targetOuting = !block.completionBridge && block.secondDayTargetMinutes && workouts.find((outing) => outing.day === block.secondDay);
   let reason = "You chose to repeat the same three easy outings.";
   if (check.action.choice === "build_second") {
     const day = dayName(check.action.secondDay!);
@@ -371,6 +455,13 @@ export function BaseWeekFollowUpSchedule({ block }: { block: BaseBlockState }) {
   } else if (check.action.choice === "ease_second") {
     const changed = workouts.find((run, i) => opening.workouts[i].minutes !== run.minutes)!;
     reason = `Your next ${dayName(changed.day)} returns to ${changed.minutes} easy minutes. The other two days keep their durations.`;
+  } else if (check.action.choice === "build_bridge_easy" || check.action.choice === "ease_bridge_easy") {
+    const chosen = workouts.find((run) => run.day === block.completionBridge?.easyDay)!;
+    reason = `You chose ${chosen.minutes} easy minutes on ${dayName(chosen.day)}. The other two outings keep their durations.`;
+  } else if (check.action.choice === "build_bridge_long" || check.action.choice === "repeat_bridge_long") {
+    reason = `Your longer ${day} is scheduled for ${approvedLonger.minutes} easy minutes. Check in afterward to confirm how it felt.`;
+  } else if (check.action.choice === "return_bridge_familiar" || check.action.choice === "ease_bridge_long") {
+    reason = `This is your familiar week. Your ${day} is ${approvedLonger.minutes} easy minutes.`;
   } else if (outcome === "travel_miss") {
     reason = `You missed ${day} for travel. Your next ${day} is ${approvedLonger.minutes} easy minutes.`;
   } else if (outcome === "difficult") {
@@ -388,6 +479,14 @@ export function BaseWeekFollowUpSchedule({ block }: { block: BaseBlockState }) {
         <p>{missedDay} stays recorded as missed for travel. There’s nothing to make up next week.</p>
       )}
       <p>{reason}</p>
+      {check.action.choice === "return_bridge_familiar" && (outcome === "difficult" || outcome === "travel_miss") && (
+        <p>
+          {outcome === "travel_miss"
+            ? `You reported missing ${showDate(longer.date)} for travel.`
+            : `You reported that ${showDate(longer.date)} felt unusually hard.`}
+          {" "}Check in after this familiar week before repeating a longer outing.
+        </p>
+      )}
       {targetOuting && check.action.choice !== "build_second_toward_30" && (
         <p>
           Your target is {block.secondDayTargetMinutes} easy minutes on {dayName(targetOuting.day)}.
@@ -416,6 +515,15 @@ export function BaseWeekFollowUpSchedule({ block }: { block: BaseBlockState }) {
         <strong>{totalMinutes} minutes this week</strong> · Previous week planned {priorTotal} minutes.
       </p>
       <p>{runningApproach(mode)}</p>
+      {(check.action.choice === "build_bridge_long" || check.action.choice === "repeat_bridge_long") && block.completionBridge?.longCycle && (
+        <FollowingFamiliarWeek week={check.week} minutes={block.completionBridge.longCycle.familiarMinutes} />
+      )}
+      {block.completionBridge && (
+        <details>
+          <summary>Compare with the three-day opening</summary>
+          <ThreeDayOpeningComparison block={block} />
+        </details>
+      )}
       <details>
         <summary>Your reported outings</summary>
         {check.action.results.map(({ date, outcome }) => (
