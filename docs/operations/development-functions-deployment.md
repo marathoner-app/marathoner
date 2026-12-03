@@ -115,6 +115,11 @@ Runner Setup and Training Check both read this record. The development
 flag `MARATHONER_INTERNAL_TWO_DAY_FOUNDATION_ENABLED` defaults to false
 outside the emulators.
 
+`internalReturnWeek` uses the same development membership and account checks
+for a runner coming back from travel. Explicit acceptance writes the dated
+week to `users/{uid}/internalRehearsals/returnWeek`. The development flag
+`MARATHONER_INTERNAL_RETURN_WEEK_ENABLED` defaults to false.
+
 ## Draft adaptation command preparation
 
 Issue #671 prepares the development-only activation boundary but does not

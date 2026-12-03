@@ -32,6 +32,10 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   after the break in which he comfortably runs 20 minutes on each of his
   usual three days. When he says he feels ready, offer the first base week
   for review. He can keep his current routine until he wants to advance.
+  The [development rehearsal](internal-plan-rehearsal.md#returning-after-a-travel-break)
+  credits the dated 20-minute return outing and lets him choose the shorter
+  duration. It offers two-minute steps toward 20 when his check-ins support
+  them. This increment is a provisional product choice.
 - Runners can keep the run and walk intervals they already use comfortably.
   If they have no rhythm yet, offer a suggested starting rhythm from their
   entry block. Show both intervals in the plan preview so the runner can
@@ -954,6 +958,12 @@ tied to the demands of its opening weeks.
   universal progression rate, transition threshold or safe cutoff for a new
   runner. [Buist et al.](https://pubmed.ncbi.nlm.nih.gov/17940147/) and
   [Frandsen et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110/)
+- Coyle and colleagues followed seven endurance-trained people who stopped
+  training. Their measured aerobic capacity declined by 7% in the first
+  21 days. That small study gives us a reason to ask how the first run back
+  felt. It studied changes in fitness and did not test return schedules for
+  new runners. Marathoner's shorter starting duration comes from the runner's
+  own report. [Coyle et al.](https://doi.org/10.1152/jappl.1984.57.6.1857)
 - London Marathon's medical director advises a gradual return after illness
   or injury and advises against making up missed miles. This supports an
   explicit no-catch-up rule. The source offers no universal number of missed

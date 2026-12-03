@@ -7,12 +7,14 @@ import {
 } from "../domain/training/dates";
 import { createFirebaseFirstBaseWeekClient } from "../services/firebaseFirstBaseWeekClient";
 import { createFirebaseLearnToRunClient } from "../services/firebaseLearnToRunClient";
+import { createFirebaseReturnWeekClient } from "../services/firebaseReturnWeekClient";
 import { createFirebaseTwoDayFoundationClient } from "../services/firebaseTwoDayFoundationClient";
 import FirstBaseWeekRehearsal from "./FirstBaseWeekRehearsal";
 import LearnToRunRehearsal from "./LearnToRunRehearsal";
+import ReturnWeekRehearsal from "./ReturnWeekRehearsal";
 import TwoDayFoundationRehearsal from "./TwoDayFoundationRehearsal";
 
-type Pathway = "first-runs" | "two-days" | "base";
+type Pathway = "first-runs" | "two-days" | "return" | "base";
 interface RunnerPathwayEntryProps {
   readonly entryPoint: "setup" | "training-check";
   readonly ownerId: string;
@@ -23,6 +25,7 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
   const id = useId();
   const baseButton = useRef<HTMLButtonElement>(null);
   const twoDayButton = useRef<HTMLButtonElement>(null);
+  const returnButton = useRef<HTMLButtonElement>(null);
   const [deviceZone] = useState(() => {
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return isIanaTimeZone(detected) ? detected : createIanaTimeZone("UTC");
@@ -40,6 +43,10 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
   );
   const twoDayClient = useMemo(
     () => createFirebaseTwoDayFoundationClient(ownerId, deviceZone),
+    [ownerId, deviceZone],
+  );
+  const returnClient = useMemo(
+    () => createFirebaseReturnWeekClient(ownerId, deviceZone),
     [ownerId, deviceZone],
   );
 
@@ -105,6 +112,20 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
       </section>
       <section className="first-base-week-entry">
         <button
+          ref={returnButton}
+          type="button"
+          aria-expanded={active === "return"}
+          aria-controls={id + "-return"}
+          onClick={() => open(active === "return" ? null : "return")}
+        >
+          {entryPoint === "setup" ? "Return after a travel break" : "Training Check for my return week"}
+        </button>
+        <div id={id + "-return"} hidden={active !== "return"}>
+          {active === "return" && <ReturnWeekRehearsal today={today} client={returnClient} />}
+        </div>
+      </section>
+      <section className="first-base-week-entry">
+        <button
           ref={baseButton}
           type="button"
           aria-expanded={active === "base"}
@@ -115,7 +136,15 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
         </button>
         <div id={id + "-base"} hidden={active !== "base"}>
           {active === "base" && (
-            <FirstBaseWeekRehearsal entryPoint={entryPoint} today={today} client={baseClient} />
+            <FirstBaseWeekRehearsal
+              entryPoint={entryPoint}
+              today={today}
+              client={baseClient}
+              onOpenReturnWeek={() => {
+                open("return");
+                returnButton.current?.focus();
+              }}
+            />
           )}
         </div>
       </section>

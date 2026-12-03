@@ -25,6 +25,21 @@ const previewRegion = () => screen.getByRole("region", { name: "First base week 
 const acceptedRegion = () => screen.getByRole("region", { name: "Accepted first base week" });
 
 describe("first base week at signup and Training Check", () => {
+  it("offers the travel-return check when a break interrupts a three-by-20 routine", async () => {
+    const user = userEvent.setup();
+    const onOpenReturnWeek = vi.fn();
+    render(<FirstBaseWeekRehearsal
+      entryPoint="setup"
+      today={today}
+      initialInput={{ ...example, weeks: ["break", "break", "difficult"] }}
+      onOpenReturnWeek={onOpenReturnWeek}
+    />);
+    await user.click(screen.getByRole("button", { name: "Review first base week" }));
+    await user.click(screen.getByRole("button", { name: "Review a return after travel" }));
+    expect(onOpenReturnWeek).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Accept this week" })).toBeNull();
+  });
+
   it.each(["setup", "training-check"] as const)(
     "counts travel correctly and shows only the chosen increase at %s",
     async (entryPoint) => {

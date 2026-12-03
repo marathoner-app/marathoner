@@ -26,6 +26,8 @@ const forbiddenBuildText = [
   'learn-to-run@1',
   'internalTwoDayFoundation',
   'two-day-foundation@1',
+  'internalReturnWeek',
+  'return-week@1',
   'Internal draft adaptation rehearsal',
   'Internal live adaptation history',
   'Pain and unusual-symptom escalation',

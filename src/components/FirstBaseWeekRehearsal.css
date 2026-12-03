@@ -87,7 +87,7 @@
   accent-color: var(--app-accent);
 }
 
-.first-base-week :is(select, input[type="number"]) {
+.first-base-week :is(select, input[type="number"], input[type="date"]) {
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
@@ -98,6 +98,19 @@
   border: 1px solid var(--app-border-strong);
   border-radius: 0.45rem;
   font: inherit;
+}
+
+.first-base-week input[type="date"] {
+  display: block;
+  max-inline-size: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  overflow: hidden;
+}
+
+.first-base-week input[type="date"]::-webkit-date-and-time-value {
+  min-inline-size: 0;
+  text-align: start;
 }
 
 .first-base-week button,

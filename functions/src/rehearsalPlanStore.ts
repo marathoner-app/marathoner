@@ -81,7 +81,7 @@ function parseRequest<Mutation>(
 export async function executeRehearsalPlan<Plan extends { revision: number }, Mutation>(
   { database, ownerId, appVerified, enabled, data, now = () => new Date() }: RehearsalPlanCall,
   rules: {
-    document: 'fourDay' | 'firstBaseWeek' | 'learnToRun' | 'twoDayFoundation'
+    document: 'fourDay' | 'firstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'returnWeek'
     decode(value: unknown): Plan
     isMutation(value: unknown): value is Mutation
     fallbackTimeZone?(mutation: Mutation): IanaTimeZone
