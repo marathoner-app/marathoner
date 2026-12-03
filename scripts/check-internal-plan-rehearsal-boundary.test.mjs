@@ -110,10 +110,10 @@ describe('methodology artifact build boundary', () => {
   )
 
   it.each([{}, { allowProvisionalPlanDogfood: true }, { allowClosedBetaProvisionalMethodology: true }])(
-    'keeps the five-day opening rehearsal out of distributed builds', async (flags) => {
-      const directory = await createBuild('Five-day opening rehearsal')
+    'keeps both five-day rehearsals out of distributed builds', async (flags) => {
+      const directory = await createBuild('Five-day opening rehearsal; Five-day marathon calendar rehearsal')
       const leaks = await findInternalPlanRehearsalLeaks(directory, flags)
-      expect(leaks.map(leak => leak.forbiddenText)).toEqual(['Five-day opening rehearsal'])
+      expect(leaks.map(leak => leak.forbiddenText)).toEqual(['Five-day opening rehearsal', 'Five-day marathon calendar rehearsal'])
     },
   )
 

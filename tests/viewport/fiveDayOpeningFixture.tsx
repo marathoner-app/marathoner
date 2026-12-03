@@ -7,6 +7,7 @@ import {
   summarizeFiveDayOpeningCredit, type FiveDayOpeningReports,
 } from "../../src/domain/training/fiveDayOpeningCredit";
 import type { Weekday } from "../../src/domain/training/types";
+import { FiveDayCalendarReview } from "./fiveDayCalendarReview";
 import "../../src/styles/global.css";
 import "./fiveDayOpening.css";
 
@@ -88,13 +89,26 @@ function RunnerOpening({ scenario }: { scenario: FiveDayScenario }) {
   const headingId = useId();
   const [compareTotal, setCompareTotal] = useState(false);
   const [limitThursday, setLimitThursday] = useState(false);
+  const [paceKnown, setPaceKnown] = useState(true);
+  const thursdayLimit = seven ? 45 : 60;
   const [chosen, setChosen] = useState<FiveDayOpeningOption>();
-  const { options, usualTotalMiles } = buildFiveDayOpening(scenario, limitThursday
-    ? { dayLimitsMinutes: { thursday: 45 } } : {});
+  const [showCalendar, setShowCalendar] = useState(() => new URLSearchParams(window.location.search).get("calendar") === "1");
+  const { options, usualTotalMiles } = buildFiveDayOpening(scenario, {
+    dayLimitsMinutes: limitThursday ? { thursday: thursdayLimit } : {},
+    elapsedMinutesPerMile: paceKnown ? 10 : null,
+  });
   const preview = options[seven && compareTotal ? 1 : 0];
   const isChosen = chosen?.id === preview.id;
   return <>
-    <div className="opening-grid">
+    <button className="calendar-switch" type="button" aria-expanded={showCalendar}
+      onClick={() => setShowCalendar(!showCalendar)}>
+      {showCalendar ? "Return to the opening week" : "Review the 20-week calendar"}
+    </button>
+    <div hidden={!showCalendar}>
+      <FiveDayCalendarReview scenario={scenario} chosen={chosen} limitThursday={limitThursday}
+        onLimitThursdayChange={setLimitThursday} paceKnown={paceKnown} onPaceKnownChange={setPaceKnown} onFamiliarWeek={() => { setCompareTotal(false); setShowCalendar(false); }} />
+    </div>
+    <div hidden={showCalendar}><div className="opening-grid">
       <section className="opening-card opening-story" aria-labelledby={headingId}>
         <p className="opening-label">Starting point</p>
         <h2 id={headingId}>{seven ? "Seven days down to five" : "Four days up to five"}</h2>
@@ -109,15 +123,16 @@ function RunnerOpening({ scenario }: { scenario: FiveDayScenario }) {
             <button type="button" aria-pressed={!compareTotal} onClick={() => setCompareTotal(false)}>Keep five familiar distances</button>
             <button type="button" aria-pressed={compareTotal} onClick={() => setCompareTotal(true)}>Compare 30 miles</button>
           </div>
-          <label className="opening-limit"><input type="checkbox" checked={limitThursday}
-            onChange={event => setLimitThursday(event.target.checked)} />Limit Thursday to 45 minutes</label>
-          <small>Time estimates use this runner’s recent elapsed pace of 10 minutes per mile, including stops.</small>
         </> : <>
           <h3>Where the fifth day comes from</h3>
           <p>Split Tuesday’s six easy miles into four on Tuesday and two on Wednesday. The weekly total and Sunday long run stay the same.</p>
           <h3>The founding group’s experience</h3>
           <p>The group built through 25, 28, 31 and 35 miles in its last four base weeks. That single 35-mile week tells part of the story. Repeatable distance, long runs and availability still matter.</p>
         </>}
+        <label className="opening-limit"><input type="checkbox" checked={limitThursday}
+          onChange={event => setLimitThursday(event.target.checked)} />Limit Thursday to {thursdayLimit} minutes</label>
+        <label className="opening-limit"><input type="checkbox" checked={paceKnown}
+          onChange={event => setPaceKnown(event.target.checked)} />Use the example runner’s recent elapsed pace (10 min/mi, including stops)</label>
       </section>
       <section className="opening-card" aria-label="Opening preview">
         <p className="opening-label">Week one · Preview</p>
@@ -125,7 +140,7 @@ function RunnerOpening({ scenario }: { scenario: FiveDayScenario }) {
         <OpeningTable option={preview} usualTotal={usualTotalMiles} />
         {seven && compareTotal && <p>Compared with the 24-mile opening, Tuesday and Thursday each gain two miles. Wednesday and Saturday each gain one. Sunday stays at nine.</p>}
         {preview.conflicts.length > 0 ? <div className="opening-warning" role="status">
-          <strong>This opening exceeds your limits</strong>
+          <strong>What needs attention in this opening</strong>
           <ul>{preview.conflicts.map(reason => <li key={reason}>{reason}</li>)}</ul>
           {seven && compareTotal && options[0].conflicts.length === 0 && <p>The 24-mile opening still fits this week.</p>}
         </div> : <p>All five runs are easy. You can keep them easy or opt into faster work later, once five days feels manageable.</p>}
@@ -135,7 +150,7 @@ function RunnerOpening({ scenario }: { scenario: FiveDayScenario }) {
         <small>{chosen ? `You chose ${distance(chosen.totalMiles)} for practice. Choosing a different opening starts a fresh practice log.`
           : "Exploring leaves the usual week unchanged. Choosing an opening affects only this practice page."}</small>
       </section>
-    </div>
+    </div></div>
     {chosen && <PracticeLog key={chosen.id} choice={chosen} />}
   </>;
 }
@@ -147,7 +162,7 @@ export function FiveDayOpeningFixture() {
     <header>
       <p className="opening-label"><span className="marathoner-wordmark">Marathoner.</span> / Plan rehearsal</p>
       <h1>Five-day opening rehearsal</h1>
-      <p>Compare the first week with a week you already know. The full 20-week schedule still needs to be checked. Refreshing resets both practice runners.</p>
+      <p>Compare the first week with a week you already know. Explore one all-easy 20-week draft and see what it would ask of this runner. Refreshing resets both practice runners.</p>
     </header>
     <div className="opening-switch" role="group" aria-label="Choose a practice runner">
       {(["four-day", "seven-day"] as const).map(name => <button key={name} type="button"
