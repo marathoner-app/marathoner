@@ -167,3 +167,31 @@ guarded beta deployment adds disclosure, consent, version identification,
 unsupported-result behavior, conservative symptom handling, and proof. These
 internal surfaces do not provide that deployment. Reviewer changes can still be
 applied to the pinned packet and exercised here before later broader use.
+
+## Compare the four-day marathon openings
+
+Open **Four-day marathon plan rehearsal** on the internal Home screen. For
+a local preview without an account, start the development server and open
+`/tests/viewport/fourDayPlan.html`. Both entry points use the same form.
+The comparison uses the numbers entered there. All choices and adjustments
+last only while the rehearsal is open.
+
+Use **Load the 32-mile example** to compare two openings on the runner’s
+usual Tuesday, Thursday, Saturday and Sunday schedule. They normally run
+6, 6, 6 and 14 miles and have also repeated a 35-mile week comfortably.
+**Compare four-day plans** checks the eight authored calendars against
+their recent training, date and time limits. Review either close match
+to see its opening week, busiest week and full calendar. A 75-minute
+Thursday limit at the example’s 10-minute elapsed pace shows which later
+dates rule out the unchanged 35-mile opening.
+
+To try a change after acceptance, start the example without a Thursday cap,
+accept the 30-mile opening with a 12-mile Sunday and select week six. Enter
+60 minutes on Thursday, Saturday and Tuesday, and 140 minutes on Sunday.
+Confirm recovery and preview the change from 33 to 32 miles. Try 70 minutes
+and seven comfortable miles on Tuesday instead to keep 33. The accepted
+calendar changes only after you apply a preview. Week seven stays at 34.
+
+This exercise uses four self-reported training days, easy outings and a
+Sunday race. The rehearsal date stands in for today. The calendars and
+readiness decisions are documented in [the pathway research](https://github.com/marathoner-app/marathoner/pull/908).

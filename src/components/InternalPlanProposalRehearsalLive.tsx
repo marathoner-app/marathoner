@@ -19,6 +19,7 @@ import {
 import InternalDogfoodJourneyOverview from "./InternalDogfoodJourneyOverview";
 import InternalAdaptationHistoryInspector from "./InternalAdaptationHistoryInspector";
 import InternalAdaptationScenarioRehearsal from "./InternalAdaptationScenarioRehearsal";
+import InternalFourDayPlanRehearsal from "./InternalFourDayPlanRehearsal";
 import InternalGuidanceReviewGallery from "./InternalGuidanceReviewGallery";
 import InternalPlanProposalRehearsal from "./InternalPlanProposalRehearsal";
 import InternalSafetyEscalationRehearsal from "./InternalSafetyEscalationRehearsal";
@@ -145,6 +146,7 @@ export default function InternalPlanProposalRehearsalLive({
         sessionDraftPlan={sessionDraftPlan}
         isSessionAdaptationActive={isSessionAdaptationActive}
       />
+      <InternalFourDayPlanRehearsal key={ownerId} />
       <InternalPlanProposalRehearsal
         profile={profile}
         ruleSet={ruleSet}
