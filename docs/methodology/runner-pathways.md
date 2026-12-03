@@ -256,13 +256,16 @@ four-day schedule. A runner with five available days can fail the exact
 weekday pattern. [Plan artifact](artifacts/beta-rules/0.3.0-draft/beta-rules.json)
 and [generation contract](../architecture/plan-generation-contract.md).
 
-Training Check verifies the prescribed run count against four. It uses
-associated completed runs and the current and next core weeks for its
-decisions. The supported material changes are reschedule, hold and repeat.
-Increasing the range on onboarding fields alone cannot make it evaluate
-a two-day foundation or a seven-day marathon week. Two discrepancies in
-the existing effort and week windows have [separate reproductions](https://github.com/marathoner-app/marathoner/issues/907).
-See the [adaptation contract](../architecture/adaptation-evaluation-contract.md).
+Training Check expects four prescribed runs. It counts adherence in seven-day
+weeks starting on the saved plan’s first weekday. A Thursday start therefore
+keeps the following Wednesday in the same training week. For effort trends it
+considers the latest four associated runs within the 14 calendar dates ending
+on the evaluation date, using each run’s recorded local date. Older completions
+still establish how long it has been since a runner last completed a planned
+run. The current evaluator supports rescheduling, holding progression and
+repeating a week. Two-day foundation weeks and seven-day marathon weeks still
+need phase-specific evaluation rules. [Training Check regressions](https://github.com/marathoner-app/marathoner/issues/907)
+and [adaptation contract](../architecture/adaptation-evaluation-contract.md).
 
 ## Placement and progression rules to prototype
 

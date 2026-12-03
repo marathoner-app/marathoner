@@ -11,7 +11,10 @@ import {
 } from "./index";
 import { createInternalAdaptationScenarioPacket } from "../../components/internalAdaptationScenarioPacket";
 import { createInternalPlanProposalRehearsalRuleSet } from "../../components/internalPlanProposalRehearsalRules";
-import { deriveAdaptationPlanContext } from "./adaptationPlanContext";
+import {
+  deriveAdaptationPlanContext,
+  prescribedWeekContaining,
+} from "./adaptationPlanContext";
 
 const timestamp = createUtcDateTime("2030-01-01T00:00:00.000Z");
 const planArtifactDirectory = path.join(
@@ -88,6 +91,37 @@ describe("deriveAdaptationPlanContext", () => {
       },
     });
   });
+
+  it.each([
+    ["2027-01-06", 14, "2026-12-31", "2027-01-06", "peak"],
+    ["2027-01-07", 15, "2027-01-07", "2027-01-13", "taper"],
+  ] as const)(
+    "uses the prescribed taper boundary on %s",
+    (date, weekNumber, startDate, endDate, currentWeekKind) => {
+      const plan = {
+        ...createPlan("2027-02-03"),
+        startDate: createDateOnly("2026-10-01"),
+      };
+      const evaluationDate = createDateOnly(date);
+      expect(prescribedWeekContaining(plan.startDate, evaluationDate)).toEqual({
+        weekNumber, startDate, endDate,
+      });
+      expect(deriveAdaptationPlanContext({
+        plan,
+        evaluationDate,
+        basePlanRules,
+        adaptationRules: adaptationPacket.rules,
+      })).toMatchObject({
+        kind: "ready",
+        context: {
+          currentCoreWeek: weekNumber,
+          currentWeekKind,
+          nextWeekKind: "taper",
+          nextWeekIntroducesProgression: false,
+        },
+      });
+    },
+  );
 
   it("refuses lead-in, race-week, and recovery triggers outside the supported core", () => {
     expect(derive("2030-01-08", "2030-05-26")).toEqual(

@@ -116,6 +116,7 @@ export interface AdaptationEvaluationRulesV1 {
     "none_reported"
   >;
   readonly maximumRecentEfforts: number;
+  readonly effortLookbackDays: number;
   readonly hardEffortValues: readonly PerceivedEffort[];
   readonly plannedRunsPerWeek: number;
   readonly allowedReschedulePurposes: readonly RunPurpose[];

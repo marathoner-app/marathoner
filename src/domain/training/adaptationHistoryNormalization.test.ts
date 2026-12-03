@@ -175,6 +175,7 @@ function fixture(): NormalizeAdaptationHistoryRequest {
     currentWeekEndDate: createDateOnly("2026-10-25"),
     triggerWorkoutId: missed.id,
     recentRunWindowSize: 2,
+    effortLookbackDays: 14,
   };
 }
 
@@ -218,7 +219,7 @@ describe("normalizeAdaptationHistory", () => {
         daysUntilRace: 176,
         daysSinceLastCompletedPlannedRun: 3,
         recentRunCount: 2,
-        recentEfforts: ["harder_than_expected", "about_right"],
+        recentEfforts: ["about_right", "harder_than_expected"],
         recentRunsMissingPerceivedEffort: 0,
         safetyGateState: "none_reported",
       },
@@ -265,6 +266,81 @@ describe("normalizeAdaptationHistory", () => {
     if (result.kind === "ready") {
       expect(result.evidence.daysSinceLastCompletedPlannedRun).toBe(3);
     }
+  });
+
+  it("includes both ends of the 14-date window according to each run's local date", () => {
+    const outside = runWorkout("outside", "2026-10-13", "completed");
+    const first = runWorkout("first", "2026-10-14", "completed");
+    const last = runWorkout("last", "2026-10-27", "completed");
+    const result = normalizeAdaptationHistory({
+      ...fixture(),
+      evaluationDate: last.scheduledDate,
+      currentWeekStartDate: createDateOnly("2026-10-26"),
+      currentWeekEndDate: createDateOnly("2026-11-01"),
+      triggerWorkoutId: last.id,
+      recentRunWindowSize: 4,
+      workouts: [outside, first, last],
+      runs: [
+        completedRun("last", last, "2026-10-28T06:59:59Z", { perceivedEffort: "about_right" }),
+        completedRun("outside", outside, "2026-10-14T06:59:59Z", { perceivedEffort: "much_harder_than_expected" }),
+        completedRun("first", first, "2026-10-14T07:00:00Z", { perceivedEffort: "easier_than_expected" }),
+      ],
+    });
+
+    expect(result).toMatchObject({
+      kind: "ready",
+      evidence: {
+        daysSinceLastCompletedPlannedRun: 0,
+        recentRunCount: 2,
+        recentEfforts: ["easier_than_expected", "about_right"],
+      },
+    });
+  });
+
+  it("keeps a missing rating among the latest four without backfilling a fifth run", () => {
+    const request = fixture();
+    const older = runWorkout("older", "2026-10-12", "completed");
+    const latest = runWorkout("latest", "2026-10-24", "completed");
+    const result = normalizeAdaptationHistory({
+      ...request,
+      recentRunWindowSize: 4,
+      workouts: [...request.workouts, older, latest],
+      runs: [
+        ...request.runs,
+        completedRun("older", older, "2026-10-12T10:00:00Z", { perceivedEffort: "much_harder_than_expected" }),
+        completedRun("latest", latest, "2026-10-24T18:00:00Z", { perceivedEffort: undefined }),
+      ],
+    });
+
+    expect(result).toMatchObject({
+      kind: "ready",
+      evidence: {
+        recentRunCount: 4,
+        recentRunsMissingPerceivedEffort: 1,
+        recentEfforts: ["easier_than_expected", "about_right", "harder_than_expected"],
+      },
+    });
+  });
+
+  it("retains last completion and safety signals even when all efforts have aged out", () => {
+    const last = runWorkout("last", "2026-10-10", "completed");
+    const skipped = runWorkout("skipped", "2026-10-24", "skipped");
+    const result = normalizeAdaptationHistory({
+      ...fixture(),
+      workouts: [last, skipped],
+      triggerWorkoutId: skipped.id,
+      runs: [completedRun("last-run", last, "2026-10-11T03:00:00Z", { unusualPain: true })],
+    });
+
+    expect(result).toMatchObject({
+      kind: "ready",
+      evidence: {
+        recentRunCount: 0,
+        recentEfforts: [],
+        daysSinceLastCompletedPlannedRun: 14,
+        safetyGateState: "requires_review",
+      },
+    });
   });
 
   it("caps recent evidence before counting unanswered effort and safety fields", () => {
@@ -349,6 +425,15 @@ describe("normalizeAdaptationHistory", () => {
         }),
       ),
     ).toContain(code);
+  });
+
+  it.each([
+    0, 1.5,
+  ])("rejects an invalid effort lookback of %s calendar days", (effortLookbackDays) => {
+    expect(normalizeAdaptationHistory({ ...fixture(), effortLookbackDays })).toMatchObject({
+      kind: "not_ready",
+      issues: [{ code: "invalid_recent_run_window", field: "effortLookbackDays" }],
+    });
   });
 
   it.each([

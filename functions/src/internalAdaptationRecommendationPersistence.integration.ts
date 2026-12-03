@@ -23,6 +23,19 @@ import {
 } from '../../src/domain/training/units.js'
 import { TRAINING_SCHEMA_VERSION } from '../../src/persistence/trainingSchema.js'
 import {
+  CLOSED_BETA_METHODOLOGY_CONSENT_SCHEMA_VERSION,
+  CLOSED_BETA_METHODOLOGY_CONSENT_VERSION,
+} from '../../src/domain/methodology/closedBetaMethodologyConsent.js'
+import { executeClosedBetaAdaptationRecommendation } from './closedBetaAdaptationRecommendationHandler.js'
+import {
+  artifactVersionsFromManifest,
+  CLOSED_BETA_METHODOLOGY_CONTROL_PATH,
+  CLOSED_BETA_METHODOLOGY_CONTROL_SCHEMA_VERSION,
+  CLOSED_BETA_PROJECT_ID,
+} from './closedBetaMethodologyEligibility.js'
+import { closedBetaMethodologyConsentPath } from './firestoreClosedBetaMethodologyConsentStore.js'
+import { FirestoreClosedBetaMethodologyEligibilityStore } from './firestoreClosedBetaMethodologyEligibilityStore.js'
+import {
   completedRunAdminDocument,
   plannedWorkoutAdminDocument,
 } from './firestoreCompletedRunDocuments.js'
@@ -32,6 +45,7 @@ import {
   type InternalAdaptationRecommendationCommand,
 } from './internalAdaptationRecommendationContract.js'
 import { evaluateInternalAdaptationRecommendation } from './internalAdaptationRecommendationHandler.js'
+import { loadPinnedClosedBetaMethodologyManifest } from './pinnedClosedBetaMethodologyManifest.js'
 import { loadPinnedInternalAdaptationArtifacts } from './pinnedInternalAdaptationArtifacts.js'
 
 const projectId = 'demo-marathoner'
@@ -134,7 +148,12 @@ function command(
   }
 }
 
-async function seedState() {
+async function seedState({
+  startDate = '2026-08-24',
+  targetRaceDate = '2027-01-31',
+  workouts = [...current, ...next],
+  completedRuns = runs,
+} = {}) {
   const timestamp = Timestamp.fromDate(new Date(createdAt))
   const writes: Promise<unknown>[] = [
     database.doc(`betaMemberships/${ownerId}`).set({
@@ -157,8 +176,8 @@ async function seedState() {
       schemaVersion: TRAINING_SCHEMA_VERSION,
       userId: ownerId,
       name: 'Founding beta completion plan',
-      startDate: '2026-08-24',
-      targetRaceDate: '2027-01-31',
+      startDate,
+      targetRaceDate,
       status: 'active',
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -168,12 +187,12 @@ async function seedState() {
       planId,
       rulesetVersion: artifacts.basePlan.rules.rulesetVersion,
     }),
-    ...[...current, ...next].map((item) =>
+    ...workouts.map((item) =>
       database
         .doc(`users/${ownerId}/plans/${planId}/workouts/${item.id}`)
         .set(plannedWorkoutAdminDocument(item)),
     ),
-    ...runs.map((item) =>
+    ...completedRuns.map((item) =>
       database
         .doc(`users/${ownerId}/runs/${item.id}`)
         .set(completedRunAdminDocument(item)),
@@ -184,6 +203,128 @@ async function seedState() {
 
 beforeEach(clearFirestoreEmulator)
 afterAll(async () => deleteApp(adminApp))
+
+describe('closed-beta Training Check dates', () => {
+  const manifest = loadPinnedClosedBetaMethodologyManifest()
+  const artifactVersions = artifactVersionsFromManifest(manifest)
+  const runner = database.doc(`users/${ownerId}`)
+
+  beforeEach(async () => {
+    await Promise.all([
+      database.doc(CLOSED_BETA_METHODOLOGY_CONTROL_PATH).set({
+        schemaVersion: CLOSED_BETA_METHODOLOGY_CONTROL_SCHEMA_VERSION,
+        revision: 1,
+        enabled: true,
+        manifestVersion: manifest.manifestVersion,
+        artifactVersions,
+        updatedAt: createdAt,
+      }),
+      database.doc(closedBetaMethodologyConsentPath(ownerId)).set({
+        schemaVersion: CLOSED_BETA_METHODOLOGY_CONSENT_SCHEMA_VERSION,
+        userId: ownerId,
+        consentVersion: CLOSED_BETA_METHODOLOGY_CONSENT_VERSION,
+        manifestVersion: manifest.manifestVersion,
+        acceptedAt: Timestamp.fromDate(new Date(createdAt)),
+      }),
+    ])
+  })
+
+  async function checkTraining(request: InternalAdaptationRecommendationCommand) {
+    const result = await executeClosedBetaAdaptationRecommendation({
+      caller: { ownerId, appCheckVerified: true },
+      data: {
+        ...request,
+        manifestVersion: manifest.manifestVersion,
+        adaptationArtifactVersion: artifactVersions.adaptation,
+      },
+      dependencies: {
+        projectId: CLOSED_BETA_PROJECT_ID,
+        manifest,
+        artifacts,
+        eligibility: new FirestoreClosedBetaMethodologyEligibilityStore(database, manifest),
+        store,
+        now: () => new Date(`${request.evaluationDate}T20:00:00.000Z`),
+        log: () => {},
+      },
+    })
+    const [receipt, active] = await Promise.all([
+      runner.collection('adaptationCommandReceipts').doc(request.commandId).get(),
+      runner.collection('planState').doc('active').get(),
+    ])
+    expect(receipt.get('result')).toEqual(result)
+    expect(active.get('activePlanRevision')).toBe(3)
+    return result
+  }
+
+  it('stores insufficient evidence on October 27 despite two hard runs earlier that month', async () => {
+    const old = [
+      workout('before-window-1', '2026-10-01', 'completed', 5_000),
+      workout('before-window-2', '2026-10-04', 'completed', 5_000),
+    ]
+    const completed = current.slice(0, 2)
+    const pending = current.slice(2).map((item) => ({ ...item, status: 'planned' as const }))
+    await seedState({
+      workouts: [...old, ...completed, ...pending, ...next],
+      completedRuns: [
+        ...old.map((item) => run(item, 'harder_than_expected')),
+        ...completed.map((item) => run(item, 'about_right')),
+      ],
+    })
+    const result = await checkTraining(command({
+      triggerWorkoutId: completed[1].id,
+      evaluationDate: createDateOnly('2026-10-27'),
+    }))
+    expect(result).toMatchObject({
+      status: 'no_change',
+      reasonCode: 'ADAPT-NO-CHANGE-INSUFFICIENT-PATTERN',
+    })
+    expect((await runner.collection('recommendationEvidence').get()).empty).toBe(true)
+  })
+
+  it('stores adherence and a pending adjustment for the same Thursday-to-Wednesday prescription', async () => {
+    const completed = [
+      workout('current-1', '2026-10-29', 'completed', 5_000),
+      workout('current-2', '2026-10-31', 'completed', 5_000),
+      workout('current-3', '2026-11-02', 'completed', 5_000),
+      workout('current-4', '2026-11-04', 'completed', 8_000),
+    ]
+    const following = [
+      workout('next-1', '2026-11-05', 'planned', 6_000),
+      workout('next-2', '2026-11-07', 'planned', 6_000),
+      workout('next-3', '2026-11-09', 'planned', 6_000),
+      workout('next-4', '2026-11-11', 'planned', 10_000),
+    ]
+    await seedState({
+      startDate: '2026-08-27',
+      targetRaceDate: '2027-02-03',
+      workouts: [...completed, ...following],
+      completedRuns: completed.map((item, index) =>
+        run(item, index < 2 ? 'harder_than_expected' : 'about_right'),
+      ),
+    })
+    const result = await checkTraining(command({ evaluationDate: createDateOnly('2026-11-04') }))
+    expect(result.status).toBe('pending_recommendation_created')
+    const evidence = await runner.collection('recommendationEvidence').get()
+    expect(evidence.size).toBe(1)
+    expect(evidence.docs[0].data()).toMatchObject({
+      decision: 'pending',
+      evaluationInput: {
+        currentWeek: {
+          plannedRunCount: 4,
+          completedRunCount: 4,
+          skippedRunCount: 0,
+          pendingRunCount: 0,
+        },
+        evaluatedPlanRevision: 3,
+      },
+      planAdjustment: { action: 'hold_progression', sourceWeekNumber: 10, targetWeekNumber: 11 },
+      resultingPlanRevision: null,
+    })
+    const calendar = runner.collection('plans').doc(planId).collection('workouts')
+    const savedTargets = await database.getAll(...following.map(({ id }) => calendar.doc(id)))
+    expect(savedTargets.map((target) => target.data())).toEqual(following.map(plannedWorkoutAdminDocument))
+  })
+})
 
 describe('Firestore internal adaptation recommendation command', () => {
   it('creates one pending recommendation and replays the exact command', async () => {
