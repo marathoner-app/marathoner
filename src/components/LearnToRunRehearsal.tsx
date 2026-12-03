@@ -385,11 +385,12 @@ interface Props {
   today: DateOnly;
   client?: LearnToRunClient;
   onOpenBaseWeek?: () => void;
+  onOpenTwoDayWeek?: () => void;
 }
 
 type Preview = { action: LearnToRunAction; plan: SavedLearnToRun; date: DateOnly; id: string };
 
-export default function LearnToRunRehearsal({ today, client, onOpenBaseWeek }: Props) {
+export default function LearnToRunRehearsal({ today, client, onOpenBaseWeek, onOpenTwoDayWeek }: Props) {
   const [saved, setSaved] = useState<SavedLearnToRun | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(Boolean(client));
@@ -522,6 +523,11 @@ export default function LearnToRunRehearsal({ today, client, onOpenBaseWeek }: P
       {hold && (
         <div role="status">
           <p>{hold}</p>
+          {suggestBase && onOpenTwoDayWeek && (
+            <button type="button" onClick={onOpenTwoDayWeek}>
+              Keep my two usual runs
+            </button>
+          )}
           {suggestBase &&
             (onOpenBaseWeek ? (
               <button type="button" onClick={onOpenBaseWeek}>

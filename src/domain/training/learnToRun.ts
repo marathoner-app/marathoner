@@ -1,17 +1,9 @@
-import { createDateOnly, isDateOnly, type DateOnly } from "./dates.js";
+import { isDateOnly, type DateOnly } from "./dates.js";
 import { qualifyingFirstBaseWeekIndices, type FirstBaseWeekHistory } from "./firstBaseWeek.js";
+import { addDays, isWeekday, scheduleWeekdays, weekdays } from "./rehearsalWeekCalendar.js";
 import type { Weekday } from "./types.js";
 
 export const LEARN_TO_RUN_VERSION = "learn-to-run@1";
-const weekdays: readonly Weekday[] = [
-  "sunday",
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-];
 const walkingBookendsSeconds = 2 * 5 * 60;
 const suggestedRhythm = { runSeconds: 60, walkSeconds: 120 };
 
@@ -103,10 +95,6 @@ function isRhythm(value: unknown): value is Rhythm {
   );
 }
 
-function isWeekday(value: unknown): value is Weekday {
-  return weekdays.some((day) => day === value);
-}
-
 function isStart(value: unknown): value is LearnToRunStart {
   return (
     fields(value, ["days", "startingPoint", "comfortableWalking", "safety", "rhythm"]) &&
@@ -181,22 +169,6 @@ function spaced(days: readonly Weekday[]): boolean {
   );
 }
 
-function addDays(date: DateOnly, days: number): DateOnly {
-  const result = new Date(date + "T00:00:00Z");
-  result.setUTCDate(result.getUTCDate() + days);
-  return createDateOnly(result.toISOString().split("T")[0]);
-}
-
-function calendar(start: DateOnly, days: readonly Weekday[]) {
-  const workouts: { day: Weekday; date: DateOnly }[] = [];
-  const firstDay = new Date(start + "T00:00:00Z").getUTCDay();
-  for (let offset = 0; offset < 7; offset++) {
-    const day = weekdays[(firstDay + offset) % 7];
-    if (days.includes(day)) workouts.push({ day, date: addDays(start, offset) });
-  }
-  return workouts;
-}
-
 const baseEvidence: Record<History, FirstBaseWeekHistory> = {
   comfortable: "comfortable_full",
   travel_miss: "travel_miss",
@@ -254,7 +226,7 @@ export function evaluateLearnToRun(
       return hold(
         "One full cycle exceeds this opening’s four minutes of running or twelve minutes of intervals. Choose the suggested rhythm or a shorter familiar cycle.",
       );
-    const week = { start: today, workouts: calendar(today, input.days), ...opening };
+    const week = { start: today, workouts: scheduleWeekdays(today, input.days), ...opening };
     return {
       kind: "preview",
       plan: {
@@ -340,9 +312,9 @@ function upcomingWeek(
   const nextStart = today > following ? today : following;
   if (nextStart > "9999-12-25")
     return hold("These dates leave too little room for another seven-day week.");
-  const workouts = calendar(nextStart, days);
+  const workouts = scheduleWeekdays(nextStart, days);
   // A late review may omit scheduled outings. An old streak cannot establish recent readiness.
-  const missedNextOuting = workouts[0].date !== calendar(following, days)[0].date;
+  const missedNextOuting = workouts[0].date !== scheduleWeekdays(following, days)[0].date;
   const history =
     outcome === null || missedNextOuting ? [] : [...current.history, outcome].slice(-3);
   const nextDose = dose(week, repetitions);
@@ -416,7 +388,7 @@ export function decodeSavedLearnToRun(value: unknown): SavedLearnToRun {
     throw invalid();
   const days = stored.map(({ day }) => day);
   if (!spaced(days)) throw invalid();
-  const workouts = calendar(week.start, days);
+  const workouts = scheduleWeekdays(week.start, days);
   if (
     workouts.some(
       ({ date, day }, index) => stored[index].date !== date || stored[index].day !== day,

@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+test("a two-day runner can preview a week, accept it and repeat it after a travel miss", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("tests/viewport/twoDayFoundation.html");
+  await page.getByLabel("First outing day").selectOption("tuesday");
+  await page.getByLabel("First outing minutes").fill("25");
+  await page.getByLabel("Second outing day").selectOption("friday");
+  await page.getByLabel("Second outing minutes").fill("30");
+  await page.getByLabel("When did these outings feel comfortable?").selectOption("current");
+  await page.getByLabel("How do you usually run?").selectOption("intervals");
+  await page.getByLabel("Run interval (seconds)").fill("180");
+  await page.getByLabel("Walk interval (seconds)").fill("60");
+  await page.getByLabel(/Could you comfortably repeat/).selectOption("yes");
+  await page.getByLabel(/Any unusual pain/).selectOption("clear");
+  await page.getByRole("button", { name: "Preview my week" }).click();
+  await expect(page.getByText(/Tuesday, Dec 8/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Accept this week" }).click();
+  await expect(page.getByRole("heading", { name: "Your saved two-run week" })).toBeVisible();
+  await page.getByRole("button", { name: "Move ahead one week" }).click();
+  await page.getByRole("button", { name: "Check in on this week" }).click();
+  await page.getByLabel(/Tuesday, Dec 8/).selectOption("completed");
+  await page.getByLabel(/Friday, Dec 11/).selectOption("skipped");
+  await page.getByLabel(/Could you comfortably repeat/).selectOption("yes");
+  await page.getByLabel(/Any unusual pain/).selectOption("clear");
+  await page.getByRole("button", { name: "Preview next week" }).click();
+  await expect(page.getByText(/Tuesday, Dec 15/).first()).toBeVisible();
+  await expect(page.getByText(/Friday, Dec 18/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Accept this week" }).click();
+  await expect(page.getByRole("heading", { name: "Your saved two-run week" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

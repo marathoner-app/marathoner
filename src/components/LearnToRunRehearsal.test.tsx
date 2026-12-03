@@ -90,12 +90,15 @@ describe("learning to run from an honest starting point", () => {
     expect(screen.queryByRole("button", { name: "Check in on this week" })).toBeNull();
   });
 
-  it("routes a regular runner to the base check without saving a starter plan", async () => {
+  it("offers regular runners their two-day routine and the base check without saving a starter plan", async () => {
     const user = userEvent.setup();
     const onOpenBaseWeek = vi.fn();
-    render(<LearnToRunRehearsal today={start} onOpenBaseWeek={onOpenBaseWeek} />);
+    const onOpenTwoDayWeek = vi.fn();
+    render(<LearnToRunRehearsal today={start} onOpenBaseWeek={onOpenBaseWeek} onOpenTwoDayWeek={onOpenTwoDayWeek} />);
     await user.selectOptions(select(/recent running/), "regular");
     await user.click(button("Preview my first week"));
+    await user.click(button("Keep my two usual runs"));
+    expect(onOpenTwoDayWeek).toHaveBeenCalledOnce();
     await user.click(button("Explore a first base week"));
     expect(onOpenBaseWeek).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: "Accept this week" })).toBeNull();

@@ -204,6 +204,32 @@ and cool-down. The base check asks which training the runner could repeat
 with their usual intervals. It requires fresh answers before the runner can
 approve a longer day.
 
+## Two familiar easy runs
+
+In the signed-in development rehearsal, choose **Keep my two usual runs** in
+Runner Setup. Someone who already runs on Tuesday and Friday for 25 minutes
+each can keep those days, 50 minutes in total, and their usual walk breaks.
+They can also enter different durations for the two outings. The preview uses
+their next two dates and asks for acceptance. A race date and device history
+are optional.
+
+Open **Training Check for my two-day week** on Home to see the saved outings.
+After the second outing, report what happened on each date and whether the
+routine still feels comfortable. For example, report Tuesday completed and
+Friday missed for travel. Preview the same two days the following week.
+The check credits one of two outings. A shorter outing has its own answer.
+If the old durations feel demanding, choose **Choose shorter outings**, enter
+the time that feels manageable for each day, and compare the new weekly total
+before accepting. An unknown outcome stays unknown until the runner can
+clarify it. A current symptom concern pauses the proposal.
+
+A runner's own comfortable durations supply the starting dose for this
+rehearsal. Two comfortable outings establish what they can repeat. The
+transition to a longer outing or a third run still needs its own rules.
+To try the example locally, run `npm run dev` and open
+`/tests/viewport/twoDayFoundation.html`. The example clock advances by one
+week and example saves last until the page is reloaded.
+
 ## First base week
 
 In the signed-in development rehearsal, open **Explore a first base week** in
