@@ -85,6 +85,24 @@ describe("Training Check on the accepted three-day calendar", () => {
   const lighter = report(6, "comfortable", { recovered: true });
   const resume = (minutes: number) => ({ ...actionFor(6, minutes, 7), kind: "resume" as const });
 
+  it("waits for actual reports from the resumed week and saves the lighter-week recovery answer separately", () => {
+    const afterRepeat = save(buildRepeat(false), report(5));
+    const approved = apply(input, save(afterRepeat, lighter), resume(75), dateAt(6));
+    expect(needsThreeDayRecoveryCheck(replay(input, approved), 8)).toBe(false);
+    const selection = replay(input, approved).calendar;
+    const incomplete = save(approved, report(7, "unknown"));
+    expect(needsThreeDayRecoveryCheck(replay(input, incomplete), 8)).toBe(false);
+    expect(() => save(incomplete, report(8, "comfortable", { recovered: true }))).toThrow(/recovery question/);
+    const complete = save(incomplete, report(7));
+    expect(needsThreeDayRecoveryCheck(replay(input, complete), 8)).toBe(true);
+    for (const recovered of [false, true]) {
+      const history = save(complete, report(8, "comfortable", { recovered }));
+      const state = replay(input, JSON.parse(JSON.stringify(history)));
+      expect(state.reports.at(-1)?.recovered).toBe(recovered);
+      expect(state.calendar.weeks).toEqual(selection.weeks);
+    }
+  });
+
   it.each([false, true])("offers only the prior step or proven repeat after six comfortable outcomes, then changes exactly one date (prior hard = %s)", hard => {
     const repeated = save(buildRepeat(hard), report(5));
     expect(needsThreeDayRecoveryCheck(replay(input, repeated), 6)).toBe(true);

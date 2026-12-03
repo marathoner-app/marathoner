@@ -170,6 +170,16 @@ it.each([['travel_miss', 60], ['difficult', 75]] as const)(
   const finalWeeks = replayThreeDayTraining(proposed, changed.trainingChecks).calendar.weeks
   expect(finalWeeks.filter(w => w.week !== 7)).toEqual(projection.calendar.weeks.filter(w => w.week !== 7))
   expect(finalWeeks[6].workouts).toEqual(weeks[6].workouts.map(run => run.date === followUp.targetDate ? {...run, minutes} : run))
+  // Accepting the new target does not establish that the runner completed it.
+  const weekSevenEnd = weeks[6].workouts[2].date
+  const weekEightEnd = weeks[7].workouts[2].date
+  const weekEight = (recovered: boolean) => ({ kind:'report' as const, report:{ ...report(8), recovered } })
+  await expect(execute(send(weekEight(true), 10), weekEightEnd)).rejects.toMatchObject({code:'invalid-argument'})
+  await execute(send({kind:'report', report:report(7)}, 10), weekSevenEnd)
+  await execute(send(weekEight(false), 11), weekEightEnd)
+  const afterRecovery = (await execute(load)).plan!
+  expect(afterRecovery.trainingChecks!.at(-1)?.action).toEqual(weekEight(false))
+  expect(replayThreeDayTraining(proposed, afterRecovery.trainingChecks).calendar.weeks).toEqual(finalWeeks)
   expect((await owner.get()).get('raceGoal')).toBe('Keep my original goal')
   expect((await baseRef.get()).data()).toEqual(seed)
 })

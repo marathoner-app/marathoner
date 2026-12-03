@@ -22,20 +22,32 @@ let calendar = acceptThreeDayCalendar({
   cutoffMinutes: 360,
 }, "firstBaseWeek", base.revision, block, acceptedOn);
 const weeks = evaluateThreeDayCalendar(calendar.input).weeks;
-const start = new URLSearchParams(location.search).get("start");
-const initialWeek = start === "opening" ? 1 : start === "after-repeat" ? 6 : 3;
-for (const week of weeks.slice(0, initialWeek - 1)) {
+const params = new URLSearchParams(location.search);
+const start = params.get("start");
+const remaining = start === "remaining";
+const chosenMinutes = params.get("choice") === "60" ? 60 : 75;
+const evidence = params.get("evidence");
+const initialWeek = remaining ? 8 : start === "opening" ? 1 : start === "after-repeat" ? 6 : 3;
+// The two worked branches share their entire history until the week 7 choice.
+// An approved target alone does not create a report of completing it.
+const reportedWeeks = remaining ? (evidence === "selected" ? 6 : 8) : initialWeek - 1;
+for (const week of weeks.slice(0, reportedWeeks)) {
   // Use the same sequence of explicit actions as a signed-in runner. An approved
   // repeat changes week 5's target before week 5 is reported comfortable.
   const travel = week.week === 3;
   const reviewDate = week.workouts[2].date;
   calendar = applyThreeDayCalendarCheck(calendar, { kind: "report", report: {
-    week: week.week, safety: "clear", results: week.workouts.map(({ date, role }) => ({
+    week: week.week, safety: "clear",
+    ...(week.week === 6 || (week.week === 8 && evidence !== "unknown") ? { recovered: true } : {}),
+    results: week.workouts.map(({ date, role }) => ({
       date, outcome: travel && role === "long" ? "travel_miss" : "comfortable",
     })),
   } }, reviewDate);
   if (travel) calendar = applyThreeDayCalendarCheck(calendar, {
     kind: "repeat", week: week.week, targetDate: weeks[4].workouts[2].date, minutes: 60,
+  }, reviewDate);
+  if (remaining && week.week === 6) calendar = applyThreeDayCalendarCheck(calendar, {
+    kind: "resume", week: week.week, targetDate: weeks[6].workouts[2].date, minutes: chosenMinutes,
   }, reviewDate);
 }
 function practiceClient(today: DateOnly): ThreeDayCalendarAccount {
@@ -59,12 +71,18 @@ export function Practice() {
   return <>
     <aside className="first-base-week" aria-label="Practice account">
       <h1>Three-day marathon Training Check</h1>
-      <p>{initialWeek === 1 ? "Start with the first week of an accepted plan." : initialWeek === 6
+      <p>{remaining
+        ? `This runner chose ${chosenMinutes} minutes for week 7. ${evidence === "selected"
+          ? "That outing has no report yet." : evidence === "unknown" ? "Both weeks were comfortable. Recovery is still unanswered."
+          : "They reported both weeks comfortable and confirmed recovery at the end of week 8."}`
+        : initialWeek === 1 ? "Start with the first week of an accepted plan." : initialWeek === 6
         ? "The runner missed the 75-minute Sunday for travel, approved a repeat of 60 minutes, and completed it comfortably. This is the following lighter week."
         : "This runner reported all three outings comfortable in weeks 1 and 2. Week 1 had a 60-minute Sunday and week 2 had a familiar 30-minute Sunday."}
         {" "}Try a check-in, then reopen the calendar to see what was saved. Refreshing the page resets this fictional account.</p>
       <nav aria-label="Choose a practice example"><a href="?start=opening">First week</a>{" · "}
-        <a href="?start=week-three">75-minute Sunday</a>{" · "}<a href="?start=after-repeat">After a comfortable repeat</a></nav>
+        <a href="?start=week-three">75-minute Sunday</a>{" · "}<a href="?start=after-repeat">After a comfortable repeat</a>{" · "}
+        <a href="?start=remaining&choice=75">Remaining calendar from 75 minutes</a>{" · "}
+        <a href="?start=remaining&choice=60">Remaining calendar from 60 minutes</a></nav>
       <div className="first-base-actions">
         <span>Practice date <time dateTime={today}>{today}</time></span>
         {index < weeks.length - 1 && <button type="button" onClick={() => setIndex(index + 1)}>Advance one training week</button>}

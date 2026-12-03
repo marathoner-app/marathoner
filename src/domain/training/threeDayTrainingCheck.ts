@@ -73,9 +73,10 @@ const allComfortable = (report?: ThreeDayTrainingReport) =>
 
 export function needsThreeDayRecoveryCheck(state: ThreeDayTrainingState, week: number) {
   const previous = reportOn(state, week - 1);
+  const previousChange = adjustmentOn(state, longRun(state.calendar.weeks[week - 2])?.date);
   return state.calendar.weeks[week - 1]?.phase === "lighter" && previous?.safety === "clear" &&
     (previous.results.some(row => row.outcome === "difficult") || (allComfortable(previous) &&
-      adjustmentOn(state, longRun(state.calendar.weeks[week - 2])?.date)?.kind === "repeat"));
+      (previousChange?.kind === "repeat" || previousChange?.kind === "resume")));
 }
 
 function reportProblem(state: ThreeDayTrainingState, report: ThreeDayTrainingReport, today: DateOnly) {
@@ -91,7 +92,7 @@ function reportProblem(state: ThreeDayTrainingState, report: ThreeDayTrainingRep
     return `Review this week on or after the final outing on ${week.workouts[2].date}.`;
   }
   if (report.recovered !== undefined && !needsThreeDayRecoveryCheck(state, report.week)) {
-    return "Use the recovery question for the lighter week after a difficult outing or a comfortable repeat.";
+    return "Use the recovery question in the lighter week after a difficult outing or a comfortably completed change to a longer outing.";
   }
   if (report.safety === "unknown" && report.results.every(row => row.outcome === "unknown")) {
     return "Add an outing outcome or a safety response. Unreported outings stay unknown.";
@@ -179,8 +180,13 @@ function evaluateReport(state: ThreeDayTrainingState, report: ThreeDayTrainingRe
   const previousLong = longRun(previous);
   const priorReport = reportOn(state, report.week - 1);
   const recovering = needsThreeDayRecoveryCheck(state, report.week);
-  const repeatOnPrevious = week.phase === "lighter" && adjustmentOn(state, previousLong?.date)?.kind === "repeat";
-  if (repeatOnPrevious && allComfortable(priorReport)) {
+  const previousChange = week.phase === "lighter" ? adjustmentOn(state, previousLong?.date) : undefined;
+  if (previousChange?.kind === "resume" && allComfortable(priorReport)) {
+    if (!allComfortable(report) || report.recovered !== true) return { ...base, reason:
+      "Training Check has not reassessed the later longer outings. Review the three lighter-week outings and confirm how you feel after them." };
+    return { ...base, reason: "You completed the changed longer outing and its lighter week comfortably and feel back to usual. Your saved schedule is unchanged." };
+  }
+  if (previousChange?.kind === "repeat" && allComfortable(priorReport)) {
     const next = state.calendar.weeks[report.week];
     const target = longRun(next);
     if (next?.phase === "building" && target) {
