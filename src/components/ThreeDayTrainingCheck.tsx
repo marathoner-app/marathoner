@@ -1,0 +1,175 @@
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import type { DateOnly } from "../domain/training/dates";
+import type { ThreeDayCalendarWeek } from "../domain/training/threeDayCalendar";
+import type { SavedThreeDayCalendar } from "../domain/training/threeDayCalendarAccount";
+import {
+  needsThreeDayRecoveryCheck, previewThreeDayTrainingCheck, type ThreeDayTrainingState,
+  type ThreeDayTrainingAction, type ThreeDayTrainingOutcome, type ThreeDayTrainingReport,
+} from "../domain/training/threeDayTrainingCheck";
+import type { ThreeDayCalendarAccount } from "../services/threeDayCalendarClient";
+import { displayCalendarDate } from "./threeDayCalendarLabels";
+
+const outcomes: Record<ThreeDayTrainingOutcome, string> = {
+  unknown: "Not reported", comfortable: "Completed as planned, comfortable",
+  difficult: "Completed as planned, unusually hard", partial: "Completed part of the outing",
+  travel_miss: "Missed for travel", missed: "Missed for another reason",
+};
+
+function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading, submit }: {
+  week: ThreeDayCalendarWeek; saved?: ThreeDayTrainingReport; state: ThreeDayTrainingState; today: DateOnly;
+  calendar: SavedThreeDayCalendar; busy: boolean; resultHeading: RefObject<HTMLHeadingElement>; submit: (action: ThreeDayTrainingAction) => void;
+}) {
+  const askAboutRecovery = needsThreeDayRecoveryCheck(state, week.week);
+  const [report, setReport] = useState<ThreeDayTrainingReport>(() => ({
+    week: week.week, safety: saved?.safety ?? "unknown",
+    results: saved?.results ?? week.workouts.map(({ date }) => ({ date, outcome: "unknown" })),
+    ...(askAboutRecovery && saved?.recovered !== undefined ? { recovered: saved.recovered } : {}),
+  }));
+  const [showPreview, setShowPreview] = useState(Boolean(saved));
+  const matchesSaved = saved?.safety === report.safety && (!askAboutRecovery || saved.recovered === report.recovered) &&
+    report.results.every(row => saved.results.some(previous => previous.date === row.date && previous.outcome === row.outcome));
+  const id = useId();
+  const [kept, setKept] = useState(false);
+  const [previewVisits, setPreviewVisits] = useState(0);
+  useEffect(() => {
+    if (previewVisits) resultHeading.current?.focus();
+  }, [previewVisits, resultHeading]);
+  function change(next: ThreeDayTrainingReport) {
+    setReport(next); setShowPreview(false); setKept(false);
+  }
+  const preview = showPreview ? previewThreeDayTrainingCheck(calendar.input, calendar.trainingChecks ?? [], report, today) : null;
+  const proposal = preview?.proposal;
+  const resumption = preview?.resumption;
+  const proposedChange = proposal ?? resumption;
+  const target = proposedChange ? state.calendar.weeks.find(w => w.week === proposedChange.week) : null;
+  return <>
+    <fieldset disabled={busy}>
+      <legend>Week {week.week} outings</legend>
+      <p>Report each required outing against the minutes on your calendar. An unreported outing stays unknown.</p>
+      {week.workouts.map(run => {
+        const date = displayCalendarDate(run.date);
+        return <label key={run.date}>
+          <span>{date} · <span id={id + run.date + "-minutes"}>{run.minutes} min</span></span>
+          <small id={id + run.date + "-role"}>{run.role === "long" ? week.phase === "lighter" ? "Familiar outing on your longer day" : "Longer-day outing" : "Easy outing"}</small>
+          <select aria-label={`Outcome for ${date}`} aria-describedby={`${id}${run.date}-minutes ${id}${run.date}-role`} disabled={run.date > today}
+            value={report.results.find(row => row.date === run.date)?.outcome ?? "unknown"}
+            onChange={event => change({ ...report, results: report.results.map(row => row.date === run.date ? {
+              ...row, outcome: event.target.value as ThreeDayTrainingOutcome,
+            } : row) })}>
+            {Object.entries(outcomes).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          </select>
+        </label>;
+      })}
+      <label>Any pain or unusual symptoms?
+        <select value={report.safety} onChange={event => change({ ...report, safety: event.target.value as ThreeDayTrainingReport["safety"] })}>
+          <option value="unknown">Not reported</option>
+          <option value="clear">No concerns</option>
+          <option value="concern">Yes, I have a concern</option>
+        </select>
+      </label>
+      {askAboutRecovery && <label>Do you feel back to your usual running?
+        <select value={report.recovered === undefined ? "" : report.recovered ? "yes" : "no"} onChange={event => {
+          const next = { ...report };
+          if (event.target.value) next.recovered = event.target.value === "yes"; else delete next.recovered;
+          change(next);
+        }}>
+          <option value="">Not reported</option><option value="yes">Yes, I feel back to usual</option>
+          <option value="no">No, I still feel off</option>
+        </select>
+      </label>}
+      <button type="button" onClick={() => { setShowPreview(true); setKept(false); setPreviewVisits(n => n + 1); }}>Preview Training Check</button>
+    </fieldset>
+    {preview && <section aria-label="Weekly check result" aria-live="polite">
+      <h5 ref={resultHeading} tabIndex={-1}>{matchesSaved ? "Saved weekly report" : "Weekly report preview"}</h5>
+      <p><strong>{preview.completed} of 3 required outings completed as planned.</strong> {preview.unknown} unreported.</p>
+      <p>{preview.reason.replace(/\b\d{4}-\d{2}-\d{2}\b/g, displayCalendarDate)}</p>
+      {preview.familiar && <p>The familiar outing on {displayCalendarDate(preview.familiar.date)} stays at {preview.familiar.minutes} minutes.</p>}
+      {proposal && target && <div>
+        <p>The last comfortable longer outing was {proposal.minutes} minutes on {displayCalendarDate(proposal.priorDate)}.</p>
+        <p><strong>Week {proposal.week} · {displayCalendarDate(proposal.date)}</strong>
+          <br />Current target {proposal.beforeMinutes} min · Suggested repeat {proposal.minutes} min</p>
+        <p>Week {target.week} total would change from {target.totalMinutes} to {target.totalMinutes - proposal.beforeMinutes + proposal.minutes} training minutes.
+          {" "}All other outings keep their dates and durations.</p>
+      </div>}
+      {resumption && target && <div>
+        <p><strong>Week {target.week} · {displayCalendarDate(resumption.date)}</strong></p>
+        <p>The current target is {resumption.beforeMinutes} minutes. Your week as scheduled is {target.totalMinutes} training minutes.</p>
+        <ul aria-label="Compare longer outing options">
+          <li><strong>Stay at {resumption.repeatMinutes} minutes</strong> · {target.totalMinutes - resumption.beforeMinutes + resumption.repeatMinutes} training minutes for the week.
+            You completed {resumption.repeatMinutes} minutes comfortably on {displayCalendarDate(resumption.repeatDate)}.</li>
+          <li><strong>Try {resumption.stepMinutes} minutes</strong> · {target.totalMinutes - resumption.beforeMinutes + resumption.stepMinutes} training minutes for the week.
+            This was the target on {displayCalendarDate(resumption.stepDate)}. Your check-in confirms comfort at {resumption.repeatMinutes} minutes.</li>
+        </ul>
+        <p>Either choice changes only the outing on {displayCalendarDate(resumption.date)}.</p>
+      </div>}
+      {!matchesSaved && preview.canSave && <>
+        <p>Saving records your answers and leaves every scheduled outing in place.</p>
+        <button type="button" disabled={busy} onClick={() => submit({ kind: "report", report })}>Save weekly report</button>
+      </>}
+      {matchesSaved && proposedChange && !kept && <div className="first-base-actions">
+        <button type="button" disabled={busy} onClick={() => { setKept(true); setPreviewVisits(n => n + 1); }}>Keep current schedule</button>
+        {proposal && <button type="button" disabled={busy} onClick={() => submit({ kind: "repeat", week: report.week, targetDate: proposal.date, minutes: proposal.minutes })}>Apply this change</button>}
+        {resumption && [resumption.repeatMinutes, resumption.stepMinutes].map(minutes => (
+          <button type="button" key={minutes} disabled={busy} onClick={() => submit({ kind: "resume", week: report.week, targetDate: resumption.date, minutes })}>
+            Use {minutes} minutes
+          </button>
+        ))}
+      </div>}
+      {kept && <p>Your current schedule stays in place. You can revisit the suggestion while the outing is still ahead.</p>}
+    </section>}
+  </>;
+}
+
+export default function ThreeDayTrainingCheck({ calendar, state, today, client, onSaved, reload }: {
+  calendar: SavedThreeDayCalendar; state: ThreeDayTrainingState; today: DateOnly; client: ThreeDayCalendarAccount;
+  onSaved: (next: SavedThreeDayCalendar) => void; reload: () => void;
+}) {
+  const eligible = state.calendar.weeks.filter(week => week.phase !== "race" && week.startDate <= today);
+  const [choice, setChoice] = useState<number | null>(null);
+  const week = eligible.find(w => w.week === choice) ?? eligible.at(-1);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [failed, setFailed] = useState(false);
+  const inFlight = useRef(false);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (notice) resultHeading.current?.focus();
+  }, [notice]);
+  const receipt = useRef<{ key: string; id: string } | null>(null);
+  const changes = state.reviews.flatMap(({ action, reviewDate }) => action.kind === "report" ? [] : [{ ...action, reviewDate }]);
+  async function submit(action: ThreeDayTrainingAction) {
+    if (inFlight.current) return;
+    inFlight.current = true; setBusy(true); setNotice(""); setFailed(false);
+    const key = JSON.stringify([calendar.revision, action]);
+    if (receipt.current?.key !== key) receipt.current = { key, id: crypto.randomUUID() };
+    try {
+      const next = await client.saveCheck(calendar.revision, action, receipt.current.id);
+      onSaved(next);
+      setNotice(action.kind === "report" ? "Weekly report saved. Your schedule is unchanged." : "Change saved. Your calendar now shows the duration you chose.");
+    } catch {
+      setFailed(true);
+    } finally {
+      inFlight.current = false; setBusy(false);
+    }
+  }
+  return <section aria-label="Marathon Training Check">
+    <h4>Marathon Training Check</h4>
+    <p>{calendar.mode.kind === "run_walk" ? `Your outings include ${calendar.mode.runSeconds} seconds running and ${calendar.mode.walkSeconds} seconds walking.` : "Use your usual continuous running rhythm."}</p>
+    {!week ? <p>Your first check-in opens in week 1, starting {displayCalendarDate(state.calendar.weeks[0].startDate)}.</p> : <>
+      <label>Training week
+        <select value={week.week} disabled={busy} onChange={event => { setChoice(Number(event.target.value)); setFailed(false); setNotice(""); }}>
+          {eligible.map(w => <option key={w.week} value={w.week}>Week {w.week} · {displayCalendarDate(w.startDate)}{state.reports.some(r => r.week === w.week) ? " · Saved report" : ""}</option>)}
+        </select>
+      </label>
+      <WeeklyReport key={`${week.week}-${calendar.revision}-${today}`} week={week} saved={state.reports.find(r => r.week === week.week)}
+        state={state} calendar={calendar} today={today} busy={busy} resultHeading={resultHeading} submit={action => void submit(action)} />
+    </>}
+    {changes.length > 0 && <div><h5>Saved calendar changes</h5>
+      <ul aria-label="Saved calendar changes">{changes.map(change => <li key={change.targetDate}>
+        {displayCalendarDate(change.targetDate)} · {change.minutes} min · Approved {displayCalendarDate(change.reviewDate)}
+      </li>)}</ul></div>}
+    {notice && <p role="status">{notice}</p>}
+    {failed && <div role="alert"><p>Your save could not be confirmed. Reload the calendar to check its latest dates and reports before trying again.</p>
+      <button type="button" onClick={reload}>Reload saved calendar</button></div>}
+  </section>;
+}

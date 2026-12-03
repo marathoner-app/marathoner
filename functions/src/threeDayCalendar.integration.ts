@@ -7,8 +7,9 @@ import { savedBaseBlock } from '../../src/domain/training/baseWeekProgress.js'
 import { createDateOnly } from '../../src/domain/training/dates.js'
 import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
 import { RETURN_WEEK_VERSION } from '../../src/domain/training/returnWeek.js'
-import { THREE_DAY_CALENDAR_VERSION, type ThreeDayCalendarInput } from '../../src/domain/training/threeDayCalendar.js'
+import { evaluateThreeDayCalendar, THREE_DAY_CALENDAR_VERSION, type ThreeDayCalendarInput } from '../../src/domain/training/threeDayCalendar.js'
 import { earliestThreeDayCalendarStart, type ThreeDaySource } from '../../src/domain/training/threeDayCalendarAccount.js'
+import { THREE_DAY_CHECK_VERSION, replayThreeDayTraining, type ThreeDayTrainingAction, type ThreeDayTrainingReport } from '../../src/domain/training/threeDayTrainingCheck.js'
 import { executeThreeDayCalendar } from './threeDayCalendar.js'
 
 const admin = initializeApp({ projectId: 'demo-marathoner' }, 'three-day-calendar')
@@ -47,8 +48,8 @@ async function fixture(source: ThreeDaySource, missingPair = false) {
   const request = { action:'save', expectedOwnerId: ownerId, expectedRevision: 0, requestId: randomUUID(),
     mutation: { version: THREE_DAY_CALENDAR_VERSION, input, sourceRevision: base.revision, source, deviceTimeZone:'UTC' } }
   const load = { action:'load', expectedOwnerId: ownerId }
-  const execute = (data: unknown, date = today) => executeThreeDayCalendar({
-    database, ownerId, appVerified: true, enabled: true, data, now: () => new Date(date + 'T20:00:00Z'),
+  const execute = (data: unknown, date = today, utcTime = '20:00:00') => executeThreeDayCalendar({
+    database, ownerId, appVerified: true, enabled: true, data, now: () => new Date(date + 'T' + utcTime + 'Z'),
   })
   return { request, input, execute, load, owner, seed, baseRef, raceRef, today }
 }
@@ -85,4 +86,90 @@ it('declines an unconfirmed lighter week and rejects a completed opening from a 
   const future = addDays(current.today, 14)
   await expect(current.execute({ ...current.request, mutation: { ...current.request.mutation,
     input: { ...current.input, earliestStartDate:future, raceDate:addDays(future, 140) } } }, future)).rejects.toThrow(/week has passed/)
+})
+
+it.each([['travel_miss', 60], ['difficult', 75]] as const)(
+  'saves a repeat after a %s and a separately chosen %i-minute follow-up', async (outcome, minutes) => {
+  const { execute, request, input, today, baseRef, seed, owner, load } = await fixture('firstBaseWeek')
+  const proposed = { ...input, ordinarySwapWeeks: [3] }
+  const { weeks } = evaluateThreeDayCalendar(proposed)
+  const accepted = await execute({ ...request, mutation: { ...request.mutation, input: proposed } })
+  expect(accepted.plan?.revision).toBe(1)
+  const send = (action: ThreeDayTrainingAction, expectedRevision: number) => ({
+    action: 'save', expectedOwnerId: request.expectedOwnerId, requestId: randomUUID(), expectedRevision,
+    mutation: { version: THREE_DAY_CHECK_VERSION, deviceTimeZone: 'UTC', action },
+  })
+  function report(week: number): ThreeDayTrainingReport {
+    return { week, safety: 'clear', results: weeks[week - 1].workouts.map(run => ({
+      date: run.date, outcome: week === 3 && run.role === 'long' ? outcome : 'comfortable',
+    })) }
+  }
+  const check = (week: number) => send({kind:'report', report:report(week)}, week)
+  await expect(execute(check(1), today)).rejects.toMatchObject({ code: 'invalid-argument' })
+  // Sunday in the request's UTC fallback is still Saturday in the runner's saved zone.
+  await expect(execute(check(1), weeks[0].workouts[2].date, '01:00:00')).rejects.toMatchObject({ code: 'invalid-argument' })
+  for (const week of [1, 2, 3]) {
+    const checked = await execute(check(week), weeks[week - 1].workouts[2].date)
+    expect(checked.plan!.revision).toBe(week + 1)
+  }
+  const judged = (await execute(load)).plan!
+  expect(judged.trainingChecks).toHaveLength(3)
+  const before = replayThreeDayTraining(judged.input, judged.trainingChecks).calendar
+  expect(before.weeks).toEqual(weeks)
+  const target = weeks[4].workouts.find(run => run.role === 'long')!
+  const hard = outcome === 'difficult'
+  const reviewedWeek = hard ? 4 : 3
+  const when = weeks[reviewedWeek - 1].workouts[2].date
+  const action = { kind:'repeat' as const, week:reviewedWeek, targetDate:target.date, minutes:60 }
+  if (hard) {
+    await expect(execute(send({...action, week:3}, 4), weeks[2].workouts[2].date)).rejects.toMatchObject({ code:'invalid-argument' })
+    await execute(send({kind:'report', report:{...report(4), recovered:true}}, 4), when)
+  }
+  const revision = hard ? 5 : 4
+  const beforeRepeat = (await execute(load)).plan!
+  await expect(execute(send({...action, minutes:61}, revision), when)).rejects.toMatchObject({ code: 'invalid-argument' })
+  await expect(execute(send({...action, targetDate:weeks[3].workouts[2].date}, revision), when)).rejects.toMatchObject({ code: 'invalid-argument' })
+  await expect(execute(send(action, revision - 1), when)).rejects.toMatchObject({ code:'aborted' })
+  expect((await execute(load)).plan).toEqual(beforeRepeat)
+  const repeat = send(action, revision)
+  const applied = (await execute(repeat, when)).plan!
+  expect((await execute(repeat, target.date)).plan).toEqual(applied)
+  await expect(execute({...repeat, mutation:{...repeat.mutation, action:{...action,minutes:62}}}, when))
+    .rejects.toMatchObject({code:'already-exists'})
+  await expect(execute({...repeat, requestId:randomUUID()}, when)).rejects.toMatchObject({code:'aborted'})
+  const reloaded = (await execute(load)).plan!
+  expect(reloaded).toEqual(applied)
+  expect(reloaded.revision).toBe(revision + 1)
+  expect(reloaded.input).toEqual(proposed)
+  expect(reloaded.mode).toEqual(accepted.plan!.mode)
+  const projection = replayThreeDayTraining(reloaded.input, reloaded.trainingChecks)
+  expect(projection.calendar.weeks.filter(week => week.week !== 5)).toEqual(weeks.filter(week => week.week !== 5))
+  expect(projection.calendar.weeks[4].workouts.find(run => run.date === target.date)?.minutes).toBe(60)
+
+  // A comfortable approved repeat and a separate lighter-week recovery check justify
+  // reviewing week 7. Neither report by itself changes that week's original 115 minutes.
+  const followUp = { kind:'resume' as const, week:6, targetDate:weeks[6].workouts[2].date, minutes }
+  for (const number of hard ? [5] : [4, 5]) {
+    await execute(send({kind:'report', report:report(number)}, number + 1), weeks[number - 1].workouts[2].date)
+  }
+  const recoveredWeek = weeks[5].workouts[2].date
+  await expect(execute(send(followUp, 7), recoveredWeek)).rejects.toMatchObject({code:'invalid-argument'})
+  await execute(send({kind:'report', report:{...report(6), recovered:false}}, 7), recoveredWeek)
+  await expect(execute(send(followUp, 8), recoveredWeek)).rejects.toMatchObject({code:'invalid-argument'})
+  const recovered = (await execute(send({kind:'report', report:{...report(6), recovered:true}}, 8), recoveredWeek)).plan!
+  expect(replayThreeDayTraining(proposed, recovered.trainingChecks).calendar.weeks).toEqual(projection.calendar.weeks)
+  await expect(execute(send({...followUp, minutes:90}, 9), recoveredWeek)).rejects.toMatchObject({code:'invalid-argument'})
+  await expect(execute(send(followUp, 8), recoveredWeek)).rejects.toMatchObject({code:'aborted'})
+  const approve = send(followUp, 9)
+  const changed = (await execute(approve, recoveredWeek)).plan!
+  expect((await execute(approve, followUp.targetDate)).plan).toEqual(changed)
+  await expect(execute({...approve, requestId:randomUUID()}, recoveredWeek)).rejects.toMatchObject({code:'aborted'})
+  expect((await execute(load)).plan).toEqual(changed)
+  expect(changed.revision).toBe(10)
+  expect(changed.input).toEqual(proposed)
+  const finalWeeks = replayThreeDayTraining(proposed, changed.trainingChecks).calendar.weeks
+  expect(finalWeeks.filter(w => w.week !== 7)).toEqual(projection.calendar.weeks.filter(w => w.week !== 7))
+  expect(finalWeeks[6].workouts).toEqual(weeks[6].workouts.map(run => run.date === followUp.targetDate ? {...run, minutes} : run))
+  expect((await owner.get()).get('raceGoal')).toBe('Keep my original goal')
+  expect((await baseRef.get()).data()).toEqual(seed)
 })

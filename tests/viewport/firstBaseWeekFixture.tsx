@@ -7,7 +7,7 @@ import { acceptedFirstBaseWeek, acceptedFirstBaseWeekCheck } from "../../src/dom
 import { savedBaseBlock } from "../../src/domain/training/baseWeekProgress";
 import type { FirstBaseWeekClient } from "../../src/services/firstBaseWeekClient";
 import { addDays } from "../../src/domain/training/rehearsalWeekCalendar";
-import { acceptThreeDayCalendar, type SavedThreeDayCalendar } from "../../src/domain/training/threeDayCalendarAccount";
+import { acceptThreeDayCalendar, applyThreeDayCalendarCheck, type SavedThreeDayCalendar } from "../../src/domain/training/threeDayCalendarAccount";
 import { ThreeDayCalendarAccountContext, type ThreeDayCalendarAccount } from "../../src/services/threeDayCalendarClient";
 import { readyThreeDayBase } from "../../src/test/threeDayCalendarBase";
 import ExampleCalendar from "./ExampleCalendar";
@@ -59,7 +59,13 @@ function baseMilestoneExample(stage: "second-day" | "three-day-opening" | "marat
   let accepted: SavedThreeDayCalendar | null = null;
   function calendarClient(date: DateOnly): ThreeDayCalendarAccount {
     return {
+      async loadCalendar() { return accepted; },
       async load() { return { calendar: accepted, sourceRevision: record.revision }; },
+      async saveCheck(revision, action) {
+        if (!accepted || accepted.revision !== revision) throw new Error("Reopen the saved practice calendar.");
+        accepted = applyThreeDayCalendarCheck(accepted, action, date);
+        return accepted;
+      },
       async accept(candidate, revision) {
         if (accepted || revision !== record.revision) throw new Error("Reopen your saved practice account.");
         accepted = acceptThreeDayCalendar(candidate, "firstBaseWeek", revision, block(), date);

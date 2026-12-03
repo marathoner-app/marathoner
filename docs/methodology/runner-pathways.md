@@ -1167,6 +1167,38 @@ plan](https://cdn4.parksmedia.wdprapps.disney.com/media/rd/redesign/running-trai
 and [recreational runners' race prediction
 outcomes](https://doi.org/10.1186/s13102-016-0052-y).
 
+#### Training Check after calendar acceptance
+
+Each report describes three dated outings on the runner's accepted schedule. A completed
+but unusually hard outing earns the same completion credit as a comfortable one. The
+shorter outing in a lighter week earns full credit for its prescribed duration. A blank
+outcome remains unknown. Recording a report leaves the calendar unchanged.
+
+In the worked calendar, the runner reports a comfortable 60-minute Sunday in week 1,
+followed by a comfortable 30-minute Sunday in week 2. If travel costs them the 75-minute
+Sunday in week 3 while both easy days feel normal, week 4 stays familiar. For week 5,
+they can compare the original 95-minute Sunday with repeating the confirmed 60 minutes.
+Accepting that repeat changes only the dated Sunday and brings that week's total from
+165 to 130 minutes. The weekdays, run/walk rhythm, later calendar and race goal stay in place.
+An unreported longer outing or a familiar lighter Sunday cannot establish the duration to repeat.
+
+If they finish that 75-minute Sunday and it feels unusually hard, week 3 earns three of
+three. Keep week 4 as planned and ask how recovery feels after its last outing. Even three
+comfortable entries do not answer that question for the runner. If they report feeling
+back to usual and the lighter week was comfortable, offer the repeat for review. Unknown
+recovery or a safety concern gives no new target. These are internal product rules for
+review. A successful check-in cannot establish race readiness.
+
+**After the first approved repeat.** A runner who comfortably finishes the repeated
+60 minutes, completes the following familiar week comfortably and confirms recovery
+can compare 75 minutes with another 60 on their next longer date. The 75 was previously
+scheduled. The 60 was actually completed comfortably. In week 7 of this example,
+the original 115-minute longer outing brought the week to 190 minutes. With the
+30- and 45-minute weekdays unchanged, the two alternatives total 150 or 135 minutes.
+Choosing either one requires approval. Neither choice restores the missed minutes or
+changes the race date. Later progression and what to offer if the remaining build no
+longer fits the race date still need rehearsal.
+
 ## Decisions before enabling a new version
 
 | Product choice | Proposed starting decision and consequence |

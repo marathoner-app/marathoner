@@ -3,8 +3,8 @@ import { readyThreeDayBase } from "../test/threeDayCalendarBase";
 import { savedBaseBlock } from "../domain/training/baseWeekProgress";
 import { createDateOnly, createIanaTimeZone } from "../domain/training/dates";
 import { addDays } from "../domain/training/rehearsalWeekCalendar";
-import type { ThreeDayCalendarInput } from "../domain/training/threeDayCalendar";
-import { acceptThreeDayCalendar, earliestThreeDayCalendarStart } from "../domain/training/threeDayCalendarAccount";
+import { evaluateThreeDayCalendar, type ThreeDayCalendarInput } from "../domain/training/threeDayCalendar";
+import { acceptThreeDayCalendar, applyThreeDayCalendarCheck, earliestThreeDayCalendarStart } from "../domain/training/threeDayCalendarAccount";
 import { createThreeDayCalendarClient } from "./threeDayCalendarClient";
 
 const base = readyThreeDayBase(createDateOnly("2025-09-03"));
@@ -38,4 +38,25 @@ it("drops an in-flight calendar when the signed-in account changes", async () =>
     });
   await expect(client.load()).rejects.toThrow(/account changed/);
   await expect(client.accept(input, base.revision, "retry-id-1")).rejects.toThrow(/account changed/);
+});
+
+it("loads the accepted calendar directly and confirms the exact report revision", async () => {
+  const week = evaluateThreeDayCalendar(input).weeks[0];
+  const action = { kind: "report" as const, report: { week: 1, safety: "clear" as const,
+    results: week.workouts.map(run => ({ date: run.date, outcome: "comfortable" as const })) } };
+  const checked = applyThreeDayCalendarCheck(accepted, action, week.workouts[2].date);
+  const call = vi.fn().mockResolvedValueOnce({ plan: accepted }).mockResolvedValue({ plan: checked });
+  const baseLoad = vi.fn().mockRejectedValue(new Error("Source unavailable"));
+  const client = createThreeDayCalendarClient("runner", "returnWeek", createIanaTimeZone("UTC"),
+    { load: baseLoad }, { call, currentOwner: () => "runner" });
+  expect(await client.loadCalendar()).toEqual(accepted);
+  expect(baseLoad).not.toHaveBeenCalled();
+  expect(await client.saveCheck(1, action, "report-01")).toEqual(checked);
+  expect(call).toHaveBeenLastCalledWith(expect.objectContaining({
+    expectedOwnerId: "runner", requestId: "report-01", expectedRevision: 1,
+    mutation: expect.objectContaining({ action }),
+  }));
+  await expect(client.saveCheck(2, action, "report-02")).rejects.toThrow(/could not be confirmed/);
+  await expect(client.saveCheck(1, {...action, report: {...action.report, safety:"concern"}}, "report-03"))
+    .rejects.toThrow(/could not be confirmed/);
 });

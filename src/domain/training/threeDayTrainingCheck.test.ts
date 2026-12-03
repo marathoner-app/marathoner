@@ -1,0 +1,257 @@
+import { describe, expect, it } from "vitest";
+import { addDays } from "./rehearsalWeekCalendar";
+import { evaluateThreeDayCalendar, type ThreeDayCalendarInput } from "./threeDayCalendar";
+import {
+  applyThreeDayTrainingAction as apply, isThreeDayTrainingAction, needsThreeDayRecoveryCheck,
+  previewThreeDayTrainingCheck as preview, replayThreeDayTraining as replay, THREE_DAY_CHECK_VERSION,
+  type ThreeDayTrainingAction, type ThreeDayTrainingOutcome, type ThreeDayTrainingReport, type ThreeDayTrainingReview,
+} from "./threeDayTrainingCheck";
+
+const input: ThreeDayCalendarInput = {
+  earliestStartDate: "2026-12-28", raceDate: "2027-05-16", fixedDay: "tuesday", growingDay: "thursday",
+  longDay: "sunday", familiarLongMinutes: 30, dayLimitsMinutes: { sunday: 210 },
+  ordinarySwapWeeks: [3, 5], cutoffMinutes: 360,
+};
+const weeks = evaluateThreeDayCalendar(input).weeks;
+function dateAt(n: number) { return weeks[n - 1].workouts[2].date; }
+function report(n: number, outcome: ThreeDayTrainingOutcome = "comfortable", change: Partial<ThreeDayTrainingReport> = {}): ThreeDayTrainingReport {
+  return { week: n, safety: "clear", results: weeks[n - 1].workouts.map(run => ({
+    date: run.date, outcome: run.role === "long" ? outcome : "comfortable",
+  })), ...change };
+}
+const save = (history: readonly ThreeDayTrainingReview[], r: ThreeDayTrainingReport, today = dateAt(r.week)) =>
+  apply(input, history, { kind: "report", report: r }, today);
+const actionFor = (week: number, minutes: number, dest: number) =>
+  ({ kind: "repeat", week, targetDate: dateAt(dest), minutes } as const);
+const ready = save(save([], report(1)), report(2));
+const travel = report(3, "travel_miss");
+
+describe("Training Check on the accepted three-day calendar", () => {
+  it("counts three completed targets on both longer and shorter weeks, including a reported difficult completion", () => {
+    for (const n of [1, 2]) {
+      expect(preview(input, [], report(n), dateAt(n))).toMatchObject({ completed: 3, unknown: 0, proposal: null, canSave: true });
+    }
+    expect(preview(input, ready, report(3, "difficult"), dateAt(3))).toMatchObject({ completed: 3, proposal: null, familiar: { minutes: 30 } });
+    expect(replay(input, ready).calendar.weeks).toEqual(weeks);
+  });
+
+  it("records a travel miss without a write to the schedule and repeats 60 only on the explicitly approved longer date", () => {
+    expect(preview(input, ready, travel, dateAt(3))).toMatchObject({
+      completed: 2, unknown: 0, familiar: { date: dateAt(4), minutes: 30 },
+      proposal: { date: dateAt(5), beforeMinutes: 95, minutes: 60, priorDate: dateAt(1) },
+    });
+    const history = save(ready, travel);
+    expect(replay(input, history).calendar.weeks).toEqual(weeks);
+    const approved = apply(input, history, actionFor(3, 60, 5), dateAt(3));
+    const state = replay(input, JSON.parse(JSON.stringify(approved)));
+    expect(state.reports).toEqual([report(1), report(2), travel]);
+    const all = state.calendar.weeks;
+    expect(all.filter(w => w.week !== 5)).toEqual(weeks.filter(w => w.week !== 5));
+    expect(all[4].totalMinutes).toBe(weeks[4].totalMinutes - 35);
+    expect(all[4].workouts).toEqual(weeks[4].workouts.map(run =>
+      run.role === "long" ? { ...run, minutes: 60, measured: true } : run));
+    expect(preview(input, approved, travel, dateAt(3)).proposal).toBeNull();
+    expect(() => apply(input, approved, actionFor(3, 60, 5), dateAt(3))).toThrow();
+    // A later comfortable repeat establishes the duration actually prescribed on the amended calendar.
+    const repeatFeltFine = save(approved, report(5));
+    for (const n of [5, 6]) expect(preview(input, repeatFeltFine, report(n), dateAt(n))).toMatchObject({
+      completed: 3, proposal: null, reason: expect.stringMatching(/not reassessed/),
+    });
+    expect(preview(input, repeatFeltFine, report(7, "travel_miss"), dateAt(7)).proposal).toMatchObject({
+      priorDate: dateAt(5), minutes: 60, date: dateAt(9),
+    });
+  });
+
+  it("waits for explicit recovery after an unusually difficult longer outing and a comfortable lighter week", () => {
+    const hard = save(ready, report(3, "difficult"));
+    expect(needsThreeDayRecoveryCheck(replay(input, hard), 4)).toBe(true);
+    expect(preview(input, hard, report(3, "difficult"), dateAt(3)).reason).toContain(dateAt(4));
+    for (const r of [report(4), report(4, "comfortable", { recovered: false }),
+      report(4, "partial", { recovered: true }), report(4, "comfortable", { safety: "concern", recovered: true })]) {
+      expect(preview(input, hard, r, dateAt(4)).proposal).toBeNull();
+    }
+    const recovered = report(4, "comfortable", { recovered: true });
+    const p = preview(input, hard, recovered, dateAt(4));
+    expect(p.proposal).toMatchObject({ date: dateAt(5), minutes: 60 });
+    expect(p.reason).toContain(dateAt(3));
+    const history = save(hard, recovered);
+    expect(apply(input, history, actionFor(4, 60, 5), dateAt(4))).toHaveLength(5);
+    expect(preview(input, history, report(4, "comfortable", { recovered: false }), dateAt(4)).proposal).toBeNull();
+  });
+
+  const buildRepeat = (hard: boolean) => hard
+    ? apply(input, save(save(ready, report(3, "difficult")), report(4, "comfortable", { recovered: true })), actionFor(4, 60, 5), dateAt(4))
+    : apply(input, save(ready, travel), actionFor(3, 60, 5), dateAt(3));
+  const lighter = report(6, "comfortable", { recovered: true });
+  const resume = (minutes: number) => ({ ...actionFor(6, minutes, 7), kind: "resume" as const });
+
+  it.each([false, true])("offers only the prior step or proven repeat after six comfortable outcomes, then changes exactly one date (prior hard = %s)", hard => {
+    const repeated = save(buildRepeat(hard), report(5));
+    expect(needsThreeDayRecoveryCheck(replay(input, repeated), 6)).toBe(true);
+    expect(preview(input, repeated, lighter, dateAt(6))).toMatchObject({ completed: 3, proposal: null,
+      resumption: { week: 7, date: dateAt(7), beforeMinutes: 115, repeatMinutes: 60, stepMinutes: 75, repeatDate: dateAt(5), stepDate: dateAt(3) } });
+    const reported = save(repeated, lighter);
+    const before = replay(input, reported).calendar;
+    expect(before.weeks[6].workouts[2].minutes).toBe(115);
+    for (const minutes of [60, 75]) {
+      const accepted = apply(input, reported, resume(minutes), dateAt(6));
+      const after = replay(input, accepted).calendar;
+      expect(after.weeks.flatMap(w => w.workouts)).toEqual(before.weeks.flatMap(w => w.workouts).map(run =>
+        run.date === dateAt(7) ? { ...run, minutes } : run));
+      expect(after.weeks[6].totalMinutes).toBe(before.weeks[6].totalMinutes - 115 + minutes);
+      expect(() => apply(input, accepted, resume(minutes), dateAt(6))).toThrow();
+      const resumed = save(accepted, report(7));
+      for (const n of [7, 8]) expect(preview(input, resumed, report(n), dateAt(n))).toMatchObject({
+        completed: 3, proposal: null, resumption: null, reason: expect.stringMatching(/not reassessed/),
+      });
+    }
+    for (const forged of [resume(115), resume(90), { ...resume(75), targetDate: dateAt(9) }, actionFor(6, 75, 7)]) {
+      expect(() => apply(input, reported, forged, dateAt(6))).toThrow();
+    }
+  });
+
+  it("withholds both choices for missing or adverse evidence, a declined recovery check, corrections, or a stale proposal", () => {
+    const approved = buildRepeat(false);
+    for (const unfavorable of ["difficult", "partial", "unknown", "missed", "travel_miss"] as const) {
+      const reports = save(approved, report(5, unfavorable));
+      expect(preview(input, reports, lighter, dateAt(6)).resumption).toBeNull();
+    }
+    const repeated = save(approved, report(5));
+    for (const unfavorable of ["difficult", "partial", "unknown", "missed", "travel_miss"] as const) {
+      const p = preview(input, repeated, { ...lighter, results: report(6, unfavorable).results }, dateAt(6));
+      expect(p.resumption).toBeNull();
+      expect(p.reason).not.toMatch(/earlier outing felt unusually difficult/);
+    }
+    for (const row of [report(6), { ...lighter, recovered: false }, { ...lighter, safety: "concern" as const }]) {
+      expect(preview(input, repeated, row, dateAt(6)).resumption).toBeNull();
+    }
+    const reported = save(repeated, lighter);
+    expect(() => apply(input, reported, resume(75), dateAt(7))).toThrow();
+    expect(preview(input, reported, lighter, dateAt(7)).reason).toMatch(/no longer in the future/);
+    const corrected = save(reported, report(3), dateAt(6));
+    expect(() => apply(input, corrected, resume(75), dateAt(6))).toThrow();
+    const concernDate = weeks[6].workouts[0].date;
+    const concern = report(7, "unknown", { safety: "concern",
+      results: weeks[6].workouts.map(run => ({ date: run.date, outcome: "unknown" })) });
+    const withConcern = save(reported, concern, concernDate);
+    expect(preview(input, withConcern, lighter, concernDate)).toMatchObject({ resumption: null, reason: expect.stringMatching(/safety concern/) });
+    expect(() => apply(input, withConcern, resume(75), concernDate)).toThrow();
+  });
+
+  it("changes the runner's chosen Thursday longer outing even when a different workout closes the calendar week", () => {
+    const thursday: ThreeDayCalendarInput = { ...input, longDay: "thursday", growingDay: "sunday" };
+    const calendar = evaluateThreeDayCalendar(thursday);
+    expect(calendar.status).toBe("fits");
+    const longDate = (n: number) => calendar.weeks[n - 1].workouts.find(run => run.role === "long")!.date;
+    const longReport = (n: number, travelMiss = false): ThreeDayTrainingReport => ({ week: n, safety: "clear",
+      results: calendar.weeks[n - 1].workouts.map(run => ({ date: run.date, outcome: run.role === "long" && travelMiss ? "travel_miss" : "comfortable" })) });
+    let history: readonly ThreeDayTrainingReview[] = [];
+    const submit = (action: ThreeDayTrainingAction, n: number) => {
+      history = apply(thursday, history, action, calendar.weeks[n - 1].workouts[2].date);
+    };
+    for (const n of [1, 3]) submit({ kind: "report", report: longReport(n, n === 3) }, n);
+    submit({ kind: "repeat", week: 3, targetDate: longDate(5), minutes: 60 }, 3);
+    submit({ kind: "report", report: longReport(5) }, 5);
+    submit({ kind: "report", report: { ...longReport(6), recovered: true } }, 6);
+    submit({ kind: "resume", week: 6, targetDate: longDate(7), minutes: 75 }, 6);
+    expect(replay(thursday, history).calendar.weeks[6].workouts[1]).toMatchObject({ day: "thursday", role: "long", minutes: 75 });
+  });
+
+  it("does not invent a larger step if the latest missed target was already an amended 60 minutes", () => {
+    const firstRepeat = buildRepeat(false);
+    const missedAgain = save(firstRepeat, report(5, "travel_miss"));
+    const secondRepeat = apply(input, missedAgain, actionFor(5, 60, 7), dateAt(5));
+    const comfortable = save(secondRepeat, report(7));
+    const nextLighter = report(8, "comfortable", { recovered: true });
+    expect(preview(input, comfortable, nextLighter, dateAt(8)).resumption).toBeNull();
+    expect(() => apply(input, save(comfortable, nextLighter), { kind: "resume", week: 8, targetDate: dateAt(9), minutes: 95 }, dateAt(8))).toThrow();
+  });
+
+  it("uses only reported longer-week evidence, keeps the familiar date untouched and never changes the taper or race", () => {
+    const noLong = save([], report(2));
+    expect(preview(input, noLong, travel, dateAt(3))).toMatchObject({ proposal: null, reason: expect.stringMatching(/No earlier/) });
+    const partial = save([], report(1, "partial"));
+    expect(preview(input, partial, travel, dateAt(3)).proposal).toBeNull();
+    for (const n of [17, 18, 19]) expect(preview(input, ready, report(n, "travel_miss"), dateAt(n)).proposal).toBeNull();
+    const history = save(ready, travel);
+    for (const wrong of [actionFor(3, 60, 4), actionFor(3, 180, 5), actionFor(3, 60, 7), actionFor(3, 60, 20)]) {
+      expect(() => apply(input, history, wrong, dateAt(3))).toThrow();
+    }
+    expect(() => apply(input, ready, actionFor(3, 60, 5), dateAt(3))).toThrow(/Save/);
+    expect(() => apply(input, history, actionFor(3, 60, 5), dateAt(5))).toThrow();
+    expect(preview(input, history, report(20), dateAt(20)).canSave).toBe(false);
+  });
+
+  it("recalculates the published peak and busiest week when the final building outing is shortened", () => {
+    const history = save(save([], report(13)), report(15, "travel_miss"));
+    const approved = apply(input, history, actionFor(15, 175, 17), dateAt(15));
+    const { calendar } = replay(input, approved);
+    expect(calendar.peakLongRun).toMatchObject({ week: 15, minutes: 195 });
+    expect(calendar.busiestWeek).toMatchObject({ week: 15, totalMinutes: 280 });
+    expect(calendar.weeks[16].totalMinutes).toBe(260);
+    expect(calendar.weeks.slice(17)).toEqual(weeks.slice(17));
+    expect(preview(input, approved, report(17), dateAt(17))).toMatchObject({
+      completed: 3, proposal: null, reason: expect.stringMatching(/taper and race date stay/),
+    });
+  });
+
+  it("keeps missing distinct from missed, allows corrections and does not silently revise an already accepted calendar", () => {
+    const missing = report(3, "unknown");
+    const p = preview(input, ready, missing, dateAt(3));
+    expect(p).toMatchObject({ completed: 2, unknown: 1, proposal: null });
+    const recorded = save(ready, missing);
+    expect(preview(input, recorded, missing, dateAt(3)).canSave).toBe(false);
+    const corrected = save(recorded, travel);
+    const accepted = apply(input, corrected, actionFor(3, 60, 5), dateAt(3));
+    const updated = save(accepted, report(3, "difficult"));
+    const state = replay(input, updated);
+    expect(state.reports.map(r => r.week)).toEqual([1, 2, 3]);
+    expect(state.reports[2]).toEqual(report(3, "difficult"));
+    expect(state.reviews).toHaveLength(6);
+    expect(state.calendar.weeks[4].workouts[2].minutes).toBe(60);
+  });
+
+  it("saves a concern immediately without reporting future workouts and prevents changes against newer conflicting feedback", () => {
+    const week = weeks[3];
+    const partial = report(4, "unknown", { safety: "concern", results: week.workouts.map(run => ({ date: run.date, outcome: "unknown" })) });
+    const prior = save(ready, travel);
+    const history = save(prior, partial, week.workouts[0].date);
+    expect(preview(input, history, travel, dateAt(4)).proposal).toBeNull();
+    expect(preview(input, prior, { ...partial, results: report(4).results }, week.workouts[0].date).canSave).toBe(false);
+    expect(preview(input, prior, partial, week.workouts[0].date)).toMatchObject({ unknown: 3, proposal: null, reason: expect.stringMatching(/Pause/) });
+    expect(preview(input, prior, report(4), addDays(dateAt(4), -1)).canSave).toBe(false);
+    for (const outcome of ["difficult", "partial", "unknown"] as const) {
+      const newer = save(prior, report(4, outcome));
+      expect(preview(input, newer, travel, dateAt(4)).proposal).toBeNull();
+    }
+  });
+
+  it("blocks a previously eligible repeat if the runner reports pain midweek before that very outing", () => {
+    const scheduled = weeks[4];
+    const tuesday = scheduled.workouts[0].date;
+    const concern = report(5, "unknown", { safety: "concern", results: scheduled.workouts.map(run => ({
+      date: run.date, outcome: run.date === tuesday ? "difficult" : "unknown",
+    })) });
+    const travelHistory = save(ready, travel);
+    const difficult = save(ready, report(3, "difficult"));
+    const recovered = report(4, "comfortable", { recovered: true });
+    for (const [history, reason] of [[travelHistory, travel], [save(difficult, recovered), recovered]] as const) {
+      expect(preview(input, history, reason, tuesday).proposal?.minutes).toBe(60);
+      const recent = save(history, concern, tuesday);
+      expect(preview(input, recent, reason, tuesday)).toMatchObject({ proposal: null, reason: expect.stringMatching(/safety concern/) });
+      expect(() => apply(input, recent, actionFor(reason.week, 60, 5), tuesday)).toThrow();
+    }
+  });
+
+  it("rejects forged dates, invalid versions, altered targets, non-fitting calendars and chronological reversals during replay", () => {
+    const duplicate = report(3, "travel_miss", { results: Array(3).fill(travel.results[0]) });
+    expect(() => save(ready, duplicate)).toThrow(/one outcome/);
+    expect(() => save(ready, travel, dateAt(1))).toThrow();
+    expect(isThreeDayTrainingAction({ kind: "repeat", week: 3, minutes: 60, targetDate: dateAt(5), workouts: [] })).toBe(false);
+    expect(() => replay({ ...input, raceDate: null }, ready)).toThrow();
+    expect(() => replay(input, [null])).toThrow();
+    expect(() => replay(input, [{ ...ready[0], version: "future" }])).toThrow();
+    const bad: ThreeDayTrainingAction = { ...actionFor(3, 60, 5), minutes: 999 };
+    expect(() => replay(input, [...save(ready, travel), { version: THREE_DAY_CHECK_VERSION, reviewDate: dateAt(3), action: bad }])).toThrow();
+  });
+});

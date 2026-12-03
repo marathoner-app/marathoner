@@ -5,10 +5,13 @@ import { THREE_DAY_CALENDAR_VERSION, type ThreeDayCalendarInput } from "../domai
 import {
   decodeSavedThreeDayCalendar, type SavedThreeDayCalendar, type ThreeDaySource,
 } from "../domain/training/threeDayCalendarAccount";
+import { THREE_DAY_CHECK_VERSION, type ThreeDayTrainingAction } from "../domain/training/threeDayTrainingCheck";
 import type { WeekTransport } from "./reviewedWeekClient";
 
 export interface ThreeDayCalendarAccount {
+  loadCalendar(): Promise<SavedThreeDayCalendar | null>;
   load(): Promise<{ calendar: SavedThreeDayCalendar | null; sourceRevision: number | null }>;
+  saveCheck(expectedRevision: number, action: ThreeDayTrainingAction, requestId: string): Promise<SavedThreeDayCalendar>;
   accept(input: ThreeDayCalendarInput, sourceRevision: number, requestId: string): Promise<SavedThreeDayCalendar>;
 }
 
@@ -20,6 +23,9 @@ export type ThreeDayCalendarRequest =
   | { action: "save"; expectedOwnerId: string; expectedRevision: 0; requestId: string; mutation: {
       version: typeof THREE_DAY_CALENDAR_VERSION; source: ThreeDaySource; sourceRevision: number;
       input: ThreeDayCalendarInput; deviceTimeZone: IanaTimeZone;
+    } }
+  | { action: "save"; expectedOwnerId: string; expectedRevision: number; requestId: string; mutation: {
+      version: typeof THREE_DAY_CHECK_VERSION; action: ThreeDayTrainingAction; deviceTimeZone: IanaTimeZone;
     } };
 
 export function createThreeDayCalendarClient(
@@ -36,17 +42,28 @@ export function createThreeDayCalendarClient(
     if (!response || typeof response !== "object" || !("plan" in response)) throw new Error("Unreadable race calendar response.");
     return response.plan === null ? null : decodeSavedThreeDayCalendar(response.plan);
   }
+  const loadCalendar = () => request({ action: "load", expectedOwnerId: ownerId });
   return {
+    loadCalendar,
     async load() {
       checkOwner();
-      const [calendar, base] = await Promise.all([request({ action: "load", expectedOwnerId: ownerId }), baseClient.load()]);
+      const [calendar, base] = await Promise.all([loadCalendar(), baseClient.load()]);
       checkOwner();
       return { calendar, sourceRevision: base?.revision ?? null };
+    },
+    async saveCheck(expectedRevision, action, requestId) {
+      const calendar = await request({ action: "save", expectedOwnerId: ownerId, expectedRevision, requestId,
+        mutation: { version: THREE_DAY_CHECK_VERSION, action, deviceTimeZone } });
+      if (!calendar || calendar.revision !== expectedRevision + 1 ||
+          canonicalJson(calendar.trainingChecks?.at(-1)?.action ?? null) !== canonicalJson(action)) {
+        throw new Error("The training check-in could not be confirmed. Reopen your calendar.");
+      }
+      return calendar;
     },
     async accept(input, sourceRevision, requestId) {
       const calendar = await request({ action: "save", expectedOwnerId: ownerId, expectedRevision: 0, requestId,
         mutation: { version: THREE_DAY_CALENDAR_VERSION, source, sourceRevision, input, deviceTimeZone } });
-      if (!calendar || calendar.source !== source || calendar.sourceRevision !== sourceRevision ||
+      if (!calendar || calendar.revision !== 1 || calendar.source !== source || calendar.sourceRevision !== sourceRevision ||
           canonicalJson(calendar.input) !== canonicalJson(input)) {
         throw new Error("The race calendar acceptance could not be confirmed. Reopen it before trying again.");
       }

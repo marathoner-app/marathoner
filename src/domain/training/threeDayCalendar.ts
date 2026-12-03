@@ -178,10 +178,17 @@ export function evaluateThreeDayCalendar(input: ThreeDayCalendarInput): ThreeDay
         message: `Week ${run.week} on ${run.day} (${run.date}) needs ${run.minutes} minutes. Your limit is ${limit} minutes.` });
     }
   });
+  return { status: conflicts.length ? "conflict" : input.raceDate ? "fits" : "undated",
+    startDate: start, conflicts, ...threeDayCommitments(input, weeks) };
+}
+
+/** Both accepted calendars and explicitly approved target changes use the same commitment totals. */
+export function threeDayCommitments(input: ThreeDayCalendarInput, weeks: readonly ThreeDayCalendarWeek[]) {
+  const runs = weeks.flatMap((week) => week.workouts);
   return {
-    status: conflicts.length ? "conflict" : input.raceDate ? "fits" : "undated",
-    startDate: start, weeks, conflicts,
-    busiestWeek: weeks.slice(0, -1).reduce((peak, week) => week.totalMinutes > peak.totalMinutes ? week : peak),
+    weeks,
+    busiestWeek: weeks.slice(0, -1).reduce<ThreeDayCalendarWeek | null>(
+      (peak, week) => !peak || week.totalMinutes > peak.totalMinutes ? week : peak, null),
     longestWeekday: longest(runs.filter((run) => run.day !== "saturday" && run.day !== "sunday")),
     longestGrowingDay: longest(runs.filter((run) => run.day === input.growingDay)),
     peakLongRun: longest(runs.filter((run) => run.role === "long")),
