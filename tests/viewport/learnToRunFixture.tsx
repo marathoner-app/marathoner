@@ -4,7 +4,7 @@ import LearnToRunRehearsal from "../../src/components/LearnToRunRehearsal";
 import { createDateOnly } from "../../src/domain/training/dates";
 import "../../src/index.css";
 
-function LearnToRunExample() {
+export function LearnToRunExample() {
   const [today, setToday] = useState(createDateOnly("2026-12-07"));
 
   function advanceWeek() {
