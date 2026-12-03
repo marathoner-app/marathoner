@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { findBetaBlockingAccessibilityViolations } from './test/accessibility'
@@ -816,6 +816,55 @@ describe('App authentication state', () => {
     expect(
       screen.queryByText(/we couldn't restore your session/i)
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('App five-day development rehearsal', () => {
+  it('restores the accepted week on real Home and Plan routes only in rehearsal mode', async () => {
+    const user = userEvent.setup()
+    const participant = renderSignedInApp()
+    expect(screen.queryByRole('region', { name: 'Saved five-day rehearsal' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Plan' }))
+    expect(screen.queryByRole('region', { name: 'Saved five-day rehearsal' })).toBeNull()
+    participant.unmount()
+
+    vi.resetModules()
+    vi.stubEnv('MODE', 'internal-plan-rehearsal')
+    const { nextFiveDayAccountWeek } = await import('./domain/training/fiveDayAccountWeek')
+    const date = createDateOnly('2027-01-14')
+    const accepted = nextFiveDayAccountWeek(nextFiveDayAccountWeek(null, { kind: 'start' }, date), {
+      kind: 'acceptWednesday', reviewedWeekStart: createDateOnly('2027-01-11'), feel: 'manageable',
+      wouldRepeat: true, wednesdayAvailable: true, wednesdayLimitMinutes: null
+    }, date)
+    const load = vi.fn(async () => accepted)
+    vi.doMock('./services/firebaseFiveDayAccountWeekClient', () => ({
+      createFirebaseFiveDayAccountWeekClient: () => ({ load, save: vi.fn() })
+    }))
+    vi.doMock('./components/InternalPlanProposalRehearsalLive', () => ({ default: () => null }))
+    vi.doMock('./components/RunnerPathwayEntry', () => ({ default: () => null }))
+    try {
+      const { default: RehearsalApp } = await import('./App')
+      const { default: RehearsalAuth } = await import('./auth/AuthProvider')
+      render(<RehearsalAuth><RehearsalApp /></RehearsalAuth>)
+      act(() => emitAuthState(signedInUser))
+      const home = await screen.findByRole('region', { name: 'Saved five-day rehearsal' })
+      expect(home).toHaveTextContent('rehearsal · Home')
+      expect(await screen.findByRole('table', { name: 'Saved practice week' })).toHaveTextContent('25 mi')
+      await user.click(screen.getByRole('button', { name: 'Plan' }))
+      const plan = screen.getByRole('region', { name: 'Plan Your Workouts' })
+      expect(plan).toContainElement(screen.getByRole('table', { name: 'Saved practice week' }))
+      expect(plan).toHaveTextContent('rehearsal · Plan')
+      expect(within(plan).getByRole('row', { name: /Sunday, Jan 17, 2027/ })).toHaveTextContent('9 mi')
+      await user.click(screen.getByRole('button', { name: 'Track' }))
+      expect(screen.queryByRole('region', { name: 'Saved five-day rehearsal' })).toBeNull()
+      expect(load).toHaveBeenCalledOnce()
+    } finally {
+      vi.doUnmock('./services/firebaseFiveDayAccountWeekClient')
+      vi.doUnmock('./components/InternalPlanProposalRehearsalLive')
+      vi.doUnmock('./components/RunnerPathwayEntry')
+      vi.unstubAllEnvs()
+      vi.resetModules()
+    }
   })
 })
 

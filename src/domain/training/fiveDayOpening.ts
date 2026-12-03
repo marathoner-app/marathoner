@@ -1,4 +1,4 @@
-import type { Weekday } from "./types";
+import type { Weekday } from "./types.js";
 
 export type FiveDayScenario = "four-day" | "seven-day";
 

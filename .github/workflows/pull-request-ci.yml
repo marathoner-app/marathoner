@@ -230,3 +230,9 @@ jobs:
 
       - name: Prove the authenticated material-command boundary
         run: npm run test:material-commands
+
+      - name: Install Chromium for the account restore check
+        run: npx playwright install --with-deps chromium
+
+      - name: Restore the same five-day practice week on Home and Plan
+        run: npx firebase emulators:exec --project demo-marathoner --only auth,functions,firestore "npm run test:viewport -- fiveDayAccountWeek.spec.ts"

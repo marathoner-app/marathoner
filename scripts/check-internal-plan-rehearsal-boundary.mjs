@@ -24,6 +24,8 @@ const forbiddenBuildText = [
   'Five-day Training Check rehearsal',
   'five-day-training-check@1',
   'five-day-controlled-stretches@1',
+  'internalFiveDayAccountWeek',
+  'five-day-account-week@1',
   'internalFourDayAccountPlan',
   'internalFirstBaseWeek',
   'internalThreeDayCalendar',
