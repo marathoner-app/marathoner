@@ -109,6 +109,14 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   or whose older plan has no recorded choice, has expressed no preference
   through this comparison. If an adjustment would change the long run,
   show the reason, dates and workout differences for review before applying it.
+- When the runner approves “Closer to your weekly miles,” save that
+  choice with the active plan. For a scheduling conflict, first preview a
+  way to preserve the affected week's prescribed total across the same
+  four running days. Check repeatable workout loads, effort, time limits,
+  planned recovery and spacing. If the total cannot fit, show the best
+  feasible lower-total option, which runs change, and why. Use the same
+  approval flow. Training Check considers poor recovery or symptoms before
+  suggesting that miles move to another day.
 - In the four-day plan, schedule the training long run on the runner's
   chosen day each week of the build. Keep that day in recovery weeks and
   prescribe a shorter run. Completing that week's prescription counts as
@@ -712,8 +720,9 @@ calendars fit. Use the runner's usual week as the reference on screen.
 | Longest training run | 20 mi in week 17 | 20 mi in week 17 |
 
 Give each choice the same action to review its dated schedule. Opening a
-preview leaves the existing plan in place. The runner can choose either
-route and approve it. The 30-mile opening with a 10-mile Sunday remains
+preview leaves the existing plan in place. With approval, record the
+runner's choice of priority on that plan for future Training Checks.
+The 30-mile opening with a 10-mile Sunday remains
 available if eligible, but the 12-mile opening is closer to this runner's
 usual Sunday at the same weekly total and preserves all three shorter runs.
 
@@ -757,6 +766,32 @@ whole schedule, show its dates, distances and the impact on adjacent
 workouts. If no feasible rearrangement exists, explain the remaining
 options and review any change of plan with the runner. A scheduling
 preference still leaves the existing symptom and recovery rules in force.
+
+#### Remembering the weekly-mileage choice in Training Check
+
+The same runner instead approved the 30-mile opening with a 12-mile
+Sunday because it was closer to their usual weekly mileage. In week six
+the prescribed total is now 33. Before Tuesday's run, they report that
+Thursday, February 11 has room for only 60 minutes. They feel recovered,
+can comfortably run seven easy miles on Tuesday, and their elapsed pace
+is 10:00 per mile. Show the change before approval.
+
+| Week-six workout | Scheduled | Tuesday has 70 min | Tuesday also limited to 60 min |
+| --- | ---: | ---: | ---: |
+| Tue, Feb 9 | 6 mi | 7 mi | 6 mi |
+| Thu, Feb 11 | 7 mi | 6 mi | 6 mi |
+| Sat, Feb 13 | 6 mi | 6 mi | 6 mi |
+| Sun, Feb 14 | 14 mi | 14 mi | 14 mi |
+| Weekly total | 33 mi | 33 mi | 32 mi |
+
+In both cases Saturday has 60 minutes available and Sunday has 140.
+With room on Tuesday, propose swapping the six- and seven-mile easy
+outings. With Tuesday also capped at 60 minutes, the four days can
+accommodate at most 32 miles at the runner's pace. Show the one-mile
+reduction on Thursday and the available time on each day. Leave the choice
+with the runner. On acceptance, evaluate completion against the approved
+distances. The following week keeps its scheduled 34 miles. Declining
+either preview preserves the active revision.
 
 ### Example acceptance cases
 
