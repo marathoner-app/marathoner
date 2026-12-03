@@ -11,6 +11,18 @@ function outingTimes(week: ThreeDayCalendarWeek) {
   return week.workouts.map(run => run.role === "race" ? `${displayDay(run.day)} marathon` : `${displayDay(run.day)} ${run.minutes} min`).join(" · ");
 }
 
+function relativeDate(date: DateOnly, today: DateOnly) {
+  const days = (Date.parse(date) - Date.parse(today)) / 86_400_000;
+  if (days === 0) return "today";
+  const duration = `${Math.abs(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
+  return days > 0 ? `in ${duration}` : `${duration} ago`;
+}
+
+function CalendarDates({ taper, race, today }: { taper: DateOnly; race: DateOnly; today: DateOnly }) {
+  return <p>Taper {taper < today ? "began" : "starts"} {relativeDate(taper, today)} ({displayCalendarDate(taper)}).
+    {" "}Your selected race date {race < today ? "was" : "is"} {relativeDate(race, today)} ({displayCalendarDate(race)}).</p>;
+}
+
 interface SaveProps {
   client: Pick<ThreeDayCalendarAccount, "saveCheck">;
   onSaved: (calendar: SavedThreeDayCalendar) => void;
@@ -93,22 +105,46 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
   }, [accepted.revision]);
   if (comparison.status === "unavailable") return null;
   const heading = "What fits before race day?";
+  const selected = comparison.status === "ready" ? comparison.confirmed : comparison.selected;
+  const selectedWeek = state.calendar.weeks.find(w => w.workouts.some(run => run.date === selected.date));
+  const laterChoice = state.reviews.some(({ action }) => action.kind === "remaining" && action.targetDate === selected.date);
+  const receipt = laterChoice && selectedWeek && <>
+    <h5 ref={receiptHeading} tabIndex={-1}>Saved longer outing</h5>
+    <p>{displayCalendarDate(selected.date)} · {selected.minutes} minutes · Week {selectedWeek.week} total {selectedWeek.totalMinutes} minutes.</p>
+    <p>This approval changed only that outing. Your weekly report records what you actually completed.</p>
+  </>;
+  if (comparison.status === "terminal") return <section aria-label={heading}>
+    <h4>{heading}</h4>
+    {receipt || <p>You selected {selected.minutes} minutes for {displayCalendarDate(selected.date)}.</p>}
+    <h5>No further build targets to change</h5>
+    <p>{comparison.reason}</p>
+    <CalendarDates taper={comparison.taperStart} race={comparison.raceDate} today={today} />
+    <p>The calendar alone cannot establish readiness to race or predict a finish.</p>
+  </section>;
   if (comparison.status === "waiting") {
-    // Only show the change for this resumed build. Another, earlier decision
-    // must not appear as a receipt for the currently selected longer outing.
-    const selectedWeek = state.calendar.weeks.find(w => w.workouts.some(run => run.date === comparison.selected.date));
-    const action = selectedWeek && [...state.reviews].reverse().find(review => review.action.kind === "remaining" &&
-      review.action.week === selectedWeek.week + 1)?.action;
-    const week = action?.kind === "remaining" && state.calendar.weeks.find(w => w.workouts.some(run => run.date === action.targetDate));
+    const next = comparison.nextOriginal;
+    const taper = state.calendar.weeks.find(w => w.phase === "taper")?.startDate;
+    const race = state.calendar.weeks.find(w => w.phase === "race")?.workouts.find(run => run.role === "race")?.date;
     return <section aria-label={heading}>
       <h4>{heading}</h4>
-      {action?.kind === "remaining" && week && <>
-        <h5 ref={receiptHeading} tabIndex={-1}>Saved longer outing</h5>
-        <p>{displayCalendarDate(action.targetDate)} · {action.minutes} minutes · Week {week.week} total {week.totalMinutes} minutes.</p>
-        <p>This approval changed only that outing. No later increases were approved.</p>
+      {receipt || <p>You selected {selected.minutes} minutes for {displayCalendarDate(selected.date)}.</p>}
+      <p>{comparison.reason.replace(/\b\d{4}-\d{2}-\d{2}\b/g, displayCalendarDate)}</p>
+      {laterChoice && <>
+        {next && <>
+          <h5>Next target to reassess</h5>
+          <p>Week {next.week} · {displayCalendarDate(next.date)} · {next.minutes} minutes in the original plan.
+            That target still needs review against your recent outings and recovery.</p>
+        </>}
+        {taper && race && <CalendarDates taper={taper} race={race} today={today} />}
+        <details><summary>Hold my familiar week</summary>
+          <p>You can revisit your familiar week when you review how your outings felt.
+            This view does not assign any workouts or make up missed minutes.</p>
+        </details>
+        <details><summary>Compare a later race date</summary>
+          <p>The next date comparison needs a comfortable longer outing and a recovered lighter week.
+            Your selected race date stays in place while you consider other events.</p>
+        </details>
       </>}
-      {!week && <p>You selected {comparison.selected.minutes} minutes for {displayCalendarDate(comparison.selected.date)}.</p>}
-      <p>{comparison.reason}</p>
     </section>;
   }
   const { slots, confirmed, familiar, remaining, baseWeek } = comparison;
@@ -117,17 +153,18 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
 
   return <section aria-label={heading}>
     <h4>{heading}</h4>
+    {receipt}
     <p>You reported {confirmed.minutes} minutes comfortably on {displayCalendarDate(confirmed.date)}.
       Your familiar {familiar.minutes}-minute outing was on {displayCalendarDate(familiar.date)},
       and you reported feeling back to usual after that week.</p>
     <p><strong>{displayCalendarDate(next.date)} is the first gap.</strong> Your original target of {next.originalMinutes} minutes
       is {comparison.firstJumpMinutes} minutes longer than the {confirmed.minutes} you completed comfortably.</p>
-    <p>There are {slots.length} longer outings before taper begins on {displayCalendarDate(comparison.taperStart)}.
+    <p>{slots.length === 1 ? "There is one longer outing" : `There are ${slots.length} longer outings`} before taper begins on {displayCalendarDate(comparison.taperStart)}.
       From {displayCalendarDate(today)}, that is {comparison.daysToTaper} days to taper and {comparison.daysToRace} days
       to your race on {displayCalendarDate(comparison.raceDate)}.</p>
 
-    <NextOutingChoice key={`${accepted.revision}-${today}`} comparison={comparison} revision={accepted.revision} client={client}
-      onSaved={saved => { focusReceipt.current = true; onSaved(saved); }} reload={reload} />
+    {!laterChoice && <NextOutingChoice key={`${accepted.revision}-${today}`} comparison={comparison} revision={accepted.revision} client={client}
+      onSaved={saved => { focusReceipt.current = true; onSaved(saved); }} reload={reload} />}
 
     <table className="base-week-comparison three-day-opening">
       <caption>Longer outings before taper</caption>

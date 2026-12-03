@@ -5,7 +5,8 @@ import {
   type ThreeDayCalendarWeek, type ThreeDayCalendarWorkout,
 } from "./threeDayCalendar.js";
 
-export const THREE_DAY_CHECK_VERSION = "three-day-training-check@1";
+const FIRST_CHECK_VERSION = "three-day-training-check@1";
+export const THREE_DAY_CHECK_VERSION = "three-day-training-check@2";
 const outcomes = ["comfortable", "difficult", "partial", "travel_miss", "missed", "unknown"] as const;
 export type ThreeDayTrainingOutcome = typeof outcomes[number];
 export interface ThreeDayTrainingReport {
@@ -18,9 +19,12 @@ export type ThreeDayTrainingAction =
   | { readonly kind: "report"; readonly report: ThreeDayTrainingReport }
   | { readonly kind: "repeat" | "resume" | "remaining"; readonly week: number; readonly targetDate: DateOnly; readonly minutes: number };
 export interface ThreeDayTrainingReview {
-  readonly version: typeof THREE_DAY_CHECK_VERSION;
+  readonly version: typeof THREE_DAY_CHECK_VERSION | typeof FIRST_CHECK_VERSION;
   readonly reviewDate: DateOnly;
   readonly action: ThreeDayTrainingAction;
+}
+export function isThreeDayTrainingVersion(value: unknown): value is ThreeDayTrainingReview["version"] {
+  return value === FIRST_CHECK_VERSION || value === THREE_DAY_CHECK_VERSION;
 }
 export interface ThreeDayTrainingState {
   readonly reviews: readonly ThreeDayTrainingReview[];
@@ -73,15 +77,15 @@ const adjustmentOn = (state: ThreeDayTrainingState, date?: DateOnly) =>
 const allComfortable = (report?: ThreeDayTrainingReport) =>
   report?.safety === "clear" && report.results.every(row => row.outcome === "comfortable");
 
-export function needsThreeDayRecoveryCheck(state: ThreeDayTrainingState, week: number) {
+export function needsThreeDayRecoveryCheck(state: ThreeDayTrainingState, week: number, legacy = false) {
   const previous = reportOn(state, week - 1);
   const previousChange = adjustmentOn(state, longRun(state.calendar.weeks[week - 2])?.date);
   return state.calendar.weeks[week - 1]?.phase === "lighter" && previous?.safety === "clear" &&
     (previous.results.some(row => row.outcome === "difficult") || (allComfortable(previous) &&
-      (previousChange?.kind === "repeat" || previousChange?.kind === "resume")));
+      (previousChange?.kind === "repeat" || previousChange?.kind === "resume" || (!legacy && previousChange?.kind === "remaining"))));
 }
 
-function reportProblem(state: ThreeDayTrainingState, report: ThreeDayTrainingReport, today: DateOnly) {
+function reportProblem(state: ThreeDayTrainingState, report: ThreeDayTrainingReport, today: DateOnly, legacy: boolean) {
   if (!isDateOnly(today) || !isReport(report)) return "Review the week, three dated outcomes and safety answer.";
   const week = state.calendar.weeks[report.week - 1];
   if (!week || !week.workouts.every(run => Boolean(resultOn(report, run)))) {
@@ -93,7 +97,7 @@ function reportProblem(state: ThreeDayTrainingState, report: ThreeDayTrainingRep
   if (report.safety !== "concern" && today < week.workouts[2].date) {
     return `Review this week on or after the final outing on ${week.workouts[2].date}.`;
   }
-  if (report.recovered !== undefined && !needsThreeDayRecoveryCheck(state, report.week)) {
+  if (report.recovered !== undefined && !needsThreeDayRecoveryCheck(state, report.week, legacy)) {
     return "Use the recovery question in the lighter week after a difficult outing or a comfortably completed change to a longer outing.";
   }
   if (report.safety === "unknown" && report.results.every(row => row.outcome === "unknown")) {
@@ -152,8 +156,9 @@ function resumptionAfterRepeat(state: ThreeDayTrainingState, report: ThreeDayTra
     stepMinutes: prior.minutes, repeatDate: repeated.date, stepDate: prior.date };
 }
 
-function evaluateReport(state: ThreeDayTrainingState, report: ThreeDayTrainingReport, today: DateOnly): ThreeDayTrainingPreview {
-  const problem = reportProblem(state, report, today);
+function evaluateReport(state: ThreeDayTrainingState, report: ThreeDayTrainingReport, today: DateOnly,
+  legacy = false): ThreeDayTrainingPreview {
+  const problem = reportProblem(state, report, today, legacy);
   const week = state.calendar.weeks[report.week - 1];
   const dated = isReport(report) && week ? week.workouts.map(run => {
     const rows = report.results.filter(row => row.date === run.date);
@@ -181,12 +186,21 @@ function evaluateReport(state: ThreeDayTrainingState, report: ThreeDayTrainingRe
   const previous = state.calendar.weeks[report.week - 2];
   const previousLong = longRun(previous);
   const priorReport = reportOn(state, report.week - 1);
-  const recovering = needsThreeDayRecoveryCheck(state, report.week);
+  const recovering = needsThreeDayRecoveryCheck(state, report.week, legacy);
   const previousChange = week.phase === "lighter" ? adjustmentOn(state, previousLong?.date) : undefined;
-  if (previousChange?.kind === "resume" && allComfortable(priorReport)) {
+  if ((previousChange?.kind === "resume" || (!legacy && previousChange?.kind === "remaining")) && allComfortable(priorReport)) {
     if (!allComfortable(report) || report.recovered !== true) return { ...base, reason:
       "Training Check has not reassessed the later longer outings. Review the three lighter-week outings and confirm how you feel after them." };
     return { ...base, reason: "You completed the changed longer outing and its lighter week comfortably and feel back to usual. Reporting recovery alone does not change an outing." };
+  }
+  // Once a runner has begun this sequence, a travel miss or an old printed
+  // target cannot start a second adjustment path around the paired check-ins.
+  const resumed = state.reviews.find(({ action }) => action.kind === "resume")?.action;
+  if (!legacy && resumed?.kind === "resume" && run.date >= resumed.targetDate) {
+    if (week.phase === "taper") return { ...base, reason: "There are no more building dates. Keep taper in place without adding missed minutes." };
+    return { ...base, reason: completed === 3
+      ? "All three prescribed outings count. Training Check has not reassessed later printed targets from this report alone. Review the remaining calendar for the next dated choice."
+      : "Record what you ran and how it felt. Leave missed minutes off the schedule. Review your options for the remaining build before using the original targets." };
   }
   if (previousChange?.kind === "repeat" && allComfortable(priorReport)) {
     const next = state.calendar.weeks[report.week];
@@ -252,35 +266,39 @@ function evaluateReport(state: ThreeDayTrainingState, report: ThreeDayTrainingRe
 /** Reconstruct the available choice from saved evidence at the time of approval.
  * A remaining-calendar comparison can authorize only its first longer date. */
 function validatedChange(state: ThreeDayTrainingState, input: ThreeDayCalendarInput,
-  action: Exclude<ThreeDayTrainingAction, { kind: "report" }>, reviewDate: DateOnly) {
+  action: Exclude<ThreeDayTrainingAction, { kind: "report" }>, reviewDate: DateOnly, legacy: boolean) {
   const report = reportOn(state, action.week);
   if (!report) throw new Error("Save the weekly report before accepting a change.");
   if (action.kind === "remaining") {
-    const comparison = compareThreeDayRemainingCalendar(input, state, reviewDate);
+    const comparison = compareThreeDayRemainingCalendar(input, state, reviewDate, legacy);
     if (comparison.status !== "ready" || comparison.baseWeek.week !== action.week) return null;
+    if (state.reviews.some(({ action: old }) => old.kind === "remaining" && old.targetDate === comparison.confirmed.date)) return null;
     const next = comparison.slots[0];
     if (!next || (action.minutes !== comparison.confirmed.minutes && action.minutes !== next.stepMinutes)) return null;
     return { week: next.week, date: next.date, beforeMinutes: next.originalMinutes };
   }
-  const { proposal, resumption } = evaluateReport(state, report, reviewDate);
+  const { proposal, resumption } = evaluateReport(state, report, reviewDate, legacy);
   return action.kind === "repeat" && proposal?.minutes === action.minutes ? proposal :
     action.kind === "resume" && resumption && (action.minutes === resumption.repeatMinutes || action.minutes === resumption.stepMinutes) ? resumption : null;
 }
 
 function apply(state: ThreeDayTrainingState, input: ThreeDayCalendarInput, review: ThreeDayTrainingReview): ThreeDayTrainingState {
   const { action, reviewDate } = review;
-  if (!isDateOnly(reviewDate) || (state.reviews.at(-1)?.reviewDate ?? "") > reviewDate || !isThreeDayTrainingAction(action)) {
+  const previous = state.reviews.at(-1);
+  const legacy = review.version === FIRST_CHECK_VERSION;
+  if (!isDateOnly(reviewDate) || (previous?.reviewDate ?? "") > reviewDate ||
+      (legacy && previous?.version === THREE_DAY_CHECK_VERSION) || !isThreeDayTrainingAction(action)) {
     throw new Error("The dated Training Check does not match the saved history.");
   }
   const reviews = [...state.reviews, review];
   if (action.kind === "report") {
-    const problem = reportProblem(state, action.report, reviewDate);
+    const problem = reportProblem(state, action.report, reviewDate, legacy);
     if (problem) throw new Error(problem);
     if (sameReport(reportOn(state, action.report.week), action.report)) throw new Error("This check-in has already been saved.");
     return { ...state, reviews,
       reports: [...state.reports.filter(report => report.week !== action.report.week), action.report].sort((a, b) => a.week - b.week) };
   }
-  const change = validatedChange(state, input, action, reviewDate);
+  const change = validatedChange(state, input, action, reviewDate, legacy);
   if (!change || change.date !== action.targetDate) {
     throw new Error("This change no longer matches the saved evidence and the next longer outing.");
   }
@@ -296,7 +314,7 @@ export function replayThreeDayTraining(input: ThreeDayCalendarInput, history: un
   if (calendar.status !== "fits" || !Array.isArray(history)) throw new Error("A dated, accepted three-day calendar is needed.");
   let state: ThreeDayTrainingState = { calendar, reports: [], reviews: [] };
   for (const item of history as unknown[]) {
-    if (!fields(item, ["version", "reviewDate", "action"]) || item.version !== THREE_DAY_CHECK_VERSION ||
+    if (!fields(item, ["version", "reviewDate", "action"]) || !isThreeDayTrainingVersion(item.version) ||
         !isDateOnly(item.reviewDate) || !isThreeDayTrainingAction(item.action)) throw new Error("The saved Training Check needs review.");
     state = apply(state, input, { version: item.version, reviewDate: item.reviewDate, action: item.action });
   }

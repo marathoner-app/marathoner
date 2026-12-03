@@ -1253,6 +1253,36 @@ This runner continued their weekday outings. Neither source establishes a weekly
 increase for this case, a necessary 210-minute outing or an individual race-readiness
 date. The dates above answer a scheduling question about Marathoner's unreviewed plan.
 
+#### Recheck the longer outings through taper
+
+Use the same March 14 example to compare two runners who comfortably ran 75 minutes
+in week 7. The first chose another 75 in week 9. The second chose 95. By January 3,
+each has reported all three outings in both weeks and feels recovered. Four longer
+Sundays remain. The printed target for January 10 is still 155 for both runners.
+
+| At the end of week 10 | After repeating 75 | After completing 95 |
+| --- | ---: | ---: |
+| Keep the comfortable duration on January 10 | 75 (155 for the week) | 95 (175 for the week) |
+| Next original duration on January 10 | 95 (175 for the week) | 115 (195 for the week) |
+| February 21 outing if every remaining step goes comfortably | 155 | 175 |
+| Extra time to include all original steps up to 210 | 6 weeks | 4 weeks |
+| Corresponding race date with the original peak-to-race interval | April 25 | April 11 |
+
+All durations in the table are minutes. January 3 is 50 days before taper and 70
+days before the March race. The two histories leave the same four calendar slots.
+The different comparisons come from the outings each runner actually completed.
+Each time a runner repeats, one more two-week slot passes without advancing through
+the original durations. A runner who keeps repeating 75 through February still
+has a longest reported outing of 75 in this example.
+
+Keep the final scheduled build outing distinct from the final **completed** build
+outing. Selecting February 21 does not establish that the runner completed it.
+Taper starts February 22. There is no remaining place in this race calendar to
+add a longer outing after that date. This comparison cannot determine whether the
+runner can finish, and it cannot turn a hypothetical April date into an accepted
+race. The [evidence and limits above](#what-fits-after-the-60--or-75-minute-choice)
+also apply to the later weeks.
+
 ## Decisions before enabling a new version
 
 | Product choice | Proposed starting decision and consequence |

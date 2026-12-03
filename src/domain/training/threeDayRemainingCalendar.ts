@@ -20,7 +20,10 @@ type SelectedOuting = { readonly date: DateOnly; readonly minutes: number };
 
 export type RemainingCalendarComparison =
   | { readonly status: "unavailable"; readonly reason: string }
-  | { readonly status: "waiting"; readonly reason: string; readonly selected: SelectedOuting }
+  | { readonly status: "waiting"; readonly reason: string; readonly selected: SelectedOuting;
+      readonly nextOriginal?: SelectedOuting & { readonly week: number } }
+  | { readonly status: "terminal"; readonly reason: string; readonly selected: SelectedOuting;
+      readonly taperStart: DateOnly; readonly raceDate: DateOnly }
   | {
     readonly status: "ready";
     readonly confirmed: TimedOuting;
@@ -63,43 +66,73 @@ function missingEvidence(week: ThreeDayCalendarWeek, report?: ThreeDayTrainingRe
 }
 
 /**
- * A what-if for the first remaining build after a runner has chosen a new longer duration.
+ * Rebuild the comparison from the most recently approved longer duration.
  * The original authored steps are used in order, one per existing building date. This is
  * a conditional timing comparison, never a prediction that the runner will tolerate those steps.
  * Replay owns validation of persisted training history and returns the effective dated calendar.
  */
 export function compareThreeDayRemainingCalendar(
-  input: ThreeDayCalendarInput, state: ThreeDayTrainingState, today: DateOnly,
+  input: ThreeDayCalendarInput, state: ThreeDayTrainingState, today: DateOnly, legacyReplay = false,
 ): RemainingCalendarComparison {
-  const choice = [...state.reviews].reverse().find(review => review.action.kind === "resume")?.action;
-  if (choice?.kind !== "resume" || !isDateOnly(input.raceDate) || !isDateOnly(today)) {
+  const firstResumption = state.reviews.findIndex(({ action }) => action.kind === "resume");
+  const choiceReview = firstResumption < 0 ? undefined : state.reviews.slice(firstResumption).reverse().find(
+    ({ action }) => legacyReplay ? action.kind === "resume" : action.kind !== "report");
+  const choice = choiceReview?.action;
+  if (!choiceReview || !choice || choice.kind === "report" || !isDateOnly(input.raceDate) || !isDateOnly(today)) {
     return { status: "unavailable", reason: "A dated calendar and a saved choice after the first repeat are needed for this comparison." };
   }
   const selected = { date: choice.targetDate, minutes: choice.minutes };
-  const waiting = (reason: string): RemainingCalendarComparison => ({ status: "waiting", selected, reason });
   const chosenWeek = state.calendar.weeks.find(week => longOuting(week)?.date === selected.date);
   const confirmed = longOuting(chosenWeek);
   const lighter = chosenWeek && state.calendar.weeks[chosenWeek.week];
   const familiar = longOuting(lighter);
-  if (!chosenWeek || chosenWeek.phase !== "building" || confirmed?.minutes !== selected.minutes ||
-      !lighter || lighter.phase !== "lighter" || !familiar) {
-    return waiting("The calendar no longer contains this longer outing and its following lighter week. Review the latest schedule.");
-  }
   const original = evaluateThreeDayCalendar(input);
-  const remaining = original.weeks.slice(lighter.week);
+  const remaining = original.weeks.slice(lighter?.week ?? original.weeks.length);
   const building = remaining.filter(week => week.phase === "building");
   const next = longOuting(building[0]);
-  if (original.status !== "fits" || !next) return waiting("No further building date fits before the taper. Keep the taper and race in place.");
+  const futureWeek = building.find(week => {
+    const run = longOuting(week);
+    return run && run.date > today && !state.reviews.some(({ action }) => action.kind !== "report" && action.targetDate === run.date);
+  });
+  const futureOuting = longOuting(futureWeek);
+  const waiting = (reason: string): RemainingCalendarComparison => ({ status: "waiting", selected, reason,
+    ...(futureWeek && futureOuting && { nextOriginal: { week: futureWeek.week, date: futureOuting.date, minutes: futureOuting.minutes } }) });
+  if (!chosenWeek || chosenWeek.phase !== "building" || confirmed?.minutes !== selected.minutes || original.status !== "fits") {
+    return waiting("The calendar no longer contains the saved longer outing. Review the latest schedule.");
+  }
+  if ((state.reviews.at(-1)?.reviewDate ?? "") > today) return waiting("This history contains a later check-in. Review it on its actual date.");
+  const taperStart = original.weeks.find(week => week.phase === "taper")?.startDate;
+  if (!taperStart) return waiting("The calendar has no taper date to compare.");
+  // A runner can correct an older report after approving this date. Count a
+  // newly reported concern until that report itself has been corrected.
+  const sinceChoice = state.reviews.slice(state.reviews.indexOf(choiceReview) + 1);
+  const concern = state.reports.some(r => r.safety === "concern" && (r.week >= chosenWeek.week ||
+    (!legacyReplay && sinceChoice.some(({ action }) => action.kind === "report" && action.report.week === r.week))));
+  if (today >= taperStart || !next) {
+    const reason = (concern ? "You reported a safety concern. Pause training and follow up. " : "") +
+      (today >= taperStart ? "Taper has started." : "You have selected the final building outing before taper.") +
+      " There is no further longer date to change. Do not add missed minutes to taper or race week. The race date stays in place.";
+    return { status: "terminal", selected, reason, taperStart, raceDate: input.raceDate };
+  }
+  if (!lighter || lighter.phase !== "lighter" || !familiar) {
+    return waiting("The calendar no longer contains the following lighter week. Review the latest schedule.");
+  }
   // An older report cannot resurrect a comparison after its date passed, a newer
   // concern was raised, or an explicit decision already changed the next target.
-  if (state.reports.some(r => r.week >= chosenWeek.week && r.safety === "concern")) {
+  if (concern) {
     return waiting("There is a reported safety concern. Pause training and follow up before choosing another longer outing.");
   }
   if (state.reviews.some(({ action }) => action.kind !== "report" && action.targetDate >= next.date)) {
     return waiting("A later outing has an approved change. Use the saved calendar to see its target.");
   }
-  if (next.date <= today) return waiting("The first longer date in this comparison is no longer ahead. Review the latest outings before planning further.");
-  if ((state.reviews.at(-1)?.reviewDate ?? "") > today) return waiting("This history contains a later check-in. Review it on its actual date.");
+  if (next.date <= today) {
+    const week = building[0].week;
+    const report = state.reports.find(r => r.week === week);
+    const nextStep = !report || report.results.some(row => row.outcome === "unknown")
+      ? `Record the three actual outings for week ${week} in Training Check.`
+      : `Your outcomes for week ${week} are recorded. Review whether to keep a familiar base or consider a later event before using the remaining printed targets.`;
+    return waiting(`The longer date on ${next.date} is no longer ahead. ${nextStep} No catch-up minutes or replacement target are scheduled.`);
+  }
   const chosenReport = state.reports.find(r => r.week === chosenWeek.week);
   const lighterReport = state.reports.find(r => r.week === lighter.week);
   const missing = missingEvidence(chosenWeek, chosenReport) ?? missingEvidence(lighter, lighterReport);
@@ -112,8 +145,7 @@ export function compareThreeDayRemainingCalendar(
   const authored = original.weeks.filter(week => week.phase === "building").map(week => longOuting(week)!);
   const confirmedIndex = authored.findIndex(run => run.minutes === confirmed.minutes);
   const steps = authored.slice(confirmedIndex + 1);
-  const taperStart = remaining.find(week => week.phase === "taper")?.startDate;
-  if (confirmedIndex < 0 || !taperStart || steps.length < building.length || steps[0].minutes >= next.minutes) {
+  if (confirmedIndex < 0 || steps.length < building.length || steps[0].minutes >= next.minutes) {
     return waiting("The current schedule does not match this comparison of the original longer outings.");
   }
   const slots = building.map((week, i) => {

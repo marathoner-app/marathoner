@@ -24,6 +24,7 @@ const forbiddenBuildText = [
   'internalThreeDayCalendar',
   'three-day-marathon@1',
   'three-day-training-check@1',
+  'three-day-training-check@2',
   'What fits before race day?',
   'first-base-week@1',
   'base-week-check@1',

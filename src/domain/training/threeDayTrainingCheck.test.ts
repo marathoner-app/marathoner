@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./rehearsalWeekCalendar";
-import { evaluateThreeDayCalendar, type ThreeDayCalendarInput } from "./threeDayCalendar";
+import { evaluateThreeDayCalendar, THREE_DAY_CALENDAR_VERSION, type ThreeDayCalendarInput } from "./threeDayCalendar";
+import { decodeSavedThreeDayCalendar, applyThreeDayCalendarCheck } from "./threeDayCalendarAccount";
 import {
   applyThreeDayTrainingAction as apply, isThreeDayTrainingAction, needsThreeDayRecoveryCheck,
   previewThreeDayTrainingCheck as preview, replayThreeDayTraining as replay, THREE_DAY_CHECK_VERSION,
@@ -145,6 +146,25 @@ describe("Training Check on the accepted three-day calendar", () => {
     }
     expect(() => apply(input, history, remaining(95), dateAt(9))).toThrow();
     expect(isThreeDayTrainingAction({ ...remaining(95), other: true })).toBe(false);
+  });
+
+  it("decodes the former travel-repeat rule without offering it again, then appends a current report", () => {
+    const initial = save(save(selectedWeekSeven(75), report(7)), checkedWeekEight);
+    const weekNine = apply(input, initial, remaining(95), dateAt(8));
+    const missed = save(weekNine, report(9, "travel_miss"));
+    expect(preview(input, missed, report(9, "travel_miss"), dateAt(9))).toMatchObject({ completed: 2, proposal: null });
+    expect(() => apply(input, missed, actionFor(9, 75, 11), dateAt(9))).toThrow();
+    const oldRepeat = { version: "three-day-training-check@1", reviewDate: dateAt(9), action: actionFor(9, 75, 11) };
+    const history = [...missed.map(review => ({ ...review, version: oldRepeat.version })), oldRepeat];
+    const saved = decodeSavedThreeDayCalendar({ revision: history.length + 1, version: THREE_DAY_CALENDAR_VERSION,
+      acceptedOn: "2026-12-27", longerDate: "2026-12-20", lighterDate: "2026-12-27", source: "returnWeek",
+      sourceRevision: 30, input, mode: { kind: "run_walk", runSeconds: 180, walkSeconds: 60 }, trainingChecks: history });
+    const next = applyThreeDayCalendarCheck(saved, { kind: "report", report: report(11) }, dateAt(11));
+    const reopened = decodeSavedThreeDayCalendar(JSON.parse(JSON.stringify(next)));
+    expect(reopened.trainingChecks?.slice(0, -1)).toEqual(history);
+    expect(reopened.trainingChecks?.at(-1)?.version).toBe(THREE_DAY_CHECK_VERSION);
+    expect(reopened.mode).toEqual(saved.mode);
+    expect(replay(input, reopened.trainingChecks).calendar.weeks[10].workouts[2].minutes).toBe(75);
   });
 
   it.each([false, true])("offers only the prior step or proven repeat after six comfortable outcomes, then changes exactly one date (prior hard = %s)", hard => {

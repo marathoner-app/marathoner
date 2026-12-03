@@ -30,7 +30,7 @@ function account(choice: number, input = fixture) {
   submit({ kind: "repeat", week: 3, targetDate: longDate(5), minutes: 60 }, 3);
   report(4); report(5); report(6, "comfortable", { recovered: true });
   submit({ kind: "resume", week: 6, targetDate: longDate(7), minutes: choice }, 6);
-  return { report, end, history: () => history, state: () => replay(input, history) };
+  return { report, submit, longDate, end, history: () => history, state: () => replay(input, history) };
 }
 
 describe("remaining calendar after an approved longer-outing choice", () => {
@@ -107,4 +107,56 @@ describe("remaining calendar after an approved longer-outing choice", () => {
       laterPeakDate: "2027-03-18", laterRaceDate: "2027-04-11", baseWeek: { totalMinutes: 95 } });
     if (result.status === "ready") expect(result.slots[0].date).toBe("2026-12-24");
   });
+
+  function weekNine() {
+    const a = account(75);
+    a.report(7); a.report(8, "comfortable", { recovered: true });
+    a.submit({ kind: "remaining", week: 8, targetDate: a.longDate(9), minutes: 95 }, 8);
+    return a;
+  }
+
+  it("keeps the actual saved later outing distinct from the next printed target until recovery is confirmed", () => {
+    const a = weekNine();
+    const expected = { selected: { date: a.longDate(9), minutes: 95 },
+      nextOriginal: { week: 11, date: a.longDate(11), minutes: 155 } };
+    expect(compare(fixture, a.state(), a.end(8))).toMatchObject({ status: "waiting", ...expected, reason: expect.stringMatching(/week 9/) });
+    a.report(9); a.report(10);
+    expect(compare(fixture, a.state(), a.end(10))).toMatchObject({ status: "waiting", ...expected, reason: expect.stringMatching(/confirm/i) });
+    a.report(10, "comfortable", { recovered: false });
+    expect(compare(fixture, a.state(), a.end(10))).toMatchObject({ status: "waiting", ...expected, reason: expect.stringMatching(/different/i) });
+    a.report(10, "comfortable", { recovered: true });
+    expect(compare(fixture, a.state(), a.end(10))).toMatchObject({ status: "ready", confirmed: expected.selected,
+      baseWeek: { week: 10 }, slots: expect.arrayContaining([{ week: 11, date: a.longDate(11),
+        originalMinutes: 155, originalWeekTotal: 235, stepMinutes: 115, stepWeekTotal: 195, measured: false }]) });
+    const expired = compare(fixture, a.state(), a.longDate(11));
+    expect(expired).toMatchObject({ status: "waiting", reason: expect.stringMatching(/week 11.*no catch-up/i),
+      nextOriginal: { week: 13, date: a.longDate(13), minutes: 175 } });
+    a.report(11);
+    expect(compare(fixture, a.state(), a.end(11))).toMatchObject({ status: "waiting", reason: expect.stringMatching(/week 11 are recorded.*familiar base/i) });
+    expect(compare(fixture, a.state(), a.end(18))).toMatchObject({ status: "terminal", selected: expected.selected,
+      reason: expect.stringMatching(/Taper has started/), taperStart: "2027-02-22", raceDate: fixture.raceDate });
+  });
+
+  it("uses a newly corrected concern even when its workout preceded the latest accepted change", () => {
+    const a = weekNine();
+    a.report(9); a.report(10, "comfortable", { recovered: true });
+    const w8 = a.state().reports.find(r => r.week === 8)!;
+    const history = apply(fixture, a.history(), { kind: "report", report: { ...w8, safety: "concern" } }, a.end(10));
+    expect(compare(fixture, replay(fixture, history), a.end(10))).toMatchObject({ status: "waiting", reason: expect.stringMatching(/safety concern/) });
+    const corrected = apply(fixture, history, { kind: "report", report: w8 }, a.end(10));
+    expect(compare(fixture, replay(fixture, corrected), a.end(10)).status).toBe("ready");
+  });
+
+  it.each(["difficult", "partial", "unknown", "missed", "travel_miss"] as const)(
+    "withholds the next choice if either week has a %s ordinary outing", outcome => {
+      for (const changedWeek of [9, 10]) {
+        const a = weekNine();
+        const amended = (n: number) => a.state().calendar.weeks[n - 1].workouts.map(run => ({
+          date: run.date, outcome: n === changedWeek && run.role === "fixed" ? outcome : "comfortable" as const,
+        }));
+        a.report(9, "comfortable", { results: amended(9) });
+        a.report(10, "comfortable", { results: amended(10), ...(changedWeek === 10 && { recovered: true }) });
+        expect(compare(fixture, a.state(), a.end(10))).toMatchObject({ status: "waiting", selected: { minutes: 95 } });
+      }
+    });
 });
