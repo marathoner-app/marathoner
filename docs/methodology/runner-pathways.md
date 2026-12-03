@@ -92,10 +92,15 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   repeatable training, desired days, individual workouts, recovery
   spacing, time limits and the full race calendar. Among the compatible
   options, compare weekly miles, the usual long run and the other three
-  outings. Preview the closest fit with the runner's actual week beside
-  it, and let them choose an eligible alternative. Their measured or
-  reported baseline stays as entered. If none fits, show the reason and
-  offer a feasible base or maintenance week toward the saved goal.
+  outings. When one opening is clearly closest, preview it with the
+  runner's actual week beside it. When one is closer to their usual
+  weekly total and another better preserves their long run, and neither
+  is clearly closer overall, present both with equal prominence. Explain
+  what each preserves and how each day changes. Leave the choice open
+  until the runner selects an option. Use the same comparison at signup
+  and in Training Check. Keep other compatible options available. Preserve
+  the runner's measured or reported baseline. If none fits, show the reason
+  and offer a feasible base or maintenance week toward the saved goal.
 - In the four-day plan, schedule the training long run on the runner's
   chosen day each week of the build. Keep that day in recovery weeks and
   prescribe a shorter run. Completing that week's prescription counts as
@@ -681,6 +686,34 @@ another authored plan only after checking it in full.
 | 10, 11, 13, 14 | Mar 14, 21 and Apr 4, 11 | 18 | 3 hr 45 min | 3 hr |
 | 15 | Apr 18 | 19 | 3 hr 58 min | 3 hr |
 | 17 | May 2 | 20 | 4 hr 10 min | 3 hr |
+
+#### When two compatible openings fit different priorities
+
+This runner usually does 6 / 6 / 6 / 14 miles (32 total) on the four
+example days. They have also recently repeated 7 / 7 / 7 / 14 comfortably.
+They prefer three similar-length outings before Sunday, and both full
+calendars fit. Use the runner's usual week as the reference on screen.
+
+| What the runner sees | Closer to your weekly miles | Keeps your usual Sunday long run |
+| --- | --- | --- |
+| Tue / Thu / Sat | 6 / 6 / 6 mi, as usual | 7 / 7 / 7 mi, one more each day |
+| Sunday | 12 mi, two fewer | 14 mi, as usual |
+| Opening week | 30 mi, two fewer | 35 mi, three more |
+| Busiest training week | 39 mi in week 15 | 41 mi in week 15 |
+| Longest weekday at 10:00/mi elapsed | 7 mi, 70 min | 8 mi, 80 min |
+| Longest training run | 20 mi in week 17 | 20 mi in week 17 |
+
+Give each choice the same action to review its dated schedule. Opening a
+preview leaves the existing plan in place. The runner can choose either
+route and approve it. The 30-mile opening with a 10-mile Sunday remains
+available if eligible, but the 12-mile opening is closer to this runner's
+usual Sunday at the same weekly total and preserves all three shorter runs.
+
+If this runner then sets a firm 75-minute Thursday limit at the example
+pace, the 35-mile route's eight-mile Thursdays exceed it, first on
+February 11 in week six. The similar-length 30-mile route fits throughout.
+Show any feasible adjustment to the 35-mile route for approval. Compare
+only schedules that fit when presenting the two choices.
 
 ### Example acceptance cases
 
