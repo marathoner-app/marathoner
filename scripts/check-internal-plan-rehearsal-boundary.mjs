@@ -20,6 +20,7 @@ const forbiddenBuildText = [
   'Internal draft plan rehearsal',
   'Four-day marathon plan rehearsal',
   'Five-day opening rehearsal',
+  'Five-day marathon calendar rehearsal',
   'internalFourDayAccountPlan',
   'internalFirstBaseWeek',
   'internalThreeDayCalendar',

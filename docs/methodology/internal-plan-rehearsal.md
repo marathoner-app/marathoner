@@ -544,4 +544,33 @@ opening here changes only the practice week. It does not generate a
 
 Every opening run is easy. Faster work remains a separate, later choice.
 The [worked examples](runner-pathways.md#five-day-opening-rehearsal)
-explain which questions this first week leaves open.
+explain how the runner's usual week compares with each opening.
+
+### Check the five-day marathon calendar
+
+Select **Review the 20-week calendar**, or open
+`/tests/viewport/fiveDayOpening.html?calendar=1` in the development
+server. The [original schedule and research comparisons](runner-pathways.md#five-day-20-week-rehearsal)
+are available alongside the opening-week rules. All choices in this
+exercise stay in the practice page.
+
+1. Start with the four-day runner. Weeks one and two each total 30 miles.
+   Inspect week 15 for the 42-mile week and its eight-mile Thursday. Week
+   17 contains the 20-mile Sunday. Race week has ten training miles plus
+   the May 23 marathon, shown separately. **Show all 20 weeks** displays
+   the easy outings, recovery weeks and taper together.
+2. Apply the 60-minute Thursday limit. Week one still fits at the runner’s
+   ten-minute elapsed pace. Find the eight later dates over the limit,
+   including April 15 at 80 minutes. Turn off the pace evidence and check
+   that the page asks for it. Restore the pace and remove the limit before
+   choosing the calendar for this practice session.
+3. Switch to the seven-day runner. Choose the familiar 24-mile opening
+   and log an optional run. Compare the full calendar. It starts with a
+   12-mile Sunday, three miles beyond the nine the runner regularly
+   repeats. Return to the familiar week. Its target, log and five required
+   runs should still be there. The 30-mile goal remains available.
+
+This exercise checks a calendar against reported distances, availability
+and time limits. It neither records actual training across the full block
+nor confirms that a runner can finish the marathon. The first two weeks
+let the runner try the new frequency before any mileage increase is due.

@@ -73,3 +73,17 @@
 .opening-optional label:last-child { display: flex; gap: 0.5rem; align-items: center; }
 .opening-optional input[type="number"] { width: 5rem; min-height: 2.75rem; padding-inline: 0.5rem; border: 1px solid var(--app-border-strong); border-radius: var(--app-radius-small); background: var(--app-subtle-surface); color: var(--app-ink); font: inherit; }
 @media (max-width: 44rem) { .opening-grid { grid-template-columns: minmax(0, 1fr); } }
+.calendar-switch { margin-bottom: 1rem; }
+.calendar-review { max-width: 54rem; }
+.calendar-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.calendar-stats small { display: block; margin-top: 0.3rem; line-height: 1.4; }
+.calendar-context { padding: 0.875rem; border-radius: var(--app-radius-small); background: var(--app-subtle-surface); }
+.calendar-context p { margin-top: 0.35rem; }
+.calendar-detail, .calendar-fit { display: grid; min-width: 0; gap: 0.75rem; align-content: start; }
+.calendar-detail select { display: block; max-width: 100%; min-height: 2.75rem; margin-top: 0.3rem; padding-inline: 0.5rem; font: inherit; color: var(--app-ink); background: var(--app-surface); }
+.calendar-detail summary { padding-block: 0.65rem; cursor: pointer; color: var(--app-accent); font-weight: 600; }
+.calendar-ledger { list-style: none; margin: 0; padding: 0; }
+.calendar-ledger li { display: flex; gap: 0.15rem 1rem; justify-content: space-between; flex-wrap: wrap; padding-block: 0.6rem; border-top: 1px solid var(--app-border); }
+.calendar-ledger small { width: 100%; }
+.calendar-fit { border-top: 1px solid var(--app-border); padding-top: 1rem; }
+.calendar-fit button { justify-self: start; }
