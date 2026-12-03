@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Firestore } from 'firebase-admin/firestore'
-import { accountPlanStorageEnabled, executeFourDayAccountPlan } from './fourDayAccountPlan.js'
+import { executeFourDayAccountPlan } from './fourDayAccountPlan.js'
+import { accountPlanStorageEnabled } from './rehearsalPlanStore.js'
 
 describe('four-day account plan activation', () => {
   it.each([

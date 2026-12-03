@@ -170,6 +170,33 @@ unsupported-result behavior, conservative symptom handling, and proof. These
 internal surfaces do not provide that deployment. Reviewer changes can still be
 applied to the pinned packet and exercised here before later broader use.
 
+## First base week
+
+In the signed-in development rehearsal, open **Explore a first base week** in
+Runner setup or **Training Check for base building** on Home. Both use the
+same rule and account record. The runner can report training from before
+signup without a device or race date.
+
+For a worked example, use Monday, Wednesday and Saturday at 20 minutes, with
+three minutes running and one minute walking. Across the last three completed
+weeks, report three comfortable outings, then two with one missed for travel,
+then three comfortable outings. Confirm the pattern feels repeatable, the
+runner feels ready, and there is no current safety concern. Choose Wednesday
+as the longer day. The preview shows 20, 22 and 20 easy minutes, 62 in total.
+Walk breaks are included in those minutes.
+
+The first version adds two minutes to the chosen outing. This is a provisional
+choice for this block. Its history uses three completed Monday–Sunday weeks.
+The preview starts on the upcoming Monday, including today when reviewed on a
+Monday. Those conventions apply to this base week. Marathon plan calendars
+are tracked separately in [#872](https://github.com/marathoner-app/marathoner/issues/872).
+
+Accepting in a signed-in rehearsal saves the dated week to that account. Open
+the other entry point to see it again. For a browser-only example, run
+`npm run dev` and open `/tests/viewport/firstBaseWeek.html`. Append
+`?entry=training-check` to try the check-in, or `?blank` to enter your own
+history. The standalone example uses session-only acceptance.
+
 ## Compare the four-day marathon openings
 
 Open **Four-day marathon plan rehearsal** on the internal Home screen. For

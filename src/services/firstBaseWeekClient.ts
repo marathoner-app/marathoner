@@ -1,0 +1,63 @@
+import { FIRST_BASE_WEEK_VERSION, type FirstBaseWeekInput } from "../domain/training/firstBaseWeek";
+import {
+  decodeSavedFirstBaseWeek,
+  type FirstBaseWeekMutation,
+  type SavedFirstBaseWeek,
+} from "../domain/training/firstBaseWeekAccount";
+import type { DateOnly, IanaTimeZone } from "../domain/training/dates";
+
+export type { SavedFirstBaseWeek };
+export interface FirstBaseWeekClient {
+  load(): Promise<SavedFirstBaseWeek | null>;
+  save(
+    expectedRevision: number, input: FirstBaseWeekInput,
+    reviewDate: DateOnly, weekStart: DateOnly, requestId: string,
+  ): Promise<SavedFirstBaseWeek>;
+}
+
+export type FirstBaseWeekRequest =
+  | { action: "load"; expectedOwnerId: string }
+  | {
+      action: "save"; expectedOwnerId: string; expectedRevision: number;
+      mutation: FirstBaseWeekMutation; requestId: string;
+    };
+
+export function createFirstBaseWeekClient(
+  ownerId: string,
+  transport: {
+    currentOwner(): string | null;
+    call(request: FirstBaseWeekRequest): Promise<unknown>;
+  },
+  deviceTimeZone: IanaTimeZone,
+): FirstBaseWeekClient {
+  function checkOwner() {
+    if (!ownerId || transport.currentOwner() !== ownerId) {
+      throw new Error("Your signed-in account changed. Reopen the base week for this account.");
+    }
+  }
+  async function request(envelope: FirstBaseWeekRequest) {
+    checkOwner();
+    const response = await transport.call(envelope);
+    checkOwner();
+    if (!response || typeof response !== "object" || !("plan" in response)) {
+      throw new Error("The first base week service returned an unreadable response.");
+    }
+    return response.plan === null ? null : decodeSavedFirstBaseWeek(response.plan);
+  }
+  return {
+    load: () => request({ action: "load", expectedOwnerId: ownerId }),
+    async save(expectedRevision, input, reviewDate, weekStart, requestId) {
+      const saved = await request({
+        action: "save", expectedOwnerId: ownerId, expectedRevision, requestId,
+        mutation: {
+          acceptance: { version: FIRST_BASE_WEEK_VERSION, input, reviewDate, weekStart },
+          deviceTimeZone,
+        },
+      });
+      if (!saved || saved.revision !== expectedRevision + 1) {
+        throw new Error("The base week save could not be confirmed. Reopen the saved week.");
+      }
+      return saved;
+    },
+  };
+}

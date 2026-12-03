@@ -1,0 +1,182 @@
+.first-base-week {
+  display: grid;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  gap: 0.85rem;
+  max-inline-size: 48rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  color: var(--app-ink);
+  text-align: start;
+}
+
+.onboarding-card .first-base-week {
+  padding-inline: 0;
+}
+
+.first-base-week h2,
+.first-base-week h3,
+.first-base-week p {
+  margin: 0;
+}
+
+.first-base-week fieldset,
+.first-base-week section {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.first-base-week fieldset {
+  margin: 0;
+  padding: 0.875rem;
+  border: 1px solid var(--app-border);
+  border-radius: 0.75rem;
+}
+
+.first-base-week legend,
+.first-base-week label {
+  font-weight: 600;
+}
+
+.first-base-week legend {
+  padding-inline: 0.3rem;
+}
+
+.first-base-week fieldset p,
+.first-base-week small {
+  color: var(--app-muted);
+  font-weight: 400;
+}
+
+.first-base-week label {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+
+.first-base-form,
+.first-base-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.first-base-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+.first-base-days,
+.first-base-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.875rem;
+}
+
+.first-base-days label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 2.75rem;
+}
+
+.first-base-days input {
+  margin: 0;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  accent-color: var(--app-accent);
+}
+
+.first-base-week :is(select, input[type="number"]) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  padding: 0.45rem;
+  color: var(--app-ink);
+  background: var(--app-surface);
+  border: 1px solid var(--app-border-strong);
+  border-radius: 0.45rem;
+  font: inherit;
+}
+
+.first-base-week button,
+.first-base-week-entry > button {
+  justify-self: start;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--app-border-strong);
+  border-radius: var(--app-radius-small);
+  background: var(--app-surface);
+  color: var(--app-ink);
+  font: inherit;
+  font-weight: 650;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.first-base-week .first-base-primary {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--app-canvas);
+}
+
+.first-base-week button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.first-base-week button:focus-visible,
+.first-base-week-entry > button:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
+}
+
+.first-base-week h2[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.first-base-week-entry {
+  margin-block: 1rem;
+}
+
+.first-base-history,
+.first-base-schedule {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.first-base-schedule li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.55rem;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.first-base-schedule li span {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.first-base-schedule li span:last-child {
+  text-align: end;
+}
+
+.first-base-schedule small {
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.first-base-week summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.first-base-week details p {
+  padding-block: 0.5rem;
+}

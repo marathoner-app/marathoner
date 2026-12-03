@@ -1,0 +1,604 @@
+import { useEffect, useRef, useState } from "react";
+import type { DateOnly } from "../domain/training/dates";
+import {
+  evaluateFirstBaseWeek,
+  firstBaseWeekHistoryRanges,
+  firstBaseWeekStart,
+  isFirstBaseWeekInput,
+  qualifyingFirstBaseWeekIndices,
+  type FirstBaseWeek,
+  type FirstBaseWeekDecision,
+  type FirstBaseWeekHistory,
+  type FirstBaseWeekInput,
+} from "../domain/training/firstBaseWeek";
+import type { Weekday } from "../domain/training/types";
+import type { FirstBaseWeekClient, SavedFirstBaseWeek } from "../services/firstBaseWeekClient";
+import "./FirstBaseWeekRehearsal.css";
+
+const weekdays: readonly Weekday[] = [
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+];
+const dayName = (day: Weekday) => day[0].toUpperCase() + day.slice(1);
+const dateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+const showDate = (date: DateOnly) => dateFormatter.format(new Date(date + "T00:00:00Z"));
+
+const historyLabels: Record<FirstBaseWeekHistory, string> = {
+  unknown: "Unsure or incomplete",
+  comfortable_full: "Three comfortable outings",
+  travel_miss: "Two comfortable, one missed",
+  shorter: "Shorter or fewer outings",
+  difficult: "Unusually difficult outings",
+  break: "Break from running",
+};
+const historyChoices = Object.keys(historyLabels) as FirstBaseWeekHistory[];
+const holdCopy = {
+  safety: "Pause the increase and follow up on the symptoms you reported before building.",
+  check_in:
+    "Answer the check-in about repeatability, readiness and symptoms before increasing your longer outing.",
+  not_ready:
+    "Stay with the routine that feels manageable. Check again when it feels repeatable and you want to build.",
+  recent_history: "Build toward two comfortable full weeks of your familiar routine, then check again.",
+};
+
+interface Draft {
+  minutes: Partial<Record<Weekday, string>>;
+  longerDay: Weekday | "";
+  mode: FirstBaseWeekInput["mode"]["kind"] | "";
+  runSeconds: string;
+  walkSeconds: string;
+  weeks: FirstBaseWeekHistory[];
+  repeatable: boolean | null;
+  ready: boolean | null;
+  safety: FirstBaseWeekInput["safety"];
+}
+
+function draftFrom(input?: FirstBaseWeekInput, useHistory = false): Draft {
+  return {
+    minutes: Object.fromEntries(input?.outings.map(({ day, minutes }) => [day, String(minutes)]) ?? []),
+    longerDay: input?.longerDay ?? "",
+    mode: input?.mode.kind ?? "",
+    runSeconds: input?.mode.kind === "run_walk" ? String(input.mode.runSeconds) : "",
+    walkSeconds: input?.mode.kind === "run_walk" ? String(input.mode.walkSeconds) : "",
+    weeks: useHistory && input ? [...input.weeks] : ["unknown", "unknown", "unknown"],
+    repeatable: useHistory ? (input?.repeatable ?? null) : null,
+    ready: useHistory ? (input?.ready ?? null) : null,
+    safety: useHistory ? (input?.safety ?? "unknown") : "unknown",
+  };
+}
+
+interface Review {
+  requestId: string;
+  date: DateOnly;
+  input: FirstBaseWeekInput;
+  decision: FirstBaseWeekDecision;
+}
+
+interface Props {
+  entryPoint: "setup" | "training-check";
+  today: DateOnly;
+  client?: FirstBaseWeekClient;
+  initialInput?: FirstBaseWeekInput;
+}
+
+function CheckInQuestion({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: boolean | null;
+  onChange: (answer: boolean | null) => void;
+}) {
+  return (
+    <label>
+      {label}
+      <select
+        value={value === null ? "" : String(value)}
+        onChange={({ target }) => onChange(target.value === "" ? null : target.value === "true")}
+      >
+        <option value="">Choose an answer</option>
+        <option value="true">Yes</option>
+        <option value="false">No</option>
+      </select>
+    </label>
+  );
+}
+
+function DurationField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label>
+      {label}
+      <input
+        type="number"
+        min="1"
+        step="1"
+        inputMode="numeric"
+        value={value}
+        onChange={({ target }) => onChange(target.value)}
+      />
+    </label>
+  );
+}
+
+function WeekSchedule({ week }: { week: FirstBaseWeek }) {
+  const { mode } = week;
+  const usualTotal = week.workouts.reduce((total, run) => total + run.usualMinutes, 0);
+  return (
+    <>
+      <p>
+        <strong>{week.totalMinutes} minutes</strong> across three outings, up from {usualTotal}.
+      </p>
+      <ul className="first-base-schedule">
+        {week.workouts.map((run) => (
+          <li key={run.date}>
+            <span>
+              <strong>{dayName(run.day)}</strong>
+              <small>{showDate(run.date)}</small>
+            </span>
+            <span>
+              <strong>{run.minutes} min</strong>
+              <small>{run.longer ? `Up from ${run.usualMinutes} min` : "Usual duration"}</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p>
+        {mode.kind === "run_walk"
+          ? `Run ${intervalTime(mode.runSeconds)}, walk ${intervalTime(mode.walkSeconds)}. Repeat at an easy effort until each outing’s timer ends. Walk breaks count toward the total.`
+          : "Run at an easy effort until each outing’s timer ends."}
+      </p>
+      <details>
+        <summary>Minutes and miles</summary>
+        <p>
+          A time target ends when your timer does. A distance target ends when you finish the miles on your
+          route. You can record the distance you cover during these timed outings.
+        </p>
+      </details>
+    </>
+  );
+}
+
+function intervalTime(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const remaining = seconds % 60;
+  return [minutes ? `${minutes} min` : "", remaining ? `${remaining} sec` : ""].filter(Boolean).join(" ");
+}
+
+export default function FirstBaseWeekRehearsal({ entryPoint, today, client, initialInput }: Props) {
+  const [draft, setDraft] = useState(() => draftFrom(initialInput, true));
+  const [reviewDate, setReviewDate] = useState(today);
+  const [saved, setSaved] = useState<SavedFirstBaseWeek | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const [editing, setEditing] = useState(true);
+  const [load, setLoad] = useState(0);
+  const [busy, setBusy] = useState<"load" | "save" | null>(client ? "load" : null);
+  const [storageError, setStorageError] = useState("");
+  const [inputError, setInputError] = useState("");
+  const [routineChanged, setRoutineChanged] = useState(false);
+  const [sessionOnly, setSessionOnly] = useState(false);
+  const saving = useRef(false);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (review) resultHeading.current?.focus();
+  }, [review]);
+
+  useEffect(() => {
+    if (!client) return;
+    let current = true;
+    void client
+      .load()
+      .then((record) => {
+        if (!current) return;
+        setSaved(record);
+        setEditing(record === null);
+        setBusy(null);
+      })
+      .catch(() => {
+        if (!current) return;
+        setStorageError("Your saved week could not be loaded. Check your connection and try again.");
+        setBusy(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [client, load]);
+
+  const selectedDays = weekdays.filter((day) => draft.minutes[day] !== undefined);
+  const historyRanges = firstBaseWeekHistoryRanges(review?.date ?? reviewDate);
+
+  function edit(change: Partial<Draft>) {
+    setDraft((previous) => ({ ...previous, ...change }));
+    setInputError("");
+  }
+
+  function editRoutine(change: Partial<Draft>) {
+    if (
+      draft.weeks.some((week) => week !== "unknown") ||
+      draft.ready !== null ||
+      draft.repeatable !== null ||
+      draft.safety !== "unknown"
+    ) {
+      setRoutineChanged(true);
+    }
+    edit({
+      ...change,
+      weeks: ["unknown", "unknown", "unknown"],
+      ready: null,
+      repeatable: null,
+      safety: draft.safety === "concern" ? "concern" : "unknown",
+    });
+  }
+
+  function beginReview() {
+    const input = {
+      outings: selectedDays.map((day) => ({ day, minutes: Number(draft.minutes[day]) })),
+      longerDay: draft.longerDay,
+      mode:
+        draft.mode === "run_walk"
+          ? { kind: draft.mode, runSeconds: Number(draft.runSeconds), walkSeconds: Number(draft.walkSeconds) }
+          : { kind: draft.mode },
+      weeks: draft.weeks,
+      repeatable: draft.repeatable,
+      ready: draft.ready,
+      safety: draft.safety,
+    };
+    if (!isFirstBaseWeekInput(input)) {
+      setInputError(
+        "Choose three usual days and a longer day. Enter whole positive minutes for each outing and, for run/walk, seconds for both intervals.",
+      );
+      return;
+    }
+    setRoutineChanged(false);
+    setReview({
+      requestId: crypto.randomUUID(),
+      date: reviewDate,
+      input,
+      decision: evaluateFirstBaseWeek(input, firstBaseWeekStart(reviewDate)),
+    });
+  }
+
+  async function accept() {
+    if (!review || review.decision.kind !== "preview" || saving.current || storageError) return;
+    saving.current = true;
+    setBusy("save");
+    const { week } = review.decision;
+    const revision = saved?.revision ?? 0;
+    try {
+      const record =
+        client && !sessionOnly
+          ? await client.save(revision, review.input, review.date, week.weekStart, review.requestId)
+          : {
+              version: week.version,
+              revision: revision + 1,
+              input: review.input,
+              reviewDate: review.date,
+              weekStart: week.weekStart,
+              week,
+            };
+      setSaved(record);
+      setReview(null);
+      setEditing(false);
+    } catch (error) {
+      setStorageError(
+        error instanceof Error && error.message.includes("check-in date")
+          ? "The date changed while you were reviewing. Close and reopen this check-in to review the new dates."
+          : "The save could not be confirmed. Reload the saved week before reviewing another change.",
+      );
+    } finally {
+      saving.current = false;
+      setBusy(null);
+    }
+  }
+
+  function restart() {
+    if (saved) {
+      setDraft(draftFrom(saved.input));
+    } else if (today !== reviewDate) {
+      setDraft((current) => ({
+        ...current,
+        weeks: ["unknown", "unknown", "unknown"],
+        ready: null,
+        repeatable: null,
+        safety: "unknown",
+      }));
+    }
+    setReviewDate(today);
+    setInputError("");
+    setRoutineChanged(false);
+    setReview(null);
+    setEditing(true);
+  }
+
+  const heading =
+    entryPoint === "setup" ? "Choose your first base week" : "Check readiness for base building";
+  const qualifyingIndices = review ? qualifyingFirstBaseWeekIndices(review.input.weeks) : [];
+  const safetyHold = review?.decision.kind === "hold" && review.decision.reason === "safety";
+  return (
+    <section className="first-base-week" aria-label={heading}>
+      {!review && !(saved && !editing) && <h2>{heading}</h2>}
+      {sessionOnly && <p role="status">Changes here last only for this preview session.</p>}
+      {busy === "load" && <p role="status">Loading your saved week…</p>}
+      {storageError && (
+        <div role="alert">
+          <p>{storageError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setBusy("load");
+              setStorageError("");
+              setReview(null);
+              setLoad((attempt) => attempt + 1);
+            }}
+          >
+            Reload saved week
+          </button>
+          {!saved && !review && (
+            <button
+              type="button"
+              onClick={() => {
+                setStorageError("");
+                setSessionOnly(true);
+                setEditing(true);
+              }}
+            >
+              Open session-only preview
+            </button>
+          )}
+        </div>
+      )}
+      {saved && !editing && (
+        <section aria-label="Accepted first base week">
+          <h2>Accepted first base week</h2>
+          <WeekSchedule week={saved.week} />
+          <p>
+            {client && !sessionOnly
+              ? "Saved to your rehearsal account."
+              : "Accepted for this preview session."}
+          </p>
+        </section>
+      )}
+      {busy !== "load" && !storageError && !editing && (
+        <>
+          {!saved && <p role="status">You chose to keep your current routine.</p>}
+          <button type="button" onClick={restart}>
+            Review another week
+          </button>
+        </>
+      )}
+      {editing &&
+        busy !== "load" &&
+        !storageError &&
+        (review ? (
+          <section
+            aria-label={review.decision.kind === "preview" ? "First base week preview" : "Readiness result"}
+          >
+            <h2 ref={resultHeading} tabIndex={-1}>
+              {review.decision.kind === "preview"
+                ? "First base week preview"
+                : safetyHold
+                  ? "Pause progression"
+                  : "Base week readiness"}
+            </h2>
+            <p>
+              {review.decision.qualifyingWeeks} of your recent weeks count toward the two-week checkpoint.
+            </p>
+            {review.decision.kind === "preview" ? (
+              <WeekSchedule week={review.decision.week} />
+            ) : (
+              <p>{holdCopy[review.decision.reason]}</p>
+            )}
+            <details>
+              <summary>How your weeks counted</summary>
+              <ul className="first-base-history">
+                {review.input.weeks.map((answer, i) => (
+                  <li key={historyRanges[i].start}>
+                    <strong>
+                      {showDate(historyRanges[i].start)}–{showDate(historyRanges[i].end)}
+                    </strong>
+                    {" · "}
+                    {historyLabels[answer]}
+                    {qualifyingIndices.includes(i)
+                      ? " · Counts"
+                      : answer === "comfortable_full"
+                        ? " · Before the recent interruption"
+                        : ""}
+                  </li>
+                ))}
+              </ul>
+            </details>
+            {review.decision.kind === "preview" && (
+              <button
+                className="first-base-primary"
+                type="button"
+                disabled={!!busy}
+                onClick={() => void accept()}
+              >
+                {busy === "save" ? "Saving…" : "Accept this week"}
+              </button>
+            )}
+            <div className="first-base-actions">
+              {!safetyHold && (
+                <button
+                  type="button"
+                  disabled={!!busy}
+                  onClick={() => {
+                    setEditing(false);
+                    setReview(null);
+                  }}
+                >
+                  Keep my current routine
+                </button>
+              )}
+              <button type="button" disabled={!!busy} onClick={() => setReview(null)}>
+                Edit answers
+              </button>
+            </div>
+          </section>
+        ) : (
+          <div className="first-base-form">
+            <fieldset>
+              <legend>Your usual three outings</legend>
+              <p>Choose the days you usually run and the time you feel comfortable repeating on each.</p>
+              <div className="first-base-days">
+                {weekdays.map((day) => (
+                  <label key={day}>
+                    <input
+                      type="checkbox"
+                      checked={selectedDays.includes(day)}
+                      disabled={!selectedDays.includes(day) && selectedDays.length === 3}
+                      onChange={({ target }) => {
+                        const minutes = { ...draft.minutes };
+                        if (target.checked) minutes[day] = "";
+                        else delete minutes[day];
+                        editRoutine({
+                          minutes,
+                          longerDay: !target.checked && draft.longerDay === day ? "" : draft.longerDay,
+                        });
+                      }}
+                    />
+                    {dayName(day)}
+                  </label>
+                ))}
+              </div>
+              <div className="first-base-grid">
+                {selectedDays.map((day) => (
+                  <DurationField
+                    key={day}
+                    label={`${dayName(day)} minutes`}
+                    value={draft.minutes[day] ?? ""}
+                    onChange={(value) => editRoutine({ minutes: { ...draft.minutes, [day]: value } })}
+                  />
+                ))}
+              </div>
+              <label>
+                Longer outing day
+                <select
+                  value={draft.longerDay}
+                  onChange={({ target }) => edit({ longerDay: target.value as Draft["longerDay"] })}
+                >
+                  <option value="">Choose a usual day</option>
+                  {selectedDays.map((day) => (
+                    <option key={day} value={day}>
+                      {dayName(day)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                How do you usually run?
+                <select
+                  value={draft.mode}
+                  onChange={({ target }) => editRoutine({ mode: target.value as Draft["mode"] })}
+                >
+                  <option value="">Choose your approach</option>
+                  <option value="run_walk">Run with planned walk breaks</option>
+                  <option value="continuous">Run continuously</option>
+                </select>
+              </label>
+              {draft.mode === "run_walk" && (
+                <div className="first-base-grid">
+                  <DurationField
+                    label="Run interval (seconds)"
+                    value={draft.runSeconds}
+                    onChange={(runSeconds) => editRoutine({ runSeconds })}
+                  />
+                  <DurationField
+                    label="Walk interval (seconds)"
+                    value={draft.walkSeconds}
+                    onChange={(walkSeconds) => editRoutine({ walkSeconds })}
+                  />
+                </div>
+              )}
+            </fieldset>
+
+            <fieldset>
+              <legend>Your last three completed weeks</legend>
+              <p>
+                Include weeks from before you joined Marathoner. Compare each outing with the usual duration
+                and running approach you entered above. Choose “one missed” when travel or scheduling was the
+                reason.
+              </p>
+              {routineChanged && (
+                <p role="status">
+                  Your usual routine changed. Review your recent weeks and check-in for this pattern.
+                </p>
+              )}
+              {historyRanges.map((range, i) => (
+                <label key={range.start}>
+                  {showDate(range.start)}–{showDate(range.end)}
+                  <select
+                    value={draft.weeks[i]}
+                    onChange={({ target }) =>
+                      edit({
+                        weeks: draft.weeks.map((answer, index) =>
+                          index === i ? (target.value as FirstBaseWeekHistory) : answer,
+                        ),
+                      })
+                    }
+                  >
+                    {historyChoices.map((value) => (
+                      <option key={value} value={value}>
+                        {historyLabels[value]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </fieldset>
+
+            <fieldset>
+              <legend>How you feel now</legend>
+              <CheckInQuestion
+                label="Could you comfortably repeat your usual week?"
+                value={draft.repeatable}
+                onChange={(repeatable) => edit({ repeatable })}
+              />
+              <CheckInQuestion
+                label="Do you feel ready to build?"
+                value={draft.ready}
+                onChange={(ready) => edit({ ready })}
+              />
+              <label>
+                Any unusual pain or concerning symptoms affecting running?
+                <select
+                  value={draft.safety}
+                  onChange={({ target }) => edit({ safety: target.value as Draft["safety"] })}
+                >
+                  <option value="unknown">Choose an answer</option>
+                  <option value="clear">No</option>
+                  <option value="concern">Yes</option>
+                </select>
+              </label>
+            </fieldset>
+            {inputError && <p role="alert">{inputError}</p>}
+            <button className="first-base-primary" type="button" onClick={beginReview}>
+              Review first base week
+            </button>
+            {saved && (
+              <button type="button" onClick={() => setEditing(false)}>
+                Back to saved week
+              </button>
+            )}
+          </div>
+        ))}
+    </section>
+  );
+}
