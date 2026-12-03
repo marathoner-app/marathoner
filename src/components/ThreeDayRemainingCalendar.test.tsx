@@ -35,9 +35,23 @@ function checkIns(minutes: number, throughWeek: number, recovered?: boolean) {
   }
   return saved;
 }
-function panel(saved: SavedThreeDayCalendar, saveCheck = vi.fn<ThreeDayCalendarAccount["saveCheck"]>(), onSaved = vi.fn<(s: SavedThreeDayCalendar) => void>(), reload = vi.fn<() => void>()) {
+
+function approvedWeekNine() {
+  return applyThreeDayCalendarCheck(checkIns(60, 8, true), {
+    kind: "remaining", week: 8, targetDate: date("2026-12-27"), minutes: 75,
+  }, date("2026-12-20"));
+}
+
+function comfortableWeek(saved: SavedThreeDayCalendar, week: number, recovered?: boolean) {
+  const { workouts } = calendar.weeks[week - 1];
+  return applyThreeDayCalendarCheck(saved, { kind: "report", report: {
+    week, safety: "clear", results: workouts.map(({ date }) => ({ date, outcome: "comfortable" })),
+    ...(recovered === undefined ? {} : { recovered }),
+  } }, workouts.at(-1)!.date);
+}
+function panel(saved: SavedThreeDayCalendar, saveCheck = vi.fn<ThreeDayCalendarAccount["saveCheck"]>(), onSaved = vi.fn<(s: SavedThreeDayCalendar) => void>(), reload = vi.fn<() => void>(), today = date("2026-12-20")) {
   return <ThreeDayRemainingCalendar accepted={saved} state={replayThreeDayTraining(saved.input, saved.trainingChecks ?? [])}
-    today={date("2026-12-20")} client={{ saveCheck }} onSaved={onSaved} reload={reload} />;
+    today={today} client={{ saveCheck }} onSaved={onSaved} reload={reload} />;
 }
 const region = () => screen.getByRole("region", { name: "What fits before race day?" });
 
@@ -104,7 +118,7 @@ it.each([
   expect(screen.getByText(/Both other outings stay in place/)).toHaveTextContent("Tuesday 30 min · Thursday 45 min");
   expect(screen.getByText(/Both other outings stay in place/)).toHaveTextContent("stays a measured outing");
   expect(screen.getByRole("button", { name: "Save this outing" })).toBeDisabled();
-  expect(reviewChoice()).toHaveAccessibleDescription(`${total} minutes for week 9.`);
+  expect(reviewChoice()).toHaveAccessibleDescription(expect.stringContaining(`${total} minutes for week 9.`));
   await user.click(reviewChoice());
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(review()).toHaveFocus();
@@ -123,7 +137,7 @@ it.each([
   mounted.unmount();
   render(panel(saved, saveCheck, onSaved));
   expect(region()).toHaveTextContent(`Sun, Dec 27, 2026 · ${minutes} minutes · Week 9 total ${total} minutes.`);
-  expect(region()).toHaveTextContent("No later increases were approved.");
+  expect(region()).toHaveTextContent("Your weekly report records what you actually completed.");
   expect(screen.queryByRole("button", { name: "Save this outing" })).toBeNull();
   expect(saveCheck).toHaveBeenCalledTimes(1);
 });
@@ -162,4 +176,130 @@ it("keeps a saved outing visible beside a later safety concern and offers no new
   expect(region()).toHaveTextContent("Sun, Dec 27, 2026 · 95 minutes · Week 9 total 170 minutes.");
   expect(region()).toHaveTextContent(/reported safety concern/);
   expect(screen.queryByRole("button", { name: "Review next longer outing" })).toBeNull();
+});
+
+it("reopens the dated approval with the next original target flagged for review while recovery is unanswered", async () => {
+  const saved = comfortableWeek(comfortableWeek(approvedWeekNine(), 9), 10);
+  const saveCheck = vi.fn<ThreeDayCalendarAccount["saveCheck"]>();
+  const user = userEvent.setup();
+  render(panel(saved, saveCheck, undefined, undefined, date("2027-01-03")));
+  const view = within(region());
+  expect(view.getByRole("heading", { name: "Saved longer outing" })).toBeVisible();
+  expect(region()).toHaveTextContent("Sun, Dec 27, 2026 · 75 minutes · Week 9 total 150 minutes.");
+  expect(view.getByRole("heading", { name: "Next target to reassess" })).toBeVisible();
+  expect(region()).toHaveTextContent("Week 11 · Sun, Jan 10, 2027 · 155 minutes in the original plan.");
+  expect(region()).toHaveTextContent("Taper starts in 50 days (Mon, Feb 22, 2027)");
+  expect(region()).toHaveTextContent("Your selected race date is in 70 days (Sun, Mar 14, 2027)");
+  expect(view.queryByRole("table")).toBeNull();
+  expect(view.queryByRole("button", { name: "Review next longer outing" })).toBeNull();
+  await user.click(view.getByText("Hold my familiar week", { exact: true }));
+  await user.click(view.getByText("Compare a later race date", { exact: true }));
+  expect(view.getByText(/selected race date stays in place/)).toBeVisible();
+  expect(saveCheck).not.toHaveBeenCalled();
+});
+
+it("closes the build once taper starts, including when a prior decision was missed", () => {
+  const saved = approvedWeekNine();
+  const view = render(panel(saved, undefined, undefined, undefined, date("2027-02-22")));
+  expect(screen.getByRole("heading", { name: "No further build targets to change" })).toBeVisible();
+  expect(region()).toHaveTextContent("Taper starts today (Mon, Feb 22, 2027)");
+  expect(region()).toHaveTextContent("Do not add missed minutes to taper or race week.");
+  expect(within(region()).queryByRole("button")).toBeNull();
+  view.rerender(panel(saved, undefined, undefined, undefined, date("2027-03-15")));
+  expect(region()).toHaveTextContent("Taper began 21 days ago");
+  expect(region()).toHaveTextContent("Your selected race date was 1 day ago");
+  expect(within(region()).queryByRole("radio")).toBeNull();
+});
+
+it("recalculates the remaining four dates from the actual week 9 pair without saving a projected week", async () => {
+  const saved = comfortableWeek(comfortableWeek(approvedWeekNine(), 9), 10, true);
+  const saveCheck = vi.fn<ThreeDayCalendarAccount["saveCheck"]>();
+  const user = userEvent.setup();
+  render(panel(saved, saveCheck, undefined, undefined, date("2027-01-03")));
+  const view = within(region());
+  expect(region()).toHaveTextContent("You reported 75 minutes comfortably on Sun, Dec 27, 2026.");
+  expect(region()).toHaveTextContent("Your original target of 155 minutes is 80 minutes longer than the 75 you completed comfortably.");
+  const rows = within(view.getByRole("table", { name: "Longer outings before taper" })).getAllByRole("row");
+  expect(rows).toHaveLength(5);
+  expect(rows[1]).toHaveTextContent("Sun, Jan 10, 2027");
+  expect(rows[1]).toHaveTextContent("95 min175 min that week");
+  expect(rows.at(-1)).toHaveTextContent("155 min");
+  await user.click(view.getByText("Hold my familiar week"));
+  expect(view.getByText("Tuesday 30 min · Thursday 40 min · Sunday 30 min")).toBeVisible();
+  await user.click(view.getByText("Compare a later race date"));
+  expect(view.getByText("Sun, Apr 25, 2027", { exact: true })).toBeVisible();
+  await user.click(view.getByRole("button", { name: "Review next longer outing" }));
+  expect(view.getByRole("radio", { name: "Repeat 75 minutes" })).toHaveAccessibleDescription(
+    "155 minutes for week 11. Possible peak 135 minutes, 75 minutes below the original peak.");
+  expect(view.getByRole("radio", { name: "Try 95 minutes" })).toHaveAccessibleDescription(
+    "175 minutes for week 11. Possible peak 155 minutes, 55 minutes below the original peak.");
+  expect(saveCheck).not.toHaveBeenCalled();
+});
+
+it("credits a difficult longer outing without presenting the next printed duration as an increase", () => {
+  const workouts = calendar.weeks[8].workouts;
+  const reported = applyThreeDayCalendarCheck(approvedWeekNine(), { kind: "report", report: {
+    week: 9, safety: "clear", results: workouts.map(run => ({ date: run.date,
+      outcome: run.role === "long" ? "difficult" : "comfortable" })),
+  } }, date("2026-12-27"));
+  render(panel(reported, undefined, undefined, undefined, date("2026-12-27")));
+  expect(region()).toHaveTextContent("It counts toward completion.");
+  expect(region()).toHaveTextContent("That target still needs review");
+  expect(within(region()).queryByRole("table")).toBeNull();
+  expect(within(region()).queryByRole("button", { name: "Review next longer outing" })).toBeNull();
+});
+
+it("saves only the final build choice, restores its receipt, and distinguishes the selected target from the reported outcome", async () => {
+  let before = approvedWeekNine();
+  for (const [week, minutes] of [[9, 95], [11, 115], [13, 135]]) {
+    const recovered = comfortableWeek(comfortableWeek(before, week), week + 1, true);
+    before = applyThreeDayCalendarCheck(recovered, {
+      kind: "remaining", week: week + 1, targetDate: calendar.weeks[week + 1].workouts[2].date, minutes,
+    }, calendar.weeks[week].workouts[2].date);
+  }
+  before = comfortableWeek(comfortableWeek(before, 15), 16, true);
+  const today = date("2027-02-14");
+  const onSaved = vi.fn<(s: SavedThreeDayCalendar) => void>();
+  let saved = before;
+  const saveCheck = vi.fn<ThreeDayCalendarAccount["saveCheck"]>(async (_, action) => {
+    saved = applyThreeDayCalendarCheck(before, action, today);
+    return saved;
+  });
+  const user = userEvent.setup();
+  const mounted = render(panel(before, saveCheck, onSaved, undefined, today));
+  await user.click(screen.getByRole("button", { name: "Review next longer outing" }));
+  expect(screen.getByRole("radio", { name: "Repeat 135 minutes" })).toHaveAccessibleDescription(
+    "220 minutes for week 17. Possible peak 135 minutes, 75 minutes below the original peak.");
+  const next = screen.getByRole("radio", { name: "Try 155 minutes" });
+  expect(next).toHaveAccessibleDescription("240 minutes for week 17. Possible peak 155 minutes, 55 minutes below the original peak.");
+  await user.click(next);
+  expect(saveCheck).not.toHaveBeenCalled();
+  await user.dblClick(screen.getByRole("button", { name: "Save this outing" }));
+  expect(saveCheck).toHaveBeenCalledTimes(1);
+  expect(saveCheck).toHaveBeenCalledWith(before.revision, {
+    kind: "remaining", week: 16, targetDate: "2027-02-21", minutes: 155,
+  }, expect.any(String));
+  mounted.rerender(panel(saved, saveCheck, onSaved, undefined, today));
+  expect(screen.getByRole("heading", { name: "Saved longer outing" })).toHaveFocus();
+  mounted.unmount();
+  const reopened = render(panel(saved, saveCheck, onSaved, undefined, today));
+  expect(region()).toHaveTextContent("Sun, Feb 21, 2027 · 155 minutes · Week 17 total 240 minutes.");
+  expect(region()).toHaveTextContent("You have not reported the outcome of this outing.");
+  expect(within(region()).queryByRole("button")).toBeNull();
+  const when = date("2027-02-21");
+  for (const [outcome, expected] of [
+    ["comfortable", "You reported completing all 155 minutes comfortably."],
+    ["difficult", "It felt unusually hard and counts as completed."],
+    ["partial", "The actual minutes are unknown."],
+    ["travel_miss", "You reported missing this outing for travel."],
+  ] as const) {
+    const reported = applyThreeDayCalendarCheck(saved, { kind: "report", report: {
+      week: 17, safety: "clear", results: calendar.weeks[16].workouts.map(run => ({
+        date: run.date, outcome: run.role === "long" ? outcome : "comfortable",
+      })),
+    } }, when);
+    reopened.rerender(panel(reported, saveCheck, onSaved, undefined, when));
+    expect(region()).toHaveTextContent(expected);
+    expect(within(region()).queryByRole("button")).toBeNull();
+  }
 });

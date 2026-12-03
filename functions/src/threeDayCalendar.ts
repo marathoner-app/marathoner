@@ -5,7 +5,7 @@ import { decodeSavedFirstBaseWeek } from '../../src/domain/training/firstBaseWee
 import { decodeSavedReturnWeek } from '../../src/domain/training/returnWeek.js'
 import { isIanaTimeZone, type IanaTimeZone } from '../../src/domain/training/dates.js'
 import { THREE_DAY_CALENDAR_VERSION, isThreeDayCalendarInput, type ThreeDayCalendarInput } from '../../src/domain/training/threeDayCalendar.js'
-import { THREE_DAY_CHECK_VERSION, isThreeDayTrainingAction, type ThreeDayTrainingAction } from '../../src/domain/training/threeDayTrainingCheck.js'
+import { isThreeDayTrainingVersion, isThreeDayTrainingAction, type ThreeDayTrainingAction, type ThreeDayTrainingReview } from '../../src/domain/training/threeDayTrainingCheck.js'
 import { acceptThreeDayCalendar, applyThreeDayCalendarCheck, decodeSavedThreeDayCalendar, type ThreeDaySource } from '../../src/domain/training/threeDayCalendarAccount.js'
 import { executeRehearsalPlan, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
@@ -18,14 +18,14 @@ interface Accept {
 }
 
 interface Check {
-  version: typeof THREE_DAY_CHECK_VERSION
+  version: ThreeDayTrainingReview['version']
   action: ThreeDayTrainingAction
   deviceTimeZone: IanaTimeZone
 }
 
 function isMutation(value: unknown): value is Accept | Check {
   if (value && typeof value === 'object' && Object.keys(value).length === 3 && 'version' in value &&
-      value.version === THREE_DAY_CHECK_VERSION && 'deviceTimeZone' in value && isIanaTimeZone(value.deviceTimeZone) &&
+      isThreeDayTrainingVersion(value.version) && 'deviceTimeZone' in value && isIanaTimeZone(value.deviceTimeZone) &&
       'action' in value && isThreeDayTrainingAction(value.action)) return true
   if (!value || typeof value !== 'object' || Object.keys(value).length !== 5) return false
   const m = value as Record<string, unknown>

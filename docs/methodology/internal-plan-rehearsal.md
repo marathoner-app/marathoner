@@ -449,6 +449,34 @@ outing and race day.
 The [worked dates and evidence](runner-pathways.md#what-fits-after-the-60--or-75-minute-choice)
 explain why this comparison cannot predict whether the runner will finish a marathon.
 
+### Check a later pair of weeks and the start of taper
+
+From the practice examples, open **After repeating 75 in week 9**. The practice
+date is January 3. Check the saved week 9 target, the week 10 recovery report
+and the four remaining longer dates. Week 11 still shows 155 minutes on the
+calendar. The comparison from a comfortable 75 puts the next step at 95.
+**After trying 95 in week 9** uses the same dates and weekdays and puts the
+next step at 115. Both examples keep the March 14 race.
+
+Expand **Compare a later race date**. From the 75-minute example the comparison
+shows April 25. From 95 it shows April 11. Reopen the calendar. Simply comparing
+must leave every target and the selected race unchanged.
+
+To follow one runner through February, start from **After repeating 75 in week 9**.
+Review January 10 and save 95 minutes. Reopen and check that only week 11 changed.
+Use **Advance one training week** to report the actual outing and the following
+lighter week. With all three outings comfortable in both weeks, confirm recovery.
+Try repeating 95 in week 13, then taking 115 in week 15 and 135 in week 17.
+Each needs fresh reports and a separate approval. The four resulting weekly
+totals are 175, 175, 200 and 220 minutes. After the final approval the runner can
+still report what they did. No further build change should be available.
+
+Open **Reopen during taper**. This runner last checked in during week 10 and
+has no newer outcomes on record. The rehearsal should recognize the current
+date, keep the taper and race, and explain why there is no longer outing left
+to change. It should never say the runner completed an outing just because the
+date passed.
+
 ## Compare the four-day marathon openings
 
 Open **Four-day marathon plan rehearsal** on the internal Home screen. For
