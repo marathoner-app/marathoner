@@ -68,7 +68,8 @@ import {
   INTERNAL_ADAPTATION_RECOMMENDATIONS_ENABLED_PARAM,
   shouldEnableInternalAdaptationRecommendations,
 } from './internalAdaptationRecommendationActivation.js'
-import { accountPlanStorageEnabled } from './rehearsalPlanStore.js'
+import { accountPlanStorageEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { executeLearnToRun } from './learnToRun.js'
 import { executeFirstBaseWeek } from './firstBaseWeek.js'
 import { executeFourDayAccountPlan } from './fourDayAccountPlan.js'
 import { executeInternalAdaptationRecommendation } from './internalAdaptationRecommendationHandler.js'
@@ -123,6 +124,10 @@ const fourDayAccountPlansEnabled = defineBoolean(
 const firstBaseWeekEnabled = defineBoolean('MARATHONER_INTERNAL_FIRST_BASE_WEEK_ENABLED', {
   default: false,
   description: 'Enables account-backed first base weeks in the development rehearsal.',
+})
+const learnToRunEnabled = defineBoolean('MARATHONER_INTERNAL_LEARN_TO_RUN_ENABLED', {
+  default: false,
+  description: 'Enables account-backed learn-to-run weeks in the development rehearsal.',
 })
 const internalAdaptationRecommendationsEnabled = defineBoolean(
   INTERNAL_ADAPTATION_RECOMMENDATIONS_ENABLED_PARAM,
@@ -375,10 +380,12 @@ export const resolveMaterialCommand = onCall(
     ),
 )
 
-export const internalFourDayAccountPlan = onCall(
-  { enforceAppCheck: false, invoker: 'public' },
-  (request) =>
-    executeFourDayAccountPlan({
+function rehearsalPlanCallable<Plan>(
+  feature: ReturnType<typeof defineBoolean>,
+  execute: (call: RehearsalPlanCall) => Promise<Plan>,
+) {
+  return onCall({ enforceAppCheck: false, invoker: 'public' }, (request) =>
+    execute({
       database,
       ownerId: request.auth?.uid ?? null,
       appVerified: request.app !== undefined || functionsEmulator,
@@ -386,28 +393,16 @@ export const internalFourDayAccountPlan = onCall(
         projectId: gcloudProject.value(),
         functionsEmulator,
         firestoreEmulator: Boolean(process.env.FIRESTORE_EMULATOR_HOST),
-        optedIn: fourDayAccountPlansEnabled.value(),
+        optedIn: feature.value(),
       }),
       data: request.data,
     }),
-)
+  )
+}
 
-export const internalFirstBaseWeek = onCall(
-  { enforceAppCheck: false, invoker: 'public' },
-  (request) =>
-    executeFirstBaseWeek({
-      database,
-      ownerId: request.auth?.uid ?? null,
-      appVerified: request.app !== undefined || functionsEmulator,
-      enabled: accountPlanStorageEnabled({
-        projectId: gcloudProject.value(),
-        functionsEmulator,
-        firestoreEmulator: Boolean(process.env.FIRESTORE_EMULATOR_HOST),
-        optedIn: firstBaseWeekEnabled.value(),
-      }),
-      data: request.data,
-    }),
-)
+export const internalFourDayAccountPlan = rehearsalPlanCallable(fourDayAccountPlansEnabled, executeFourDayAccountPlan)
+export const internalFirstBaseWeek = rehearsalPlanCallable(firstBaseWeekEnabled, executeFirstBaseWeek)
+export const internalLearnToRun = rehearsalPlanCallable(learnToRunEnabled, executeLearnToRun)
 
 export const generateInternalAdaptationRecommendation = onCall(
   { enforceAppCheck: false, invoker: 'public' },

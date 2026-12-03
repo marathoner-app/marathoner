@@ -103,6 +103,12 @@ uses the runner’s approved development membership and writes an internal
 rehearsal record on explicit acceptance. Runner setup and Training Check read
 that same record. The beta app continues to use its pinned methodology.
 
+The `internalLearnToRun` callable uses the same account checks and a
+separate `MARATHONER_INTERNAL_LEARN_TO_RUN_ENABLED` development flag.
+It stores a starter week at `users/{uid}/internalRehearsals/learnToRun` when
+the runner accepts a preview. A weekly check-in writes a revised week only
+when the runner accepts the repeat or easier option.
+
 ## Draft adaptation command preparation
 
 Issue #671 prepares the development-only activation boundary but does not

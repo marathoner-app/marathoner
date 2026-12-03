@@ -170,6 +170,40 @@ unsupported-result behavior, conservative symptom handling, and proof. These
 internal surfaces do not provide that deployment. Reviewer changes can still be
 applied to the pinned packet and exercised here before later broader use.
 
+## First run/walk week
+
+In Runner Setup choose **Start with run/walk**. On Home choose **Training
+Check for first runs**. Both entry points can reopen the runner’s accepted
+development week. The runner reports their starting point, walking comfort
+and symptoms, and chooses three days with at least one rest day between
+outings. The first seven days start on the runner’s local review date. An
+outing can fall today when today is one of their chosen days.
+
+To try this without an account, run `npm run dev` and open
+`/tests/viewport/learnToRun.html`. Choose Monday, Wednesday and Friday.
+The suggested workout takes 22 minutes. A runner can enter a familiar
+rhythm instead. The preview fits up to four full cycles within four minutes
+of running and twelve minutes of intervals, in addition to ten minutes of
+walking to warm up and cool down. If a single cycle exceeds those budgets,
+the runner sees which choices fit. Changing the rhythm requires a new
+confirmation of walking comfort.
+
+Accept the suggested week, then choose **Move ahead one week** in the local
+example. Report that all three outings felt unusually difficult and choose
+one fewer repetition. The next preview shows 19 minutes per outing and
+three minutes of running. Keeping the saved week preserves the 22-minute
+outings. A confirmed travel miss can instead lead to a repeat on the usual
+days. A runner can report an outing completed without a watch. If all
+three dates have passed and they did none of the outings, they can confirm
+walking comfort and symptoms again, then approve the same workout on fresh
+dates. This starts a new history of completed weeks.
+
+Two recent, comfortable full weeks open the option of a separate base
+readiness check. The starter's elapsed time includes its walking warm-up
+and cool-down. The base check asks which training the runner could repeat
+with their usual intervals. It requires fresh answers before the runner can
+approve a longer day.
+
 ## First base week
 
 In the signed-in development rehearsal, open **Explore a first base week** in
