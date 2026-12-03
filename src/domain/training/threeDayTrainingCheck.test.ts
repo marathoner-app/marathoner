@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "./rehearsalWeekCalendar";
 import { evaluateThreeDayCalendar, THREE_DAY_CALENDAR_VERSION, type ThreeDayCalendarInput } from "./threeDayCalendar";
 import { decodeSavedThreeDayCalendar, applyThreeDayCalendarCheck } from "./threeDayCalendarAccount";
+import { compareThreeDayRemainingCalendar } from "./threeDayRemainingCalendar";
 import {
   applyThreeDayTrainingAction as apply, isThreeDayTrainingAction, needsThreeDayRecoveryCheck,
   previewThreeDayTrainingCheck as preview, replayThreeDayTraining as replay, THREE_DAY_CHECK_VERSION,
@@ -165,6 +166,12 @@ describe("Training Check on the accepted three-day calendar", () => {
     expect(reopened.trainingChecks?.at(-1)?.version).toBe(THREE_DAY_CHECK_VERSION);
     expect(reopened.mode).toEqual(saved.mode);
     expect(replay(input, reopened.trainingChecks).calendar.weeks[10].workouts[2].minutes).toBe(75);
+    const recovered = applyThreeDayCalendarCheck(reopened, { kind: "report", report: report(12, "comfortable", { recovered: true }) }, dateAt(12));
+    const retained = replay(input, decodeSavedThreeDayCalendar(recovered).trainingChecks);
+    expect(compareThreeDayRemainingCalendar(input, retained, dateAt(12))).toMatchObject({
+      status: "ready", confirmed: { date: dateAt(11), minutes: 75 }, baseWeek: { week: 12 },
+    });
+    expect(() => replay(input, [...reopened.trainingChecks!, { ...recovered.trainingChecks!.at(-1)!, version: oldRepeat.version }])).toThrow();
   });
 
   it.each([false, true])("offers only the prior step or proven repeat after six comfortable outcomes, then changes exactly one date (prior hard = %s)", hard => {
