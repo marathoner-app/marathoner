@@ -146,7 +146,7 @@
   outline-offset: 2px;
 }
 
-.first-base-week h2[tabindex="-1"]:focus {
+.first-base-week :is(h2, h5)[tabindex="-1"]:focus {
   outline: none;
 }
 

@@ -28,6 +28,8 @@ function fixture(pair = true) {
   const today = block.week.workouts[2].date;
   let calendar: SavedThreeDayCalendar | null = null;
   const account = {
+    loadCalendar: vi.fn(async () => calendar),
+    saveCheck: vi.fn<ThreeDayCalendarAccount["saveCheck"]>(),
     load: vi.fn(async () => ({ calendar, sourceRevision: saved.revision })),
     accept: vi.fn<ThreeDayCalendarAccount["accept"]>(async (input, revision) => {
       calendar = acceptThreeDayCalendar(input, "firstBaseWeek", revision, block, today);

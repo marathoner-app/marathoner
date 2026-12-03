@@ -398,6 +398,26 @@ notes](runner-pathways.md#three-day-completion-calendar-under-rehearsal) disting
 choices from published examples. The usual web, beta and TestFlight builds do not include
 this rehearsal.
 
+### Check training against an accepted three-day calendar
+
+Open `/tests/viewport/threeDayTrainingCheck.html`. The fictional runner has an accepted
+March 14 marathon, uses three minutes running and one minute walking, and has reported
+two comfortable weeks, including a 60-minute Sunday and a familiar 30-minute Sunday.
+On an enabled development account, open **Training Check for my marathon calendar**
+from Home or Runner Setup to use the saved calendar.
+
+| Try this in week 3, ending November 15 | What to look for |
+| --- | --- |
+| Set Tuesday and Thursday to comfortable, Sunday to missed for travel, and report no safety concerns. | Credit is 2 of 3. The familiar November 22 Sunday stays at 30 minutes. The November 29 suggestion shows 95 minutes changing to 60 and the week total changing from 165 to 130. |
+| Preview, save the weekly report, then reopen the practice calendar. | The travel report is saved. The November 29 target is still 95. Choose **Apply this change** and reopen again to see 60 on that date. Both other outings and the week-specific swaps in weeks 15 and 17 stay in place. |
+| Refresh to reset. This time mark the 75-minute Sunday as completed but unusually hard. | All three outings count. No change is offered. Advance one week and report the lighter outings. A repeat can be previewed only after a comfortable lighter week and an explicit report that recovery feels back to usual. |
+| Choose **After a comfortable repeat**. The runner already approved and completed the 60-minute repeat in week 5. Record all three week 6 outings as comfortable and confirm recovery. | Compare 75 minutes and another 60 for Sunday, December 13. The two weekdays still take 30 and 45 minutes. With approval, week 7 changes from 190 minutes to 150 or 135. Keeping the original calendar makes no change. |
+| Start with `?start=opening` and report a travel miss on the first Sunday. | There is no earlier comfortable longer outing on this calendar to repeat. An unanswered outing stays unknown. A safety concern pauses suggestions. |
+
+**Reopen practice calendar** keeps the in-memory record. Refresh starts a new fictional
+account. The signed-in rehearsal persists reports and approved changes separately from
+the base record. After either choice for week 7, later weeks still show the originally accepted targets.
+
 ## Compare the four-day marathon openings
 
 Open **Four-day marathon plan rehearsal** on the internal Home screen. For

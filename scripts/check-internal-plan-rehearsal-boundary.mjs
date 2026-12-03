@@ -23,6 +23,7 @@ const forbiddenBuildText = [
   'internalFirstBaseWeek',
   'internalThreeDayCalendar',
   'three-day-marathon@1',
+  'three-day-training-check@1',
   'first-base-week@1',
   'base-week-check@1',
   'base-block@1',

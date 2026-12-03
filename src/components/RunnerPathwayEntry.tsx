@@ -11,6 +11,7 @@ import { createFirebaseReturnWeekClient } from "../services/firebaseReturnWeekCl
 import { createFirebaseTwoDayFoundationClient } from "../services/firebaseTwoDayFoundationClient";
 import { createThreeDayCalendarClient, ThreeDayCalendarAccountContext, type ThreeDayCalendarRequest } from "../services/threeDayCalendarClient";
 import { firebaseWeekTransport } from "../services/firebaseWeekTransport";
+import ThreeDayCalendarTrainingEntry from "./ThreeDayCalendarTrainingEntry";
 import FirstBaseWeekRehearsal from "./FirstBaseWeekRehearsal";
 import LearnToRunRehearsal from "./LearnToRunRehearsal";
 import ReturnWeekRehearsal from "./ReturnWeekRehearsal";
@@ -18,7 +19,7 @@ import TwoDayFoundationRehearsal from "./TwoDayFoundationRehearsal";
 
 const raceTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
 
-type Pathway = "first-runs" | "two-days" | "return" | "base";
+type Pathway = "first-runs" | "two-days" | "return" | "base" | "marathon";
 interface RunnerPathwayEntryProps {
   readonly entryPoint: "setup" | "training-check";
   readonly ownerId: string;
@@ -56,7 +57,7 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
 
   const raceClient = useMemo(() => {
     if (active === "return") return createThreeDayCalendarClient(ownerId, "returnWeek", deviceZone, returnClient, raceTransport);
-    if (active === "base") return createThreeDayCalendarClient(ownerId, "firstBaseWeek", deviceZone, baseClient, raceTransport);
+    if (active === "base" || active === "marathon") return createThreeDayCalendarClient(ownerId, "firstBaseWeek", deviceZone, baseClient, raceTransport);
     return null;
   }, [active, ownerId, deviceZone, returnClient, baseClient]);
 
@@ -83,6 +84,13 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
 
   return (
     <ThreeDayCalendarAccountContext.Provider value={raceClient}>
+      <section className="first-base-week-entry">
+        <button type="button" aria-expanded={active === "marathon"} aria-controls={id + "-marathon"}
+          onClick={() => open(active === "marathon" ? null : "marathon")}>Training Check for my marathon calendar</button>
+        <div id={id + "-marathon"} hidden={active !== "marathon"}>
+          {active === "marathon" && raceClient && <ThreeDayCalendarTrainingEntry key={ownerId} today={today} client={raceClient} />}
+        </div>
+      </section>
       <section className="first-base-week-entry">
         <button
           type="button"

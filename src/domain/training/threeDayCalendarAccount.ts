@@ -6,11 +6,14 @@ import {
   evaluateThreeDayCalendar, isThreeDayCalendarInput, THREE_DAY_CALENDAR_VERSION, type ThreeDayCalendarInput,
 } from "./threeDayCalendar.js";
 import { latestOpeningPair, summarizeOpeningWeek } from "./threeDayOpeningEvidence.js";
+import {
+  applyThreeDayTrainingAction, replayThreeDayTraining, type ThreeDayTrainingAction, type ThreeDayTrainingReview,
+} from "./threeDayTrainingCheck.js";
 
 export type ThreeDaySource = "firstBaseWeek" | "returnWeek";
 
 export interface SavedThreeDayCalendar {
-  readonly revision: 1;
+  readonly revision: number;
   readonly version: typeof THREE_DAY_CALENDAR_VERSION;
   readonly acceptedOn: DateOnly;
   readonly source: ThreeDaySource;
@@ -19,6 +22,7 @@ export interface SavedThreeDayCalendar {
   readonly lighterDate: DateOnly;
   readonly mode: FirstBaseWeekInput["mode"];
   readonly input: ThreeDayCalendarInput;
+  readonly trainingChecks?: readonly ThreeDayTrainingReview[];
 }
 
 function afterBaseWeek(block: BaseBlockState) {
@@ -33,7 +37,8 @@ export function earliestThreeDayCalendarStart(block: BaseBlockState, today: Date
 export function decodeSavedThreeDayCalendar(value: unknown): SavedThreeDayCalendar {
   if (!value || typeof value !== "object") throw new Error("The saved race calendar is unreadable.");
   const record = value as Record<string, unknown>;
-  if (Object.keys(record).length !== 9 || record.revision !== 1 || record.version !== THREE_DAY_CALENDAR_VERSION ||
+  const hasHistory = "trainingChecks" in record;
+  if (Object.keys(record).length !== (hasHistory ? 10 : 9) || record.version !== THREE_DAY_CALENDAR_VERSION ||
       !isDateOnly(record.acceptedOn) || (record.source !== "firstBaseWeek" && record.source !== "returnWeek") ||
       typeof record.sourceRevision !== "number" || !Number.isSafeInteger(record.sourceRevision) || record.sourceRevision < 1 ||
       !isDateOnly(record.longerDate) || !isDateOnly(record.lighterDate) ||
@@ -44,9 +49,23 @@ export function decodeSavedThreeDayCalendar(value: unknown): SavedThreeDayCalend
       evaluateThreeDayCalendar(record.input).status !== "fits") {
     throw new Error("The saved race calendar needs review.");
   }
-  return { revision: 1, version: THREE_DAY_CALENDAR_VERSION, acceptedOn: record.acceptedOn,
+  const acceptedOn = record.acceptedOn;
+  let trainingChecks: readonly ThreeDayTrainingReview[] | undefined;
+  if (hasHistory) {
+    if (!Array.isArray(record.trainingChecks) || !record.trainingChecks.length ||
+        record.revision !== record.trainingChecks.length + 1) {
+      throw new Error("The saved race calendar check-ins need review.");
+    }
+    trainingChecks = replayThreeDayTraining(record.input, record.trainingChecks).reviews;
+    if (trainingChecks.some(check => check.reviewDate < acceptedOn)) {
+      throw new Error("The training check-in predates the accepted race calendar.");
+    }
+  } else if (record.revision !== 1) {
+    throw new Error("The saved race calendar revision needs review.");
+  }
+  return { revision: (trainingChecks?.length ?? 0) + 1, version: THREE_DAY_CALENDAR_VERSION, acceptedOn: record.acceptedOn,
     source: record.source, sourceRevision: record.sourceRevision, longerDate: record.longerDate,
-    lighterDate: record.lighterDate, mode: record.mode, input: record.input };
+    lighterDate: record.lighterDate, mode: record.mode, input: record.input, ...(trainingChecks && { trainingChecks }) };
 }
 
 /** One comfortable pair establishes familiarity. A later travel miss alone does not erase it. */
@@ -94,4 +113,11 @@ export function acceptThreeDayCalendar(
   if (!pair) throw new Error(hold);
   return { revision: 1, version: THREE_DAY_CALENDAR_VERSION, input, source, sourceRevision, acceptedOn: today,
     longerDate: pair.longer.date, lighterDate: pair.lighter.date, mode: block.week.mode };
+}
+
+/** The original acceptance stays immutable. Each dated check or approved change advances one revision. */
+export function applyThreeDayCalendarCheck(saved: SavedThreeDayCalendar, action: ThreeDayTrainingAction, today: DateOnly): SavedThreeDayCalendar {
+  if (today < saved.acceptedOn) throw new Error("The check-in cannot predate the calendar acceptance.");
+  const trainingChecks = applyThreeDayTrainingAction(saved.input, saved.trainingChecks ?? [], action, today);
+  return { ...saved, revision: saved.revision + 1, trainingChecks };
 }
