@@ -1,8 +1,9 @@
 import { canonicalJson } from "../materialCommands/contract.js";
 import { isDateOnly, type DateOnly } from "./dates.js";
 import type { FirstBaseWeek, FirstBaseWeekInput } from "./firstBaseWeek.js";
-import { addDays } from "./rehearsalWeekCalendar.js";
+import { addDays, isWeekday } from "./rehearsalWeekCalendar.js";
 import type { SavedReturnWeek } from "./returnWeek.js";
+import type { Weekday } from "./types.js";
 
 export const BASE_WEEK_CHECK_VERSION = "base-week-check@1";
 export type BaseWeekOpening = Pick<FirstBaseWeek, "mode" | "workouts">;
@@ -15,7 +16,9 @@ export interface BaseWeekCheckAction {
   readonly safety: FirstBaseWeekInput["safety"];
   /** The runner's assessment of the targets in the option being previewed. */
   readonly repeatable: boolean | null;
-  readonly choice: "repeat" | "build" | "ease";
+  readonly choice: "repeat" | "build" | "ease" | "build_second" | "ease_second" | "build_second_toward_30";
+  /** Only an initial extension of an ordinary outing requires a weekday choice. */
+  readonly secondDay?: Weekday;
 }
 
 export interface SavedBaseWeekCheck {
@@ -38,15 +41,22 @@ function fields(value: unknown, keys: readonly string[]): value is Record<string
     Object.keys(value).length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
 }
 
+export function isSecondDayChoice(choice: unknown) {
+  return choice === "build_second" || choice === "build_second_toward_30" || choice === "ease_second";
+}
+
 export function isBaseWeekCheckAction(value: unknown): value is BaseWeekCheckAction {
-  if (!fields(value, ["results", "safety", "repeatable", "choice"])) return false;
+  const keys = ["results", "safety", "repeatable", "choice"];
+  if (value && typeof value === "object" && "choice" in value && value.choice === "build_second") keys.push("secondDay");
+  if (!fields(value, keys)) return false;
   return Array.isArray(value.results) && value.results.length === 3 &&
     Array.from<unknown>(value.results).every((item) =>
       fields(item, ["date", "outcome"]) && isDateOnly(item.date) &&
       outcomes.some((outcome) => outcome === item.outcome)) &&
     (value.safety === "clear" || value.safety === "concern" || value.safety === "unknown") &&
     (value.repeatable === null || typeof value.repeatable === "boolean") &&
-    (value.choice === "repeat" || value.choice === "build" || value.choice === "ease");
+    (value.choice === "repeat" || value.choice === "build" || value.choice === "ease" ||
+      (isSecondDayChoice(value.choice) && (value.choice !== "build_second" || isWeekday(value.secondDay))));
 }
 
 /** The accepted return block restores three comfortable 20-minute runs before the base week. */
@@ -60,37 +70,51 @@ export function returnBaseOpening(saved: Pick<SavedReturnWeek, "mode" | "week">)
   };
 }
 
+export function baseWeekEvidenceHold(
+  opening: BaseWeekOpening,
+  action: BaseWeekCheckAction,
+  today: DateOnly,
+): string | null {
+  if (!isDateOnly(today) || !isBaseWeekCheckAction(action)) {
+    return "Review the three dates, outcomes and check-in answers.";
+  }
+  if (action.safety === "concern") {
+    return "Pause running and follow up on the symptoms you reported before planning another week.";
+  }
+  if (action.safety === "unknown") {
+    return "Check for pain or unusual symptoms before planning another outing.";
+  }
+
+  // Both entry points supply a decoded, chronologically ordered first base week.
+  const { workouts } = opening;
+  if (today < workouts[2].date) return "Check in on or after the last scheduled outing.";
+  if (workouts[2].date > "9999-12-24") return "These dates leave too little room for another week.";
+  if (today > addDays(workouts[0].date, 7)) {
+    return "The following week has already started. Review your more recent outings in Runner Setup.";
+  }
+  const byDate = new Map(action.results.map(({ date, outcome }) => [date, outcome]));
+  if (workouts.some((run) => !byDate.has(run.date))) {
+    return "Report one outcome for each date in your saved base week.";
+  }
+  if (action.results.some(({ outcome }) => outcome === "unknown")) {
+    return "Confirm what happened on each date. You can report a run you completed without a watch.";
+  }
+  return null;
+}
+
 export function evaluateBaseWeekCheck(
   opening: BaseWeekOpening,
   action: BaseWeekCheckAction,
   today: DateOnly,
   familiarLongerMinutes?: number,
 ): CheckDecision {
-  if (!isDateOnly(today) || !isBaseWeekCheckAction(action)) {
-    return hold("Review the three dates, outcomes and check-in answers.");
+  const issue = baseWeekEvidenceHold(opening, action, today);
+  if (issue) return hold(issue);
+  if (isSecondDayChoice(action.choice)) {
+    return hold("Review your base-building progress before changing a second day.");
   }
-  if (action.safety === "concern") {
-    return hold("Pause running and follow up on the symptoms you reported before planning another week.");
-  }
-  if (action.safety === "unknown") {
-    return hold("Check for pain or unusual symptoms before planning another outing.");
-  }
-
-  // Both entry points supply a decoded, chronologically ordered first base week.
   const { workouts } = opening;
-  if (today < workouts[2].date) return hold("Check in on or after the last scheduled outing.");
-  if (workouts[2].date > "9999-12-24") return hold("These dates leave too little room for another week.");
-  if (today > addDays(workouts[0].date, 7)) {
-    return hold("The following week has already started. Review your more recent outings in Runner Setup.");
-  }
   const byDate = new Map(action.results.map(({ date, outcome }) => [date, outcome]));
-  if (workouts.some((run) => !byDate.has(run.date))) {
-    return hold("Report one outcome for each date in your saved base week.");
-  }
-  if (action.results.some(({ outcome }) => outcome === "unknown")) {
-    return hold("Confirm what happened on each date. You can report a run you completed without a watch.");
-  }
-
   const longer = workouts.find((run) => run.longer)!;
   const easierMinutes = familiarLongerMinutes ?? longer.usualMinutes;
   const longerOutcome = byDate.get(longer.date);
@@ -125,10 +149,15 @@ export function evaluateBaseWeekCheck(
   let longerMinutes = longer.minutes;
   if (action.choice === "ease") longerMinutes = easierMinutes;
   if (action.choice === "build") longerMinutes += 2;
-  if (longerMinutes > 1_440) return hold("The longer outing already fills the available day.");
+  return previewBaseWeek(opening, action, today, longer.day, longerMinutes);
+}
 
-  const dated = workouts.map((run) => ({
-    ...run, date: addDays(run.date, 7), minutes: run.longer ? longerMinutes : run.minutes,
+export function previewBaseWeek(
+  opening: BaseWeekOpening, action: BaseWeekCheckAction, today: DateOnly, day: Weekday, minutes: number,
+): CheckDecision {
+  if (minutes > 1_440) return hold("The chosen outing already fills the available day.");
+  const dated = opening.workouts.map((run) => ({
+    ...run, date: addDays(run.date, 7), minutes: run.day === day ? minutes : run.minutes,
   }));
   return {
     kind: "preview",

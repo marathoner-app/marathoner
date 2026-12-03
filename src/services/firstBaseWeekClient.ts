@@ -1,7 +1,8 @@
 import { FIRST_BASE_WEEK_VERSION, type FirstBaseWeekInput } from "../domain/training/firstBaseWeek";
 import { canonicalJson } from "../domain/materialCommands/contract";
-import { BASE_WEEK_CHECK_VERSION, type BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
+import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
 import {
+  baseCheckMutationVersion,
   decodeSavedFirstBaseWeek,
   type FirstBaseWeekMutation,
   type SavedFirstBaseWeek,
@@ -65,7 +66,7 @@ export function createFirstBaseWeekClient(
       acceptance: { version: FIRST_BASE_WEEK_VERSION, input, reviewDate, weekStart }, deviceTimeZone,
     }),
     saveCheck: (revision, check, reviewDate, requestId) => save(revision, requestId, {
-      version: BASE_WEEK_CHECK_VERSION, check, reviewDate, deviceTimeZone,
+      version: baseCheckMutationVersion(check), check, reviewDate, deviceTimeZone,
     }),
   };
 }

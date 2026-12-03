@@ -400,6 +400,17 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   falls at 45. They can keep their routine. Eligibility for a marathon plan
   still depends on its opening workouts, their training history and the
   available calendar.
+- **Choosing a second day to build.** At 20/20/30, compare keeping 70
+  minutes with adding two easy minutes to either ordinary outing for 72.
+  Name the day, show both dated schedules and keep the runner’s usual walk
+  breaks. If only the new 22 feels unusually hard or is missed for travel,
+  offer its previous 20 and keep the longer day at 30. Record the actual
+  reason. When 22 is comfortable, the runner can keep that week or choose
+  to build the **same** day toward the three-day completion plan’s
+  30-minute easy outing. A comfortable report and explicit acceptance
+  precede each increase. Use the existing lighter-week approach after
+  three gains, stop at 30, and compare the rest of the week separately.
+  These are provisional choices in Marathoner’s internal rehearsal.
 - **First runs.** A runner with no recent running, or someone who has tried a
   few outings and chooses an easy start, can rehearse a first week without a
   race date. They confirm they can comfortably walk for the proposed outing

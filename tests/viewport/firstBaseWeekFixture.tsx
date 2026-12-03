@@ -1,7 +1,10 @@
 import { createRoot } from "react-dom/client";
 import FirstBaseWeekRehearsal from "../../src/components/FirstBaseWeekRehearsal";
 import { createDateOnly } from "../../src/domain/training/dates";
-import type { FirstBaseWeekInput } from "../../src/domain/training/firstBaseWeek";
+import { FIRST_BASE_WEEK_VERSION, firstBaseWeekStart, type FirstBaseWeekInput } from "../../src/domain/training/firstBaseWeek";
+import { acceptedFirstBaseWeek, acceptedFirstBaseWeekCheck } from "../../src/domain/training/firstBaseWeekAccount";
+import { savedBaseBlock } from "../../src/domain/training/baseWeekProgress";
+import type { FirstBaseWeekClient } from "../../src/services/firstBaseWeekClient";
 import { addDays } from "../../src/domain/training/rehearsalWeekCalendar";
 import ExampleCalendar from "./ExampleCalendar";
 import "../../src/index.css";
@@ -24,20 +27,50 @@ const params = new URLSearchParams(location.search);
 const intakeDate = createDateOnly("2026-12-02");
 const checkInDate = createDateOnly("2026-12-13");
 
+function secondDayExample() {
+  let record = acceptedFirstBaseWeek({
+    version: FIRST_BASE_WEEK_VERSION, reviewDate: intakeDate, weekStart: firstBaseWeekStart(intakeDate), input: example,
+  }, 1);
+  let today = checkInDate;
+  for (const choice of ["build", "build", "repeat", "build", "build"] as const) {
+    const week = savedBaseBlock(record.week, record)?.week ?? record.week;
+    record = acceptedFirstBaseWeekCheck(record, {
+      choice, repeatable: true, safety: "clear",
+      results: week.workouts.map(({ date }) => ({ date, outcome: "comfortable" })),
+    }, today);
+    today = addDays(today, 7);
+  }
+  const client: FirstBaseWeekClient = {
+    async load() { return record; },
+    async save() { throw new Error("The example already has an accepted base block."); },
+    async saveCheck(revision, check, date) {
+      if (revision !== record.revision) throw new Error("Reopen the example week.");
+      record = acceptedFirstBaseWeekCheck(record, check, date);
+      return record;
+    },
+  };
+  return { today, client };
+}
+
+const milestone = params.get("stage") === "second-day" ? secondDayExample() : undefined;
 const root = document.getElementById("root");
 if (!root) throw new Error("The first base week preview needs a root element.");
 createRoot(root).render(
   <ExampleCalendar
-    initialDate={intakeDate}
+    initialDate={milestone?.today ?? intakeDate}
     nextDate={(today) => today === intakeDate ? checkInDate : addDays(today, 7)}
     advanceLabel="Move to the end of the base week"
   >
     {(today) => (
-      <FirstBaseWeekRehearsal
-        entryPoint={params.get("entry") === "training-check" ? "training-check" : "setup"}
-        today={today}
-        initialInput={params.has("blank") ? undefined : example}
-      />
+      <>
+        {milestone && <p>Practice account. Reload to return to the 70-minute week.</p>}
+        <FirstBaseWeekRehearsal
+          entryPoint={params.get("entry") === "training-check" ? "training-check" : "setup"}
+          today={today}
+          client={milestone?.client}
+          initialInput={params.has("blank") ? undefined : example}
+        />
+      </>
     )}
   </ExampleCalendar>,
 );
