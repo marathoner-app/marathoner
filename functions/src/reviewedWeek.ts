@@ -9,7 +9,7 @@ interface ReviewedAction<Action> {
 }
 
 export function reviewedWeekHandler<Action, Plan extends { revision: number }>(rules: {
-  document: 'learnToRun' | 'twoDayFoundation'
+  document: 'learnToRun' | 'twoDayFoundation' | 'returnWeek'
   version: string
   isAction(value: unknown): value is Action
   decode(value: unknown): Plan

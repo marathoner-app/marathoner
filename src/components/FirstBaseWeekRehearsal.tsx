@@ -13,6 +13,7 @@ import {
 } from "../domain/training/firstBaseWeek";
 import type { Weekday } from "../domain/training/types";
 import type { FirstBaseWeekClient, SavedFirstBaseWeek } from "../services/firstBaseWeekClient";
+import MinutesAndMiles from "./MinutesAndMiles";
 import "./FirstBaseWeekRehearsal.css";
 
 const weekdays: readonly Weekday[] = [
@@ -88,6 +89,7 @@ interface Props {
   today: DateOnly;
   client?: FirstBaseWeekClient;
   initialInput?: FirstBaseWeekInput;
+  onOpenReturnWeek?: () => void;
 }
 
 function CheckInQuestion({
@@ -165,13 +167,7 @@ function WeekSchedule({ week }: { week: FirstBaseWeek }) {
           ? `Run ${intervalTime(mode.runSeconds)}, walk ${intervalTime(mode.walkSeconds)}. Repeat at an easy effort until each outing’s timer ends. Walk breaks count toward the total.`
           : "Run at an easy effort until each outing’s timer ends."}
       </p>
-      <details>
-        <summary>Minutes and miles</summary>
-        <p>
-          A time target ends when your timer does. A distance target ends when you finish the miles on your
-          route. You can record the distance you cover during these timed outings.
-        </p>
-      </details>
+      <MinutesAndMiles />
     </>
   );
 }
@@ -182,7 +178,7 @@ function intervalTime(seconds: number) {
   return [minutes ? `${minutes} min` : "", remaining ? `${remaining} sec` : ""].filter(Boolean).join(" ");
 }
 
-export default function FirstBaseWeekRehearsal({ entryPoint, today, client, initialInput }: Props) {
+export default function FirstBaseWeekRehearsal({ entryPoint, today, client, initialInput, onOpenReturnWeek }: Props) {
   const [draft, setDraft] = useState(() => draftFrom(initialInput, true));
   const [reviewDate, setReviewDate] = useState(today);
   const [saved, setSaved] = useState<SavedFirstBaseWeek | null>(null);
@@ -404,6 +400,12 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
               <WeekSchedule week={review.decision.week} />
             ) : (
               <p>{holdCopy[review.decision.reason]}</p>
+            )}
+            {onOpenReturnWeek && review.decision.kind === "hold"
+              && review.decision.reason === "recent_history"
+              && review.input.outings.every(({ minutes }) => minutes === 20)
+              && review.input.weeks.some((week) => week === "break" || week === "difficult") && (
+              <button type="button" onClick={onOpenReturnWeek}>Review a return after travel</button>
             )}
             <details>
               <summary>How your weeks counted</summary>

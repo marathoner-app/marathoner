@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import type { DateOnly } from "../domain/training/dates";
 import {
   evaluateTwoDayFoundation,
@@ -7,7 +7,7 @@ import {
 } from "../domain/training/twoDayFoundation";
 import type { Weekday } from "../domain/training/types";
 import type { TwoDayFoundationClient } from "../services/twoDayFoundationClient";
-import "./FirstBaseWeekRehearsal.css";
+import ReviewedWeekRehearsal from "./ReviewedWeekRehearsal";
 
 const days: Record<Weekday, string> = {
   monday: "Monday",
@@ -268,178 +268,43 @@ function WeekForm({
   );
 }
 
-type Preview = {
-  action: TwoDayFoundationAction;
-  plan: SavedTwoDayFoundation;
-  date: DateOnly;
-  requestId: string;
-};
 interface Props {
   today: DateOnly;
   client: TwoDayFoundationClient;
 }
 
-function WeekSession({
-  today,
-  client,
-  initial,
-  reload,
-}: Props & { initial: SavedTwoDayFoundation | null; reload: () => void }) {
-  const [saved, setSaved] = useState(initial);
-  const [checking, setChecking] = useState(false);
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const savingLock = useRef(false);
-  const previewHeading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (preview) previewHeading.current?.focus();
-  }, [preview]);
-
-  function review(action: TwoDayFoundationAction) {
-    const result = evaluateTwoDayFoundation(saved, action, today);
-    if (result.kind === "hold") {
-      setMessage(result.reason);
-      return;
-    }
-    setMessage("");
-    setPreview({
-      action,
-      plan: result.plan,
-      date: today,
-      requestId: crypto.randomUUID(),
-    });
-  }
-  async function accept() {
-    if (!preview || savingLock.current) return;
-    if (preview.date !== today) {
-      setPreview(null);
-      setMessage("The date changed. Preview the week again to see the current dates.");
-      return;
-    }
-    savingLock.current = true;
-    setSaving(true);
-    try {
-      setSaved(await client.save(saved?.revision ?? 0, preview.action, today, preview.requestId));
-      setPreview(null);
-      setChecking(false);
-    } catch {
-      setError(true);
-    } finally {
-      savingLock.current = false;
-      setSaving(false);
-    }
-  }
-  function cancel() {
-    setMessage("");
-    setPreview(null);
-    setChecking(false);
-  }
-  if (error)
-    return (
-      <div role="alert" className="first-base-week">
-        <p>Your save could not be confirmed. Reload to see the week on your account.</p>
-        <button type="button" onClick={reload}>
-          Reload saved week
-        </button>
-      </div>
-    );
-  const lastDate = saved?.week.workouts[1].date;
+export default function TwoDayFoundationRehearsal({ today, client }: Props) {
   return (
-    <section className="first-base-week" aria-label="Two-day running routine">
-      {(!saved || checking) && (
-        <div hidden={Boolean(preview)}>
-          <WeekForm saved={saved} review={review} cancel={cancel} onEdit={() => setMessage("")} />
-        </div>
-      )}
-      {message && <p role="status">{message}</p>}
-      {preview && (
-        <section aria-label="Two-run week preview">
-          <h2 tabIndex={-1} ref={previewHeading}>
-            {saved ? "Your next two-run week" : "Your first two-run week"}
-          </h2>
-          {preview.plan.lastCompletedCount !== null && (
+    <ReviewedWeekRehearsal
+      today={today}
+      client={client}
+      evaluate={evaluateTwoDayFoundation}
+      label="Two-day running routine"
+      previewLabel="Two-run week preview"
+      savedLabel="Saved two-run week"
+      previewTitle={(_plan, saved) =>
+        saved ? "Your next two-run week" : "Your first two-run week"
+      }
+      savedTitle={() => "Your saved two-run week"}
+      form={(props) => <WeekForm {...props} />}
+      summary={(plan, preview) => (
+        <>
+          {preview && plan.lastCompletedCount !== null && (
             <p>
-              {preview.plan.lastCompletedCount} of 2 outings completed as planned. Here are the next dates for
-              your routine.
+              {plan.lastCompletedCount} of 2 outings completed as planned. Here are the next dates
+              for your routine.
             </p>
           )}
-          <Schedule plan={preview.plan} />
-          <div className="first-base-actions">
-            <button
-              className="first-base-primary"
-              type="button"
-              disabled={saving}
-              onClick={() => void accept()}
-            >
-              {saving ? "Saving…" : "Accept this week"}
-            </button>
-            <button type="button" disabled={saving} onClick={() => setPreview(null)}>
-              Edit my answers
-            </button>
-            {saved && (
-              <button type="button" disabled={saving} onClick={cancel}>
-                Keep my saved week
-              </button>
-            )}
-          </div>
-        </section>
-      )}
-      {saved && !checking && (
-        <section aria-label="Saved two-run week">
-          <h2>Your saved two-run week</h2>
-          <Schedule plan={saved} />
-          {saved.lastCompletedCount !== null && (
-            <p>Last check-in · {saved.lastCompletedCount} of 2 outings completed as planned.</p>
+          <Schedule plan={plan} />
+          {!preview && plan.lastCompletedCount !== null && (
+            <p>Last check-in · {plan.lastCompletedCount} of 2 outings completed as planned.</p>
           )}
-          {lastDate &&
-            (today >= lastDate ? (
-              <button type="button" className="first-base-primary" onClick={() => setChecking(true)}>
-                Check in on this week
-              </button>
-            ) : (
-              <p>Check in here on {showDate(lastDate)} after your second outing.</p>
-            ))}
-        </section>
+        </>
       )}
-    </section>
+      nextCheck={(plan) => {
+        const date = plan.week.workouts[1].date;
+        return { date, notice: `Check in here on ${showDate(date)} after your second outing.` };
+      }}
+    />
   );
-}
-
-export default function TwoDayFoundationRehearsal({ today, client }: Props) {
-  const [attempt, setAttempt] = useState(0);
-  const [load, setLoad] = useState<{
-    client: TwoDayFoundationClient;
-    attempt: number;
-    plan: SavedTwoDayFoundation | null;
-    failed: boolean;
-  } | null>(null);
-  useEffect(() => {
-    let current = true;
-    client
-      .load()
-      .then((plan) => {
-        if (current) setLoad({ client, attempt, plan, failed: false });
-      })
-      .catch(() => {
-        if (current) setLoad({ client, attempt, plan: null, failed: true });
-      });
-    return () => {
-      current = false;
-    };
-  }, [attempt, client]);
-  if (!load || load.client !== client || load.attempt !== attempt)
-    return <p role="status">Loading your saved week…</p>;
-  const reload = () => setAttempt((index) => index + 1);
-  if (load.failed)
-    return (
-      <div role="alert" className="first-base-week">
-        <p>Your saved week could not be loaded.</p>
-        <button type="button" onClick={reload}>
-          Reload saved week
-        </button>
-      </div>
-    );
-  return <WeekSession today={today} client={client} initial={load.plan} reload={reload} />;
 }

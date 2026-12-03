@@ -1,0 +1,141 @@
+import { randomUUID } from 'node:crypto'
+import { initializeApp as initializeAdmin, deleteApp as deleteAdmin } from 'firebase-admin/app'
+import { getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { initializeApp, deleteApp } from 'firebase/app'
+import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth'
+import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { createDateOnly, createIanaTimeZone, dateOnlyInTimeZone, type DateOnly } from '../../src/domain/training/dates.js'
+import { weekdays } from '../../src/domain/training/rehearsalWeekCalendar.js'
+import {
+  RETURN_WEEK_VERSION, type ReturnWeekAction, type SavedReturnWeek,
+} from '../../src/domain/training/returnWeek.js'
+import { executeReturnWeek } from './returnWeek.js'
+
+const projectId = 'demo-marathoner'
+const admin = initializeAdmin({ projectId }, 'return-week-tests')
+const db = getFirestore(admin)
+const zone = createIanaTimeZone('America/Los_Angeles')
+
+function startOn(firstRunDate: DateOnly): Extract<ReturnWeekAction, { kind: 'start' }> {
+  const firstWeekday = new Date(firstRunDate + 'T00:00:00Z').getUTCDay()
+  return {
+    kind: 'start', confirmedScenario: true, firstRunDate,
+    days: [0, 2, 4].map(offset => weekdays[(firstWeekday + offset) % 7]),
+    shorterMinutes: 16, mode: { kind: 'run_walk', runSeconds: 180, walkSeconds: 60 },
+    repeatable: true, safety: 'clear',
+  }
+}
+
+function runnerClient(name: string) {
+  const app = initializeApp({ apiKey: 'demo-api-key', projectId }, name)
+  const auth = getAuth(app)
+  connectAuthEmulator(auth, `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'}`, { disableWarnings: true })
+  const functions = getFunctions(app, 'us-central1')
+  connectFunctionsEmulator(functions, '127.0.0.1', 5001)
+  return { app, auth, call: httpsCallable<unknown, { plan: SavedReturnWeek | null }>(functions, 'internalReturnWeek') }
+}
+
+const first = runnerClient('return-week-first')
+const second = runnerClient('return-week-second')
+async function approve(userId: string) {
+  await db.doc(`betaMemberships/${userId}`).set({
+    userId, status: 'approved', schemaVersion: 1, approvedAt: Timestamp.now(), approvedBy: 'emulator',
+  })
+}
+
+function save(expectedOwnerId: string, expectedRevision: number, action: ReturnWeekAction, reviewDate: DateOnly) {
+  return {
+    action: 'save', expectedOwnerId, expectedRevision, requestId: randomUUID(),
+    mutation: { action, version: RETURN_WEEK_VERSION, reviewDate, deviceTimeZone: zone },
+  }
+}
+function load(expectedOwnerId: string) { return { action: 'load', expectedOwnerId } }
+
+beforeAll(() => {
+  if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+    throw new Error('Return week integration tests require local Firebase emulators.')
+  }
+})
+afterAll(async () => {
+  await Promise.all([deleteApp(first.app), deleteApp(second.app)])
+  await deleteAdmin(admin)
+})
+
+it('credits the reported run only once across retries and restores the week for its approved runner', async () => {
+  await expect(first.call(load('unsigned'))).rejects.toMatchObject({ code: 'functions/unauthenticated' })
+  const [runner, other] = await Promise.all([first, second].map(async ({ auth }) =>
+    (await createUserWithEmailAndPassword(auth, `return-week-${randomUUID()}@example.test`, 'example-emulator-only')).user.uid,
+  ))
+  await expect(first.call(load(runner))).rejects.toMatchObject({ code: 'functions/permission-denied' })
+  await Promise.all([approve(runner), approve(other)])
+  const today = dateOnlyInTimeZone(new Date(), zone)
+  const start = startOn(today)
+  const opening = save(runner, 0, start, today)
+  await expect(first.call({ ...opening, mutation: { ...opening.mutation, action: { ...start, safety: 'concern' } } }))
+    .rejects.toMatchObject({ code: 'functions/invalid-argument' })
+  expect((await first.call(load(runner))).data.plan).toBeNull()
+
+  const [accepted, retry] = await Promise.all([first.call(opening), first.call(opening)])
+  const plan = accepted.data.plan
+  expect(plan).toMatchObject({
+    revision: 1, mode: start.mode, week: { kind: 'return', workouts: [
+      { date: today, minutes: 20, credited: true }, { minutes: 16, credited: false }, { minutes: 16, credited: false },
+    ] },
+  })
+  expect(retry.data.plan).toEqual(plan)
+  await expect(first.call({ ...opening, mutation: { ...opening.mutation, action: { ...start, shorterMinutes: 15 } } }))
+    .rejects.toMatchObject({ code: 'functions/already-exists' })
+  await expect(first.call({ ...opening, requestId: randomUUID() })).rejects.toMatchObject({ code: 'functions/aborted' })
+  await expect(second.call(load(runner))).rejects.toMatchObject({ code: 'functions/permission-denied' })
+  await expect(second.call(opening)).rejects.toMatchObject({ code: 'functions/permission-denied' })
+  expect((await first.call(load(runner))).data.plan).toEqual(plan)
+  expect((await second.call(load(other))).data.plan).toBeNull()
+})
+
+it('rechecks the local date, persists the two post-return weeks and reopens the approved base schedule', async () => {
+  const ownerId = 'return-week-check-' + randomUUID()
+  await approve(ownerId)
+  await db.doc(`users/${ownerId}`).set({ timeZone: zone })
+  let clock = new Date('2026-12-08T01:00:00Z')
+  const execute = (data: unknown) => executeReturnWeek({
+    database: db, ownerId, appVerified: true, enabled: true, now: () => clock, data,
+  })
+  const date = createDateOnly('2026-12-07')
+  const start = startOn(date)
+  const opening = save(ownerId, 0, start, date)
+  await expect(execute({ ...opening, mutation: { ...opening.mutation, version: 'other-version' } }))
+    .rejects.toMatchObject({ code: 'invalid-argument' })
+  await expect(execute({ ...opening, mutation: { ...opening.mutation, reviewDate: '2026-12-08', deviceTimeZone: 'UTC' } }))
+    .rejects.toMatchObject({ code: 'invalid-argument' })
+  const accepted = await execute(opening)
+  if (!accepted.plan) throw new Error('Missing opening return week')
+  let plan = accepted.plan
+  const choices = [
+    { kind: 'build' }, { kind: 'build' }, { kind: 'repeat' },
+    { kind: 'base', ready: true, longerDay: 'friday' },
+  ] as const
+  for (const choice of choices) {
+    const workouts = plan.week.workouts
+    const finalDate = workouts[workouts.length - 1].date
+    const action: ReturnWeekAction = {
+      kind: 'check', choice, safety: 'clear', repeatable: true, feeling: 'comfortable',
+      results: workouts.filter(workout => !workout.credited).map(({ date }) => ({ date, status: 'completed' })),
+    }
+    const decision = save(ownerId, plan.revision, action, finalDate)
+    await expect(execute(decision)).rejects.toMatchObject({ code: 'invalid-argument' })
+    clock = new Date(finalDate + 'T20:00:00Z')
+    const next = await execute(decision)
+    if (!next.plan) throw new Error('Missing approved return week')
+    expect((await execute(decision)).plan).toEqual(next.plan)
+    plan = next.plan
+  }
+  expect(plan).toMatchObject({
+    revision: 5, mode: start.mode,
+    week: { kind: 'base', workouts: [
+      { day: 'monday', minutes: 20 }, { day: 'wednesday', minutes: 20 }, { day: 'friday', minutes: 22 },
+    ] },
+  })
+  expect((await execute(load(ownerId))).plan).toEqual(plan)
+  expect((await db.doc(`users/${ownerId}/internalRehearsals/firstBaseWeek`).get()).exists).toBe(false)
+})

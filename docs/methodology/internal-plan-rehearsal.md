@@ -230,6 +230,36 @@ To try the example locally, run `npm run dev` and open
 `/tests/viewport/twoDayFoundation.html`. The example clock advances by one
 week and example saves last until the page is reloaded.
 
+## Returning after a travel break
+
+In the development rehearsal, open **Return after a travel break** in Runner
+Setup or **Training Check for my return week** on Home. This worked case is
+for someone who usually ran three easy 20-minute outings a week, took three
+weeks off for travel, and found the first 20-minute outing back unusually hard.
+They can report that outing themselves. Their familiar run/walk intervals
+carry through the return and base weeks.
+
+For the local example, open `/tests/viewport/returnWeek.html`. Use Monday,
+Wednesday and Friday, with Monday, December 7 as the date of the first run
+back. Enter a manageable 16 minutes for each remaining outing. The preview
+credits Monday's 20 and schedules 16 on Wednesday and Friday. Its 52-minute
+total includes the run already done. Accept the week and choose **Move ahead
+one week** to try Training Check. Only Wednesday and Friday need outcomes.
+
+If the shorter outings felt comfortable, compare repeating 16 minutes with
+taking an optional step to 18. Another comfortable week can bring the three
+outings back to 20. The two-minute step is a provisional Marathoner choice
+for this example. A runner can keep a manageable duration or request less.
+Training Check counts two comfortable, full weeks at 20 **after** the break
+before offering the first base week. A confirmed scheduling miss can separate
+the two qualifying weeks. The runner chooses when to start base building and
+which day gets two additional minutes. The other two stay at 20.
+
+The return calendar starts on the date of the first run back. The base
+preview uses the same next three weekdays as a repeat so the runner can
+compare the change date for date. Each accepted revision is available in
+both account entry points. The local example keeps its saves in memory.
+
 ## First base week
 
 In the signed-in development rehearsal, open **Explore a first base week** in
