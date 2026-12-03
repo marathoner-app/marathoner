@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import FirstBaseWeekRehearsal from "../../src/components/FirstBaseWeekRehearsal";
 import { createDateOnly } from "../../src/domain/training/dates";
 import { FIRST_BASE_WEEK_VERSION, firstBaseWeekStart, type FirstBaseWeekInput } from "../../src/domain/training/firstBaseWeek";
+import type { BaseWeekCheckAction } from "../../src/domain/training/baseWeekCheck";
 import { acceptedFirstBaseWeek, acceptedFirstBaseWeekCheck } from "../../src/domain/training/firstBaseWeekAccount";
 import { savedBaseBlock } from "../../src/domain/training/baseWeekProgress";
 import type { FirstBaseWeekClient } from "../../src/services/firstBaseWeekClient";
@@ -27,18 +28,27 @@ const params = new URLSearchParams(location.search);
 const intakeDate = createDateOnly("2026-12-02");
 const checkInDate = createDateOnly("2026-12-13");
 
-function secondDayExample() {
+function baseMilestoneExample(stage: "second-day" | "three-day-opening") {
   let record = acceptedFirstBaseWeek({
     version: FIRST_BASE_WEEK_VERSION, reviewDate: intakeDate, weekStart: firstBaseWeekStart(intakeDate), input: example,
   }, 1);
   let today = checkInDate;
-  for (const choice of ["build", "build", "repeat", "build", "build"] as const) {
+  function acceptWeek(choice: BaseWeekCheckAction["choice"]) {
     const week = savedBaseBlock(record.week, record)?.week ?? record.week;
     record = acceptedFirstBaseWeekCheck(record, {
       choice, repeatable: true, safety: "clear",
+      ...(choice === "build_second" && { secondDay: "saturday" }),
       results: week.workouts.map(({ date }) => ({ date, outcome: "comfortable" })),
     }, today);
     today = addDays(today, 7);
+  }
+  for (const choice of ["build", "build", "repeat", "build", "build"] as const) acceptWeek(choice);
+  if (stage === "three-day-opening") {
+    // Saturday reaches 30 in the saved schedule. The runner has yet to report how those 30 felt.
+    for (const choice of [
+      "build_second", "build_second_toward_30", "build_second_toward_30",
+      "repeat", "build_second_toward_30", "build_second_toward_30",
+    ] as const) acceptWeek(choice);
   }
   const client: FirstBaseWeekClient = {
     async load() { return record; },
@@ -49,10 +59,11 @@ function secondDayExample() {
       return record;
     },
   };
-  return { today, client };
+  return { today, client, totalMinutes: savedBaseBlock(record.week, record)!.week.totalMinutes };
 }
 
-const milestone = params.get("stage") === "second-day" ? secondDayExample() : undefined;
+const stage = params.get("stage");
+const milestone = stage === "second-day" || stage === "three-day-opening" ? baseMilestoneExample(stage) : undefined;
 const root = document.getElementById("root");
 if (!root) throw new Error("The first base week preview needs a root element.");
 createRoot(root).render(
@@ -63,7 +74,7 @@ createRoot(root).render(
   >
     {(today) => (
       <>
-        {milestone && <p>Practice account. Reload to return to the 70-minute week.</p>}
+        {milestone && <p>Practice account. Reload to return to the {milestone.totalMinutes}-minute week.</p>}
         <FirstBaseWeekRehearsal
           entryPoint={params.get("entry") === "training-check" ? "training-check" : "setup"}
           today={today}

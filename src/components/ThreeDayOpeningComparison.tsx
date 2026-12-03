@@ -1,0 +1,108 @@
+import { useId, useState } from "react";
+import { COMPLETION_LONG_MINUTES, SECOND_DAY_TARGET_MINUTES, type BaseBlockState } from "../domain/training/baseBlock";
+import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
+import ThreeDayOpeningReadiness from "./ThreeDayOpeningReadiness";
+
+interface Props {
+  block: BaseBlockState;
+  results?: BaseWeekCheckAction["results"];
+}
+
+export default function ThreeDayOpeningComparison({ block, results = [] }: Props) {
+  const [shorterInput, setShorterInput] = useState("");
+  const hintId = useId();
+  const bridge = block.completionBridge;
+  if (!bridge) return null;
+  const familiarMinutes = bridge.longCycle?.familiarMinutes;
+  const shorter = familiarMinutes ?? Number(shorterInput);
+  const validShorter = Number.isInteger(shorter) && shorter > 0 && shorter < COMPLETION_LONG_MINUTES;
+  const longDay = bridge.longerDay[0].toUpperCase() + bridge.longerDay.slice(1);
+  const scheduledLong = block.week.workouts.find((run) => run.longer)!;
+  const scheduledLongTurn = block.lastCheck.action.choice === "build_bridge_long" || block.lastCheck.action.choice === "repeat_bridge_long";
+  const twoEasy = 2 * SECOND_DAY_TARGET_MINUTES;
+  const mode = block.week.mode;
+  return (
+    <section aria-label="Three-day marathon opening">
+      <h3>How your week compares</h3>
+      <p>
+        The draft plan keeps your three weekdays. A longer {longDay} alternates with your usual shorter, easy {longDay}.
+        {" "}{mode.kind === "run_walk"
+          ? `The minutes include your ${mode.runSeconds} seconds running and ${mode.walkSeconds} seconds walking.`
+          : "Use an easy, continuous effort."}
+      </p>
+      <table className="base-week-comparison three-day-opening">
+        <caption>Your week and the draft three-day opening</caption>
+        <thead>
+          <tr>
+            <th scope="col">Day</th>
+            <th scope="col">Your base week</th>
+            <th scope="col">Longer week</th>
+            <th scope="col">Lighter week</th>
+          </tr>
+        </thead>
+        <tbody>
+          {block.week.workouts.map((run) => {
+            const currentComfort = results.some((report) => report.date === run.date && report.outcome === "comfortable");
+            const lastComfortable = currentComfort
+              ? run.minutes : bridge.days.find((day) => day.day === run.day)?.lastComfortableMinutes;
+            const target = run.longer ? COMPLETION_LONG_MINUTES : SECOND_DAY_TARGET_MINUTES;
+            // A routine lighter week supplies its own outcome while the longer target keeps its evidence.
+            const cycle = run.longer ? bridge.longCycle : null;
+            const comparisonMinutes = cycle && !(currentComfort && cycle.phase === "long" && scheduledLongTurn)
+              ? cycle.lastComfortableLongMinutes : lastComfortable;
+            const gap = comparisonMinutes == null ? null : Math.max(0, target - comparisonMinutes);
+            return (
+              <tr key={run.day}>
+                <th scope="row">{run.day[0].toUpperCase() + run.day.slice(1)}</th>
+                <td>
+                  {run.minutes} min scheduled
+                  <small>{lastComfortable == null ? "Comfort unconfirmed" : `${lastComfortable} min reported comfortable`}</small>
+                </td>
+                <td>
+                  {target} min
+                  {cycle && <small>{comparisonMinutes} min on your last comfortable longer outing</small>}
+                  {gap !== null && <small>{gap ? `${gap} min to build` : "Duration covered"}</small>}
+                </td>
+                <td>{run.longer ? validShorter ? `${shorter} min` : "Your shorter outing" : `${SECOND_DAY_TARGET_MINUTES} min`}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">Total</th>
+            <td>{block.week.totalMinutes} min scheduled</td>
+            <td>{twoEasy + COMPLETION_LONG_MINUTES} min</td>
+            <td>{validShorter ? `${twoEasy + shorter} min` : `${twoEasy} min + your shorter outing`}</td>
+          </tr>
+        </tfoot>
+      </table>
+      {familiarMinutes ? (
+        <small>Your alternating schedule uses {familiarMinutes} easy minutes on the lighter {longDay}.</small>
+      ) : (
+        <>
+          <label>
+            Usual shorter {longDay} (minutes)
+            <input type="number" inputMode="numeric" min={1} max={COMPLETION_LONG_MINUTES - 1} step={1}
+              value={shorterInput} onChange={(event) => setShorterInput(event.target.value)}
+              aria-invalid={Boolean(shorterInput) && !validShorter} aria-describedby={hintId} />
+          </label>
+          <small id={hintId}>{shorterInput && !validShorter
+            ? `Enter a whole number of minutes below the ${COMPLETION_LONG_MINUTES}-minute longer outing.`
+            : "Optional. Use a duration you already do on easier weeks to compare the draft marathon opening."}</small>
+          {validShorter && shorter !== scheduledLong.minutes && scheduledLong.minutes < COMPLETION_LONG_MINUTES && (
+            <p>
+              The draft comparison uses {shorter} minutes. If you choose to build from a comfortable {scheduledLong.minutes}-minute {longDay},
+              your following base week returns to {scheduledLong.minutes} minutes.
+            </p>
+          )}
+        </>
+      )}
+      <ThreeDayOpeningReadiness
+        block={block}
+        familiarLongMinutes={validShorter ? shorter : null}
+        currentResults={results.length === 3 && results.every((report) => report.outcome !== "unknown") ? results : undefined}
+      />
+    </section>
+  );
+}

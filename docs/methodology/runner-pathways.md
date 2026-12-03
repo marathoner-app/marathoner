@@ -431,6 +431,25 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   week, keep the two 30-minute outings and the runner's usual shorter easy
   outing. Test the progression through peak training, recovery and taper,
   and the full calendar it requires, before setting eligibility thresholds.
+- **Building toward both opening weeks.** With Monday at 20 minutes,
+  Wednesday (the longer day) at 30 and Saturday at 30, the runner has an
+  80-minute base week. The longer opening totals 120 minutes. If they
+  confirm a familiar 30-minute Wednesday for the lighter opening, it totals
+  90. Until they identify that shorter outing, show the two known 30s and
+  leave the total open. Displaying or scheduling a target keeps it separate
+  from a comfortable completion on that date.
+  After a comfortable report, suggest 22 on Monday first. They can hold
+  their week or choose to build Wednesday instead. In that case preview
+  32 and the following familiar 30 together. After reporting both weeks
+  comfortable, they may choose 32 again or preview 34 for the next longer
+  Wednesday. Travel and unusual difficulty retain their own dated outcomes.
+  One comfortable longer week followed by its comfortable lighter week
+  establishes familiarity with the opening rhythm. Match all six reports
+  against the runner’s actual weekdays and targets. Show the dates so a
+  runner can tell how recent that experience was. A subsequent travel miss
+  keeps its own outcome and preserves the earlier pair. Before offering a
+  race plan, establish its full calendar, including recovery and taper.
+  An undated runner can keep working on their base.
 - **Starting the 20-week plan on a fifth day.** Use a weekly total the
   runner has shown they can repeat. Keep the first five-day week close to
   that total by splitting an ordinary easy run across its usual day and
@@ -1018,6 +1037,19 @@ tied to the demands of its opening weeks.
   days that should trigger regression. [London Marathon medical advice](https://www.londonmarathonevents.co.uk/london-marathon/medical-advice)
 
 ### Evidence for three running days
+
+Galloway’s runDisney schedule gives runners a concrete example of keeping
+shorter, gentle outings between longer workouts spaced 7–14 days apart.
+Marathoner uses an alternating pattern in its three-day rehearsal so a
+runner can compare their own easier and longer weeks before committing.
+The choice of which day grows first and the 30→32→30 example are
+provisional design decisions. In the GRONORUN trial, novice runners
+preparing for a four-mile event had similar injury rates across two
+progressions. For this rehearsal, one complete pair means the runner has
+personally done the opening workouts. Its value as an eligibility threshold
+for a full marathon programme remains untested.
+[runDisney beginner marathon plan, page 2](https://cdn4.parksmedia.wdprapps.disney.com/media/rd/redesign/running-training-programs/Marathon_Training_Program.pdf#page=2)
+and [Buist et al., randomized trial](https://pubmed.ncbi.nlm.nih.gov/17940147/).
 
 The 2026 London Marathon beginner plan explicitly schedules three runs per
 week for 16 weeks. Its long sessions reach three and a half hours, and its guidance

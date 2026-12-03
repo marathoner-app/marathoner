@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { deleteApp, initializeApp } from 'firebase-admin/app'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { BASE_BLOCK_VERSION, BASE_SECOND_DAY_VERSION } from '../../src/domain/training/baseBlock.js'
+import { BASE_BLOCK_VERSION, BASE_COMPLETION_BRIDGE_VERSION, BASE_SECOND_DAY_VERSION } from '../../src/domain/training/baseBlock.js'
 import { BASE_WEEK_CHECK_VERSION, type BaseWeekCheckAction, type BaseWeekOpening } from '../../src/domain/training/baseWeekCheck.js'
 import { savedBaseBlock } from '../../src/domain/training/baseWeekProgress.js'
 import { createDateOnly, type DateOnly } from '../../src/domain/training/dates.js'
@@ -146,4 +146,91 @@ it('saves the 30-minute goal and restores the previous comfortable second-day du
   const recovered = savedBaseBlock(direct.week, afterHardDay)!
   expect(recovered.secondDayTargetMinutes).toBe(30)
   expect(recovered.week.workouts.map(run => run.minutes)).toEqual([22, 30, 20])
+})
+
+// The final schedule calls for 30 on Monday. The most recent report is still for 28.
+function firstScheduledThirty() {
+  let plan = legacyMilestone()
+  for (const choice of ['build_second', 'build_second_toward_30', 'build_second_toward_30',
+    'repeat', 'build_second_toward_30', 'build_second_toward_30'] as const) {
+    const week = savedBaseBlock(plan.week, plan)!.week
+    plan = acceptedFirstBaseWeekCheck(plan, {
+      choice, ...(choice === 'build_second' ? { secondDay: 'monday' } as const : {}),
+      safety: 'clear', repeatable: true, results: comfortableWeek(week),
+    }, week.workouts[2].date)
+  }
+  return plan
+}
+
+it.each([
+  ['firstBaseWeek', 'build_bridge_easy', [30, 30, 22]],
+  ['returnWeek', 'build_bridge_long', [30, 32, 20]],
+] as const)('keeps the confirmed three-day bridge choice and dates on %s', async (route, choice, expectedMinutes) => {
+  const { direct, seed, before, reviewDate, execute, save, load } = await seededRehearsal(route, firstScheduledThirty())
+  expect(before.workouts.map(run => run.minutes)).toEqual([30, 30, 20])
+  const check: BaseWeekCheckAction = { choice, safety: 'clear', repeatable: true, results: comfortableWeek(before) }
+  const incomplete: BaseWeekCheckAction = {
+    ...check, results: check.results.map((result, i) => i === 0 ? { ...result, outcome: 'partial' } : result),
+  }
+  await expect(execute(save(incomplete, seed.revision, reviewDate))).rejects.toMatchObject({ code: 'invalid-argument' })
+  expect((await execute(load)).plan).toEqual(seed)
+
+  const request = save(check, seed.revision, reviewDate)
+  const [accepted, retry] = await Promise.all([execute(request), execute(request)])
+  expect(accepted.plan).toEqual(retry.plan)
+  const reopened = (await execute(load)).plan!
+  expect(reopened.revision).toBe(seed.revision + 1)
+  expect(reopened.followUp).toEqual(seed.followUp)
+  expect(reopened.baseReviews).toEqual([...seed.baseReviews!, { version: BASE_COMPLETION_BRIDGE_VERSION, reviewDate, action: check }])
+  const next = savedBaseBlock(direct.week, reopened)!.week
+  expect(next.mode).toEqual(before.mode)
+  expect(next.workouts.map(run => run.minutes)).toEqual(expectedMinutes)
+  expect(next.totalMinutes).toBe(expectedMinutes.reduce((total, minutes) => total + minutes, 0))
+  await expect(execute(save({ ...check, choice: 'repeat' }, seed.revision, reviewDate))).rejects.toMatchObject({ code: 'aborted' })
+  expect((await execute(load)).plan).toEqual(reopened)
+
+  const nextReview = next.workouts[2].date
+  const followUp: BaseWeekCheckAction = {
+    ...check, choice: choice === 'build_bridge_long' ? 'return_bridge_familiar' : 'repeat', results: comfortableWeek(next),
+  }
+  const acceptedFollowUp = (await execute(save(followUp, reopened.revision, nextReview), nextReview)).plan
+  const reopenedFollowUp = (await execute(load, nextReview)).plan!
+  expect(reopenedFollowUp).toEqual(acceptedFollowUp)
+  expect(reopenedFollowUp.baseReviews?.at(-1)).toMatchObject({ version: BASE_COMPLETION_BRIDGE_VERSION, action: followUp })
+  const following = savedBaseBlock(direct.week, reopenedFollowUp)!.week
+  if (choice === 'build_bridge_easy') {
+    expect(following.workouts.map(run => run.minutes)).toEqual(expectedMinutes)
+  } else {
+    expect(following.workouts.map(run => run.minutes)).toEqual([30, 30, 20])
+    const longerTurn = following.workouts[2].date
+    const growAgain: BaseWeekCheckAction = { ...check, results: comfortableWeek(following) }
+    await execute(save(growAgain, reopenedFollowUp.revision, longerTurn), longerTurn)
+    const reopenedLonger = (await execute(load, longerTurn)).plan!
+    expect(savedBaseBlock(direct.week, reopenedLonger)!.week.workouts.map(run => run.minutes)).toEqual([30, 34, 20])
+  }
+})
+
+it.each(['difficult', 'travel_miss'] as const)('preserves the lighter slot on reload after a %s longer outing', async outcome => {
+  const { direct, seed, before, reviewDate, execute, save, load } = await seededRehearsal('returnWeek', firstScheduledThirty())
+  const grow: BaseWeekCheckAction = { choice: 'build_bridge_long', safety: 'clear', repeatable: true, results: comfortableWeek(before) }
+  const built = (await execute(save(grow, seed.revision, reviewDate))).plan!
+  const at32 = savedBaseBlock(direct.week, built)!.week
+  const checkIn = at32.workouts[2].date
+  const lighter: BaseWeekCheckAction = {
+    ...grow, choice: 'return_bridge_familiar',
+    results: at32.workouts.map(run => ({ date: run.date, outcome: run.longer ? outcome : 'comfortable' })),
+  }
+  await execute(save(lighter, built.revision, checkIn), checkIn)
+  const after32 = (await execute(load, checkIn)).plan!
+  expect(after32.baseReviews?.at(-1)?.action.results).toEqual(lighter.results)
+  const at30 = savedBaseBlock(direct.week, after32)!.week
+  expect(at30.workouts.map(run => run.minutes)).toEqual([30, 30, 20])
+
+  const afterLighter = at30.workouts[2].date
+  const nextLong: BaseWeekCheckAction = { ...grow, choice: 'repeat_bridge_long', results: comfortableWeek(at30) }
+  await expect(execute(save({ ...nextLong, choice: 'build_bridge_long' }, after32.revision, afterLighter), afterLighter))
+    .rejects.toMatchObject({ code: 'invalid-argument' })
+  await execute(save(nextLong, after32.revision, afterLighter), afterLighter)
+  const reopened = (await execute(load, afterLighter)).plan!
+  expect(savedBaseBlock(direct.week, reopened)!.week.workouts.map(run => run.minutes)).toEqual([30, 30, 20])
 })

@@ -1,25 +1,32 @@
 import {
-  baseWeekEvidenceHold, evaluateBaseWeekCheck, isBaseWeekCheckAction, isSecondDayChoice, previewBaseWeek,
+  baseWeekEvidenceHold, evaluateBaseWeekCheck, isBaseWeekCheckAction, isBridgeChoice, isSecondDayChoice, previewBaseWeek,
   type BaseWeekCheckAction, type BaseWeekOpening, type SavedBaseWeekCheck,
 } from "./baseWeekCheck.js";
+import {
+  completionBridge, evaluateBridgeCheck, nextBridgeLongCycle, SECOND_DAY_TARGET_MINUTES,
+  type BridgeLongCycle, type CompletionBridge,
+} from "./completionBridge.js";
 import { isDateOnly, type DateOnly } from "./dates.js";
 import type { Weekday } from "./types.js";
 
+export { COMPLETION_LONG_MINUTES, SECOND_DAY_TARGET_MINUTES } from "./completionBridge.js";
 export const BASE_BLOCK_VERSION = "base-block@1";
 export const BASE_SECOND_DAY_VERSION = "base-block@2";
-export const SECOND_DAY_TARGET_MINUTES = 30;
+export const BASE_COMPLETION_BRIDGE_VERSION = "base-block@3";
 const increasesBeforeRecovery = 3;
 const minutesBeforeBalanceReview = 10;
 
 /** Accepted decisions after the original v1 follow-up. The approved workouts can be reconstructed. */
 export interface BaseBlockReview {
-  readonly version: typeof BASE_BLOCK_VERSION | typeof BASE_SECOND_DAY_VERSION;
+  readonly version: typeof BASE_BLOCK_VERSION | typeof BASE_SECOND_DAY_VERSION | typeof BASE_COMPLETION_BRIDGE_VERSION;
   readonly reviewDate: DateOnly;
   readonly action: BaseWeekCheckAction;
 }
 
 export interface BaseBlockState {
   readonly reviews: readonly BaseBlockReview[];
+  readonly completionBridge: CompletionBridge | null;
+  readonly reportedChecks: readonly { reviewedWeek: BaseWeekOpening; check: SavedBaseWeekCheck }[];
   readonly reviewedWeek: BaseWeekOpening;
   readonly lastCheck: SavedBaseWeekCheck;
   readonly week: SavedBaseWeekCheck["week"];
@@ -36,12 +43,15 @@ export interface BaseBlockState {
 
 function reviewEntry(value: unknown): value is BaseBlockReview {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== 3) return false;
-  return "version" in value && (value.version === BASE_BLOCK_VERSION || value.version === BASE_SECOND_DAY_VERSION) &&
+  return "version" in value && (value.version === BASE_BLOCK_VERSION || value.version === BASE_SECOND_DAY_VERSION || value.version === BASE_COMPLETION_BRIDGE_VERSION) &&
     "reviewDate" in value && isDateOnly(value.reviewDate) && "action" in value && isBaseWeekCheckAction(value.action);
 }
 
-/** Adopt the second-day rules at the first new choice and keep that version on subsequent reports. */
+/** A new choice opts into its rule version. Later holds replay under that same version. */
 export function baseBlockReview(state: BaseBlockState, action: BaseWeekCheckAction, reviewDate: DateOnly): BaseBlockReview {
+  if (isBridgeChoice(action.choice) || state.reviews.at(-1)?.version === BASE_COMPLETION_BRIDGE_VERSION) {
+    return { version: BASE_COMPLETION_BRIDGE_VERSION, action, reviewDate };
+  }
   const secondDayRules = isSecondDayChoice(action.choice) || state.reviews.at(-1)?.version === BASE_SECOND_DAY_VERSION;
   return { version: secondDayRules ? BASE_SECOND_DAY_VERSION : BASE_BLOCK_VERSION, action, reviewDate };
 }
@@ -97,6 +107,11 @@ export function evaluateBaseBlockCheck(
   action: BaseWeekCheckAction,
   today: DateOnly,
 ): ReturnType<typeof evaluateBaseWeekCheck> {
+  if (isBridgeChoice(action?.choice)) return evaluateBridgeCheck(state.week, state.completionBridge, action, action.choice, today);
+  if (state.reviews.at(-1)?.version === BASE_COMPLETION_BRIDGE_VERSION) {
+    if (action?.choice === "repeat") return evaluateBridgeCheck(state.week, state.completionBridge, action, "repeat", today);
+    return { kind: "hold", reason: "Choose a base week that works toward your three-day opening." };
+  }
   if (isSecondDayChoice(action?.choice)) {
     return reviewSecondDay(state, action, today);
   }
@@ -125,10 +140,13 @@ function durationHistory(baseline: number) {
   const comfortable = new Set([baseline]);
   let peak = baseline;
   let increases = 0;
+  let lastComfortableMinutes: number | null = null;
   return function record(previous: number, next: number, completedComfortably: boolean) {
+    const newPeak = completedComfortably && previous > peak;
     if (completedComfortably) {
+      lastComfortableMinutes = previous;
       comfortable.add(previous);
-      if (previous > peak) {
+      if (newPeak) {
         increases++;
         peak = previous;
       }
@@ -140,7 +158,7 @@ function durationHistory(baseline: number) {
     }
     // The form shows this suggestion only after the runner confirms the current target felt comfortable.
     const gainsIfComfortable = increases + Number(next > peak);
-    return { easier, peak, suggestEasier: gainsIfComfortable >= increasesBeforeRecovery };
+    return { easier, peak, lastComfortableMinutes, newPeak, suggestEasier: gainsIfComfortable >= increasesBeforeRecovery };
   };
 }
 
@@ -155,7 +173,13 @@ export function replayBaseBlock(
   const baseline = chosenOuting(opening).usualMinutes;
   const histories = new Map(opening.workouts.map((run) => [run.day, durationHistory(run.usualMinutes)]));
   let goalDay: Weekday | null = null;
+  let bridgeAnchor: Weekday | null = null;
+  let bridgeGains = 0;
+  let pendingGainDay: Weekday | null = null;
+  let longCycle: BridgeLongCycle | null = null;
+  const reportedChecks: { reviewedWeek: BaseWeekOpening; check: SavedBaseWeekCheck }[] = [];
   function advance(reviewedWeek: BaseWeekOpening, check: SavedBaseWeekCheck): BaseBlockState {
+    reportedChecks.push({ reviewedWeek, check });
     const progressByDay = new Map(check.week.workouts.map((next) => {
       const previous = reviewedWeek.workouts.find((run) => run.day === next.day)!;
       const completedComfortably = check.action.results.some((run) => run.date === previous.date && run.outcome === "comfortable");
@@ -168,8 +192,29 @@ export function replayBaseBlock(
     if (check.action.choice === "build_second_toward_30" && extended) goalDay = extended.day;
     const secondDay = goalDay ?? extended?.day ?? null;
     const secondHistory = secondDay && progressByDay.get(secondDay);
+    const bridgeHistory = check.week.workouts.map(({ day }) => {
+      const record = progressByDay.get(day)!;
+      return { day, lastComfortableMinutes: record.lastComfortableMinutes, easierMinutes: record.easier, suggestEasierWeek: record.suggestEasier };
+    });
+    if (reviews.at(-1)?.version === BASE_COMPLETION_BRIDGE_VERSION) {
+      if (pendingGainDay && progressByDay.get(pendingGainDay)!.newPeak) bridgeGains++;
+      const choice = check.action.choice;
+      // The planned familiar slot is part of the normal alternating rhythm.
+      // An elective hold or reduction provides the pause after three new peaks.
+      if (choice === "repeat" || choice === "repeat_bridge_long" || choice === "ease_bridge_long" || choice === "ease_bridge_easy") {
+        bridgeGains = 0;
+      }
+      pendingGainDay = null;
+      if (choice === "build_bridge_easy" || choice === "build_bridge_long") {
+        const grown = check.week.workouts.find((next) => next.minutes > progressByDay.get(next.day)!.peak);
+        pendingGainDay = grown?.day ?? null;
+      }
+      longCycle = nextBridgeLongCycle(longCycle, reviewedWeek, check, reportedChecks.at(-2)?.check.action.choice);
+    }
+    const bridge = completionBridge(check.week, bridgeAnchor ?? secondDay, bridgeHistory,
+      bridgeGains + Number(pendingGainDay !== null) >= increasesBeforeRecovery, longCycle);
     return {
-      reviews, reviewedWeek, lastCheck: check, week: check.week,
+      reviews, reviewedWeek, lastCheck: check, week: check.week, completionBridge: bridge, reportedChecks,
       easierMinutes: longHistory.easier, previousComfortablePeak: longHistory.peak,
       suggestEasierWeek: longHistory.suggestEasier, reviewOtherDays: longer.minutes >= baseline + minutesBeforeBalanceReview,
       secondDay, secondDayTargetMinutes: goalDay ? SECOND_DAY_TARGET_MINUTES : null,
@@ -186,6 +231,10 @@ export function replayBaseBlock(
     }
     const decision = evaluateBaseBlockCheck(state, value.action, value.reviewDate);
     if (decision.kind === "hold") throw new Error(decision.reason);
+    if (isBridgeChoice(value.action.choice) && !bridgeAnchor && state.completionBridge) {
+      // Preserve the qualifying day even when its companion reaches 30 on this first choice.
+      bridgeAnchor = state.week.workouts.find((run) => !run.longer && run.day !== state.completionBridge!.easyDay)!.day;
+    }
     reviews.push(value);
     state = advance(state.week, decision.check);
   }
