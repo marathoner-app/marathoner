@@ -135,6 +135,8 @@ describe("remaining calendar after an approved longer-outing choice", () => {
     expect(compare(fixture, a.state(), a.end(11))).toMatchObject({ status: "waiting", reason: expect.stringMatching(/week 11 are recorded.*familiar base/i) });
     expect(compare(fixture, a.state(), a.end(18))).toMatchObject({ status: "terminal", selected: expected.selected,
       reason: expect.stringMatching(/Taper has started/), taperStart: "2027-02-22", raceDate: fixture.raceDate });
+    expect(compare(fixture, a.state(), a.end(20))).toMatchObject({ status: "terminal", reason: expect.stringMatching(/Today is the scheduled race date/) });
+    expect(compare(fixture, a.state(), addDays(a.end(20), 1))).toMatchObject({ status: "terminal", reason: expect.stringMatching(/race date has passed/) });
   });
 
   it("uses a newly corrected concern even when its workout preceded the latest accepted change", () => {

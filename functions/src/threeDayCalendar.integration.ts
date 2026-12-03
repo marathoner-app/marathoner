@@ -8,7 +8,7 @@ import { createDateOnly } from '../../src/domain/training/dates.js'
 import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
 import { RETURN_WEEK_VERSION } from '../../src/domain/training/returnWeek.js'
 import { evaluateThreeDayCalendar, THREE_DAY_CALENDAR_VERSION, type ThreeDayCalendarInput } from '../../src/domain/training/threeDayCalendar.js'
-import { earliestThreeDayCalendarStart, type ThreeDaySource } from '../../src/domain/training/threeDayCalendarAccount.js'
+import { applyThreeDayCalendarCheck, earliestThreeDayCalendarStart, type ThreeDaySource } from '../../src/domain/training/threeDayCalendarAccount.js'
 import { THREE_DAY_CHECK_VERSION, replayThreeDayTraining, type ThreeDayTrainingAction, type ThreeDayTrainingReport } from '../../src/domain/training/threeDayTrainingCheck.js'
 import { executeThreeDayCalendar } from './threeDayCalendar.js'
 
@@ -214,6 +214,70 @@ it.each([['travel_miss', 60, 75], ['travel_miss', 60, 60], ['difficult', 75, 95]
     totalMinutes:ninth.totalMinutes - nextLong.minutes! + weekNineMinutes,
     workouts:ninth.workouts.map(run => run.date === nextLong.date ? {...run, minutes:weekNineMinutes} : run),
   }))
+  expect((await owner.get()).get('raceGoal')).toBe('Keep my original goal')
+  expect((await baseRef.get()).data()).toEqual(seed)
+})
+
+// Continue from saved W9 examples on both account paths with the same
+// recovery report and account-loading command used by the app.
+it.each(['firstBaseWeek','returnWeek'] as const)('records recovery after week 9 and leaves later printed targets unchanged from %s', async source => {
+  const { execute, request, input, baseRef, seed, owner, raceRef, load } = await fixture(source)
+  const proposed = {...input, dayLimitsMinutes: {thursday:50}, ordinarySwapWeeks:[15,17]}
+  const { weeks } = evaluateThreeDayCalendar(proposed)
+  const end = (n: number) => weeks[n - 1].workouts[2].date
+  const longer = (n: number) => weeks[n - 1].workouts.find(run => run.role === 'long')!
+  const progressing = source === 'firstBaseWeek'
+  const weekSeven = progressing ? 75 : 60
+  const weekNine = progressing ? 95 : 60
+  function report(n: number, extra: Partial<ThreeDayTrainingReport> = {}): ThreeDayTrainingAction {
+    return {kind:'report', report:{ week:n, safety:'clear',
+      results:weeks[n - 1].workouts.map(run => ({date:run.date, outcome:'comfortable'})), ...extra }}
+  }
+  let plan = (await execute({...request, mutation:{...request.mutation, input:proposed}})).plan!
+  const seedAction = (action: ThreeDayTrainingAction, n: number) => { plan = applyThreeDayCalendarCheck(plan, action, end(n)) }
+  for (const n of [1,2,3]) seedAction(report(n, n === 3 ? {results:weeks[2].workouts.map(run => ({
+    date:run.date, outcome:run.role === 'long' ? 'travel_miss' : 'comfortable',
+  }))} : {}), n)
+  seedAction({kind:'repeat',week:3,targetDate:longer(5).date,minutes:60}, 3)
+  for (const n of [4,5,6]) seedAction(report(n,n === 6 ? {recovered:true} : {}), n)
+  seedAction({kind:'resume',week:6,targetDate:longer(7).date,minutes:weekSeven}, 6)
+  seedAction(report(7), 7)
+  seedAction(report(8,{recovered:true}), 8)
+  seedAction({kind:'remaining',week:8,targetDate:longer(9).date,minutes:weekNine}, 8)
+  const oldVersion = 'three-day-training-check@1' as const
+  if (!progressing) plan = {...plan,trainingChecks:plan.trainingChecks!.map(review => ({...review,version:oldVersion}))}
+  await raceRef.set({ownerId:request.expectedOwnerId, plan,
+    lastReceipt:{revision:plan.revision,digest:'f'.repeat(64),requestId:randomUUID()}})
+  const command = (action: ThreeDayTrainingAction) => ({
+    action:'save', expectedOwnerId:request.expectedOwnerId, requestId:randomUUID(), expectedRevision:plan.revision,
+    mutation:{version:progressing ? THREE_DAY_CHECK_VERSION : oldVersion, deviceTimeZone:'UTC', action},
+  })
+  const expectedWeeks = replayThreeDayTraining(proposed, plan.trainingChecks).calendar.weeks
+  const persist = async (action: ThreeDayTrainingAction, n: number) => {
+    const revision = plan.revision
+    plan = (await execute(command(action),end(n))).plan!
+    expect(plan.revision).toBe(revision + 1)
+    expect(plan.trainingChecks!.at(-1)?.version).toBe(THREE_DAY_CHECK_VERSION)
+  }
+  const reopen = async () => {
+    const {plan:restored} = await execute(load)
+    expect(restored).toEqual(plan)
+    expect(replayThreeDayTraining(restored!.input, restored!.trainingChecks).calendar.weeks).toEqual(expectedWeeks)
+  }
+
+  await persist(report(9),9)
+  await persist(report(10),10)
+  const next = {kind:'remaining' as const,week:10,targetDate:longer(11).date,minutes:progressing ? 115 : 60}
+  await expect(execute(command(next),end(10))).rejects.toMatchObject({code:'invalid-argument'})
+  await persist(report(10,{recovered:false}),10)
+  await expect(execute(command(next),end(10))).rejects.toMatchObject({code:'invalid-argument'})
+  await persist(report(10,{recovered:true}),10)
+  // Both new and previously installed clients must preserve the printed outings
+  // when recording recovery. Reopening during taper must not backfill any run.
+  await reopen()
+  expect((await execute(load,end(18))).plan).toEqual(plan)
+  expect(expectedWeeks.slice(9)).toEqual(weeks.slice(9))
+  await expect(execute(command(next),end(18))).rejects.toMatchObject({code:'invalid-argument'})
   expect((await owner.get()).get('raceGoal')).toBe('Keep my original goal')
   expect((await baseRef.get()).data()).toEqual(seed)
 })

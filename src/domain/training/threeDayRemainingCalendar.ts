@@ -109,8 +109,11 @@ export function compareThreeDayRemainingCalendar(
   const concern = state.reports.some(r => r.safety === "concern" && (r.week >= chosenWeek.week ||
     (!legacyReplay && sinceChoice.some(({ action }) => action.kind === "report" && action.report.week === r.week))));
   if (today >= taperStart || !next) {
+    const timing = today > input.raceDate ? "The scheduled race date has passed." :
+      today === input.raceDate ? "Today is the scheduled race date." :
+      today >= taperStart ? "Taper has started." : "You have selected the final building outing before taper.";
     const reason = (concern ? "You reported a safety concern. Pause training and follow up. " : "") +
-      (today >= taperStart ? "Taper has started." : "You have selected the final building outing before taper.") +
+      timing +
       " There is no further longer date to change. Do not add missed minutes to taper or race week. The race date stays in place.";
     return { status: "terminal", selected, reason, taperStart, raceDate: input.raceDate };
   }
