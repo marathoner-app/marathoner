@@ -77,6 +77,12 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   their race date, available days, long-run preference, time limits and
   recovery spacing. If a later week conflicts, show the week and workout
   and preview any feasible adjustment before approval.
+- For a runner who comfortably repeats 40 miles across four running days
+  with a weekly 16-mile long run, offer an opening that preserves their
+  familiar week. Include some growth above 40 in the standard build and
+  show that commitment before approval. Also show a lighter opening if
+  its full schedule fits. At signup and in Training Check, distinguish
+  this routine from a single 16-miler or 40 miles spread over more days.
 - In the four-day plan, schedule the training long run on the runner's
   chosen day each week of the build. Keep that day in recovery weeks and
   prescribe a shorter run. Completing that week's prescription counts as
@@ -507,6 +513,87 @@ plus a 26.2-mile event.
 
 Compare elapsed seconds to the limit before rounding for display.
 
+#### A 40-mile opening with a weekly 16-mile long run
+
+This runner regularly completes eight easy miles on Tuesday, Thursday and
+Saturday and 16 on Sunday. They report that the week is comfortable to
+repeat and their comparable runs take 10 minutes per mile elapsed. Offer
+their familiar 40-mile opening first. Let them compare the lighter 30-mile
+openings and the longer-Thursday split when the individual workouts,
+recovery spacing, full calendar and race date fit. Show their current week
+beside each choice so they can see where the miles change.
+
+The owner chose some weekly mileage growth for this option. This example
+builds to 44 miles in week 15, including a 19-mile Sunday. After a recovery
+week, week 17 totals 43 miles with the single 20-mile training run. The
+44-mile figure is a draft workload for this starting point. Both splits
+use the same four days as the other examples, including the runner's
+familiar Saturday/Sunday pairing and a free Monday across week boundaries.
+
+| Week | Sunday in 2027 | Focus | Tue / Thu / Sat, similar lengths | Tue / Thu / Sat, longer Thursday | Sunday miles | Training miles |
+| ---: | --- | --- | --- | --- | ---: | ---: |
+| 1 | Jan 10 | Opening | 8 / 8 / 8 | 7 / 10 / 7 | 16 | 40 |
+| 2 | Jan 17 | Build | 8 / 8 / 8 | 7 / 10 / 7 | 16 | 40 |
+| 3 | Jan 24 | Build | 8 / 9 / 8 | 8 / 10 / 7 | 16 | 41 |
+| 4 | Jan 31 | Recovery | 6 / 7 / 6 | 5 / 8 / 6 | 13 | 32 |
+| 5 | Feb 7 | Build | 8 / 8 / 8 | 7 / 10 / 7 | 16 | 40 |
+| 6 | Feb 14 | Build | 8 / 8 / 8 | 7 / 10 / 7 | 17 | 41 |
+| 7 | Feb 21 | Build | 8 / 9 / 8 | 8 / 10 / 7 | 17 | 42 |
+| 8 | Feb 28 | Recovery | 7 / 7 / 6 | 6 / 8 / 6 | 14 | 34 |
+| 9 | Mar 7 | Build | 8 / 8 / 8 | 7 / 10 / 7 | 17 | 41 |
+| 10 | Mar 14 | Build | 8 / 8 / 8 | 7 / 10 / 7 | 18 | 42 |
+| 11 | Mar 21 | Build | 8 / 9 / 8 | 8 / 10 / 7 | 18 | 43 |
+| 12 | Mar 28 | Recovery | 7 / 7 / 7 | 6 / 9 / 6 | 14 | 35 |
+| 13 | Apr 4 | Build | 8 / 8 / 8 | 7 / 10 / 7 | 18 | 42 |
+| 14 | Apr 11 | Build | 8 / 9 / 8 | 8 / 10 / 7 | 18 | 43 |
+| 15 | Apr 18 | Busiest week | 8 / 9 / 8 | 7 / 11 / 7 | 19 | 44 |
+| 16 | Apr 25 | Recovery | 7 / 7 / 6 | 6 / 8 / 6 | 14 | 34 |
+| 17 | May 2 | Longest run | 8 / 8 / 7 | 7 / 9 / 7 | 20 | 43 |
+| 18 | May 9 | Taper | 7 / 7 / 6 | 6 / 8 / 6 | 14 | 34 |
+| 19 | May 16 | Taper | 5 / 5 / 5 | 4 / 7 / 4 | 10 | 25 |
+| 20 | May 23 | Race | 4 / 3 / 2 | 3 / 4 / 2 | 26.2 race | 9 |
+
+**What the runner compares.** At their reported pace, the familiar start
+takes 6 hr 40 min in week one and 7 hr 20 min in the busiest week.
+Either 30-mile opening takes 5 hr in week one and peaks at 6 hr 30 min.
+The similar-length split on each route works out as follows.
+
+| Run | 40-mile opening | Busiest week for this route |
+| --- | --- | --- |
+| Tuesday | Jan 5 · 8 mi · 80 min | Apr 13 · 8 mi · 80 min |
+| Thursday | Jan 7 · 8 mi · 80 min | Apr 15 · 9 mi · 90 min |
+| Saturday | Jan 9 · 8 mi · 80 min | Apr 17 · 8 mi · 80 min |
+| Sunday long run | Jan 10 · 16 mi · 2 hr 40 min | Apr 18 · 19 mi · 3 hr 10 min |
+| Weekly total | 40 mi · 6 hr 40 min | 44 mi · 7 hr 20 min |
+
+With the longer Thursday, the three shorter runs take 70, 100 and 70
+minutes in week one and 70, 110 and 70 minutes in the busiest week.
+The largest weekday commitment on the 40-mile route is 90 minutes
+(first on Thursday, January 21) or 110 minutes (Thursday, April 15).
+On either 30-mile route it is 70 or 100 minutes. Every route still asks
+for 20 miles on May 2, estimated at 3 hr 20 min for this runner.
+
+**Full-calendar fit.** With a firm 90-minute Thursday limit, the
+similar-length split fits every week, including the nine-mile Thursdays.
+The longer-Thursday split exceeds the limit on January 7, 14 and 21,
+February 4, 11 and 18, March 4, 11 and 18, and April 1 and 8 (10 miles,
+100 minutes each), and April 15 (11 miles, 110 minutes). Offer the
+familiar split, or preview adjustments only in the affected weeks when
+the rest of the calendar fits.
+
+For a runner whose comparable pace is 12:30 per mile and who now has a
+three-hour Sunday training limit, the 40-mile opening has 13 conflicts.
+The 30-mile openings also exceed that limit later in the build. Offer
+another authored plan only after checking it in full.
+
+| Weeks | Sunday dates | Miles | Estimated time | Available |
+| --- | --- | ---: | --- | --- |
+| 1, 2, 3, 5 | Jan 10, 17, 24 and Feb 7 | 16 | 3 hr 20 min | 3 hr |
+| 6, 7, 9 | Feb 14, 21 and Mar 7 | 17 | 3 hr 33 min | 3 hr |
+| 10, 11, 13, 14 | Mar 14, 21 and Apr 4, 11 | 18 | 3 hr 45 min | 3 hr |
+| 15 | Apr 18 | 19 | 3 hr 58 min | 3 hr |
+| 17 | May 2 | 20 | 4 hr 10 min | 3 hr |
+
 ### Example acceptance cases
 
 | Given | Expected outcome |
@@ -704,7 +791,7 @@ fast for about half of runners in one recreational sample.
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
 | Which measured outings establish a persistent gap? | Specify placement, frequency and what makes multiple race-effort observations comparable. Rehearse an isolated slower outing, easy outings and a repeated race-effort gap. |
-| What are the opening demands for the marathon options? | The owner chose one 20-mile training run for the four-day option. The [four-day rehearsal](#four-day-20-week-rehearsal) compares 10- and 12-mile openings at 30 miles per week. Review the opening workloads and progression before versioning the block. Draft the three-day finish-focused block and compare the five-day transition and six/seven-day runner against their own schedules. |
+| What are the opening demands for the marathon options? | The owner chose one 20-mile training run for the four-day option. The [four-day rehearsal](#four-day-20-week-rehearsal) compares 10- and 12-mile openings at 30 miles per week with a 16-mile opening at 40 miles and a build above that baseline. Review the exact loads before versioning the block. Draft the three-day finish-focused block and compare the five-day transition and six/seven-day runner against their own schedules. |
 | Which other interruptions call for fresh evidence of repeatability? | J's three-week travel break followed by a hard return uses the two post-return weeks specified above. Rehearse other gap lengths and runners who return feeling comfortable before setting a general lookback rule. |
 | How much history demonstrates a consistent week and regular long runs for each marathon block? | For the four-day 20-week plan, assess weekly long-run rhythm across the last four weeks, using the pre-trip routine for the confirmed travel example above. Rehearse incomplete histories and other interruptions. For other blocks, test the evidence window against their own opening demands. Load ranges and caps still need versioned decisions. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |
