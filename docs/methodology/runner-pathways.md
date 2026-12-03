@@ -87,6 +87,15 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   miles with a weekly 14-mile long run. Show a familiar opening and the
   lighter 30-mile options that fit. Evaluate the actual outings and time
   commitments through race week before offering a route for approval.
+- For runners between the four-day examples, select from the authored
+  openings and weekday splits in the supported catalog. First check
+  repeatable training, desired days, individual workouts, recovery
+  spacing, time limits and the full race calendar. Among the compatible
+  options, compare weekly miles, the usual long run and the other three
+  outings. Preview the closest fit with the runner's actual week beside
+  it, and let them choose an eligible alternative. Their measured or
+  reported baseline stays as entered. If none fits, show the reason and
+  offer a feasible base or maintenance week toward the saved goal.
 - In the four-day plan, schedule the training long run on the runner's
   chosen day each week of the build. Keep that day in recovery weeks and
   prescribe a shorter run. Completing that week's prescription counts as
@@ -596,8 +605,8 @@ whole calendar of any proposed alternative.
 This runner regularly completes eight easy miles on Tuesday, Thursday and
 Saturday and 16 on Sunday. They report that the week is comfortable to
 repeat and their comparable runs take 10 minutes per mile elapsed. Offer
-their familiar 40-mile opening first. Let them compare the lighter 30-mile
-openings and the longer-Thursday split when the individual workouts,
+their familiar 40-mile opening first. Let them compare the lighter 35-
+and 30-mile openings and the longer-Thursday split when the individual workouts,
 recovery spacing, full calendar and race date fit. Show their current week
 beside each choice so they can see where the miles change.
 
@@ -633,6 +642,7 @@ familiar Saturday/Sunday pairing and a free Monday across week boundaries.
 
 **What the runner compares.** At their reported pace, the familiar start
 takes 6 hr 40 min in week one and 7 hr 20 min in the busiest week.
+The 35-mile route opens at 5 hr 50 min and peaks at 6 hr 50 min.
 Either 30-mile opening takes 5 hr in week one and peaks at 6 hr 30 min.
 The similar-length split on each route works out as follows.
 
@@ -676,6 +686,8 @@ another authored plan only after checking it in full.
 
 | Given | Expected outcome |
 | --- | --- |
+| A runner comfortably repeats 6 / 7 / 7 / 13 miles across the four example days, totaling 33. They confirm that 13 miles is their repeatable long run. Their race horizon, recovery spacing and availability fit both 30-mile openings, including the 20-mile peak. They prefer three similar-length runs outside Sunday. | Offer the authored 30-mile week of 6 / 6 / 6 / 12 first. Both lighter options total 30, but Sunday at 12 is closer to their usual 13 than Sunday at 10. Show the changes by day (0, −1, −1, −1 miles) and the three-mile change in weekly total. Let them compare the compatible 10-mile opening. Use the same result at signup and in Training Check. The 35-mile route calls for a 14-mile opening beyond the repeatable distance they reported. |
+| The same runner enters a new hard three-hour limit on training Sundays and comparable elapsed runs average 12:30 per mile. | Every rehearsed four-day route exceeds the limit on the 20-mile training day. Show the actual conflicts and check other authored options in full. If none fits, keep the race goal and offer appropriate base or maintenance work. |
 | A runner regularly ran 10 miles on Sundays before a trip. Their last four Sundays were 10 miles, a confirmed travel miss, then 10 and 10 miles, both of which felt normal. The plan opens with 10 miles. | At signup or in Training Check, use the established weekly routine and the comfortable return to offer the preview if the other entry and calendar checks pass. Keep the travel Sunday missed. |
 | A four-day plan opens with a 10-mile long run. One runner reports Sunday runs of 10, 10, 7 and 10 miles, including a planned recovery Sunday, and feels comfortable repeating that workload. Another usually alternates 12, 5, 12 and 5 miles on Sundays. | Offer the first runner the preview if the remaining entry and calendar checks pass. For the second, keep the plan as their goal and preview a base week to establish a weekly long run. Apply the same decision to an existing runner and a new runner reporting this history at signup. |
 | A runner alternates 12-mile and four-mile Sundays. In their usual shorter week they run six miles Tuesday, six Thursday, four Saturday and four Sunday. Thursday is an upcoming easy run. | As an illustrative first base week, preview Thursday changing from six to five miles and Sunday from four to five. Tuesday and Saturday stay as scheduled. Show 20 miles before and after. Use the shorter week's total as the comparison. The one-mile transfer illustrates the preview and does not set the increment for other runners. |
