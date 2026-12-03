@@ -62,7 +62,7 @@ function isWeekday(value: unknown): value is Weekday {
   return weekdays.some((day) => day === value);
 }
 
-function isMode(value: unknown): value is RunningMode {
+export function isFirstBaseRunningMode(value: unknown): value is RunningMode {
   if (hasFields(value, ["kind"])) return value.kind === "continuous";
   return hasFields(value, ["kind", "runSeconds", "walkSeconds"]) && value.kind === "run_walk"
     && isWholeAmount(value.runSeconds, 86_400) && isWholeAmount(value.walkSeconds, 86_400);
@@ -84,7 +84,7 @@ export function isFirstBaseWeekInput(value: unknown): value is FirstBaseWeekInpu
   const usual = scheduled.find((outing) => outing.day === longerDay);
   return new Set(scheduled.map((outing) => outing.day)).size === 3
     && usual !== undefined && usual.minutes + extraEasyMinutes <= 1_440
-    && isMode(value.mode)
+    && isFirstBaseRunningMode(value.mode)
     && Array.isArray(weeks) && weeks.length === 3
     && Array.from(weeks).every((week) => historyOptions.some((option) => option === week))
     && (typeof ready === "boolean" || ready === null)

@@ -356,7 +356,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
           const block = savedBaseBlock(record.week, record);
           return (
             <>
-              {block ? <BaseWeekFollowUpSchedule block={block} /> : <WeekSchedule week={record.week} />}
+              {block ? <BaseWeekFollowUpSchedule block={block} today={today} savedRevision={preview || sessionOnly ? undefined : record.revision} /> : <WeekSchedule week={record.week} />}
               {!preview && (
                 <p>{client && !sessionOnly ? "Saved to your rehearsal account." : "Accepted for this preview session."}</p>
               )}

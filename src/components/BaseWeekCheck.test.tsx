@@ -561,6 +561,8 @@ it("recognizes the opening rhythm after the first confirmed longer/lighter pair"
   }
   await user.selectOptions(select(/Any unusual pain/), "clear");
   expect(screen.getByText(/Your opening rhythm looks familiar/)).toHaveTextContent(/Dec 23, 2026.*Dec 30, 2026/);
-  expect(screen.getByText(/full three-day calendar is still in development/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Explore full three-day calendar" }));
+  expect(screen.getByText(/save the check-in/i)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Accept this full schedule" })).toBeNull();
   expect(client.saveCheck).not.toHaveBeenCalled();
 });

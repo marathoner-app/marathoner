@@ -1101,12 +1101,78 @@ on shorter race results projected marathon finishes at least ten minutes too
 fast for about half of runners in one recreational sample.
 [Vickers and Vertosick](https://doi.org/10.1186/s13102-016-0052-y).
 
+### Three-day completion calendar under rehearsal
+
+The owner selected **20 weeks including race week** and **one 3½-hour peak training outing**
+for the three-day, finish-oriented option. The runner can keep their established run/walk
+intervals for every outing. Someone who runs continuously can keep doing so. The
+base-building pathway stays available without a race date. A comfortably reported longer
+week and following lighter week establish familiarity with the opening. Accepting the race
+calendar is a separate choice after checking the remaining weeks.
+
+For a runner whose familiar lighter Sunday is 30 minutes, this is the original schedule
+being tested. All three outings are required. No cross-training or extra running days are
+assumed. Columns show elapsed training minutes, including planned walk breaks. A runner
+whose lighter day has another familiar duration uses that duration wherever the table says
+“familiar.”
+
+| Week | Short easy day | Easy day the runner chooses to build | Chosen longer day |
+| --- | ---: | ---: | --- |
+| 1 / 2 | 30 / 30 | 30 / 30 | 60 / familiar |
+| 3 / 4 | 30 / 30 | 35 / 30 | 75 / familiar |
+| 5 / 6 | 30 / 30 | 40 / 35 | 95 / familiar |
+| 7 / 8 | 30 / 30 | 45 / 35 | 115 / familiar |
+| 9 / 10 | 30 / 30 | 45 / 40 | 135 / familiar |
+| 11 / 12 | 30 / 30 | 50 / 40 | 155 / familiar |
+| 13 / 14 | 30 / 30 | 50 / 45 | 175 / familiar |
+| 15 / 16 | 30 / 30 | 55 / 40 | 195 / familiar |
+| 17 / 18 | 30 / 25 | 55 / 40 | 210 / familiar |
+| 19 / 20 | 20 / 15 | 30 / 20 | familiar / marathon |
+
+The first week takes **120 minutes**. Week 17 takes **295 minutes** (4 h 55 min), including
+a 55-minute ordinary outing. Weeks 18 and 19 taper to 95 and 80 training minutes for the
+example runner. Week 20 has 35 training minutes plus the event, whose duration is unknown.
+Events can fall on a different weekday from the training long run. Inspect all dated slots
+and recovery gaps when this happens. If the calendar would need to start in the past, the
+runner sees how many days they lack and keeps their base and race goal. A fixed weekday time
+limit is tested across all 20 weeks. When two weeks exceed it, first offer to exchange the
+ordinary workouts on just those dates if both days fit. The runner can also compare a
+recurring exchange. Neither changes the chosen longer day. This rehearsal dates the weekly
+blocks backwards from race day. The app-wide choice of displayed week boundaries remains
+tracked in [#872](https://github.com/marathoner-app/marathoner/issues/872).
+
+For an event with a cutoff, the runner can record distance and elapsed time on the existing
+longer outings in weeks **5, 9, 13 and 17**. Easy effort remains appropriate. No checkpoint
+requires a faster run or additional time. Only a runner's own indication that both effort
+and conditions were representative counts toward a repeated cutoff gap. The rehearsal
+compares the latest two such outings on distinct dates in the preceding eight weeks. If both
+were slower, show the per-mile difference using their combined distance and total elapsed
+time. Looking at another event's allowance leaves the selected date and cutoff in place.
+Older or easy efforts remain visible as context. Manual evidence in this comparison lasts
+while the view is open. The accepted account calendar retains the event cutoff and the
+measured dates.
+
+**What needs independent review.** London publishes a 16-week beginner plan with time-based
+long runs reaching 3½ hours. Galloway's runDisney plan places gentle runs between longer
+outings at intervals of seven to fourteen days. Neither source tests Marathoner's 20-week
+sequence. The exact increases, frequency and depth of the lighter weeks, three-week taper,
+training-day spacing, measured weeks and eight-week evidence window are provisional. Review
+the large swing from a familiar 30-minute Sunday to a 210-minute Sunday and the proportion
+of weekly minutes on one outing, especially for slower run/walk participants. A comfortable
+pair or a faster measured pace cannot establish a runner's ability to sustain race pace for
+26.2 miles. [London's published beginner
+schedule](https://www.londonmarathonevents.co.uk/sites/default/files/2025-10/2026_TCSLM_Beginner_Training_Plan.pdf),
+[runDisney's published training
+plan](https://cdn4.parksmedia.wdprapps.disney.com/media/rd/redesign/running-training-programs/Marathon_Training_Program.pdf)
+and [recreational runners' race prediction
+outcomes](https://doi.org/10.1186/s13102-016-0052-y).
+
 ## Decisions before enabling a new version
 
 | Product choice | Proposed starting decision and consequence |
 | --- | --- |
-| Which measured outings establish a persistent gap? | Specify placement, frequency and what makes multiple race-effort observations comparable. Rehearse an isolated slower outing, easy outings and a repeated race-effort gap. |
-| What are the opening demands for the marathon options? | The owner chose one 20-mile training run for the four-day option. The [four-day rehearsal](#four-day-20-week-rehearsal) now covers 30-mile weeks with 10- or 12-mile long runs, a 35-mile week with a 14-mile long run and a 40-mile week with a 16-mile long run. Review the exact loads before versioning the block. Draft the three-day finish-focused block and compare the five-day transition and six/seven-day runner against their own schedules. |
+| Which measured outings establish a persistent gap? | Review the [three-day rehearsal](#three-day-completion-calendar-under-rehearsal) with actual elapsed times, representative efforts and known event clock rules. Separately decide how to incorporate run history and checkpoint rules in participant builds. |
+| What are the opening demands for the marathon options? | The owner chose one 20-mile training run for the four-day option. The [four-day rehearsal](#four-day-20-week-rehearsal) now covers 30-mile weeks with 10- or 12-mile long runs, a 35-mile week with a 14-mile long run and a 40-mile week with a 16-mile long run. Review the exact loads before versioning the block. Independently review the original three-day block and compare the five-day transition and six/seven-day runner against their own schedules. |
 | Which other interruptions call for fresh evidence of repeatability? | J's three-week travel break followed by a hard return uses the two post-return weeks specified above. Rehearse other gap lengths and runners who return feeling comfortable before setting a general lookback rule. |
 | How much history demonstrates a consistent week and regular long runs for each marathon block? | For the four-day 20-week plan, assess weekly long-run rhythm across the last four weeks, using the pre-trip routine for the confirmed travel example above. Rehearse incomplete histories and other interruptions. For other blocks, test the evidence window against their own opening demands. Load ranges and caps still need versioned decisions. |
 | What if a runner wants a faster timeline? | Keep their actual race visible, explain the mismatch and offer a nearer training milestone or a later race. Confirm who can change a target and when it forces a new plan proposal. |

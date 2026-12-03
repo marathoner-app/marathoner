@@ -253,7 +253,7 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
           <option value="unknown">Unsure</option>
         </select>
       </label>
-      {block && bridge && <ThreeDayOpeningComparison block={block} results={results} />}
+      {block && bridge && <ThreeDayOpeningComparison block={block} today={today} results={results} />}
       {(safetyHold || (showOptions && options.length === 0)) && holdDecision.kind === "hold" && (
         <p role="status">{holdDecision.reason}</p>
       )}
@@ -435,7 +435,7 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
   );
 }
 
-export function BaseWeekFollowUpSchedule({ block }: { block: BaseBlockState }) {
+export function BaseWeekFollowUpSchedule({ block, today, savedRevision }: { block: BaseBlockState; today: DateOnly; savedRevision?: number }) {
   const { reviewedWeek: opening, lastCheck: check } = block;
   const { workouts, totalMinutes, mode } = check.week;
   const longer = opening.workouts.find((outing) => outing.longer)!;
@@ -521,7 +521,7 @@ export function BaseWeekFollowUpSchedule({ block }: { block: BaseBlockState }) {
       {block.completionBridge && (
         <details>
           <summary>Compare with the three-day opening</summary>
-          <ThreeDayOpeningComparison block={block} />
+          <ThreeDayOpeningComparison block={block} today={today} savedRevision={savedRevision} />
         </details>
       )}
       <details>

@@ -21,6 +21,8 @@ const forbiddenBuildText = [
   'Four-day marathon plan rehearsal',
   'internalFourDayAccountPlan',
   'internalFirstBaseWeek',
+  'internalThreeDayCalendar',
+  'three-day-marathon@1',
   'first-base-week@1',
   'base-week-check@1',
   'base-block@1',

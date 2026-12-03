@@ -234,3 +234,30 @@
   font-size: 0.85em;
   line-height: 1.3;
 }
+
+.three-day-commitments {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.three-day-commitments dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.three-day-calendar-weeks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.three-day-calendar-weeks > li {
+  padding-block: 0.65rem;
+  border-block-start: 1px solid var(--app-border);
+}
+
+.three-day-commitments small {
+  display: block;
+}

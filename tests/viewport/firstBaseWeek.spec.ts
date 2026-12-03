@@ -208,11 +208,12 @@ test("compares both marathon opening weeks and previews the longer/lighter rhyth
   await expect(comparison.getByRole("row").last()).toContainText(/80 min scheduled.*120 min.*90 min/);
 
   await opening.getByText("Recent training and race timing", { exact: true }).click();
+  await opening.getByRole("button", { name: "Explore full three-day calendar" }).click();
   const race = opening.getByLabel("Compare a race date (optional)");
   await race.fill("2027-03-13");
-  await expect(opening.getByRole("status")).toHaveText(/too little time/);
+  await expect(opening.getByLabel("Calendar conflicts")).toContainText(/Week 1/);
   await race.fill("2027-03-15");
-  await expect(opening.getByRole("status")).toHaveText(/2 full weeks/);
+  await expect(opening.getByLabel("Calendar conflicts")).toContainText(/124 days short/);
   await race.fill("");
 
   for (const field of await page.getByRole("group", { name: "Your three outings" }).getByRole("combobox").all()) {

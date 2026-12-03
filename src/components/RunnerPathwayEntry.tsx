@@ -9,10 +9,14 @@ import { createFirebaseFirstBaseWeekClient } from "../services/firebaseFirstBase
 import { createFirebaseLearnToRunClient } from "../services/firebaseLearnToRunClient";
 import { createFirebaseReturnWeekClient } from "../services/firebaseReturnWeekClient";
 import { createFirebaseTwoDayFoundationClient } from "../services/firebaseTwoDayFoundationClient";
+import { createThreeDayCalendarClient, ThreeDayCalendarAccountContext, type ThreeDayCalendarRequest } from "../services/threeDayCalendarClient";
+import { firebaseWeekTransport } from "../services/firebaseWeekTransport";
 import FirstBaseWeekRehearsal from "./FirstBaseWeekRehearsal";
 import LearnToRunRehearsal from "./LearnToRunRehearsal";
 import ReturnWeekRehearsal from "./ReturnWeekRehearsal";
 import TwoDayFoundationRehearsal from "./TwoDayFoundationRehearsal";
+
+const raceTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
 
 type Pathway = "first-runs" | "two-days" | "return" | "base";
 interface RunnerPathwayEntryProps {
@@ -50,6 +54,12 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
     [ownerId, deviceZone],
   );
 
+  const raceClient = useMemo(() => {
+    if (active === "return") return createThreeDayCalendarClient(ownerId, "returnWeek", deviceZone, returnClient, raceTransport);
+    if (active === "base") return createThreeDayCalendarClient(ownerId, "firstBaseWeek", deviceZone, baseClient, raceTransport);
+    return null;
+  }, [active, ownerId, deviceZone, returnClient, baseClient]);
+
   useEffect(() => {
     if (!active) return;
     const refreshDate = () => setToday(dateOnlyInTimeZone(new Date(), zone));
@@ -72,7 +82,7 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
   }
 
   return (
-    <>
+    <ThreeDayCalendarAccountContext.Provider value={raceClient}>
       <section className="first-base-week-entry">
         <button
           type="button"
@@ -152,6 +162,6 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
           )}
         </div>
       </section>
-    </>
+    </ThreeDayCalendarAccountContext.Provider>
   );
 }
