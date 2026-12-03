@@ -1,0 +1,179 @@
+import { useState, type FormEvent } from "react";
+import { fourDayNames } from "../domain/training/fourDayCalendar";
+import type { FourDayFitInput } from "../domain/training/fourDayFit";
+
+export interface FourDayIntakeValues {
+  raceDate: string;
+  fit: FourDayFitInput;
+}
+
+export default function FourDayIntake({
+  onCompare,
+  onEdit,
+}: {
+  onCompare: (values: FourDayIntakeValues) => void;
+  onEdit: () => void;
+}) {
+  const [example, setExample] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const today = new Date().toLocaleDateString("en-CA");
+
+  function reset(useExample: boolean) {
+    onEdit();
+    setExample(useExample);
+    setRevision(revision + 1);
+  }
+
+  function compare(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const value = (key: string) => String(data.get(key) ?? "").trim();
+    const miles = (day: string) => Number(value(day));
+    const limit = (day: string) => {
+      const minutes = value(day + " limit");
+      return minutes === "" ? null : Number(minutes);
+    };
+    const pace = value("pace");
+    const [minutes, seconds] = pace.split(":").map(Number);
+
+    onCompare({
+      raceDate: value("race"),
+      fit: {
+        usualMiles: [miles("Tuesday"), miles("Thursday"), miles("Saturday"), miles("Sunday")],
+        repeatableWeeklyMiles: Number(value("weekly")),
+        repeatableLongRunMiles: Number(value("long")),
+        repeatableEasyRunMiles: Number(value("easy")),
+        weeklyRhythmConfirmed: data.has("rhythm"),
+        spacingConfirmed: data.has("spacing"),
+        earliestStartDate: value("start"),
+        elapsedSecondsPerMile: pace ? minutes * 60 + seconds : undefined,
+        dayLimitsMinutes: [limit("Tuesday"), limit("Thursday"), limit("Saturday"), limit("Sunday")],
+      },
+    });
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => reset(true)}>
+        Load the 32-mile example
+      </button>{" "}
+      <button type="button" onClick={() => reset(false)}>
+        Clear inputs
+      </button>
+      <form key={revision} onSubmit={compare} onChange={onEdit}>
+        <fieldset>
+          <legend>Your usual week</legend>
+          <p>
+            Enter the distances you usually run and any firm time limits. These calendars use
+            Tuesday, Thursday, Saturday and a Sunday long run.
+          </p>
+          <div className="four-day-fields">
+            {fourDayNames.map((day, index) => (
+              <div key={day}>
+                <label>
+                  {day} miles{" "}
+                  <input
+                    type="number"
+                    name={day}
+                    min="0"
+                    step="any"
+                    required
+                    defaultValue={example ? [6, 6, 6, 14][index] : ""}
+                  />
+                </label>
+                <label>
+                  {day} limit (minutes, optional){" "}
+                  <input type="number" name={day + " limit"} min="0" step="any" />
+                </label>
+              </div>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>What you can comfortably repeat</legend>
+          <p>
+            Think about your last four weeks. Count a planned recovery long run. A travel miss can
+            still fit an established weekly rhythm if you returned comfortably.
+          </p>
+          <div className="four-day-fields">
+            <label>
+              Repeatable weekly miles{" "}
+              <input
+                name="weekly"
+                type="number"
+                min="0"
+                step="any"
+                required
+                defaultValue={example ? 35 : ""}
+              />
+            </label>
+            <label>
+              Repeatable Sunday long run (miles){" "}
+              <input
+                name="long"
+                type="number"
+                min="0"
+                step="any"
+                required
+                defaultValue={example ? 14 : ""}
+              />
+            </label>
+            <label>
+              Repeatable easy outing on other days (miles){" "}
+              <input
+                name="easy"
+                type="number"
+                min="0"
+                step="any"
+                required
+                defaultValue={example ? 7 : ""}
+              />
+            </label>
+          </div>
+          <label>
+            <input type="checkbox" name="rhythm" defaultChecked={example} /> I have an established
+            weekly long run.
+          </label>
+          <label>
+            <input type="checkbox" name="spacing" defaultChecked={example} /> These four days,
+            including Saturday followed by Sunday, are familiar and recoverable for me.
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Race and available time</legend>
+          <div className="four-day-fields">
+            <label>
+              Rehearsal date{" "}
+              <input
+                name="start"
+                type="date"
+                required
+                defaultValue={example ? "2027-01-04" : today}
+              />
+            </label>
+            <label>
+              Sunday race date{" "}
+              <input name="race" type="date" required defaultValue={example ? "2027-05-23" : ""} />
+            </label>
+            <label>
+              Recent elapsed pace (minutes:seconds per mile){" "}
+              <input
+                name="pace"
+                type="text"
+                placeholder="10:00"
+                pattern="[0-9]+:[0-5][0-9]"
+                defaultValue={example ? "10:00" : ""}
+              />
+            </label>
+          </div>
+          <p>
+            The rehearsal date acts as today for plan selection and later week changes. The full
+            block must fit from that date onward. Include walk breaks and stops in your pace. A time
+            limit needs a comparable elapsed pace.
+          </p>
+        </fieldset>
+        <button type="submit">Compare four-day plans</button>
+      </form>
+    </>
+  );
+}

@@ -1,0 +1,209 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { fourDayNames, type FourDayWeek, type FourRuns } from "../domain/training/fourDayCalendar";
+import {
+  previewFourDayWeekChange,
+  type FourDayLimits,
+  type FourDayPriority,
+  type FourDayWeekReview,
+} from "../domain/training/fourDayWeekChange";
+
+interface WeekChangeProps {
+  readonly week: FourDayWeek;
+  readonly priority: FourDayPriority;
+  readonly secondsPerMile: number | null;
+  readonly minuteLimits?: FourDayLimits;
+  readonly asOfDate?: string;
+  readonly onApply: (miles: FourRuns) => void;
+}
+
+function estimatedRun(miles: number, secondsPerMile: number | null) {
+  if (secondsPerMile === null) return `${miles} mi`;
+  return `${miles} mi · ${Math.ceil((miles * secondsPerMile) / 60)} min`;
+}
+
+function readNumber(data: FormData, name: string): number | null {
+  const value = data.get(name);
+  return value === "" || value === null ? null : Number(value);
+}
+
+function localToday() {
+  const date = new Date();
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+export default function InternalFourDayWeekChange({
+  week,
+  priority,
+  secondsPerMile,
+  minuteLimits,
+  asOfDate,
+  onApply,
+}: WeekChangeProps) {
+  const [review, setReview] = useState<FourDayWeekReview | null>(null);
+  const [decision, setDecision] = useState("");
+  const [paceText, setPaceText] = useState(() => {
+    if (secondsPerMile === null) return "";
+    return `${Math.floor(secondsPerMile / 60)}:${String(secondsPerMile % 60).padStart(2, "0")}`;
+  });
+  const paceParts = /^(\d+):([0-5]\d)$/.exec(paceText);
+  const elapsedPace = paceParts ? Number(paceParts[1]) * 60 + Number(paceParts[2]) : null;
+  const isUpcoming = week.dates[0] > (asOfDate ?? localToday());
+
+  function preview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const limits: FourDayLimits = [
+      readNumber(data, "minutes0"),
+      readNumber(data, "minutes1"),
+      readNumber(data, "minutes2"),
+      readNumber(data, "minutes3"),
+    ];
+    setDecision("");
+    setReview(
+      previewFourDayWeekChange({
+        week,
+        priority,
+        secondsPerMile: elapsedPace,
+        asOfDate: asOfDate ?? localToday(),
+        minuteLimits: limits,
+        comfortableEasyMiles: [
+          readNumber(data, "miles0"),
+          readNumber(data, "miles1"),
+          readNumber(data, "miles2"),
+        ],
+        feelsRecovered: data.get("recovered") === "on",
+      }),
+    );
+  }
+
+  function resetPreview() {
+    setReview(null);
+    setDecision("");
+  }
+
+  return (
+    <section aria-label="One-week Training Check">
+      <h3>Training Check for week {week.number}</h3>
+      {week.race || !isUpcoming ? (
+        <p>
+          {week.race ? "Race week needs its own review." : "Choose a week whose first run is still ahead."}
+        </p>
+      ) : (
+        <form onSubmit={preview} onChange={resetPreview}>
+          <p>
+            Adjust the minutes available for this week only. Leave a time limit blank when you have no limit
+            that day.
+          </p>
+          <p>
+            To move miles to another day, enter an easy distance you can comfortably repeat there. A blank
+            distance keeps that day at or below its scheduled mileage.
+          </p>
+          <label>
+            Recent elapsed pace for this check (minutes:seconds per mile)
+            <input
+              type="text"
+              pattern="[0-9]+:[0-5][0-9]"
+              placeholder="10:00"
+              value={paceText}
+              onChange={(event) => setPaceText(event.target.value)}
+            />
+          </label>
+          {fourDayNames.map((day, i) => (
+            <fieldset key={day}>
+              <legend>
+                {day}, {week.dates[i]} · {week.miles[i]} mi scheduled
+              </legend>
+              <label>
+                {day} time limit (minutes)
+                <input
+                  name={`minutes${i}`}
+                  type="number"
+                  step="any"
+                  min="0"
+                  defaultValue={minuteLimits?.[i] ?? ""}
+                />
+              </label>
+              {i < 3 && (
+                <label>
+                  {day} comfortable easy distance (miles)
+                  <input name={`miles${i}`} type="number" step="any" min="0" />
+                </label>
+              )}
+            </fieldset>
+          ))}
+          <label>
+            <input type="checkbox" name="recovered" /> I feel recovered and can comfortably repeat these easy
+            distances on these days, including the runs around Sunday.
+          </label>
+          <button type="submit">Preview this week’s change</button>
+        </form>
+      )}
+      {review && isUpcoming && !week.race && (
+        <div aria-live="polite">
+          <p>{review.reason}</p>
+          {review.status === "preview" && (
+            <>
+              <div className="four-day-table">
+                <table>
+                  <caption>Week {week.number} changes</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Run</th>
+                      <th scope="col">Scheduled</th>
+                      <th scope="col">Proposed</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fourDayNames.map((day, i) => (
+                      <tr key={day}>
+                        <th scope="row">
+                          {day}, {week.dates[i]}
+                        </th>
+                        <td>{estimatedRun(week.miles[i], elapsedPace)}</td>
+                        <td>{estimatedRun(review.miles[i], elapsedPace)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row">Weekly total</th>
+                      <td>{week.miles.reduce((a, b) => a + b)} mi</td>
+                      <td>{review.miles.reduce((a, b) => a + b)} mi</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (week.dates[0] > (asOfDate ?? localToday())) {
+                    onApply(review.miles);
+                    setDecision("Week updated in this rehearsal.");
+                  }
+                  setReview(null);
+                }}
+              >
+                Apply this week in rehearsal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setReview(null);
+                  setDecision("Kept this week as scheduled.");
+                }}
+              >
+                Keep current week
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {decision && <p role="status">{decision}</p>}
+    </section>
+  );
+}
