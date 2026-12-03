@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { returnBaseOpening } from "../domain/training/baseWeekCheck";
+import { savedBaseBlock } from "../domain/training/baseWeekProgress";
 import { isDateOnly, type DateOnly } from "../domain/training/dates";
 import { qualifyingFirstBaseWeekIndices } from "../domain/training/firstBaseWeek";
 import {
@@ -473,6 +474,7 @@ export default function ReturnWeekRehearsal({
           <BaseWeekCheckForm
             today={today}
             opening={returnBaseOpening(saved)}
+            block={savedBaseBlock(returnBaseOpening(saved), saved)}
             cancel={editor.cancel}
             onReviewRoutine={onReviewRoutine}
             review={(check) => editor.review({ kind: "base_check", check })}
@@ -483,12 +485,14 @@ export default function ReturnWeekRehearsal({
           <Opening today={today} {...editor} />
         )
       }
-      summary={(plan) => plan.followUp
-        ? <BaseWeekFollowUpSchedule opening={returnBaseOpening(plan)} check={plan.followUp} />
-        : <Schedule plan={plan} />}
+      summary={(plan) => {
+        const block = plan.followUp && savedBaseBlock(returnBaseOpening(plan), plan);
+        return block ? <BaseWeekFollowUpSchedule block={block} /> : <Schedule plan={plan} />;
+      }}
       nextCheck={(plan) => {
-        if (plan.followUp) return null;
-        const date = plan.week.workouts[plan.week.workouts.length - 1].date;
+        const block = plan.followUp && savedBaseBlock(returnBaseOpening(plan), plan);
+        const { workouts } = block?.week ?? plan.week;
+        const date = workouts[workouts.length - 1].date;
         return { date, notice: `Check in after your outing on ${showDate(date)}.` };
       }}
     />

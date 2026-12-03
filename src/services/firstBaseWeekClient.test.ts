@@ -72,4 +72,28 @@ describe("first base week account client", () => {
     await expect(client.load()).rejects.toThrow(/stored workouts differ/);
     await expect(client.save(0, input, reviewDate, weekStart, "request-1")).rejects.toThrow(/could not be confirmed/);
   });
+
+  it("confirms the reviewed dates and choice on a repeat visit to the saved base week", async () => {
+    const firstCheck: BaseWeekCheckAction = {
+      results: saved.week.workouts.map(({ date }) => ({ date, outcome: "comfortable" })),
+      safety: "clear", repeatable: true, choice: "build",
+    };
+    const initial = acceptedFirstBaseWeekCheck(saved, firstCheck, saved.week.workouts[2].date);
+    const workouts = initial.followUp!.week.workouts;
+    const review = workouts[2].date;
+    const nextCheck: BaseWeekCheckAction = {
+      ...firstCheck, results: workouts.map(({ date }) => ({ date, outcome: "comfortable" })), choice: "repeat",
+    };
+    const next = acceptedFirstBaseWeekCheck(initial, nextCheck, review);
+    const call = vi.fn().mockResolvedValue({ plan: next });
+    const client = createFirstBaseWeekClient("owner", { currentOwner: () => "owner", call }, deviceTimeZone);
+    expect(await client.saveCheck(2, nextCheck, review, "request-3")).toEqual(next);
+    await expect(client.saveCheck(2, { ...nextCheck, choice: "ease" }, review, "other-request")).rejects.toThrow(/could not be confirmed/);
+    call.mockResolvedValue({ plan: { ...initial, revision: 3 } });
+    await expect(client.saveCheck(2, nextCheck, review, "request-3")).rejects.toThrow(/could not be confirmed/);
+    call.mockResolvedValue({ plan: { ...next, revision: 2 } });
+    await expect(client.load()).rejects.toThrow(/revision needs review/);
+    call.mockResolvedValue({ plan: { ...next, followUp: undefined } });
+    await expect(client.load()).rejects.toThrow(/needs review/);
+  });
 });

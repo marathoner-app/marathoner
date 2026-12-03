@@ -64,6 +64,7 @@ export function evaluateBaseWeekCheck(
   opening: BaseWeekOpening,
   action: BaseWeekCheckAction,
   today: DateOnly,
+  familiarLongerMinutes?: number,
 ): CheckDecision {
   if (!isDateOnly(today) || !isBaseWeekCheckAction(action)) {
     return hold("Review the three dates, outcomes and check-in answers.");
@@ -91,6 +92,7 @@ export function evaluateBaseWeekCheck(
   }
 
   const longer = workouts.find((run) => run.longer)!;
+  const easierMinutes = familiarLongerMinutes ?? longer.usualMinutes;
   const longerOutcome = byDate.get(longer.date);
   const usualOutcomes = workouts.filter((run) => !run.longer).map((run) => byDate.get(run.date));
   const usualComfortable = usualOutcomes.every((outcome) => outcome === "comfortable");
@@ -100,8 +102,14 @@ export function evaluateBaseWeekCheck(
   }
 
   if (longerOutcome === "difficult" || longerOutcome === "travel_miss") {
-    if (action.choice !== "ease") {
-      return hold(`Return to the familiar ${longer.usualMinutes} minutes on your chosen longer day if that feels manageable.`);
+    // At the original, familiar duration, travel alone can support resuming that same routine.
+    const atFamiliarDuration = familiarLongerMinutes !== undefined && easierMinutes === longer.minutes;
+    if (atFamiliarDuration && longerOutcome === "difficult") {
+      return hold("Your familiar outing felt unusually hard. Review your usual routine before choosing another week.");
+    }
+    const supportedChoice = atFamiliarDuration ? "repeat" : "ease";
+    if (action.choice !== supportedChoice) {
+      return hold(`Return to the familiar ${easierMinutes} minutes on your chosen longer day if that feels manageable.`);
     }
   } else if (longerOutcome !== "comfortable") {
     return hold("Review how much of your longer outing felt manageable before choosing the next week.");
@@ -115,7 +123,7 @@ export function evaluateBaseWeekCheck(
   }
 
   let longerMinutes = longer.minutes;
-  if (action.choice === "ease") longerMinutes = longer.usualMinutes;
+  if (action.choice === "ease") longerMinutes = easierMinutes;
   if (action.choice === "build") longerMinutes += 2;
   if (longerMinutes > 1_440) return hold("The longer outing already fills the available day.");
 

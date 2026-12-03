@@ -5,6 +5,8 @@ import { initializeApp, deleteApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth'
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { returnBaseOpening } from '../../src/domain/training/baseWeekCheck.js'
+import { savedBaseBlock } from '../../src/domain/training/baseWeekProgress.js'
 import { createDateOnly, createIanaTimeZone, dateOnlyInTimeZone, type DateOnly } from '../../src/domain/training/dates.js'
 import { weekdays } from '../../src/domain/training/rehearsalWeekCalendar.js'
 import {
@@ -160,5 +162,33 @@ it('rechecks the local date, persists the two post-return weeks and reopens the 
   await expect(execute({ ...followUp, requestId: randomUUID(), expectedRevision: plan.revision + 1 }))
     .rejects.toMatchObject({ code: 'invalid-argument' })
   expect((await execute(load(ownerId))).plan).toEqual(checked.plan)
+  if (!checked.plan?.followUp) throw new Error('Missing approved base follow-up')
+  let current = checked.plan
+  for (const expectedRevision of [7, 8]) {
+    const state = savedBaseBlock(returnBaseOpening(current), current)!
+    const date = state.week.workouts[2].date
+    const action: ReturnWeekAction = { kind: 'base_check', check: {
+      results: state.week.workouts.map(({ date }) => ({ date, outcome: 'comfortable' })),
+      safety: 'clear', repeatable: true, choice: 'repeat',
+    } }
+    const next = save(ownerId, current.revision, action, date)
+    clock = new Date(date + 'T20:00:00Z')
+    const [acceptedAgain, retry] = await Promise.all([execute(next), execute(next)])
+    const reopened = (await execute(load(ownerId))).plan
+    expect(retry.plan).toEqual(acceptedAgain.plan)
+    expect(reopened).toEqual(acceptedAgain.plan)
+    if (!reopened?.baseReviews) throw new Error('Missing reviewed base block after return')
+    expect(reopened.revision).toBe(expectedRevision)
+    expect(reopened.followUp).toEqual(checked.plan.followUp)
+    expect(reopened.baseReviews).toHaveLength(expectedRevision - checked.plan.revision)
+    const approved = savedBaseBlock(returnBaseOpening(reopened), reopened)!
+    expect(approved.week.mode).toEqual(start.mode)
+    expect(approved.week.workouts.map(run => run.minutes)).toEqual([20, 20, 20])
+    current = reopened
+  }
+  await db.doc(`users/${ownerId}/internalRehearsals/returnWeek`).update({
+    'plan.baseReviews': [current.baseReviews![1]],
+  })
+  await expect(execute(load(ownerId))).rejects.toMatchObject({ code: 'failed-precondition' })
   expect((await db.doc(`users/${ownerId}/internalRehearsals/firstBaseWeek`).get()).exists).toBe(false)
 })

@@ -385,6 +385,21 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   Record what actually happened to the 22-minute outing. A weekly total by
   itself cannot distinguish these cases. The runner approves the next week.
   [Try the check-in](internal-plan-rehearsal.md#check-in-after-the-first-base-week).
+- **Continuing the opening base block.** The runner reviews each completed
+  week before choosing the next one. For J, keep both ordinary outings at
+  20 minutes and his usual walk breaks. After comfortable longer outings
+  of 22, 24 and 26 minutes, suggest 24 or let him hold at 26. Ask how that
+  week felt before offering growth again. Returning to a duration he has
+  already completed comfortably does not count as a new increase. If he
+  misses the planned 26 for travel, the last comfortable 24 is the reference.
+  Preserve the missed outing and leave the other days alone.
+- **Reviewing the balance of the week.** When the chosen longer outing has
+  grown by ten comfortable minutes from the runner's original routine,
+  review which of the other two days has room to grow. For J that is
+  20/20/30. For someone starting their longer day at 35 minutes, the review
+  falls at 45. They can keep their routine. Eligibility for a marathon plan
+  still depends on its opening workouts, their training history and the
+  available calendar.
 - **First runs.** A runner with no recent running, or someone who has tried a
   few outings and chooses an easy start, can rehearse a first week without a
   race date. They confirm they can comfortably walk for the proposed outing
@@ -946,6 +961,12 @@ tied to the demands of its opening weeks.
   marathon phase. Even the base phase opens with a three-mile long run.
   This illustrates both the value of a bridge and why its first week needs
   a stated entry demand. [Novice Supreme](https://www.halhigdon.com/training-programs/marathon-training/novice-supreme/)
+- Higdon’s published novice base schedule alternates longer and shorter
+  weekend outings during the build. It is an example of planned relief
+  within a base phase. Marathoner’s two-minute steps, the lighter-week
+  suggestion after three increases and the ten-minute review point are
+  provisional product decisions that still need independent review.
+  [Hal Higdon’s novice base schedule](https://www.halhigdon.com/training-programs/base-training/novice-base-training/)
 - Higdon's 18-week Novice 1 marathon plan opens with 15 miles across four
   runs, including a six-mile long run. Its weekly long run stays on the
   calendar during planned stepback weeks at a shorter distance. Even this

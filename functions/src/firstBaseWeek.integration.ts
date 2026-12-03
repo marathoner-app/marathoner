@@ -7,6 +7,7 @@ import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createDateOnly, createIanaTimeZone, dateOnlyInTimeZone } from '../../src/domain/training/dates.js'
 import { BASE_WEEK_CHECK_VERSION, type BaseWeekCheckAction } from '../../src/domain/training/baseWeekCheck.js'
+import { savedBaseBlock } from '../../src/domain/training/baseWeekProgress.js'
 import { FIRST_BASE_WEEK_VERSION, firstBaseWeekStart, type FirstBaseWeekInput } from '../../src/domain/training/firstBaseWeek.js'
 import { executeFirstBaseWeek } from './firstBaseWeek.js'
 import type { SavedFirstBaseWeek } from '../../src/domain/training/firstBaseWeekAccount.js'
@@ -111,7 +112,38 @@ describe('accepted first base week on an account', () => {
     } }
     await expect(execute(replace)).rejects.toMatchObject({ code: 'invalid-argument' })
     expect((await execute(load(runner))).plan).toEqual(accepted.plan)
-    await database.doc(`users/${runner}/internalRehearsals/firstBaseWeek`).update({ 'plan.followUp.week.totalMinutes': 62 })
+    if (!accepted.plan?.followUp) throw new Error('Missing saved first follow-up')
+    let current = accepted.plan
+    for (const [choice, expectedMinutes] of [['build', 26], ['ease', 24]] as const) {
+      const state = savedBaseBlock(current.week, current)!
+      const reviewDate = state.week.workouts[2].date
+      now = new Date(reviewDate + 'T18:00:00Z')
+      const check: BaseWeekCheckAction = {
+        choice, safety: 'clear', repeatable: true,
+        results: state.week.workouts.map(({ date, longer }) => ({
+          date, outcome: choice === 'ease' && longer ? 'travel_miss' : 'comfortable',
+        })),
+      }
+      const next = {
+        ...save, expectedRevision: current.revision, requestId: randomUUID(),
+        mutation: { ...save.mutation, reviewDate, check },
+      }
+      const [result, retry] = await Promise.all([execute(next), execute(next)])
+      const reopened = (await execute(load(runner))).plan
+      expect(result.plan).toEqual(retry.plan)
+      expect(reopened).toEqual(result.plan)
+      if (!reopened?.baseReviews) throw new Error('Missing base block reviews')
+      expect(reopened.revision).toBe(current.revision + 1)
+      expect(reopened.followUp).toEqual(accepted.plan.followUp)
+      expect(reopened.baseReviews).toHaveLength(reopened.revision - 2)
+      expect(savedBaseBlock(reopened.week, reopened)?.week.workouts.map(run => run.minutes)).toEqual([20, expectedMinutes, 20])
+      await expect(execute({ ...next, requestId: randomUUID() })).rejects.toMatchObject({ code: 'aborted' })
+      current = reopened
+    }
+    const doc = database.doc(`users/${runner}/internalRehearsals/firstBaseWeek`)
+    await doc.update({ 'plan.baseReviews': [...(current.baseReviews ?? [])].reverse() })
+    await expect(execute(load(runner))).rejects.toMatchObject({ code: 'failed-precondition' })
+    await doc.update({ 'plan.baseReviews': current.baseReviews, 'plan.followUp.week.totalMinutes': 62 })
     await expect(execute(load(runner))).rejects.toMatchObject({ code: 'failed-precondition' })
   })
   it('rechecks the dated history and stores the chosen workouts once, within one account', async () => {

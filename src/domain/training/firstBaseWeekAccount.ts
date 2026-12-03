@@ -1,8 +1,8 @@
 import { canonicalJson } from "../materialCommands/contract.js";
 import {
-  BASE_WEEK_CHECK_VERSION, decodeBaseWeekCheck, evaluateBaseWeekCheck, isBaseWeekCheckAction,
-  type BaseWeekCheckAction, type SavedBaseWeekCheck,
+  BASE_WEEK_CHECK_VERSION, isBaseWeekCheckAction, type BaseWeekCheckAction,
 } from "./baseWeekCheck.js";
+import { decodeBaseProgress, reviewBaseProgress, type SavedBaseProgress } from "./baseWeekProgress.js";
 import { isDateOnly, isIanaTimeZone, type DateOnly, type IanaTimeZone } from "./dates.js";
 import {
   evaluateFirstBaseWeek,
@@ -22,10 +22,9 @@ export interface FirstBaseWeekAcceptance {
   readonly input: FirstBaseWeekInput;
 }
 
-export interface SavedFirstBaseWeek extends FirstBaseWeekAcceptance {
+export interface SavedFirstBaseWeek extends FirstBaseWeekAcceptance, SavedBaseProgress {
   readonly revision: number;
   readonly week: FirstBaseWeek;
-  readonly followUp?: SavedBaseWeekCheck;
 }
 
 export function isFirstBaseWeekAcceptance(value: unknown): value is FirstBaseWeekAcceptance {
@@ -72,17 +71,18 @@ export function acceptedFirstBaseWeekCheck(
   check: BaseWeekCheckAction,
   reviewDate: DateOnly,
 ): SavedFirstBaseWeek {
-  if (saved.followUp || !Number.isSafeInteger(saved.revision + 1)) {
-    throw new Error("This base week cannot accept another follow-up. Reopen your saved week.");
+  if (!Number.isSafeInteger(saved.revision + 1)) {
+    throw new Error("This saved revision leaves no room for another base week.");
   }
-  const decision = evaluateBaseWeekCheck(saved.week, check, reviewDate);
+  const decision = reviewBaseProgress(saved.week, saved, check, reviewDate);
   if (decision.kind === "hold") throw new Error(decision.reason);
-  return { ...saved, revision: saved.revision + 1, followUp: decision.check };
+  return { ...saved, revision: saved.revision + 1, ...decision.progress };
 }
 
 export function decodeSavedFirstBaseWeek(value: unknown): SavedFirstBaseWeek {
   if (!value || typeof value !== "object") throw new Error("The saved base week is unreadable.");
-  const { revision, week, followUp, ...acceptance } = value as Record<string, unknown>;
+  const record = value as Record<string, unknown>;
+  const { revision, week, followUp, baseReviews, ...acceptance } = record;
   if (!isFirstBaseWeekAcceptance(acceptance) || typeof revision !== "number" ||
       !Number.isSafeInteger(revision) || revision < 1 || !week) {
     throw new Error("The saved base week or its version needs review.");
@@ -91,9 +91,9 @@ export function decodeSavedFirstBaseWeek(value: unknown): SavedFirstBaseWeek {
   if (canonicalJson(week) !== canonicalJson(saved.week)) {
     throw new Error("The stored workouts differ from the accepted base-week proposal.");
   }
-  if ("followUp" in value) {
-    if (revision < 2) throw new Error("The base week follow-up revision needs review.");
-    return { ...saved, followUp: decodeBaseWeekCheck(saved.week, followUp) };
+  const checkCount = (followUp ? 1 : 0) + (Array.isArray(baseReviews) ? baseReviews.length : 0);
+  if (checkCount >= revision) {
+    throw new Error("The base week follow-up revision needs review.");
   }
-  return saved;
+  return { ...saved, ...decodeBaseProgress(saved.week, record) };
 }
