@@ -101,6 +101,14 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   and in Training Check. Keep other compatible options available. Preserve
   the runner's measured or reported baseline. If none fits, show the reason
   and offer a feasible base or maintenance week toward the saved goal.
+- When the runner approves “Keeps your usual Sunday long run,” save that
+  preference with the active plan. For a later scheduling conflict,
+  Training Check first looks for a weekday adjustment that preserves the
+  long run's chosen day and its prescribed distance for the affected week.
+  Use the saved choice after reload. A runner who only viewed an option,
+  or whose older plan has no recorded choice, has expressed no preference
+  through this comparison. If an adjustment would change the long run,
+  show the reason, dates and workout differences for review before applying it.
 - In the four-day plan, schedule the training long run on the runner's
   chosen day each week of the build. Keep that day in recovery weeks and
   prescribe a shorter run. Completing that week's prescription counts as
@@ -714,6 +722,41 @@ pace, the 35-mile route's eight-mile Thursdays exceed it, first on
 February 11 in week six. The similar-length 30-mile route fits throughout.
 Show any feasible adjustment to the 35-mile route for approval. Compare
 only schedules that fit when presenting the two choices.
+
+#### Remembering the long-run choice in Training Check
+
+The runner approved the 35-mile opening to keep their Sunday long run.
+Before week six starts they add a 75-minute Thursday limit. Tuesday can
+accommodate 80 minutes at their reported elapsed pace of 10:00 per mile.
+Training Check uses their saved preference to preview a swap for week six.
+
+| Date | Current | Proposed |
+| --- | --- | --- |
+| Tue, Feb 9 | 7 mi · 70 min | 8 mi · 80 min |
+| Thu, Feb 11 | 8 mi · 80 min | 7 mi · 70 min |
+| Sat, Feb 13 | 7 mi · 70 min | 7 mi · 70 min |
+| Sun, Feb 14 | 15 mi · 150 min | 15 mi · 150 min |
+| Weekly total | 37 mi | 37 mi |
+
+Preserving Sunday means keeping that week's 15-mile prescription. The
+runner's opening 14-mile Sunday and the shorter recovery Sundays each
+keep their place in the progression. If only February 11 is affected,
+show the change for that week. A recurring limit affects seven Thursdays
+on February 11 and 18, March 11 and 18, and April 1, 8
+and 15. In each of those weeks the Tuesday/Thursday swap fits and
+preserves the Sunday prescription. Check the runner's remaining schedule,
+including recovery across week boundaries, and offer the affected weeks
+first. Show a recurring swap if the runner prefers it and it fits. Move
+only upcoming workouts. Declining the preview keeps the approved plan.
+
+If the same runner later has only three hours available on Sundays,
+April 11 fits exactly at 18 miles. April 18 needs 190 minutes for 19 miles
+and May 2 needs 200 minutes for 20 miles. Explain those two conflicts
+before proposing any change to Sunday. If another long-run day fits the
+whole schedule, show its dates, distances and the impact on adjacent
+workouts. If no feasible rearrangement exists, explain the remaining
+options and review any change of plan with the runner. A scheduling
+preference still leaves the existing symptom and recovery rules in force.
 
 ### Example acceptance cases
 
