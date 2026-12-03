@@ -14,6 +14,7 @@ import {
 } from "../domain/training";
 import { assembleInternalSessionDraftAdaptation } from "./internalSessionDraftAdaptation";
 
+const rules = { maximumRecentEfforts: 4, effortLookbackDays: 14 };
 const ownerId = createUserId("owner-1");
 const planId = createTrainingPlanId("session-plan-1");
 const workoutId = createPlannedWorkoutId("session-workout-1");
@@ -84,6 +85,7 @@ const secondRun: CompletedRun = {
 describe("assembleInternalSessionDraftAdaptation", () => {
   it("normalizes every transient pair and uses the latest workout as the trigger", () => {
     const assembly = assembleInternalSessionDraftAdaptation({
+      rules,
       projection,
       pairs: [
         {
@@ -139,9 +141,31 @@ describe("assembleInternalSessionDraftAdaptation", () => {
     expect(secondRun.plannedWorkoutId).toBeUndefined();
   });
 
+  it("uses the saved start weekday for the first week of a midweek plan", () => {
+    const assembly = assembleInternalSessionDraftAdaptation({
+      rules,
+      projection: {
+        ...projection,
+        plan: { ...projection.plan, startDate: createDateOnly("2030-01-08") },
+      },
+      pairs: [{ workoutId, run, confirmedAt }],
+      skippedWorkouts: [],
+    });
+
+    expect(assembly?.normalization).toMatchObject({
+      kind: "ready",
+      evidence: {
+        currentWeekStartDate: "2030-01-08",
+        currentWeekEndDate: "2030-01-14",
+        currentWeek: { plannedRunCount: 2, completedRunCount: 1 },
+      },
+    });
+  });
+
   it("refuses a run that is not from the selected workout date", () => {
     expect(
       assembleInternalSessionDraftAdaptation({
+        rules,
         projection,
         pairs: [
           {
@@ -161,6 +185,7 @@ describe("assembleInternalSessionDraftAdaptation", () => {
   it("refuses duplicate workout or run confirmations", () => {
     expect(
       assembleInternalSessionDraftAdaptation({
+        rules,
         projection,
         pairs: [
           { workoutId, run, confirmedAt },
@@ -176,6 +201,7 @@ describe("assembleInternalSessionDraftAdaptation", () => {
 
     expect(
       assembleInternalSessionDraftAdaptation({
+        rules,
         projection: {
           ...projection,
           workouts: [
@@ -201,6 +227,7 @@ describe("assembleInternalSessionDraftAdaptation", () => {
 
   it("combines completed-run history with a later skipped-workout trigger", () => {
     const assembly = assembleInternalSessionDraftAdaptation({
+      rules,
       projection,
       pairs: [{ workoutId, run, confirmedAt }],
       skippedWorkouts: [
@@ -243,6 +270,7 @@ describe("assembleInternalSessionDraftAdaptation", () => {
 
   it("keeps a skip without completed-run history visibly not ready", () => {
     const assembly = assembleInternalSessionDraftAdaptation({
+      rules,
       projection,
       pairs: [],
       skippedWorkouts: [
@@ -265,6 +293,7 @@ describe("assembleInternalSessionDraftAdaptation", () => {
   it("refuses to confirm one workout as both completed and skipped", () => {
     expect(
       assembleInternalSessionDraftAdaptation({
+        rules,
         projection,
         pairs: [{ workoutId, run, confirmedAt }],
         skippedWorkouts: [

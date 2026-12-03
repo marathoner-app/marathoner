@@ -4,6 +4,7 @@ import {
   createPlannedWorkoutId,
   isDateOnly,
   normalizeAdaptationHistory,
+  prescribedWeekContaining,
   type ActivePlanState,
   type CompletedRun,
   type DateOnly,
@@ -14,10 +15,6 @@ import {
   type UserId,
 } from "../domain/training";
 import "./InternalAdaptationHistoryInspector.css";
-import {
-  evidenceWeekContaining,
-  type EvidenceWeek,
-} from "./internalAdaptationHistoryWeek";
 import InternalLiveAdaptationRehearsal from "./InternalLiveAdaptationRehearsal";
 import type { InternalAdaptationScenarioPacket } from "./internalAdaptationScenarioPacket";
 
@@ -66,7 +63,7 @@ function readableValue(value: string): string {
 function triggerOptions(
   workouts: readonly PlannedWorkout[],
   ownerId: UserId,
-  week: EvidenceWeek | null,
+  week: ReturnType<typeof prescribedWeekContaining> | null,
   activePlanState: ActivePlanState | null,
 ): readonly PlannedWorkout[] {
   if (week === null) return [];
@@ -108,18 +105,23 @@ export default function InternalAdaptationHistoryInspector({
     initialEvaluationDate ?? dateOnlyInTimeZone(timeZone),
   );
   const [triggerWorkoutKey, setTriggerWorkoutKey] = useState("");
-  const [recentRunWindowSize, setRecentRunWindowSize] = useState(4);
+  const [recentRunWindowSize, setRecentRunWindowSize] = useState(
+    draftPacket.rules.maximumRecentEfforts,
+  );
   const [inspectionRequested, setInspectionRequested] = useState(false);
   const [inspectionSequence, setInspectionSequence] = useState(0);
   const normalizedEvaluationDate = isDateOnly(evaluationDate)
     ? createDateOnly(evaluationDate)
     : null;
+  const planStartDate = plans.find(
+    ({ id }) => id === activePlanState?.activePlanId,
+  )?.startDate;
   const week = useMemo(
     () =>
-      normalizedEvaluationDate === null
+      normalizedEvaluationDate === null || planStartDate === undefined
         ? null
-        : evidenceWeekContaining(normalizedEvaluationDate),
-    [normalizedEvaluationDate],
+        : prescribedWeekContaining(planStartDate, normalizedEvaluationDate),
+    [planStartDate, normalizedEvaluationDate],
   );
   const availableTriggers = useMemo(
     () => triggerOptions(workouts, ownerId, week, activePlanState),
@@ -149,10 +151,12 @@ export default function InternalAdaptationHistoryInspector({
       currentWeekEndDate: week.endDate,
       triggerWorkoutId: createPlannedWorkoutId(selectedTrigger.id),
       recentRunWindowSize,
+      effortLookbackDays: draftPacket.rules.effortLookbackDays,
     });
   }, [
     activePlanState,
     inspectionRequested,
+    draftPacket.rules.effortLookbackDays,
     normalizedEvaluationDate,
     ownerId,
     plans,
@@ -213,9 +217,11 @@ export default function InternalAdaptationHistoryInspector({
         <div className="internal-adaptation-history-week" aria-live="polite">
           <span>Evidence week</span>
           <strong>
-            {week === null
+            {normalizedEvaluationDate === null
               ? "Choose a valid date"
-              : `${week.startDate} through ${week.endDate}`}
+              : week
+                ? `${week.startDate} through ${week.endDate}`
+                : "Waiting for an active plan"}
           </strong>
         </div>
 
@@ -281,6 +287,16 @@ export default function InternalAdaptationHistoryInspector({
         </button>
       </form>
 
+      {planStartDate === undefined && (
+        <div className="internal-adaptation-history-result" role="status">
+          <h3>Saved history is not ready</h3>
+          <p>
+            {activePlanState === null
+              ? "The runner needs an active plan before a training week can be checked (missing_active_plan_state)."
+              : "The active plan is missing from the loaded history (active_plan_not_found)."}
+          </p>
+        </div>
+      )}
       {result?.kind === "not_ready" && (
         <div className="internal-adaptation-history-result" role="status">
           <h3>Saved history is not ready</h3>

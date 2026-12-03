@@ -211,6 +211,7 @@ export default function InternalSessionDraftFeedbackRehearsal({
     }
 
     return assembleInternalSessionDraftAdaptation({
+      rules: draftPacket.rules,
       projection,
       pairs: resolvedConfirmedPairs.map(
         ({ workoutId, run, confirmedAt }): InternalSessionDraftRunPair => ({
@@ -228,6 +229,7 @@ export default function InternalSessionDraftFeedbackRehearsal({
     });
   }, [
     confirmedPairs.length,
+    draftPacket.rules,
     confirmedSkippedWorkouts.length,
     projection,
     resolvedConfirmedPairs,

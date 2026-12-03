@@ -1,7 +1,9 @@
 import {
   getRunLocalDate,
   normalizeAdaptationHistory,
+  prescribedWeekContaining,
   type ActivePlanState,
+  type AdaptationEvaluationRulesV1,
   type AdaptationHistoryNormalizationResult,
   type CompletedRun,
   type GeneratedPlanEntityProjection,
@@ -9,7 +11,6 @@ import {
   type PlannedWorkoutId,
   type UtcDateTime,
 } from "../domain/training";
-import { evidenceWeekContaining } from "./internalAdaptationHistoryWeek";
 
 export interface InternalSessionDraftAdaptationAssembly {
   readonly activePlanState: ActivePlanState;
@@ -31,6 +32,10 @@ export interface InternalSessionDraftSkippedWorkout {
 }
 
 interface AssembleInternalSessionDraftAdaptationRequest {
+  readonly rules: Pick<
+    AdaptationEvaluationRulesV1,
+    "maximumRecentEfforts" | "effortLookbackDays"
+  >;
   readonly projection: GeneratedPlanEntityProjection;
   readonly pairs: readonly InternalSessionDraftRunPair[];
   readonly skippedWorkouts: readonly InternalSessionDraftSkippedWorkout[];
@@ -42,6 +47,7 @@ interface AssembleInternalSessionDraftAdaptationRequest {
  * The returned entities are transient copies used only by the internal rehearsal.
  */
 export function assembleInternalSessionDraftAdaptation({
+  rules,
   projection,
   pairs,
   skippedWorkouts,
@@ -146,12 +152,10 @@ export function assembleInternalSessionDraftAdaptation({
     approvedAt: projection.plan.createdAt,
     updatedAt: latestConfirmation,
   };
-  const evidenceWeek = evidenceWeekContaining(
+  const evidenceWeek = prescribedWeekContaining(
+    projection.plan.startDate,
     triggerEvent.workout.scheduledDate,
   );
-  // The normalizer requires a positive window even when it will separately
-  // report that a skip-only rehearsal lacks completed-run history.
-  const recentRunWindowSize = Math.max(1, resolvedPairs.length);
 
   return {
     activePlanState,
@@ -168,7 +172,8 @@ export function assembleInternalSessionDraftAdaptation({
       currentWeekStartDate: evidenceWeek.startDate,
       currentWeekEndDate: evidenceWeek.endDate,
       triggerWorkoutId: triggerEvent.workout.id,
-      recentRunWindowSize,
+      recentRunWindowSize: rules.maximumRecentEfforts,
+      effortLookbackDays: rules.effortLookbackDays,
     }),
   };
 }

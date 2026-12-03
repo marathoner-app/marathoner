@@ -2,7 +2,7 @@ import type {
   AdaptationEvaluationRulesV1,
   AdaptationWeekKind,
 } from "./adaptationEvaluation.js";
-import type { DateOnly } from "./dates.js";
+import { createDateOnly, type DateOnly } from "./dates.js";
 import type { DeterministicPlanRulesV1 } from "./deterministicPlanGenerator.js";
 import type { TrainingPlan } from "./types.js";
 
@@ -44,6 +44,21 @@ const DAY_MILLISECONDS = 24 * 60 * 60 * 1_000;
 
 function calendarDay(value: DateOnly): number {
   return Date.parse(`${value}T00:00:00.000Z`) / DAY_MILLISECONDS;
+}
+
+function dateForCalendarDay(day: number): DateOnly {
+  return createDateOnly(new Date(day * DAY_MILLISECONDS).toISOString().slice(0, 10));
+}
+
+export function prescribedWeekContaining(planStartDate: DateOnly, date: DateOnly) {
+  const planStart = calendarDay(planStartDate);
+  const weekIndex = Math.floor((calendarDay(date) - planStart) / 7);
+  const firstDay = planStart + weekIndex * 7;
+  return {
+    weekNumber: weekIndex + 1,
+    startDate: dateForCalendarDay(firstDay),
+    endDate: dateForCalendarDay(firstDay + 6),
+  };
 }
 
 function notReady(
@@ -101,12 +116,14 @@ export function deriveAdaptationPlanContext({
     );
   }
 
-  const evaluationDayOffset = calendarDay(evaluationDate) - planStartDay;
-  const planWeekNumber = Math.floor(evaluationDayOffset / 7) + 1;
+  const { weekNumber: planWeekNumber } = prescribedWeekContaining(
+    plan.startDate,
+    evaluationDate,
+  );
   const currentCoreWeek = planWeekNumber - leadInWeekCount;
   const { minimum, maximum } = adaptationRules.supportedCoreWeeks;
   if (
-    evaluationDayOffset < 0 ||
+    planWeekNumber < 1 ||
     currentCoreWeek < minimum ||
     currentCoreWeek > maximum
   ) {

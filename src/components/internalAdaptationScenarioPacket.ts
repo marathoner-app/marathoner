@@ -52,6 +52,7 @@ interface DraftRulesPacket {
     };
   };
   readonly thresholds: {
+    readonly effortLookbackDays: number;
     readonly minimumHardEffortsForHold: number;
     readonly requiredRecordedEffortsForHold: number;
     readonly missedRunsForRepeat: number;

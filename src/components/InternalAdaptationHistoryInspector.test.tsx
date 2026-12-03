@@ -17,7 +17,6 @@ import {
   type TrainingPlan,
 } from "../domain/training";
 import InternalAdaptationHistoryInspector from "./InternalAdaptationHistoryInspector";
-import { evidenceWeekContaining } from "./internalAdaptationHistoryWeek";
 import type { InternalAdaptationScenarioPacket } from "./internalAdaptationScenarioPacket";
 
 const ownerId = createUserId("runner-1");
@@ -31,6 +30,8 @@ const draftPacket = {
     basePlanArtifactVersion: "test-base-plan-draft",
     adaptationArtifactVersion: "test-adaptation-draft",
     allowedReschedulePurposes: [],
+    maximumRecentEfforts: 4,
+    effortLookbackDays: 14,
   },
 } as unknown as InternalAdaptationScenarioPacket;
 const plan: TrainingPlan = {
@@ -93,6 +94,7 @@ const activePlanState: ActivePlanState = {
 
 function renderInspector(overrides: {
   activePlanState?: ActivePlanState | null;
+  plans?: readonly TrainingPlan[];
   workouts?: readonly PlannedWorkout[];
   runs?: readonly CompletedRun[];
 } = {}) {
@@ -104,7 +106,7 @@ function renderInspector(overrides: {
           ? activePlanState
           : overrides.activePlanState
       }
-      plans={[plan]}
+      plans={overrides.plans ?? [plan]}
       workouts={overrides.workouts ?? [completedWorkout, skippedWorkout]}
       runs={overrides.runs ?? [completedRun]}
       timeZone={timeZone}
@@ -127,24 +129,11 @@ async function inspect(triggerWorkoutId = skippedWorkoutId) {
   return user;
 }
 
-describe("evidenceWeekContaining", () => {
-  it("returns an inclusive Monday-through-Sunday calendar week", () => {
-    expect(evidenceWeekContaining(createDateOnly("2026-10-26"))).toEqual({
-      startDate: "2026-10-26",
-      endDate: "2026-11-01",
-    });
-    expect(evidenceWeekContaining(createDateOnly("2026-11-01"))).toEqual({
-      startDate: "2026-10-26",
-      endDate: "2026-11-01",
-    });
-  });
-});
-
 describe("InternalAdaptationHistoryInspector", () => {
   it("renders trustworthy objective facts without producing a recommendation", async () => {
     renderInspector();
 
-    expect(screen.getByText("2026-10-26 through 2026-11-01")).toBeVisible();
+    expect(screen.getByText("2026-10-22 through 2026-10-28")).toBeVisible();
     const user = await inspect();
 
     expect(
@@ -168,15 +157,17 @@ describe("InternalAdaptationHistoryInspector", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows stable refusal issues and no partial evidence", async () => {
-    renderInspector({ activePlanState: null });
-    await inspect();
+  it.each([
+    [{ activePlanState: null }, "missing_active_plan_state"],
+    [{ plans: [] }, "active_plan_not_found"],
+  ] as const)("identifies unavailable plan history before inspection", (overrides, issue) => {
+    renderInspector(overrides);
 
     expect(
       screen.getByRole("heading", { name: "Saved history is not ready" }),
     ).toBeVisible();
-    expect(screen.getByText(/missing_active_plan_state/iu)).toBeVisible();
-    expect(screen.getByText(/no partial evidence was produced/iu)).toBeVisible();
+    expect(screen.getByText(new RegExp(issue))).toBeVisible();
+    expect(screen.getByRole("button", { name: "Inspect saved history" })).toBeDisabled();
     expect(
       screen.queryByRole("heading", { name: "Objective history is coherent" }),
     ).not.toBeInTheDocument();

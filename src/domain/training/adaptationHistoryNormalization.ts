@@ -3,7 +3,7 @@ import type {
   AdaptationTriggerKind,
   AdaptationWeekEvidenceV1,
 } from "./adaptationEvaluation.js";
-import { createDateOnly, type DateOnly } from "./dates.js";
+import { dateOnlyInTimeZone, type DateOnly } from "./dates.js";
 import type {
   PlannedWorkoutId,
   TrainingPlanId,
@@ -80,6 +80,7 @@ export interface NormalizeAdaptationHistoryRequest {
   readonly currentWeekEndDate: DateOnly;
   readonly triggerWorkoutId: PlannedWorkoutId;
   readonly recentRunWindowSize: number;
+  readonly effortLookbackDays: number;
 }
 
 export interface AdaptationHistoryEvidenceV1 {
@@ -134,21 +135,6 @@ function calendarDay(value: DateOnly): number {
 
 function calendarDaysBetween(start: DateOnly, end: DateOnly): number {
   return calendarDay(end) - calendarDay(start);
-}
-
-function dateOnlyForRun(run: CompletedRun): DateOnly {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: run.timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-      .formatToParts(new Date(run.startedAt))
-      .map((part) => [part.type, part.value]),
-  );
-
-  return createDateOnly(`${parts.year}-${parts.month}-${parts.day}`);
 }
 
 function issue(
@@ -213,6 +199,18 @@ export function normalizeAdaptationHistory(
         "invalid_recent_run_window",
         "recentRunWindowSize",
         "Use a positive whole-number recent-run window size.",
+      ),
+    );
+  }
+  if (
+    !Number.isSafeInteger(request.effortLookbackDays) ||
+    request.effortLookbackDays < 1
+  ) {
+    issues.push(
+      issue(
+        "invalid_recent_run_window",
+        "effortLookbackDays",
+        "Use a positive whole number of calendar days for recent effort.",
       ),
     );
   }
@@ -476,7 +474,10 @@ export function normalizeAdaptationHistory(
     }
     const completedRun = associatedRuns[0];
     if (workout.status === "completed" && completedRun !== undefined) {
-      const runDate = dateOnlyForRun(completedRun);
+      const runDate = dateOnlyInTimeZone(
+        new Date(completedRun.startedAt),
+        completedRun.timeZone,
+      );
       if (runDate > request.evaluationDate) {
         issues.push(
           issue(
@@ -557,11 +558,13 @@ export function normalizeAdaptationHistory(
       workout.scheduledDate <= request.currentWeekEndDate,
   );
   const sortedCompletions = [...associatedCompletions].sort(compareMostRecent);
-  const recentCompletions = sortedCompletions.slice(
-    0,
-    request.recentRunWindowSize,
-  );
-  const recentEfforts = recentCompletions.flatMap(({ run }) =>
+  const firstEffortDay =
+    calendarDay(request.evaluationDate) - request.effortLookbackDays + 1;
+  const effortWindow = sortedCompletions
+    .filter(({ runDate }) => calendarDay(runDate) >= firstEffortDay)
+    .slice(0, request.recentRunWindowSize)
+    .reverse();
+  const recentEfforts = effortWindow.flatMap(({ run }) =>
     run.perceivedEffort === undefined ? [] : [run.perceivedEffort],
   );
   const lastCompletion = sortedCompletions[0] as AssociatedCompletion;
@@ -608,11 +611,13 @@ export function normalizeAdaptationHistory(
         lastCompletion.runDate,
         request.evaluationDate,
       ),
-      recentRunCount: recentCompletions.length,
+      recentRunCount: effortWindow.length,
       recentEfforts,
       recentRunsMissingPerceivedEffort:
-        recentCompletions.length - recentEfforts.length,
-      safetyGateState: safetyStateFor(recentCompletions),
+        effortWindow.length - recentEfforts.length,
+      safetyGateState: safetyStateFor(
+        sortedCompletions.slice(0, request.recentRunWindowSize),
+      ),
     },
     requiredTrustedCallerFacts: adaptationHistoryTrustedCallerFacts,
   };

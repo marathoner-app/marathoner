@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto'
 
 import { assembleAdaptationEvaluationInput } from '../../src/domain/training/adaptationInputAssembly.js'
-import { deriveAdaptationPlanContext } from '../../src/domain/training/adaptationPlanContext.js'
+import {
+  deriveAdaptationPlanContext,
+  prescribedWeekContaining,
+} from '../../src/domain/training/adaptationPlanContext.js'
 import { deriveAdaptationRescheduleCandidates } from '../../src/domain/training/adaptationRescheduleCandidates.js'
 import {
   createAdaptationArtifactVersion,
@@ -9,10 +12,7 @@ import {
 } from '../../src/domain/training/adaptationEvaluation.js'
 import { normalizeAdaptationHistory } from '../../src/domain/training/adaptationHistoryNormalization.js'
 import { projectAdaptationFromTrainingSnapshot } from '../../src/domain/training/adaptationTrainingProjection.js'
-import {
-  createDateOnly,
-  createUtcDateTime,
-} from '../../src/domain/training/dates.js'
+import { createUtcDateTime } from '../../src/domain/training/dates.js'
 import type {
   ActivePlanState,
   CompletedRun,
@@ -86,18 +86,6 @@ function refusal(
   }
 }
 
-function shiftDate(value: string, days: number) {
-  const date = new Date(`${value}T00:00:00.000Z`)
-  date.setUTCDate(date.getUTCDate() + days)
-  return createDateOnly(date.toISOString().slice(0, 10))
-}
-
-function evidenceWeek(date: ReturnType<typeof createDateOnly>) {
-  const weekday = new Date(`${date}T00:00:00.000Z`).getUTCDay()
-  const startDate = shiftDate(date, -((weekday + 6) % 7))
-  return { startDate, endDate: shiftDate(startDate, 6) }
-}
-
 function recommendationIdFor(command: InternalAdaptationRecommendationCommand) {
   const digest = createHash('sha256')
     .update(command.commandId)
@@ -129,7 +117,7 @@ export function evaluateInternalAdaptationRecommendation(
       snapshot.planRulesetVersion,
     ),
   }
-  const week = evidenceWeek(command.evaluationDate)
+  const week = prescribedWeekContaining(snapshot.plan.startDate, command.evaluationDate)
   const history = normalizeAdaptationHistory({
     ownerId: snapshot.activePlanState.userId,
     activePlanState: snapshot.activePlanState,
@@ -141,6 +129,7 @@ export function evaluateInternalAdaptationRecommendation(
     currentWeekEndDate: week.endDate,
     triggerWorkoutId: command.triggerWorkoutId,
     recentRunWindowSize: adaptationRules.maximumRecentEfforts,
+    effortLookbackDays: adaptationRules.effortLookbackDays,
   })
   if (history.kind !== 'ready') {
     const issue = history.issues[0]

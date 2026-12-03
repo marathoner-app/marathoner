@@ -72,8 +72,10 @@ The owner can add multiple same-date draft workout and synchronized-run pairs,
 mark draft workouts as skipped, remove either kind of confirmation, and rerun
 the production evaluator. A workout cannot be both completed and skipped, and
 one synchronized run cannot support more than one completed workout. The latest
-dated confirmed workout becomes the deterministic trigger; all confirmed
-completed runs form the bounded recent-run window.
+dated confirmed workout sets the evaluation date. The saved plan’s starting
+weekday sets the boundaries for adherence. Confirmed completions supply the
+training history, and the pinned artifact bounds the effort sample by both
+run count and local calendar date.
 
 When the explicit frozen eligible profile is active, this feedback surface also
 offers one versioned `internal-eligible-run@1.0.0` synthetic run aligned to the

@@ -41,7 +41,7 @@ const artifacts = loadPinnedInternalAdaptationArtifacts()
 function workout(
   id: string,
   date: string,
-  status: 'planned' | 'completed',
+  status: 'planned' | 'completed' | 'skipped',
   distance: number,
 ): PlannedWorkout {
   return {
@@ -137,6 +137,66 @@ function command(): InternalAdaptationRecommendationCommand {
 }
 
 describe('internal adaptation recommendation evaluation', () => {
+  const thursdayPlan: TrainingPlan = {
+    ...snapshot().plan,
+    startDate: createDateOnly('2026-10-01'),
+    targetRaceDate: createDateOnly('2027-02-03'),
+  }
+
+  function checkThursdayPlan(workouts: PlannedWorkout[], trigger: PlannedWorkout) {
+    return evaluateInternalAdaptationRecommendation(
+      { ...command(), evaluationDate: trigger.scheduledDate, triggerWorkoutId: trigger.id },
+      {
+        ...snapshot(),
+        plan: thursdayPlan,
+        workouts,
+        runs: workouts.filter(({ status }) => status === 'completed').map((item) => run(item, 'about_right')),
+      },
+      artifacts,
+      createUtcDateTime(`${trigger.scheduledDate}T20:00:00Z`),
+    )
+  }
+
+  it('accepts a completed first Thursday in the opening prescription week', () => {
+    const firstRun = workout('opening-1', '2026-10-01', 'completed', 5_000)
+    const outcome = checkThursdayPlan([
+      firstRun,
+      workout('opening-2', '2026-10-03', 'planned', 5_000),
+      workout('opening-3', '2026-10-05', 'planned', 5_000),
+      workout('opening-4', '2026-10-07', 'planned', 8_000),
+    ], firstRun)
+
+    expect(outcome.result).toMatchObject({
+      status: 'no_change', explanationKey: 'adaptation.no_change.insufficient_pattern',
+    })
+  })
+
+  it('keeps two skips in their load week when a cutback starts on Thursday', () => {
+    const finalLoadRun = workout('load-4', '2026-10-21', 'skipped', 8_000)
+    const loadWeek = [
+      workout('load-1', '2026-10-15', 'completed', 6_000),
+      workout('load-2', '2026-10-17', 'completed', 6_000),
+      workout('load-3', '2026-10-19', 'skipped', 6_000),
+      finalLoadRun,
+    ]
+    const cutbackWeek = [
+      workout('cutback-1', '2026-10-22', 'planned', 4_000),
+      workout('cutback-2', '2026-10-24', 'planned', 4_000),
+      workout('cutback-3', '2026-10-26', 'planned', 4_000),
+      workout('cutback-4', '2026-10-28', 'planned', 6_000),
+    ]
+    expect(checkThursdayPlan([...loadWeek, ...cutbackWeek], finalLoadRun).result).toMatchObject({
+      status: 'no_change', explanationKey: 'adaptation.no_change.recovery_already_scheduled',
+    })
+
+    const firstCutbackRun = workout('cutback-1', '2026-10-22', 'completed', 4_000)
+    expect(checkThursdayPlan([
+      ...loadWeek, firstCutbackRun, ...cutbackWeek.slice(1),
+    ], firstCutbackRun).result).toMatchObject({
+      status: 'no_change', explanationKey: 'adaptation.no_change.insufficient_pattern',
+    })
+  })
+
   it('assembles one coherent pending hold recommendation from synchronized state', () => {
     const outcome = evaluateInternalAdaptationRecommendation(
       command(),
