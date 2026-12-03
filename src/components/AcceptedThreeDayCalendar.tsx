@@ -22,7 +22,7 @@ export default function AcceptedThreeDayCalendar({ accepted, today, client, onSa
     <p>Internal rehearsal · This original schedule still needs independent review.</p>
     <p>Your race is {displayCalendarDate(input.raceDate!)}. This calendar is saved separately from your base training.</p>
     <ThreeDayTrainingCheck calendar={accepted} state={state} today={today} client={client} onSaved={onSaved} reload={reload} />
-    <ThreeDayRemainingCalendar accepted={accepted} state={state} today={today} />
+    <ThreeDayRemainingCalendar accepted={accepted} state={state} today={today} client={client} onSaved={onSaved} reload={reload} />
     <p>{displayDay(input.fixedDay)} is your short easy day, {displayDay(input.growingDay)} is your growing easy day and {displayDay(input.longDay)} is your longer day.</p>
     {Object.entries(input.dayLimitsMinutes).map(([day, minutes]) => <p key={day}>{displayDay(day as Weekday)} training limit · {minutes} min</p>)}
     {calendar.startDate && calendar.startDate > today && <p>Keep base building until week 1 begins on {displayCalendarDate(calendar.startDate)}. Check how your running feels again before starting that week.</p>}

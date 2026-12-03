@@ -1221,6 +1221,15 @@ Each cell gives the Sunday duration and the total training minutes for its week.
 | February 7 (week 15) | 195 / 280 | 135 / 220 | 155 / 240 |
 | February 21 (week 17) | 210 / 295 | 155 / 240 | 175 / 260 |
 
+After the confirmed week 7 outing and the recovered lighter week, the runner can
+approve **one** change to December 27. If they completed 60 minutes, repeating
+60 makes week 9 total 135 minutes, or trying 75 makes it 150. If they completed
+75, repeating 75 makes it 150 minutes, or trying 95 makes it 170. The two weekday
+outings stay at 30 and 45 minutes and Sunday remains a measured outing. Viewing
+or cancelling a choice keeps the original 135-minute Sunday. Saving one leaves
+week 11 onward unchanged. The later rows illustrate the remaining time and do
+not become new targets when the runner chooses week 9.
+
 The original weekdays and lighter weeks stay in place in that comparison, including
 the easy-day swaps in weeks 15 and 17 and the measurement opportunities in weeks 9,
 13 and 17. The runner can also consider holding the last comfortable familiar week

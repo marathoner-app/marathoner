@@ -88,8 +88,9 @@ it('declines an unconfirmed lighter week and rejects a completed opening from a 
     input: { ...current.input, earliestStartDate:future, raceDate:addDays(future, 140) } } }, future)).rejects.toThrow(/week has passed/)
 })
 
-it.each([['travel_miss', 60], ['difficult', 75]] as const)(
-  'saves a repeat after a %s and a separately chosen %i-minute follow-up', async (outcome, minutes) => {
+it.each([['travel_miss', 60, 75], ['travel_miss', 60, 60], ['difficult', 75, 95], ['difficult', 75, 75]] as const)(
+  'saves a repeat after %s, a %i-minute follow-up, then a separate %i-minute week 9 choice',
+  async (outcome, minutes, weekNineMinutes) => {
   const { execute, request, input, today, baseRef, seed, owner, load } = await fixture('firstBaseWeek')
   const proposed = { ...input, ordinarySwapWeeks: [3] }
   const { weeks } = evaluateThreeDayCalendar(proposed)
@@ -173,13 +174,46 @@ it.each([['travel_miss', 60], ['difficult', 75]] as const)(
   // Accepting the new target does not establish that the runner completed it.
   const weekSevenEnd = weeks[6].workouts[2].date
   const weekEightEnd = weeks[7].workouts[2].date
+  const ninth = weeks[8]
+  const nextLong = ninth.workouts.find(run => run.role === 'long')!
+  const remaining = { kind:'remaining' as const, week:8, targetDate:nextLong.date, minutes:weekNineMinutes }
   const weekEight = (recovered: boolean) => ({ kind:'report' as const, report:{ ...report(8), recovered } })
   await expect(execute(send(weekEight(true), 10), weekEightEnd)).rejects.toMatchObject({code:'invalid-argument'})
   await execute(send({kind:'report', report:report(7)}, 10), weekSevenEnd)
+  await expect(execute(send(remaining, 11), weekEightEnd)).rejects.toMatchObject({code:'invalid-argument'})
   await execute(send(weekEight(false), 11), weekEightEnd)
   const afterRecovery = (await execute(load)).plan!
   expect(afterRecovery.trainingChecks!.at(-1)?.action).toEqual(weekEight(false))
   expect(replayThreeDayTraining(proposed, afterRecovery.trainingChecks).calendar.weeks).toEqual(finalWeeks)
+  await expect(execute(send(remaining, 12), weekEightEnd)).rejects.toMatchObject({code:'invalid-argument'})
+  expect((await execute(load)).plan).toEqual(afterRecovery)
+  const ready = (await execute(send(weekEight(true), 12), weekEightEnd)).plan!
+  expect(replayThreeDayTraining(proposed, ready.trainingChecks).calendar.weeks).toEqual(finalWeeks)
+  for (const invalid of [{...remaining, week:7}, {...remaining, minutes:90},
+    {...remaining, targetDate:ninth.workouts.find(run => run.role === 'fixed')!.date},
+    {...remaining, targetDate:weeks[10].workouts.find(run => run.role === 'long')!.date}]) {
+    await expect(execute(send(invalid, 13), weekEightEnd)).rejects.toMatchObject({code:'invalid-argument'})
+  }
+  await expect(execute(send(remaining, 13), nextLong.date)).rejects.toMatchObject({code:'invalid-argument'})
+  await expect(execute(send(remaining, 12), weekEightEnd)).rejects.toMatchObject({code:'aborted'})
+  expect((await execute(load)).plan).toEqual(ready)
+
+  const approved = send(remaining, 13)
+  const [weekNine, retry] = await Promise.all([execute(approved, weekEightEnd), execute(approved, weekEightEnd)])
+  const reopened = (await execute(load)).plan!
+  expect(weekNine.plan).toEqual(reopened)
+  expect(retry.plan).toEqual(reopened)
+  expect((await execute(approved, nextLong.date)).plan).toEqual(reopened)
+  await expect(execute({...approved, mutation:{...approved.mutation, action:{...remaining, minutes:90}}}, weekEightEnd))
+    .rejects.toMatchObject({code:'already-exists'})
+  await expect(execute(send(remaining, reopened.revision), weekEightEnd)).rejects.toMatchObject({code:'invalid-argument'})
+  expect(reopened).toEqual({...ready, revision:14, trainingChecks:[...ready.trainingChecks!,
+    {version:THREE_DAY_CHECK_VERSION, reviewDate:weekEightEnd, action:remaining}]})
+  const savedWeeks = replayThreeDayTraining(reopened.input, reopened.trainingChecks).calendar.weeks
+  expect(savedWeeks).toEqual(finalWeeks.map(w => w.week !== ninth.week ? w : {...ninth,
+    totalMinutes:ninth.totalMinutes - nextLong.minutes! + weekNineMinutes,
+    workouts:ninth.workouts.map(run => run.date === nextLong.date ? {...run, minutes:weekNineMinutes} : run),
+  }))
   expect((await owner.get()).get('raceGoal')).toBe('Keep my original goal')
   expect((await baseRef.get()).data()).toEqual(seed)
 })

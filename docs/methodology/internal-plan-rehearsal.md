@@ -435,6 +435,13 @@ outing and race day.
 - Explore holding the familiar 95-minute week and the later-date comparison. Reopen
   the calendar and check that March 14 remains selected. Week 9 on the saved calendar
   still totals 210 minutes until a runner explicitly changes it.
+- Open **Review next longer outing**. From 75 minutes, compare repeating 75
+  (150 minutes for week 9) with trying 95 (170 minutes). Cancel once and confirm
+  that the original 135-minute Sunday remains. Reopen the choices, accept one
+  and reopen the calendar. Only December 27 and its week total should change.
+  Its measured-outing label, the 155-minute Sunday in week 11 and the March 14
+  race stay in place. From 60 minutes, the two choices are 60 (135 for the week)
+  or 75 (150 for the week).
 - Append `&evidence=selected` to see a week 7 target with no report of completing it.
   Append `&evidence=unknown` to see both comfortable weeks with recovery unanswered.
   Neither supplies evidence for an increase.
