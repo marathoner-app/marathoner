@@ -418,6 +418,37 @@ from Home or Runner Setup to use the saved calendar.
 account. The signed-in rehearsal persists reports and approved changes separately from
 the base record. After either choice for week 7, later weeks still show the originally accepted targets.
 
+### Compare the calendar after the week 7 choice
+
+Open `/tests/viewport/threeDayTrainingCheck.html?start=remaining&choice=75` or follow
+**Remaining calendar from 60 minutes** to compare the same runner from the other starting
+point. The fictional runner has finished the familiar week and confirmed recovery on
+December 20. In **What fits before race day?**, compare the longer outings through
+February 21 with the original schedule. Look at the time between the final longer
+outing and race day.
+
+- With 75 minutes confirmed, the example reaches 175 before taper. Keeping every
+  original step through 210 would take four extra weeks, placing the race comparison
+  on April 11.
+- With 60 confirmed, it reaches 155 before taper. Keeping every step would take
+  six extra weeks and place the comparison on April 25.
+- Explore holding the familiar 95-minute week and the later-date comparison. Reopen
+  the calendar and check that March 14 remains selected. Week 9 on the saved calendar
+  still totals 210 minutes until a runner explicitly changes it.
+- Open **Review next longer outing**. From 75 minutes, compare repeating 75
+  (150 minutes for week 9) with trying 95 (170 minutes). Cancel once and confirm
+  that the original 135-minute Sunday remains. Reopen the choices, accept one
+  and reopen the calendar. Only December 27 and its week total should change.
+  Its measured-outing label, the 155-minute Sunday in week 11 and the March 14
+  race stay in place. From 60 minutes, the two choices are 60 (135 for the week)
+  or 75 (150 for the week).
+- Append `&evidence=selected` to see a week 7 target with no report of completing it.
+  Append `&evidence=unknown` to see both comfortable weeks with recovery unanswered.
+  Neither supplies evidence for an increase.
+
+The [worked dates and evidence](runner-pathways.md#what-fits-after-the-60--or-75-minute-choice)
+explain why this comparison cannot predict whether the runner will finish a marathon.
+
 ## Compare the four-day marathon openings
 
 Open **Four-day marathon plan rehearsal** on the internal Home screen. For

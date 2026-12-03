@@ -1196,8 +1196,62 @@ scheduled. The 60 was actually completed comfortably. In week 7 of this example,
 the original 115-minute longer outing brought the week to 190 minutes. With the
 30- and 45-minute weekdays unchanged, the two alternatives total 150 or 135 minutes.
 Choosing either one requires approval. Neither choice restores the missed minutes or
-changes the race date. Later progression and what to offer if the remaining build no
-longer fits the race date still need rehearsal.
+changes the race date. The following comparison takes up the question of what still fits.
+
+#### What fits after the 60- or 75-minute choice?
+
+At the end of week 8 (Sunday, December 20), the runner has 12 weeks until the March 14
+race and five longer training Sundays before taper. Choosing 75 minutes for week 7
+does not establish that the runner completed 75. Check the three actual outings in
+week 7, the three in the familiar week and the runner's own recovery answer. A hard
+completed outing still earns completion credit. Missing, hard or concerning evidence
+does not support offering an increase.
+
+The original next Sunday, December 27, asks for 135 minutes. That is 75 minutes beyond
+a confirmed 60, or 60 minutes beyond a confirmed 75. The worked comparison below asks
+what would fit if each remaining longer Sunday took **one successive duration from the
+original schedule**. Every later increase is conditional on how the runner responds.
+Each cell gives the Sunday duration and the total training minutes for its week.
+
+| Longer Sunday | Original | From a comfortable 60 | From a comfortable 75 |
+| --- | ---: | ---: | ---: |
+| December 27 (week 9) | 135 / 210 | 75 / 150 | 95 / 170 |
+| January 10 (week 11) | 155 / 235 | 95 / 175 | 115 / 195 |
+| January 24 (week 13) | 175 / 255 | 115 / 195 | 135 / 215 |
+| February 7 (week 15) | 195 / 280 | 135 / 220 | 155 / 240 |
+| February 21 (week 17) | 210 / 295 | 155 / 240 | 175 / 260 |
+
+After the confirmed week 7 outing and the recovered lighter week, the runner can
+approve **one** change to December 27. If they completed 60 minutes, repeating
+60 makes week 9 total 135 minutes, or trying 75 makes it 150. If they completed
+75, repeating 75 makes it 150 minutes, or trying 95 makes it 170. The two weekday
+outings stay at 30 and 45 minutes and Sunday remains a measured outing. Viewing
+or cancelling a choice keeps the original 135-minute Sunday. Saving one leaves
+week 11 onward unchanged. The later rows illustrate the remaining time and do
+not become new targets when the runner chooses week 9.
+
+The original weekdays and lighter weeks stay in place in that comparison, including
+the easy-day swaps in weeks 15 and 17 and the measurement opportunities in weeks 9,
+13 and 17. The runner can also consider holding the last comfortable familiar week
+as their base. In this example that means keeping Tuesday at 30 minutes, Thursday
+at 35 and Sunday at 30, for 95 minutes. The base illustration does not assume
+weekday volume continues to increase.
+
+To reach the draft plan's 210-minute outing one step at a time, the 60-minute branch
+needs three extra longer Sundays, or six weeks. With the same 21 days from peak to
+race, April 25 is the resulting comparison date. The 75-minute branch needs two extra
+longer Sundays, or four weeks, giving April 11. These dates assume every intervening
+step goes comfortably. Before changing races, a replacement calendar would need its
+own check of weekday availability, time limits, measured days, recovery and taper.
+Exploring the dates does not change the March 14 goal.
+
+**Evidence and limits.** The [London Marathon medical director](https://www.londonmarathonevents.co.uk/london-marathon/medical-advice)
+advises runners rebuilding after illness or injury to avoid making up missed miles
+and to ease off in the final three weeks. [Feely and colleagues](https://doi.org/10.3389/fspor.2022.1096124)
+studied runners with a gap of at least seven consecutive days in logged training.
+This runner continued their weekday outings. Neither source establishes a weekly
+increase for this case, a necessary 210-minute outing or an individual race-readiness
+date. The dates above answer a scheduling question about Marathoner's unreviewed plan.
 
 ## Decisions before enabling a new version
 

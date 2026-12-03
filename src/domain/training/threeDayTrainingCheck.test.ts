@@ -85,6 +85,68 @@ describe("Training Check on the accepted three-day calendar", () => {
   const lighter = report(6, "comfortable", { recovered: true });
   const resume = (minutes: number) => ({ ...actionFor(6, minutes, 7), kind: "resume" as const });
 
+  it("waits for actual reports from the resumed week and saves the lighter-week recovery answer separately", () => {
+    const afterRepeat = save(buildRepeat(false), report(5));
+    const approved = apply(input, save(afterRepeat, lighter), resume(75), dateAt(6));
+    expect(needsThreeDayRecoveryCheck(replay(input, approved), 8)).toBe(false);
+    const selection = replay(input, approved).calendar;
+    const incomplete = save(approved, report(7, "unknown"));
+    expect(needsThreeDayRecoveryCheck(replay(input, incomplete), 8)).toBe(false);
+    expect(() => save(incomplete, report(8, "comfortable", { recovered: true }))).toThrow(/recovery question/);
+    const complete = save(incomplete, report(7));
+    expect(needsThreeDayRecoveryCheck(replay(input, complete), 8)).toBe(true);
+    for (const recovered of [false, true]) {
+      const history = save(complete, report(8, "comfortable", { recovered }));
+      const state = replay(input, JSON.parse(JSON.stringify(history)));
+      expect(state.reports.at(-1)?.recovered).toBe(recovered);
+      expect(state.calendar.weeks).toEqual(selection.weeks);
+    }
+  });
+
+  const selectedWeekSeven = (minutes: number) =>
+    apply(input, save(save(buildRepeat(false), report(5)), lighter), resume(minutes), dateAt(6));
+  const checkedWeekEight = report(8, "comfortable", { recovered: true });
+  const remaining = (minutes: number) => ({ ...actionFor(8, minutes, 9), kind: "remaining" as const });
+
+  it.each([[60, 60], [60, 75], [75, 75], [75, 95]])(
+    "after confirming %i minutes, saves only the first remaining longer date at %i minutes",
+    (confirmedMinutes, acceptedMinutes) => {
+      const history = save(save(selectedWeekSeven(confirmedMinutes), report(7)), checkedWeekEight);
+      const before = replay(input, history);
+      const updated = apply(input, history, remaining(acceptedMinutes), dateAt(8));
+      const after = replay(input, JSON.parse(JSON.stringify(updated)));
+      expect(after.reports).toEqual(before.reports);
+      expect(after.calendar.weeks).toEqual(before.calendar.weeks.map(week => week.week !== 9 ? week : {
+        ...week, totalMinutes: week.totalMinutes - 135 + acceptedMinutes,
+        workouts: week.workouts.map(run => run.role === "long" ? { ...run, minutes: acceptedMinutes } : run),
+      }));
+      expect(() => apply(input, updated, remaining(acceptedMinutes), dateAt(8))).toThrow();
+      const nextStep = confirmedMinutes === 60 ? 75 : 95;
+      const otherOption = acceptedMinutes === nextStep ? confirmedMinutes : nextStep;
+      expect(() => apply(input, updated, remaining(otherOption), dateAt(8))).toThrow();
+    });
+
+  it("rejects remaining-calendar changes without the right reports, recovery, date, or authored target", () => {
+    const selected = selectedWeekSeven(75);
+    const confirmed = save(selected, report(7));
+    const history = save(confirmed, checkedWeekEight);
+    const concernDate = weeks[8].workouts[0].date;
+    const withConcern = save(history, report(9, "unknown", { safety: "concern",
+      results: weeks[8].workouts.map(run => ({ date: run.date, outcome: "unknown" })) }), concernDate);
+    for (const unavailable of [selected, confirmed, save(confirmed, report(8)),
+      save(confirmed, { ...checkedWeekEight, recovered: false }), save(history, report(7, "difficult"), dateAt(8)),
+      save(history, report(8, "unknown")), withConcern]) {
+      expect(() => apply(input, unavailable, remaining(95), unavailable === withConcern ? concernDate : dateAt(8))).toThrow();
+    }
+    for (const wrong of [remaining(60), remaining(115), remaining(135), { ...remaining(95), week: 7 },
+      { ...remaining(95), targetDate: weeks[8].workouts[0].date }, { ...remaining(95), targetDate: dateAt(11) },
+      { ...remaining(95), targetDate: dateAt(20) }, { ...remaining(95), kind: "resume" as const }]) {
+      expect(() => apply(input, history, wrong, dateAt(8))).toThrow();
+    }
+    expect(() => apply(input, history, remaining(95), dateAt(9))).toThrow();
+    expect(isThreeDayTrainingAction({ ...remaining(95), other: true })).toBe(false);
+  });
+
   it.each([false, true])("offers only the prior step or proven repeat after six comfortable outcomes, then changes exactly one date (prior hard = %s)", hard => {
     const repeated = save(buildRepeat(hard), report(5));
     expect(needsThreeDayRecoveryCheck(replay(input, repeated), 6)).toBe(true);
@@ -155,6 +217,10 @@ describe("Training Check on the accepted three-day calendar", () => {
     submit({ kind: "report", report: { ...longReport(6), recovered: true } }, 6);
     submit({ kind: "resume", week: 6, targetDate: longDate(7), minutes: 75 }, 6);
     expect(replay(thursday, history).calendar.weeks[6].workouts[1]).toMatchObject({ day: "thursday", role: "long", minutes: 75 });
+    submit({ kind: "report", report: longReport(7) }, 7);
+    submit({ kind: "report", report: { ...longReport(8), recovered: true } }, 8);
+    submit({ kind: "remaining", week: 8, targetDate: longDate(9), minutes: 95 }, 8);
+    expect(replay(thursday, history).calendar.weeks[8].workouts[1]).toMatchObject({ day: "thursday", role: "long", minutes: 95 });
   });
 
   it("does not invent a larger step if the latest missed target was already an amended 60 minutes", () => {

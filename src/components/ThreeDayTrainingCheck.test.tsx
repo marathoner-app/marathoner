@@ -18,7 +18,11 @@ const initial: SavedThreeDayCalendar = {
   },
 };
 const weeks = evaluateThreeDayCalendar(initial.input).weeks;
-type SeedWeek = ThreeDayTrainingOutcome | { longOutcome: ThreeDayTrainingOutcome; approved: Exclude<ThreeDayTrainingAction, { kind: "report" }> };
+type SeedWeek = ThreeDayTrainingOutcome | {
+  longOutcome: ThreeDayTrainingOutcome;
+  recovered?: boolean;
+  approved: Exclude<ThreeDayTrainingAction, { kind: "report" }>;
+};
 function practice(today: string, seed: readonly SeedWeek[] = []) {
   let current = initial;
   // The seed specifies the longer day's outcome. The two other outings were comfortable.
@@ -26,7 +30,8 @@ function practice(today: string, seed: readonly SeedWeek[] = []) {
     const outcome = typeof entry === "string" ? entry : entry.longOutcome;
     const week = weeks[i];
     current = applyThreeDayCalendarCheck(current, { kind: "report", report: {
-      week: week.week, safety: "clear", results: week.workouts.map(run => ({
+      week: week.week, safety: "clear", ...(typeof entry !== "string" && entry.recovered !== undefined && { recovered: entry.recovered }),
+      results: week.workouts.map(run => ({
         date: run.date, outcome: run.role === "long" ? outcome : "comfortable",
       })),
     } }, week.workouts[2].date);
@@ -177,6 +182,29 @@ describe("Training Check on the runner’s saved calendar", () => {
     expect(history).toHaveTextContent(`Sun, Feb 14, 2027 · ${minutes} min`);
     expect(screen.getByText(/^Week 7 · Build ·/)).toHaveTextContent(`${total} training min`);
     expect(screen.queryByRole("button", { name: "Use 75 minutes" })).toBeNull();
+  });
+
+  it("asks about recovery after the resumed longer week and reopens the runner's answer without changing week nine", async () => {
+    const { view, account } = practice("2027-02-21", [
+      "comfortable", "comfortable", { longOutcome: "travel_miss", approved: { kind: "repeat", week: 3, targetDate: date("2027-01-31"), minutes: 60 } },
+      "comfortable", "comfortable", { longOutcome: "comfortable", recovered: true, approved: { kind: "resume", week: 6, targetDate: date("2027-02-14"), minutes: 75 } },
+      "comfortable",
+    ]);
+    const mounted = render(view);
+    const user = userEvent.setup();
+    await report(user, "comfortable");
+    const recovery = screen.getByLabelText(/Do you feel back to your usual running/);
+    expect(recovery).toHaveValue("");
+    await user.selectOptions(recovery, "no");
+    await user.click(byButton("Preview Training Check"));
+    expect(result()).toHaveTextContent("3 of 3 required outings completed");
+    await user.click(byButton("Save weekly report"));
+    expect(await screen.findByText("Weekly report saved. Your schedule is unchanged.")).toBeVisible();
+    expect(account.saveCheck).toHaveBeenCalledTimes(1);
+    mounted.unmount();
+    render(view);
+    expect(await screen.findByLabelText(/Do you feel back to your usual running/)).toHaveValue("no");
+    expect(screen.getByText(/^Week 9 · Build ·/)).toHaveTextContent("210 training min");
   });
 
   it("accepts a safety concern early, leaves future outings unknown, and supports reloading after a failed save", async () => {
