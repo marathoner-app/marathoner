@@ -1,14 +1,17 @@
 import { useId, useState } from "react";
 import { COMPLETION_LONG_MINUTES, SECOND_DAY_TARGET_MINUTES, type BaseBlockState } from "../domain/training/baseBlock";
 import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
+import type { DateOnly } from "../domain/training/dates";
 import ThreeDayOpeningReadiness from "./ThreeDayOpeningReadiness";
 
 interface Props {
   block: BaseBlockState;
+  today: DateOnly;
+  savedRevision?: number;
   results?: BaseWeekCheckAction["results"];
 }
 
-export default function ThreeDayOpeningComparison({ block, results = [] }: Props) {
+export default function ThreeDayOpeningComparison({ block, today, savedRevision, results = [] }: Props) {
   const [shorterInput, setShorterInput] = useState("");
   const hintId = useId();
   const bridge = block.completionBridge;
@@ -99,7 +102,7 @@ export default function ThreeDayOpeningComparison({ block, results = [] }: Props
         </>
       )}
       <ThreeDayOpeningReadiness
-        block={block}
+        block={block} today={today} savedRevision={savedRevision}
         familiarLongMinutes={validShorter ? shorter : null}
         currentResults={results.length === 3 && results.every((report) => report.outcome !== "unknown") ? results : undefined}
       />

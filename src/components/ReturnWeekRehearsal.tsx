@@ -485,9 +485,9 @@ export default function ReturnWeekRehearsal({
           <Opening today={today} {...editor} />
         )
       }
-      summary={(plan) => {
+      summary={(plan, preview) => {
         const block = plan.followUp && savedBaseBlock(returnBaseOpening(plan), plan);
-        return block ? <BaseWeekFollowUpSchedule block={block} /> : <Schedule plan={plan} />;
+        return block ? <BaseWeekFollowUpSchedule block={block} today={today} savedRevision={preview ? undefined : plan.revision} /> : <Schedule plan={plan} />;
       }}
       nextCheck={(plan) => {
         const block = plan.followUp && savedBaseBlock(returnBaseOpening(plan), plan);

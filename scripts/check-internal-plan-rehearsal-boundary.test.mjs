@@ -101,6 +101,14 @@ describe('methodology artifact build boundary', () => {
     ])
   })
 
+  it.each([{}, { allowProvisionalPlanDogfood: true }, { allowClosedBetaProvisionalMethodology: true }])(
+    'keeps the three-day calendar and callable out of distributed builds', async (flags) => {
+      const directory = await createBuild('internalThreeDayCalendar three-day-marathon@1')
+      const leaks = await findInternalPlanRehearsalLeaks(directory, flags)
+      expect(leaks.map(leak => leak.forbiddenText)).toEqual(['internalThreeDayCalendar', 'three-day-marathon@1'])
+    },
+  )
+
   it('rejects a build that combines both private boundaries', async () => {
     const directory = await createBuild('ordinary build')
 

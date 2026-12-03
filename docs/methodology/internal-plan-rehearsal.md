@@ -366,6 +366,38 @@ the longer outing should preserve the familiar week and the missed date in
 the report. Under **Recent training and race timing**, compare a race less
 than a fortnight away with a later date, then clear it and keep building.
 
+### Rehearse all 20 weeks on three days
+
+Open `/tests/viewport/firstBaseWeek.html?entry=training-check&stage=marathon-calendar`. The
+fictional runner has actually reported a comfortable 60-minute Sunday and the following
+familiar 30-minute Sunday, alongside two comfortable 30-minute weekdays in both weeks. The
+example calendar is at October 25, 2026. Open **Compare with the three-day opening**, then
+**Explore full three-day calendar**.
+
+1. Leave the race date blank. Expand any of the 20 weeks to inspect its dates, training
+   minutes and run/walk intervals. The runner can keep base building.
+2. Try November 8, 2026. The opening fortnight fits, while the full block would have to
+   start before the runner is available. The accepted base week stays in place.
+3. Try March 14, 2027. Choose Thursday as the growing easy day and give it a 50-minute
+   limit. Weeks 15 and 17 need 55 minutes. Preview swapping the two easy outings just in
+   weeks 15 and 17. Compare that with giving Tuesday the longer outing throughout. The
+   opening week takes 120 minutes and the peak takes 295.
+4. Enter **360** as the event cutoff and compare a completed outing of 12 miles in 180
+   elapsed minutes. The comparison shows 15:00/mi beside 13:44/mi. Try a second date at
+   intended race effort under comparable conditions. Easy observations remain visible
+   separately. The four planned measurement dates are part of the existing training
+   schedule.
+5. With the full calendar fitting, choose **Accept this full schedule**. Close and reopen
+   the comparison and verify the accepted dates. The practice account resets on page reload.
+   On an explicitly enabled development account, the server reads the saved base check-ins
+   and records the calendar separately. Accepting the schedule does not replace the base
+   week or activate a participant plan.
+
+The [calendar and source
+notes](runner-pathways.md#three-day-completion-calendar-under-rehearsal) distinguish design
+choices from published examples. The usual web, beta and TestFlight builds do not include
+this rehearsal.
+
 ## Compare the four-day marathon openings
 
 Open **Four-day marathon plan rehearsal** on the internal Home screen. For

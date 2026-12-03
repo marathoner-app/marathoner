@@ -72,6 +72,7 @@ import { accountPlanStorageEnabled, type RehearsalPlanCall } from './rehearsalPl
 import { executeTwoDayFoundation } from './twoDayFoundation.js'
 import { executeReturnWeek } from './returnWeek.js'
 import { executeLearnToRun } from './learnToRun.js'
+import { executeThreeDayCalendar } from './threeDayCalendar.js'
 import { executeFirstBaseWeek } from './firstBaseWeek.js'
 import { executeFourDayAccountPlan } from './fourDayAccountPlan.js'
 import { executeInternalAdaptationRecommendation } from './internalAdaptationRecommendationHandler.js'
@@ -123,6 +124,10 @@ const fourDayAccountPlansEnabled = defineBoolean(
     description: 'Enables account-backed four-day plan rehearsals in the development project.',
   },
 )
+const threeDayCalendarEnabled = defineBoolean('MARATHONER_INTERNAL_THREE_DAY_CALENDAR_ENABLED', {
+  default: false,
+  description: 'Enables separate three-day race calendar acceptance in the development rehearsal.',
+})
 const firstBaseWeekEnabled = defineBoolean('MARATHONER_INTERNAL_FIRST_BASE_WEEK_ENABLED', {
   default: false,
   description: 'Enables account-backed first base weeks in the development rehearsal.',
@@ -410,6 +415,7 @@ function rehearsalPlanCallable<Plan>(
   )
 }
 
+export const internalThreeDayCalendar = rehearsalPlanCallable(threeDayCalendarEnabled, executeThreeDayCalendar)
 export const internalFourDayAccountPlan = rehearsalPlanCallable(fourDayAccountPlansEnabled, executeFourDayAccountPlan)
 export const internalFirstBaseWeek = rehearsalPlanCallable(firstBaseWeekEnabled, executeFirstBaseWeek)
 export const internalLearnToRun = rehearsalPlanCallable(learnToRunEnabled, executeLearnToRun)

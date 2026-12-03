@@ -37,6 +37,9 @@ export interface RehearsalPlanCall {
   now?: () => Date
 }
 
+type RehearsalDocument = 'fourDay' | 'firstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'returnWeek' | 'threeDayCalendar'
+type ReadSource = <P extends { revision: number }>(document: RehearsalDocument, decode: (value: unknown) => P) => Promise<P | null>
+
 type Save<Mutation> = {
   action: 'save'
   expectedRevision: number
@@ -81,11 +84,11 @@ function parseRequest<Mutation>(
 export async function executeRehearsalPlan<Plan extends { revision: number }, Mutation>(
   { database, ownerId, appVerified, enabled, data, now = () => new Date() }: RehearsalPlanCall,
   rules: {
-    document: 'fourDay' | 'firstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'returnWeek'
+    document: RehearsalDocument
     decode(value: unknown): Plan
     isMutation(value: unknown): value is Mutation
     fallbackTimeZone?(mutation: Mutation): IanaTimeZone
-    next(current: Plan | null, mutation: Mutation, today: DateOnly): Plan
+    next(current: Plan | null, mutation: Mutation, today: DateOnly, readSource: ReadSource): Plan | Promise<Plan>
   },
 ): Promise<{ plan: Plan | null }> {
   if (!ownerId) throw new HttpsError('unauthenticated', 'Sign in to open your rehearsal plan.')
@@ -102,17 +105,16 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
     if (!isApprovedBetaMembership(member.data(), ownerId)) {
       throw new HttpsError('permission-denied', 'An approved development membership is required.')
     }
-    const snapshot = await tx.get(planRef)
-    const stored = snapshot.data()
-    let plan: Plan | null = null
-    if (snapshot.exists) {
+    // Dependent rehearsals can verify source evidence within this same transaction.
+    async function read<P extends { revision: number }>(document: RehearsalDocument, decode: (value: unknown) => P) {
+      const snapshot = await tx.get(owner.collection('internalRehearsals').doc(document))
+      if (!snapshot.exists) return { plan: null, receipt: null }
+      const stored = snapshot.data()
+      let plan: P
       try {
-        plan = rules.decode(stored?.plan)
+        plan = decode(stored?.plan)
       } catch {
-        throw new HttpsError(
-          'failed-precondition',
-          'The saved rehearsal plan requires a newer version or review.',
-        )
+        throw new HttpsError('failed-precondition', 'The saved rehearsal plan requires a newer version or review.')
       }
       const receipt = stored?.lastReceipt
       if (
@@ -124,13 +126,14 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
       ) {
         throw new HttpsError('failed-precondition', 'The saved rehearsal plan revision needs review.')
       }
+      return { plan, receipt }
     }
+    const { plan, receipt } = await read(rules.document, rules.decode)
     if (request.action === 'load') return { plan }
 
     const digest = createHash('sha256')
       .update(canonicalJson([request.expectedRevision, request.mutation]))
       .digest('hex')
-    const receipt = stored?.lastReceipt
     if (plan && receipt.requestId === request.requestId) {
       if (receipt.digest !== digest) {
         throw new HttpsError(
@@ -155,8 +158,10 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
     const today = dateOnlyInTimeZone(now(), zone)
     let next: Plan
     try {
-      next = rules.next(plan, request.mutation, today)
+      next = await rules.next(plan, request.mutation, today, async (document, decode) => (await read(document, decode)).plan)
     } catch (error) {
+      // Preserve original Firestore read errors so the SDK can retry a contended transaction.
+      if (error instanceof HttpsError || (error instanceof Error && 'code' in error && typeof error.code === 'number')) throw error
       throw new HttpsError(
         'invalid-argument',
         error instanceof Error ? error.message : 'The requested rehearsal plan change does not fit.',

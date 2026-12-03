@@ -120,6 +120,15 @@ for a runner coming back from travel. Explicit acceptance writes the dated
 week to `users/{uid}/internalRehearsals/returnWeek`. The development flag
 `MARATHONER_INTERNAL_RETURN_WEEK_ENABLED` defaults to false.
 
+The `internalThreeDayCalendar` callable records a separately accepted race
+calendar in `users/{uid}/internalRehearsals/threeDayCalendar`. It checks the
+saved opening weeks from the runner’s first-base or return rehearsal in the
+same transaction. Both entry points can reopen the calendar. The write leaves
+the base rehearsal, active training plan and runner profile unchanged.
+Outside the local emulators, account storage requires the development project
+and `MARATHONER_INTERNAL_THREE_DAY_CALENDAR_ENABLED=true`. The flag defaults
+to false.
+
 ## Draft adaptation command preparation
 
 Issue #671 prepares the development-only activation boundary but does not
