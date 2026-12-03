@@ -136,7 +136,7 @@ export function createUtcDateTimeAtLocalNoon(
   return createUtcDateTime(candidate.toISOString());
 }
 
-function dateOnlyInTimeZone(date: Date, timeZone: IanaTimeZone): DateOnly {
+export function dateOnlyInTimeZone(date: Date, timeZone: IanaTimeZone): DateOnly {
   const values = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
       timeZone,

@@ -1,4 +1,4 @@
-import { isDateOnly } from "./dates";
+import { isDateOnly } from "./dates.js";
 
 export const fourDayNames = ["Tuesday", "Thursday", "Saturday", "Sunday"] as const;
 

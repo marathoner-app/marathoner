@@ -1,5 +1,5 @@
-import { isDateOnly } from "./dates";
-import type { FourDayCalendar, FourRuns } from "./fourDayCalendar";
+import { isDateOnly } from "./dates.js";
+import type { FourDayCalendar, FourRuns } from "./fourDayCalendar.js";
 
 export interface FourDayFitInput {
   readonly usualMiles: FourRuns;

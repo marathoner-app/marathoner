@@ -1,5 +1,5 @@
-import { isDateOnly } from "./dates";
-import type { FourDayWeek, FourRuns } from "./fourDayCalendar";
+import { isDateOnly } from "./dates.js";
+import type { FourDayWeek, FourRuns } from "./fourDayCalendar.js";
 
 export type FourDayLimits = readonly [number | null, number | null, number | null, number | null];
 export type FourDayPriority = "weeklyMiles" | "longRun";

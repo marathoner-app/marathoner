@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { fourDayNames, type FourDayWeek, type FourRuns } from "../domain/training/fourDayCalendar";
+import { fourDayNames, type FourDayWeek } from "../domain/training/fourDayCalendar";
+import type { FourDayMutation } from "../domain/training/fourDayAccountPlan";
 import {
   previewFourDayWeekChange,
+  type FourDayChangeInput,
   type FourDayLimits,
   type FourDayPriority,
   type FourDayWeekReview,
@@ -14,7 +16,9 @@ interface WeekChangeProps {
   readonly secondsPerMile: number | null;
   readonly minuteLimits?: FourDayLimits;
   readonly asOfDate?: string;
-  readonly onApply: (miles: FourRuns) => void;
+  readonly currentDate?: () => string;
+  readonly accountMode?: boolean;
+  readonly onApply: (change: Extract<FourDayMutation, { kind: "apply" }>) => void;
 }
 
 function estimatedRun(miles: number, secondsPerMile: number | null) {
@@ -43,8 +47,17 @@ export default function InternalFourDayWeekChange({
   minuteLimits,
   asOfDate,
   onApply,
+  accountMode = false,
+  currentDate = localToday,
 }: WeekChangeProps) {
-  const [review, setReview] = useState<FourDayWeekReview | null>(null);
+  const [checked, setChecked] = useState<{
+    outcome: FourDayWeekReview;
+    evidence: Pick<
+      FourDayChangeInput,
+      "minuteLimits" | "secondsPerMile" | "comfortableEasyMiles" | "feelsRecovered"
+    >;
+  } | null>(null);
+  const review = checked?.outcome;
   const [decision, setDecision] = useState("");
   const [paceText, setPaceText] = useState(() => {
     if (secondsPerMile === null) return "";
@@ -52,7 +65,7 @@ export default function InternalFourDayWeekChange({
   });
   const paceParts = /^(\d+):([0-5]\d)$/.exec(paceText);
   const elapsedPace = paceParts ? Number(paceParts[1]) * 60 + Number(paceParts[2]) : null;
-  const isUpcoming = week.dates[0] > (asOfDate ?? localToday());
+  const isUpcoming = week.dates[0] > (asOfDate ?? currentDate());
 
   function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -64,25 +77,29 @@ export default function InternalFourDayWeekChange({
       readNumber(data, "minutes3"),
     ];
     setDecision("");
-    setReview(
-      previewFourDayWeekChange({
+    const evidence = {
+      secondsPerMile: elapsedPace,
+      minuteLimits: limits,
+      comfortableEasyMiles: [
+        readNumber(data, "miles0"),
+        readNumber(data, "miles1"),
+        readNumber(data, "miles2"),
+      ] as const,
+      feelsRecovered: data.get("recovered") === "on",
+    };
+    setChecked({
+      evidence,
+      outcome: previewFourDayWeekChange({
         week,
         priority,
-        secondsPerMile: elapsedPace,
-        asOfDate: asOfDate ?? localToday(),
-        minuteLimits: limits,
-        comfortableEasyMiles: [
-          readNumber(data, "miles0"),
-          readNumber(data, "miles1"),
-          readNumber(data, "miles2"),
-        ],
-        feelsRecovered: data.get("recovered") === "on",
+        asOfDate: asOfDate ?? currentDate(),
+        ...evidence,
       }),
-    );
+    });
   }
 
   function resetPreview() {
-    setReview(null);
+    setChecked(null);
     setDecision("");
   }
 
@@ -91,17 +108,19 @@ export default function InternalFourDayWeekChange({
       <h3>Training Check for week {week.number}</h3>
       {week.race || !isUpcoming ? (
         <p>
-          {week.race ? "Race week needs its own review." : "Choose a week whose first run is still ahead."}
+          {week.race
+            ? "Race week needs its own review."
+            : "Choose a week whose first run is still ahead."}
         </p>
       ) : (
         <form onSubmit={preview} onChange={resetPreview}>
           <p>
-            Adjust the minutes available for this week only. Leave a time limit blank when you have no limit
-            that day.
+            Adjust the minutes available for this week only. Leave a time limit blank when you have
+            no limit that day.
           </p>
           <p>
-            To move miles to another day, enter an easy distance you can comfortably repeat there. A blank
-            distance keeps that day at or below its scheduled mileage.
+            To move miles to another day, enter an easy distance you can comfortably repeat there. A
+            blank distance keeps that day at or below its scheduled mileage.
           </p>
           <label>
             Recent elapsed pace for this check (minutes:seconds per mile)
@@ -137,8 +156,8 @@ export default function InternalFourDayWeekChange({
             </fieldset>
           ))}
           <label>
-            <input type="checkbox" name="recovered" /> I feel recovered and can comfortably repeat these easy
-            distances on these days, including the runs around Sunday.
+            <input type="checkbox" name="recovered" /> I feel recovered and can comfortably repeat
+            these easy distances on these days, including the runs around Sunday.
           </label>
           <button type="submit">Preview this week’s change</button>
         </form>
@@ -181,19 +200,28 @@ export default function InternalFourDayWeekChange({
               <button
                 type="button"
                 onClick={() => {
-                  if (week.dates[0] > (asOfDate ?? localToday())) {
-                    onApply(review.miles);
-                    setDecision("Week updated in this rehearsal.");
+                  if (
+                    checked &&
+                    checked.evidence.secondsPerMile !== null &&
+                    week.dates[0] > (asOfDate ?? currentDate())
+                  ) {
+                    onApply({
+                      kind: "apply",
+                      weekNumber: week.number,
+                      ...checked.evidence,
+                      secondsPerMile: checked.evidence.secondsPerMile,
+                      proposedMiles: review.miles,
+                    });
                   }
-                  setReview(null);
+                  setChecked(null);
                 }}
               >
-                Apply this week in rehearsal
+                {accountMode ? "Save this week’s change" : "Apply this week in rehearsal"}
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setReview(null);
+                  setChecked(null);
                   setDecision("Kept this week as scheduled.");
                 }}
               >
