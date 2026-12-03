@@ -5,7 +5,8 @@ import { initializeApp, deleteApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createIanaTimeZone, dateOnlyInTimeZone } from '../../src/domain/training/dates.js'
+import { createDateOnly, createIanaTimeZone, dateOnlyInTimeZone } from '../../src/domain/training/dates.js'
+import { BASE_WEEK_CHECK_VERSION, type BaseWeekCheckAction } from '../../src/domain/training/baseWeekCheck.js'
 import { FIRST_BASE_WEEK_VERSION, firstBaseWeekStart, type FirstBaseWeekInput } from '../../src/domain/training/firstBaseWeek.js'
 import { executeFirstBaseWeek } from './firstBaseWeek.js'
 import type { SavedFirstBaseWeek } from '../../src/domain/training/firstBaseWeekAccount.js'
@@ -62,6 +63,57 @@ afterAll(async () => {
 })
 
 describe('accepted first base week on an account', () => {
+  it('replays a base check against the approved dates and stores its accepted week once', async () => {
+    const runner = 'first-base-check-' + randomUUID()
+    await approval(runner)
+    const deviceTimeZone = createIanaTimeZone('America/Los_Angeles')
+    let now = new Date('2026-12-07T18:00:00Z')
+    const execute = (data: unknown) => executeFirstBaseWeek({
+      database, ownerId: runner, appVerified: true, enabled: true, data, now: () => now,
+    })
+    const date = createDateOnly('2026-12-07')
+    const opening = {
+      action: 'save', expectedOwnerId: runner, expectedRevision: 0, requestId: randomUUID(),
+      mutation: { acceptance: { version: FIRST_BASE_WEEK_VERSION, reviewDate: date, weekStart: date, input: history }, deviceTimeZone },
+    }
+    const { plan: firstWeek } = await execute(opening)
+    if (!firstWeek) throw new Error('Missing first base week')
+    const check: BaseWeekCheckAction = {
+      results: firstWeek.week.workouts.map(({ date }) => ({ date, outcome: 'comfortable' })),
+      repeatable: true, safety: 'clear', choice: 'build',
+    }
+    const reviewDate = firstWeek.week.workouts[2].date
+    const save = {
+      action: 'save', expectedOwnerId: runner, expectedRevision: firstWeek.revision, requestId: randomUUID(),
+      mutation: { version: BASE_WEEK_CHECK_VERSION, check, reviewDate, deviceTimeZone },
+    }
+    await expect(execute(save)).rejects.toMatchObject({ code: 'invalid-argument' })
+    now = new Date(reviewDate + 'T18:00:00Z')
+    const missed = check.results.map((result, i) => i === 1 ? { ...result, outcome: 'travel_miss' } : result)
+    await expect(execute({ ...save, mutation: { ...save.mutation, check: { ...check, results: missed } } }))
+      .rejects.toMatchObject({ code: 'invalid-argument' })
+    expect((await execute(load(runner))).plan).toEqual(firstWeek)
+
+    const [accepted, retry] = await Promise.all([execute(save), execute(save)])
+    expect(retry.plan).toEqual(accepted.plan)
+    expect(accepted.plan).toMatchObject({
+      ...firstWeek, revision: 2, followUp: {
+        action: check, reviewDate, week: { totalMinutes: 64, mode: history.mode, workouts: [
+          { day: 'monday', date: '2026-12-14', minutes: 20 }, { day: 'wednesday', date: '2026-12-16', minutes: 24 },
+          { day: 'saturday', date: '2026-12-19', minutes: 20 },
+        ] },
+      },
+    })
+    await expect(execute({ ...save, requestId: randomUUID() })).rejects.toMatchObject({ code: 'aborted' })
+    await expect(execute({ ...save, expectedRevision: 2, requestId: randomUUID() })).rejects.toMatchObject({ code: 'invalid-argument' })
+    const replace = { ...opening, expectedRevision: 2, requestId: randomUUID(), mutation: {
+      ...opening.mutation, acceptance: { ...opening.mutation.acceptance, reviewDate, weekStart: firstBaseWeekStart(reviewDate) },
+    } }
+    await expect(execute(replace)).rejects.toMatchObject({ code: 'invalid-argument' })
+    expect((await execute(load(runner))).plan).toEqual(accepted.plan)
+    await database.doc(`users/${runner}/internalRehearsals/firstBaseWeek`).update({ 'plan.followUp.week.totalMinutes': 62 })
+    await expect(execute(load(runner))).rejects.toMatchObject({ code: 'failed-precondition' })
+  })
   it('rechecks the dated history and stores the chosen workouts once, within one account', async () => {
     await expect(desktop.call(load(ownerId))).rejects.toMatchObject({ code: 'functions/unauthenticated' })
     await expect(other.call(load(otherId))).rejects.toMatchObject({ code: 'functions/permission-denied' })

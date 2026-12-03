@@ -45,5 +45,21 @@ test("a runner can review their return all the way through the first base week a
 
   await expect(saved.getByRole("heading")).toHaveText("Your saved base week");
   await expect(saved.getByRole("listitem").filter({ hasText: "Friday" })).toContainText("22 min");
+  await page.getByRole("button", { name: "Move ahead one week" }).click();
+  await saved.getByRole("button", { name: "Check in on this week" }).click();
+  const check = page.getByRole("region", { name: "First base week check-in" });
+  await check.getByRole("combobox", { name: /^Monday,/ }).selectOption("comfortable");
+  await check.getByRole("combobox", { name: /^Wednesday,/ }).selectOption("comfortable");
+  await check.getByRole("combobox", { name: /^Friday,/ }).selectOption("travel_miss");
+  await check.getByLabel(/Any unusual pain/).selectOption("clear");
+  const choices = check.getByLabel("Longer outing next week");
+  await expect(choices.locator("option[value=build]")).toHaveCount(0);
+  await choices.selectOption("ease");
+  await check.getByLabel(/Could you comfortably repeat/).selectOption("yes");
+  await check.getByRole("button", { name: "Preview next week" }).click();
+  await page.getByRole("button", { name: "Accept this week" }).click();
+  await expect(page.getByRole("heading", { name: "Your next base week" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Friday" })).toContainText("20 min");
+  await expect(page.getByText(/missed Friday for travel/i).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

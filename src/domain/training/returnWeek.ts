@@ -1,5 +1,9 @@
 import { isDateOnly, type DateOnly } from "./dates.js";
 import {
+  decodeBaseWeekCheck, evaluateBaseWeekCheck, isBaseWeekCheckAction, returnBaseOpening,
+  type BaseWeekCheckAction, type SavedBaseWeekCheck,
+} from "./baseWeekCheck.js";
+import {
   evaluateFirstBaseWeek,
   firstBaseWeekStart,
   isFirstBaseWeekStart,
@@ -30,7 +34,7 @@ interface CommonFeedback {
   readonly repeatable: boolean | null;
   readonly safety: Safety;
 }
-export type ReturnWeekAction = CommonFeedback &
+type ReturnRoutineAction = CommonFeedback &
   (
     | {
         readonly kind: "start";
@@ -50,6 +54,7 @@ export type ReturnWeekAction = CommonFeedback &
         readonly choice: ReturnChoice;
       }
   );
+export type ReturnWeekAction = ReturnRoutineAction | { readonly kind: "base_check"; readonly check: BaseWeekCheckAction };
 
 type Outing = {
   readonly date: DateOnly;
@@ -61,6 +66,7 @@ export interface SavedReturnWeek {
   readonly version: typeof RETURN_WEEK_VERSION;
   readonly revision: number;
   readonly mode: ReturnMode;
+  readonly followUp?: SavedBaseWeekCheck;
   /** The latest three assessed weeks since returning; a gap in the schedule clears earlier evidence. */
   readonly history: readonly FirstBaseWeekHistory[];
   readonly week: {
@@ -126,6 +132,9 @@ function isResult(value: unknown): value is Check["results"][number] {
 export function isReturnWeekAction(value: unknown): value is ReturnWeekAction {
   if (!value || typeof value !== "object") return false;
   const action = value as Record<string, unknown>;
+  if (action.kind === "base_check") {
+    return fields(action, ["kind", "check"]) && isBaseWeekCheckAction(action.check);
+  }
   if (
     !answer(action.repeatable) ||
     !["clear", "concern", "unknown"].some((s) => s === action.safety)
@@ -220,6 +229,14 @@ export function evaluateReturnWeek(
 ): Decision {
   if (!isDateOnly(today) || !isReturnWeekAction(action))
     return hold("Check the three usual weekdays, the run dates and the workout durations.");
+  if (action.kind === "base_check") {
+    if (current?.week.kind !== "base") return hold("Accept your first base week before reviewing its outings.");
+    if (current.followUp || !Number.isSafeInteger(current.revision + 1))
+      return hold("This base week cannot accept another follow-up. Reopen your saved week.");
+    const decision = evaluateBaseWeekCheck(returnBaseOpening(current), action.check, today);
+    if (decision.kind === "hold") return decision;
+    return { kind: "preview", plan: { ...current, revision: current.revision + 1, followUp: decision.check } };
+  }
   if (action.safety === "concern")
     return hold(
       "Pause running and follow up on the pain or concerning symptoms you reported before planning another outing.",
@@ -349,17 +366,20 @@ function isOuting(value: unknown): value is Outing {
 
 export function decodeSavedReturnWeek(value: unknown): SavedReturnWeek {
   const invalid = () => new Error("The saved return week or its version needs review.");
+  const keys = ["version", "revision", "mode", "history", "week"];
+  const hasFollowUp = !!value && typeof value === "object" && "followUp" in value;
   if (
-    !fields(value, ["version", "revision", "mode", "history", "week"]) ||
+    !fields(value, hasFollowUp ? [...keys, "followUp"] : keys) ||
     value.version !== RETURN_WEEK_VERSION ||
     !amount(value.revision, Number.MAX_SAFE_INTEGER) ||
     !isMode(value.mode) ||
     !Array.isArray(value.history)
   )
     throw invalid();
+  const openingRevision = hasFollowUp ? value.revision - 1 : value.revision;
   const history = Array.from<unknown>(value.history);
   if (
-    history.length > Math.min(3, value.revision - 1) ||
+    history.length > Math.min(3, openingRevision - 1) ||
     !history.every(
       (item): item is FirstBaseWeekHistory =>
         item === "shorter" ||
@@ -389,9 +409,10 @@ export function decodeSavedReturnWeek(value: unknown): SavedReturnWeek {
     )
   )
     throw invalid();
-  if ((value.revision === 1) !== (week.kind === "return")) throw invalid();
+  if (hasFollowUp && week.kind !== "base") throw invalid();
+  if ((openingRevision === 1) !== (week.kind === "return")) throw invalid();
   if (
-    history.length === value.revision - 1 &&
+    history.length === openingRevision - 1 &&
     history.length &&
     history[0] !== "shorter" &&
     history[0] !== "difficult"
@@ -416,7 +437,7 @@ export function decodeSavedReturnWeek(value: unknown): SavedReturnWeek {
         throw invalid();
     } else if (week.kind === "base") {
       if (
-        value.revision < 4 ||
+        openingRevision < 4 ||
         qualifyingFirstBaseWeekIndices(history).length < 2 ||
         workouts.filter((w) => w.minutes === usualMinutes).length !== 2 ||
         workouts.filter((w) => w.minutes === usualMinutes + 2).length !== 1
@@ -424,11 +445,14 @@ export function decodeSavedReturnWeek(value: unknown): SavedReturnWeek {
         throw invalid();
     } else throw invalid();
   }
-  return {
+  const plan: SavedReturnWeek = {
     version: RETURN_WEEK_VERSION,
     revision: value.revision,
     mode: value.mode,
     history,
     week: { kind: week.kind, start: week.start, workouts },
   };
+  return hasFollowUp
+    ? { ...plan, followUp: decodeBaseWeekCheck(returnBaseOpening(plan), value.followUp) }
+    : plan;
 }

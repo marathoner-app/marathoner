@@ -287,6 +287,30 @@ the other entry point to see it again. For a browser-only example, run
 `?entry=training-check` to try the check-in, or `?blank` to enter your own
 history. The standalone example uses session-only acceptance.
 
+## Check in after the first base week
+
+In the local first-base-week example, review and accept the sample week.
+Wednesday is the chosen longer day. Select **Move to the end of the base
+week**, then **Check in on this week**. Report the outcome of each dated
+outing and whether the proposed work feels manageable.
+
+| What happened | What to look for in the next week |
+| --- | --- |
+| The two 20-minute outings and Wednesday’s 22 minutes all felt comfortable | Compare repeating the 62-minute week with taking Wednesday to 24 minutes, for 64 minutes total. |
+| Wednesday felt unusually hard and the other two felt normal | Preview 20 minutes on Wednesday if that familiar duration feels manageable. The week totals 60 minutes. |
+| Wednesday was missed for travel and the other two felt normal | Review the same 60-minute option. The original Wednesday stays recorded as missed. |
+
+Compare the dates and walk intervals before accepting. Dismissing a preview
+keeps the first week's calendar. In the signed-in development rehearsal,
+Runner Setup and Home reopen the accepted result under the same pathway.
+For a runner coming back after time off, start in their saved return week.
+Once they have accepted its first base week, the same check-in is available
+after the final scheduled outing.
+
+This check covers the first decision after starting base building. A full
+sequence of base weeks with recovery and a transition into marathon training
+still needs its own rules.
+
 ## Compare the four-day marathon openings
 
 Open **Four-day marathon plan rehearsal** on the internal Home screen. For

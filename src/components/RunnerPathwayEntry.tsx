@@ -66,6 +66,11 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
     setActive(pathway);
   }
 
+  function openBaseWeek() {
+    open("base");
+    baseButton.current?.focus();
+  }
+
   return (
     <>
       <section className="first-base-week-entry">
@@ -86,10 +91,7 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
                 open("two-days");
                 twoDayButton.current?.focus();
               }}
-              onOpenBaseWeek={() => {
-                open("base");
-                baseButton.current?.focus();
-              }}
+              onOpenBaseWeek={openBaseWeek}
             />
           )}
         </div>
@@ -121,7 +123,9 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone }: Ru
           {entryPoint === "setup" ? "Return after a travel break" : "Training Check for my return week"}
         </button>
         <div id={id + "-return"} hidden={active !== "return"}>
-          {active === "return" && <ReturnWeekRehearsal today={today} client={returnClient} />}
+          {active === "return" && (
+            <ReturnWeekRehearsal today={today} client={returnClient} onReviewRoutine={openBaseWeek} />
+          )}
         </div>
       </section>
       <section className="first-base-week-entry">

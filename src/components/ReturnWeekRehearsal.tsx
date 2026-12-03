@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { returnBaseOpening } from "../domain/training/baseWeekCheck";
 import { isDateOnly, type DateOnly } from "../domain/training/dates";
 import { qualifyingFirstBaseWeekIndices } from "../domain/training/firstBaseWeek";
 import {
@@ -9,6 +10,7 @@ import {
 import type { Weekday } from "../domain/training/types";
 import type { ReturnWeekClient } from "../services/returnWeekClient";
 import MinutesAndMiles from "./MinutesAndMiles";
+import { BaseWeekCheckForm, BaseWeekFollowUpSchedule } from "./BaseWeekCheck";
 import ReviewedWeekRehearsal, { type WeekEditorProps } from "./ReviewedWeekRehearsal";
 
 type Check = Extract<ReturnWeekAction, { kind: "check" }>;
@@ -442,9 +444,11 @@ function Schedule({ plan }: { plan: SavedReturnWeek }) {
 export default function ReturnWeekRehearsal({
   today,
   client,
+  onReviewRoutine,
 }: {
   today: DateOnly;
   client: ReturnWeekClient;
+  onReviewRoutine?: () => void;
 }) {
   return (
     <ReviewedWeekRehearsal
@@ -455,25 +459,35 @@ export default function ReturnWeekRehearsal({
       previewLabel="Return week preview"
       savedLabel="Saved return week"
       previewTitle={(plan) =>
-        plan.week.kind === "base"
+        plan.followUp ? "Your next base week" : plan.week.kind === "base"
           ? "Your first base week"
           : plan.week.kind === "return"
             ? "Your first week back"
             : "Your next easy week"
       }
       savedTitle={(plan) =>
-        plan.week.kind === "base" ? "Your saved base week" : "Your saved return week"
+        plan.followUp ? "Your next base week" : plan.week.kind === "base" ? "Your saved base week" : "Your saved return week"
       }
       form={({ saved, ...editor }) =>
-        saved ? (
+        saved?.week.kind === "base" ? (
+          <BaseWeekCheckForm
+            today={today}
+            opening={returnBaseOpening(saved)}
+            cancel={editor.cancel}
+            onReviewRoutine={onReviewRoutine}
+            review={(check) => editor.review({ kind: "base_check", check })}
+          />
+        ) : saved ? (
           <CheckIn today={today} saved={saved} {...editor} />
         ) : (
           <Opening today={today} {...editor} />
         )
       }
-      summary={(plan) => <Schedule plan={plan} />}
+      summary={(plan) => plan.followUp
+        ? <BaseWeekFollowUpSchedule opening={returnBaseOpening(plan)} check={plan.followUp} />
+        : <Schedule plan={plan} />}
       nextCheck={(plan) => {
-        if (plan.week.kind === "base") return null;
+        if (plan.followUp) return null;
         const date = plan.week.workouts[plan.week.workouts.length - 1].date;
         return { date, notice: `Check in after your outing on ${showDate(date)}.` };
       }}

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDateOnly, createIanaTimeZone } from "../domain/training/dates";
 import { FIRST_BASE_WEEK_VERSION, type FirstBaseWeekInput } from "../domain/training/firstBaseWeek";
-import { acceptedFirstBaseWeek } from "../domain/training/firstBaseWeekAccount";
+import { BASE_WEEK_CHECK_VERSION, type BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
+import { acceptedFirstBaseWeek, acceptedFirstBaseWeekCheck } from "../domain/training/firstBaseWeekAccount";
 import { createFirstBaseWeekClient } from "./firstBaseWeekClient";
 
 const input: FirstBaseWeekInput = {
@@ -40,6 +41,25 @@ describe("first base week account client", () => {
     uid = "owner";
     await expect(client.load()).rejects.toThrow(/account changed/);
     expect(call).toHaveBeenCalledOnce();
+  });
+
+  it("sends feedback for the original dates and restores the server's accepted follow-up", async () => {
+    const review = saved.week.workouts[2].date;
+    const check: BaseWeekCheckAction = {
+      results: saved.week.workouts.map(({ date }) => ({ date, outcome: "comfortable" })),
+      safety: "clear", repeatable: true, choice: "repeat",
+    };
+    const accepted = acceptedFirstBaseWeekCheck(saved, check, review);
+    const call = vi.fn().mockResolvedValue({ plan: accepted });
+    const client = createFirstBaseWeekClient("owner", { currentOwner: () => "owner", call }, deviceTimeZone);
+    expect(await client.saveCheck(1, check, review, "request-2")).toEqual(accepted);
+    expect(call).toHaveBeenCalledWith({
+      action: "save", expectedOwnerId: "owner", expectedRevision: 1, requestId: "request-2",
+      mutation: { version: BASE_WEEK_CHECK_VERSION, deviceTimeZone, reviewDate: review, check },
+    });
+    expect(await client.load()).toEqual(accepted);
+    call.mockResolvedValue({ plan: { ...saved, revision: 2 } });
+    await expect(client.saveCheck(1, check, review, "request-2")).rejects.toThrow(/could not be confirmed/);
   });
 
   it("rejects an unknown version, corrupt workouts or an unconfirmed revision", async () => {

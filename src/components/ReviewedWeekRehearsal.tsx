@@ -34,10 +34,14 @@ interface Preview<Action, Plan> {
   requestId: string;
 }
 
-function WeekSession<Action, Plan extends { revision: number }>(
-  props: Props<Action, Plan> & { initial: Plan | null; reload(): void },
+export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
+  props: Omit<Props<Action, Plan>, "client"> & {
+    initial: Plan | null;
+    save: ReviewedWeekClient<Action, Plan>["save"];
+    reload(): void;
+  },
 ) {
-  const { today, client, initial, reload, evaluate } = props;
+  const { today, save, initial, reload, evaluate } = props;
   const [saved, setSaved] = useState(initial);
   const [checking, setChecking] = useState(false);
   const [preview, setPreview] = useState<Preview<Action, Plan> | null>(null);
@@ -68,7 +72,7 @@ function WeekSession<Action, Plan extends { revision: number }>(
     savingLock.current = true;
     setSaving(true);
     try {
-      setSaved(await client.save(saved?.revision ?? 0, preview.action, today, preview.requestId));
+      setSaved(await save(saved?.revision ?? 0, preview.action, today, preview.requestId));
       setPreview(null);
       setChecking(false);
     } catch {
@@ -188,5 +192,5 @@ export default function ReviewedWeekRehearsal<Action, Plan extends { revision: n
   const reload = () => setAttempt((index) => index + 1);
   if (load.failed)
     return <LoadError reload={reload} message="Your saved week could not be loaded." />;
-  return <WeekSession {...props} initial={load.plan} reload={reload} />;
+  return <ReviewedWeekSession {...props} initial={load.plan} save={client.save} reload={reload} />;
 }

@@ -375,6 +375,16 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   day, taking the week from 60 to 62 minutes. Walk breaks count toward
   those totals. The two-minute step is a choice for this provisional
   block. [Try the worked example](internal-plan-rehearsal.md#first-base-week).
+- **Checking the first base week.** Ask how each of the three dated outings
+  went. In J’s example, two 20-minute outings and one 22-minute outing all
+  felt comfortable. If he feels able to repeat the work, he can preview
+  either 22 again on his chosen longer day (62 minutes in all), or 24
+  (64 minutes in all). If only the longer outing felt unusually hard or he
+  missed it for travel, offer the familiar 20 on that day if it still feels
+  manageable. The other two outings stay at 20 with his usual walk breaks.
+  Record what actually happened to the 22-minute outing. A weekly total by
+  itself cannot distinguish these cases. The runner approves the next week.
+  [Try the check-in](internal-plan-rehearsal.md#check-in-after-the-first-base-week).
 - **First runs.** A runner with no recent running, or someone who has tried a
   few outings and chooses an easy start, can rehearse a first week without a
   race date. They confirm they can comfortably walk for the proposed outing
@@ -964,6 +974,12 @@ tied to the demands of its opening weeks.
   felt. It studied changes in fitness and did not test return schedules for
   new runners. Marathoner's shorter starting duration comes from the runner's
   own report. [Coyle et al.](https://doi.org/10.1152/jappl.1984.57.6.1857)
+- The US physical activity guidelines suggest increasing activity gradually
+  in light of a person's usual load, perceived effort and experience.
+  Marathoner’s decision to offer 24 minutes after one comfortable 22-minute
+  outing in a fully completed base week is a provisional product choice.
+  The guideline gives no such workout-specific threshold.
+  [Physical Activity Guidelines for Americans, 2nd ed., p. 90](https://odphp.health.gov/sites/default/files/2019-09/Physical_Activity_Guidelines_2nd_edition.pdf#page=90)
 - London Marathon's medical director advises a gradual return after illness
   or injury and advises against making up missed miles. This supports an
   explicit no-catch-up rule. The source offers no universal number of missed
