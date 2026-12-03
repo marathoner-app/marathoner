@@ -1144,8 +1144,8 @@ tracked in [#872](https://github.com/marathoner-app/marathoner/issues/872).
 For an event with a cutoff, the runner can record distance and elapsed time on the existing
 longer outings in weeks **5, 9, 13 and 17**. Easy effort remains appropriate. No checkpoint
 requires a faster run or additional time. Only a runner's own indication that both effort
-and conditions were representative counts toward a repeated cutoff gap. The rehearsal
-compares the latest two such outings on distinct dates in the preceding eight weeks. If both
+and conditions were representative counts toward a repeated cutoff gap. The owner chose
+two such outings on separate dates. The rehearsal uses the latest two in eight weeks. If both
 were slower, show the per-mile difference using their combined distance and total elapsed
 time. Looking at another event's allowance leaves the selected date and cutoff in place.
 Older or easy efforts remain visible as context. Manual evidence in this comparison lasts
