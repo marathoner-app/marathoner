@@ -21,8 +21,12 @@ export interface SavedThreeDayCalendar {
   readonly input: ThreeDayCalendarInput;
 }
 
+function afterBaseWeek(block: BaseBlockState) {
+  return firstBaseWeekStart(addDays(block.week.workouts[2].date, 1));
+}
+
 export function earliestThreeDayCalendarStart(block: BaseBlockState, today: DateOnly) {
-  const afterBase = firstBaseWeekStart(addDays(block.week.workouts[2].date, 1));
+  const afterBase = afterBaseWeek(block);
   return today > afterBase ? today : afterBase;
 }
 
@@ -45,24 +49,29 @@ export function decodeSavedThreeDayCalendar(value: unknown): SavedThreeDayCalend
     lighterDate: record.lighterDate, mode: record.mode, input: record.input };
 }
 
-function openingEvidence(block: BaseBlockState, familiarMinutes: number) {
+/** One comfortable pair establishes familiarity. A later travel miss alone does not erase it. */
+function reviewOpening(block: BaseBlockState, familiarMinutes: number, today: DateOnly) {
   const weeks = block.reportedChecks.map(({ reviewedWeek, check }) =>
     summarizeOpeningWeek(reviewedWeek, check.action.results, familiarMinutes));
-  return { pair: latestOpeningPair(weeks), latest: weeks.at(-1) };
-}
-
-export function threeDayAcceptanceHold(block: BaseBlockState, familiarMinutes: number, today: DateOnly): string | null {
-  const { pair, latest } = openingEvidence(block, familiarMinutes);
-  if (!pair || pair.lighter.date > today) return "Save a comfortable longer week and its following lighter week before accepting.";
+  const pair = latestOpeningPair(weeks);
+  const latest = weeks.at(-1);
+  if (!pair || pair.lighter.date > today) {
+    return { hold: "Save a comfortable longer week and its following lighter week before accepting." };
+  }
   const action = block.lastCheck.action;
   const travelOnly = latest?.comfortableCount === 2 && action.results.some(report => report.outcome === "travel_miss");
   if (block.lastCheck.reviewDate > today || action.safety !== "clear" || action.repeatable !== true ||
       (latest?.comfortableCount !== 3 && !travelOnly)) {
-    return "Your earlier opening pair is still recorded. Check in on comfort and recovery before accepting.";
+    return { hold: "Your earlier opening pair is still recorded. Check in on comfort and recovery before accepting." };
   }
-  const endOfBaseWeek = firstBaseWeekStart(addDays(block.week.workouts[2].date, 1));
-  if (today >= endOfBaseWeek) return "Your displayed base week has passed. Check in on your current training before accepting.";
-  return null;
+  if (today >= afterBaseWeek(block)) {
+    return { hold: "Your displayed base week has passed. Check in on your current training before accepting." };
+  }
+  return { pair };
+}
+
+export function threeDayAcceptanceHold(block: BaseBlockState, familiarMinutes: number, today: DateOnly): string | null {
+  return reviewOpening(block, familiarMinutes, today).hold ?? null;
 }
 
 /** Use only confirmed, saved check-ins. Unsaved form responses can inform comparison but cannot establish readiness here. */
@@ -81,10 +90,8 @@ export function acceptThreeDayCalendar(
   if (evaluateThreeDayCalendar(input).status !== "fits") {
     throw new Error("Choose a race date and check the full schedule against your available time before accepting.");
   }
-  const hold = threeDayAcceptanceHold(block, input.familiarLongMinutes, today);
-  if (hold) throw new Error(hold);
-  const { pair } = openingEvidence(block, input.familiarLongMinutes);
-  if (!pair) throw new Error("The saved opening pair could not be confirmed.");
+  const { pair, hold } = reviewOpening(block, input.familiarLongMinutes, today);
+  if (!pair) throw new Error(hold);
   return { revision: 1, version: THREE_DAY_CALENDAR_VERSION, input, source, sourceRevision, acceptedOn: today,
     longerDate: pair.longer.date, lighterDate: pair.lighter.date, mode: block.week.mode };
 }

@@ -160,7 +160,8 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
     try {
       next = await rules.next(plan, request.mutation, today, async (document, decode) => (await read(document, decode)).plan)
     } catch (error) {
-      if (error instanceof HttpsError) throw error
+      // Preserve original Firestore read errors so the SDK can retry a contended transaction.
+      if (error instanceof HttpsError || (error instanceof Error && 'code' in error && typeof error.code === 'number')) throw error
       throw new HttpsError(
         'invalid-argument',
         error instanceof Error ? error.message : 'The requested rehearsal plan change does not fit.',
