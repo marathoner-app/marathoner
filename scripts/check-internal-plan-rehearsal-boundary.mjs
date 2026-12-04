@@ -26,6 +26,7 @@ const forbiddenBuildText = [
   'five-day-controlled-stretches@1',
   'internalFiveDayAccountWeek',
   'five-day-account-week@1',
+  'internalFiveDayWednesdayEvidence', 'Review Wednesday in Training Check',
   'internalFourDayAccountPlan',
   'internalFirstBaseWeek',
   'internalThreeDayCalendar',

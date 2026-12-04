@@ -548,6 +548,16 @@ Acceptance affects only the upcoming practice week. Keep the race choice,
 the opening-week log and the longer-term goal intact. The rehearsal does
 not decide a second increase or make up for an outing that was missed.
 
+In the saved 25-mile example, Wednesday is four miles and Sunday remains
+nine. Training Check uses dated runs from the approved week. An unlinked
+Wednesday entry needs the runner’s confirmation even if it is exactly four
+miles. A saved confirmation can credit one run on return, and a later
+entry cannot silently replace it. An off-day run contributes actual miles.
+A blank log leaves Wednesday unreported until the runner confirms an outing
+or explicitly marks it skipped. A hard completed outing still earns its
+completion credit. Effort and recovery can be reported separately. This
+check gathers evidence for a later decision and leaves the schedule alone.
+
 ### Five-day 20-week rehearsal
 
 The worked calendar starts a runner who can comfortably repeat 30 miles per

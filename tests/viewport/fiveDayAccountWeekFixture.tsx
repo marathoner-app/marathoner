@@ -1,9 +1,11 @@
+import FiveDayEmulatorTrack from "./FiveDayEmulatorTrack";
 import { createRoot } from "react-dom/client";
 import { initializeApp } from "firebase/app";
 import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from "firebase/auth";
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 import InternalFiveDayAccountWeek from "../../src/components/InternalFiveDayAccountWeek";
 import { createFiveDayAccountWeekClient, type FiveDayAccountWeekRequest } from "../../src/services/fiveDayAccountWeekClient";
+import { createFiveDayWednesdayEvidenceClient, type FiveDayWednesdayEvidenceRequest } from "../../src/services/fiveDayWednesdayEvidenceClient";
 import "../../src/index.css";
 
 // This fixture never uses the app's Firebase configuration or a real runner's sign-in.
@@ -30,6 +32,11 @@ async function showWeek() {
       currentOwner: () => auth.currentUser?.uid ?? null,
       call: async request => (await call(request)).data,
     });
+    const evidenceCall = httpsCallable<FiveDayWednesdayEvidenceRequest, unknown>(functions, "internalFiveDayWednesdayEvidence");
+    const evidenceClient = createFiveDayWednesdayEvidenceClient(user.uid, {
+      currentOwner: () => auth.currentUser?.uid ?? null,
+      call: async request => (await evidenceCall(request)).data,
+    });
     const surface = url.searchParams.get("screen") === "plan" ? "plan" : "home";
     root.render(<main style={{ maxWidth: "52rem", padding: "1rem", margin: "auto" }}>
       <p>Local Firebase emulator · Fictional runner</p>
@@ -37,7 +44,8 @@ async function showWeek() {
         <a href={`?runner=${runner}&screen=home`} aria-current={surface === "home" ? "page" : undefined}>Home</a>
         {" · "}<a href={`?runner=${runner}&screen=plan`} aria-current={surface === "plan" ? "page" : undefined}>Plan</a>
       </nav>
-      <InternalFiveDayAccountWeek ownerId={user.uid} client={client} surface={surface} />
+      <InternalFiveDayAccountWeek ownerId={user.uid} client={client} evidenceClient={evidenceClient} surface={surface} />
+      <FiveDayEmulatorTrack client={client} functions={functions} />
     </main>);
   } catch {
     root.render(<p>Could not open this local practice account. Check that the Auth and Functions emulators are running and that the runner has been prepared.</p>);

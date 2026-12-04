@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { Firestore } from 'firebase-admin/firestore'
+import type { DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { canonicalJson } from '../../src/domain/materialCommands/contract.js'
 import {
@@ -81,8 +81,77 @@ function parseRequest<Mutation>(
   throw new HttpsError('invalid-argument', 'Invalid rehearsal plan request.')
 }
 
+export function withRehearsalAccount<Mutation, Result>(
+  { database, ownerId, appVerified, enabled, data }: RehearsalPlanCall,
+  isMutation: (value: unknown) => value is Mutation,
+  work: (tx: Transaction, owner: DocumentReference, request: Save<Mutation> | { action: 'load' }) => Promise<Result>,
+): Promise<Result> {
+  if (!ownerId) throw new HttpsError('unauthenticated', 'Sign in to open your rehearsal plan.')
+  if (!enabled || !appVerified || ownerId.includes('/')) {
+    throw new HttpsError('permission-denied', 'Account-backed plan rehearsal is unavailable.')
+  }
+  const request = parseRequest(data, ownerId, isMutation)
+  const owner = database.collection('users').doc(ownerId)
+  return database.runTransaction(async (tx) => {
+    const member = await tx.get(database.doc(approvedBetaMembershipPath(ownerId)))
+    if (!isApprovedBetaMembership(member.data(), ownerId)) {
+      throw new HttpsError('permission-denied', 'An approved development membership is required.')
+    }
+    return work(tx, owner, request)
+  })
+}
+
+interface RehearsalReceipt {
+  requestId: string
+  digest: string
+  revision: number
+}
+
+export async function readRehearsalRecord<P extends { revision: number }>(
+  tx: Transaction, ref: DocumentReference, ownerId: string, field: 'plan' | 'feedback',
+  decode: (value: unknown) => P,
+): Promise<{ record: P | null; receipt: RehearsalReceipt | null }> {
+  const snapshot = await tx.get(ref)
+  if (!snapshot.exists) return { record: null, receipt: null }
+  const stored = snapshot.data()
+  let record: P
+  try {
+    record = decode(stored?.[field])
+  } catch {
+    throw new HttpsError('failed-precondition', 'The saved rehearsal record requires a newer version or review.')
+  }
+  const receipt = stored?.lastReceipt
+  if (stored?.ownerId !== ownerId || receipt?.revision !== record.revision ||
+    typeof receipt.requestId !== 'string' || typeof receipt.digest !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(receipt.digest)) {
+    throw new HttpsError('failed-precondition', 'The saved rehearsal revision needs review.')
+  }
+  return { record, receipt }
+}
+
+export function checkRehearsalSave<Mutation>(
+  revision: number, receipt: RehearsalReceipt | null, request: Save<Mutation>,
+) {
+  const digest = createHash('sha256')
+    .update(canonicalJson([request.expectedRevision, request.mutation]))
+    .digest('hex')
+  if (receipt?.requestId === request.requestId) {
+    if (receipt.digest !== digest) {
+      throw new HttpsError('already-exists', 'That request ID has already been used for different plan changes.')
+    }
+    if (revision !== request.expectedRevision + 1) {
+      throw new HttpsError('failed-precondition', 'The saved rehearsal revision needs review.')
+    }
+    return { digest, replay: true }
+  }
+  if (revision !== request.expectedRevision) {
+    throw new HttpsError('aborted', 'Your plan changed. Reload it before reviewing another change.')
+  }
+  return { digest, replay: false }
+}
+
 export async function executeRehearsalPlan<Plan extends { revision: number }, Mutation>(
-  { database, ownerId, appVerified, enabled, data, now = () => new Date() }: RehearsalPlanCall,
+  call: RehearsalPlanCall,
   rules: {
     document: RehearsalDocument
     decode(value: unknown): Plan
@@ -91,74 +160,24 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
     next(current: Plan | null, mutation: Mutation, today: DateOnly, readSource: ReadSource): Plan | Promise<Plan>
   },
 ): Promise<{ plan: Plan | null }> {
-  if (!ownerId) throw new HttpsError('unauthenticated', 'Sign in to open your rehearsal plan.')
-  if (!enabled || !appVerified || ownerId.includes('/')) {
-    throw new HttpsError('permission-denied', 'Account-backed plan rehearsal is unavailable.')
-  }
-  const request = parseRequest(data, ownerId, rules.isMutation)
-  const owner = database.collection('users').doc(ownerId)
-  const planRef = owner.collection('internalRehearsals').doc(rules.document)
-  const membershipRef = database.doc(approvedBetaMembershipPath(ownerId))
-
-  return database.runTransaction(async (tx) => {
-    const member = await tx.get(membershipRef)
-    if (!isApprovedBetaMembership(member.data(), ownerId)) {
-      throw new HttpsError('permission-denied', 'An approved development membership is required.')
-    }
-    // Dependent rehearsals can verify source evidence within this same transaction.
-    async function read<P extends { revision: number }>(document: RehearsalDocument, decode: (value: unknown) => P) {
-      const snapshot = await tx.get(owner.collection('internalRehearsals').doc(document))
-      if (!snapshot.exists) return { plan: null, receipt: null }
-      const stored = snapshot.data()
-      let plan: P
-      try {
-        plan = decode(stored?.plan)
-      } catch {
-        throw new HttpsError('failed-precondition', 'The saved rehearsal plan requires a newer version or review.')
-      }
-      const receipt = stored?.lastReceipt
-      if (
-        stored?.ownerId !== ownerId ||
-        receipt?.revision !== plan.revision ||
-        typeof receipt.requestId !== 'string' ||
-        typeof receipt.digest !== 'string' ||
-        !/^[a-f0-9]{64}$/.test(receipt.digest)
-      ) {
-        throw new HttpsError('failed-precondition', 'The saved rehearsal plan revision needs review.')
-      }
-      return { plan, receipt }
-    }
-    const { plan, receipt } = await read(rules.document, rules.decode)
+  return withRehearsalAccount(call, rules.isMutation, async (tx, owner, request) => {
+    const rehearsals = owner.collection('internalRehearsals')
+    const planRef = rehearsals.doc(rules.document)
+    const { record: plan, receipt } = await readRehearsalRecord(tx, planRef, owner.id, 'plan', rules.decode)
     if (request.action === 'load') return { plan }
-
-    const digest = createHash('sha256')
-      .update(canonicalJson([request.expectedRevision, request.mutation]))
-      .digest('hex')
-    if (plan && receipt.requestId === request.requestId) {
-      if (receipt.digest !== digest) {
-        throw new HttpsError(
-          'already-exists',
-          'That request ID has already been used for different plan changes.',
-        )
-      }
-      if (plan.revision !== request.expectedRevision + 1) {
-        throw new HttpsError('failed-precondition', 'The saved rehearsal plan revision needs review.')
-      }
-      return { plan }
-    }
-    if ((plan?.revision ?? 0) !== request.expectedRevision) {
-      throw new HttpsError('aborted', 'Your plan changed. Reload it before reviewing another change.')
-    }
+    const { digest, replay } = checkRehearsalSave(plan?.revision ?? 0, receipt, request)
+    if (replay) return { plan }
 
     const profile = await tx.get(owner)
     const profileZone = profile.get('timeZone')
     const zone = isIanaTimeZone(profileZone)
       ? profileZone
       : rules.fallbackTimeZone?.(request.mutation) ?? createIanaTimeZone('UTC')
-    const today = dateOnlyInTimeZone(now(), zone)
+    const today = dateOnlyInTimeZone(call.now?.() ?? new Date(), zone)
     let next: Plan
     try {
-      next = await rules.next(plan, request.mutation, today, async (document, decode) => (await read(document, decode)).plan)
+      next = await rules.next(plan, request.mutation, today, async (document, decode) =>
+        (await readRehearsalRecord(tx, rehearsals.doc(document), owner.id, 'plan', decode)).record)
     } catch (error) {
       // Preserve original Firestore read errors so the SDK can retry a contended transaction.
       if (error instanceof HttpsError || (error instanceof Error && 'code' in error && typeof error.code === 'number')) throw error
@@ -168,7 +187,7 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
       )
     }
     tx.set(planRef, {
-      ownerId,
+      ownerId: owner.id,
       plan: next,
       lastReceipt: { digest, revision: next.revision, requestId: request.requestId },
     })

@@ -115,6 +115,7 @@ describe('methodology artifact build boundary', () => {
         'Five-day opening rehearsal', 'Five-day marathon calendar rehearsal',
         'Five-day Training Check rehearsal', 'five-day-training-check@1', 'five-day-controlled-stretches@1',
         'internalFiveDayAccountWeek', 'five-day-account-week@1',
+        'internalFiveDayWednesdayEvidence', 'Review Wednesday in Training Check',
       ]
       const directory = await createBuild(markers.join(' '))
       const leaks = await findInternalPlanRehearsalLeaks(directory, flags)
