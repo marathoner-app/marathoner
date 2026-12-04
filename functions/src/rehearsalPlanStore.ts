@@ -37,7 +37,7 @@ export interface RehearsalPlanCall {
   now?: () => Date
 }
 
-type RehearsalDocument = 'fourDay' | 'firstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'returnWeek' | 'threeDayCalendar'
+type RehearsalDocument = 'fiveDayWeek' | 'fourDay' | 'firstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'returnWeek' | 'threeDayCalendar'
 type ReadSource = <P extends { revision: number }>(document: RehearsalDocument, decode: (value: unknown) => P) => Promise<P | null>
 
 type Save<Mutation> = {

@@ -604,3 +604,43 @@ days total 24 miles, use
 The [first five-day check-in rules](runner-pathways.md#first-training-check-after-trying-five-days)
 explain what the log can establish and what still requires the runner's
 answer. Refreshing clears the practice session.
+
+### Save a five-day practice week and return to it
+
+In the signed-in internal rehearsal, Home and Plan show the same saved
+practice week. This is a separate worked example using the seven-day
+runner who kept five familiar outings. The public beta does not offer it.
+
+1. On Home, choose **Save the 24-mile practice week**. The example log
+   records five required outings totaling 24 miles and an optional two-mile
+   Monday. Those 26 actual miles are fictional and stay in the rehearsal.
+   The weekly goal is 30 miles, the long run is nine on Sunday, and there
+   is no race date. Dates are anchored on the first save using the last
+   complete Monday–Sunday in the account’s time zone (UTC if unknown).
+   The following week is the one under review. It stays on the same dates
+   when reopened, even if its Wednesday is already in the past.
+2. Say that five days felt manageable and that you would repeat them.
+   Preview Wednesday increasing from three miles to four. Cancel, reopen
+   Plan and check that Wednesday is still three and the week is still 24.
+3. Return to Home, preview again and explicitly accept the 25-mile week.
+   Reopen both screens. They show the same dated outings, four-mile
+   Wednesday and nine-mile Sunday. Expand the opening activity to compare
+   it with the original log. No second increase is available here.
+
+For a local walkthrough with the default emulator ports, run
+`npm run build:functions`, then
+`npx firebase emulators:start --project demo-marathoner --only auth,functions,firestore`.
+In another terminal run `npm run dev`. Prepare a fresh fictional runner
+with the command below, and open the printed path on the development
+server. This page uses the same account client and Home and Plan panel
+with real local Auth, Functions and Firestore.
+
+```sh
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 \
+  node scripts/prepare-five-day-emulator-runner.mjs
+```
+
+To repeat the browser test directly, use the same two environment
+variables with `npm run test:viewport -- fiveDayAccountWeek.spec.ts`.
+It prepares a separate runner. The integration suite also exercises
+concurrent requests, stale approvals and cross-account access.

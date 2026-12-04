@@ -78,6 +78,10 @@ const InternalPlanProposalRehearsal =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/InternalPlanProposalRehearsalLive"))
     : null;
+const InternalFiveDayAccountWeek =
+  isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
+    ? lazy(() => import("./components/InternalFiveDayAccountWeekLive"))
+    : null;
 const RunnerPathwayEntry =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/RunnerPathwayEntry"))
@@ -510,7 +514,17 @@ type AuthenticatedExperienceProps = {
   onRegisterHomeTrigger: (element: HTMLButtonElement | null) => void;
 };
 
-function AuthenticatedExperience({
+function AuthenticatedExperience(props: AuthenticatedExperienceProps) {
+  if (!InternalFiveDayAccountWeek) return <TrainingScreens {...props} />;
+  return <Suspense fallback={<SignedInStartupScreen />}>
+    <InternalFiveDayAccountWeek ownerId={props.ownerId} surface={props.activeSection === "plan" ? "plan" : "home"}>
+      {panel => <TrainingScreens {...props} fiveDayWeek={panel} />}
+    </InternalFiveDayAccountWeek>
+  </Suspense>;
+}
+
+function TrainingScreens({
+  fiveDayWeek,
   ownerId,
   activeSection,
   activeSectionDetails,
@@ -520,7 +534,7 @@ function AuthenticatedExperience({
   onOpenSection,
   onSelectHome,
   onRegisterHomeTrigger,
-}: AuthenticatedExperienceProps) {
+}: AuthenticatedExperienceProps & { fiveDayWeek?: ReactNode }) {
   const training = useTrainingData();
   const closedBetaMethodologyManifest =
     getClosedBetaProvisionalMethodologyManifest();
@@ -902,6 +916,7 @@ function AuthenticatedExperience({
 
       {!activeSection && hasReadableTraining && showExistingHomeBehindOnboarding && (
         <>
+          {runsReady && fiveDayWeek}
           {runsReady && InternalPlanProposalRehearsal && (
             <Suspense
               fallback={
@@ -952,6 +967,7 @@ function AuthenticatedExperience({
             aria-label={activeSectionDetails.title}
           >
             <SectionContent
+              fiveDayWeek={fiveDayWeek}
               section={activeSection}
               showSynchronizationNotice={showSynchronizationNotice}
               sessionPlanProjection={sessionPlanProjection}
@@ -969,6 +985,7 @@ function AuthenticatedExperience({
 }
 
 type SectionContentProps = {
+  fiveDayWeek?: ReactNode;
   section: Section;
   showSynchronizationNotice: boolean;
   sessionPlanProjection: GeneratedPlanEntityProjection | null;
@@ -980,6 +997,7 @@ type SectionContentProps = {
 };
 
 function SectionContent({
+  fiveDayWeek,
   section,
   showSynchronizationNotice,
   sessionPlanProjection,
@@ -1055,6 +1073,7 @@ function SectionContent({
       )}
       {hasReadableTraining && section === "plan" && (
         <>
+          {fiveDayWeek}
           {InternalSessionPlanNotice && sessionPlanProjection && (
             <Suspense fallback={null}>
               <InternalSessionPlanNotice

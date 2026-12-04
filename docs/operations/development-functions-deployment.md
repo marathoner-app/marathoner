@@ -96,6 +96,15 @@ member’s internal rehearsal under their user document. The existing active
 training plan has its own approval workflow. The standalone preview can run
 without this callable.
 
+The five-day check-in has its own callable, `internalFiveDayAccountWeek`.
+It writes only to the approved development runner's
+`users/{uid}/internalRehearsals/fiveDayWeek` document. Outside the emulators
+it requires the development project and
+`MARATHONER_INTERNAL_FIVE_DAY_ACCOUNT_WEEK_ENABLED=true`. The default is
+false. The rehearsal seeds a fictional opening log on explicit request.
+It never inserts those runs into the runner's real history. There is no
+change to the beta configuration or participant plan.
+
 `MARATHONER_INTERNAL_FIRST_BASE_WEEK_ENABLED` enables account storage for the
 first learn-to-run to base-building preview in the development project. The
 `internalFirstBaseWeek` callable defaults to disabled outside the emulator,
