@@ -840,6 +840,15 @@ describe('App five-day development rehearsal', () => {
     vi.doMock('./services/firebaseFiveDayAccountWeekClient', () => ({
       createFirebaseFiveDayAccountWeekClient: () => ({ load, save: vi.fn() })
     }))
+    const evidenceLoad = vi.fn(async () => ({
+      weekStart: createDateOnly('2027-01-11'), wednesdayDate: createDateOnly('2027-01-13'),
+      plannedWednesdayMiles: 4, plannedSundayMiles: 9, plannedWeekMiles: 25, revision: 0,
+      actualMiles: 0, optionalMiles: 0, optionalRuns: [], candidates: [], status: 'unreported',
+      creditedRunId: null, needsReview: false, effort: null, recovery: null
+    }))
+    vi.doMock('./services/firebaseFiveDayWednesdayEvidenceClient', () => ({
+      createFirebaseFiveDayWednesdayEvidenceClient: () => ({ load: evidenceLoad, save: vi.fn() })
+    }))
     vi.doMock('./components/InternalPlanProposalRehearsalLive', () => ({ default: () => null }))
     vi.doMock('./components/RunnerPathwayEntry', () => ({ default: () => null }))
     try {
@@ -850,6 +859,10 @@ describe('App five-day development rehearsal', () => {
       const home = await screen.findByRole('region', { name: 'Saved five-day rehearsal' })
       expect(home).toHaveTextContent('rehearsal · Home')
       expect(await screen.findByRole('table', { name: 'Saved practice week' })).toHaveTextContent('25 mi')
+      expect(evidenceLoad).not.toHaveBeenCalled()
+      await user.click(within(home).getByRole('button', { name: 'Review Wednesday in Training Check' }))
+      expect(await within(home).findByText('Unreported')).toBeVisible()
+      expect(evidenceLoad).toHaveBeenCalledOnce()
       await user.click(screen.getByRole('button', { name: 'Plan' }))
       const plan = screen.getByRole('region', { name: 'Plan Your Workouts' })
       expect(plan).toContainElement(screen.getByRole('table', { name: 'Saved practice week' }))
@@ -860,6 +873,7 @@ describe('App five-day development rehearsal', () => {
       expect(load).toHaveBeenCalledOnce()
     } finally {
       vi.doUnmock('./services/firebaseFiveDayAccountWeekClient')
+      vi.doUnmock('./services/firebaseFiveDayWednesdayEvidenceClient')
       vi.doUnmock('./components/InternalPlanProposalRehearsalLive')
       vi.doUnmock('./components/RunnerPathwayEntry')
       vi.unstubAllEnvs()

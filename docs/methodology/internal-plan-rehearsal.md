@@ -644,3 +644,22 @@ To repeat the browser test directly, use the same two environment
 variables with `npm run test:viewport -- fiveDayAccountWeek.spec.ts`.
 It prepares a separate runner. The integration suite also exercises
 concurrent requests, stale approvals and cross-account access.
+
+### Compare a recorded Wednesday with the approved week
+
+After accepting the 25-mile week, open **Review Wednesday in Training Check**
+on Home. It shows the date and four-mile target. The fictional opening log
+is from a different week and supplies no evidence for this Wednesday.
+
+On the local emulator page, **Record 4 miles on Wednesday** submits the
+same run-completion command used by Track. Choose **Refresh recorded
+activity**. Compare the recorded activity to the target and choose **Use this
+run for Wednesday** if it was the right outing. Pressing the example button
+again reuses the original command and run. **Record 2 miles on Monday**
+adds an off-day outing. With both recorded, the week shows six actual miles,
+including two optional miles, and at most one Wednesday completion.
+
+Try reporting unusually hard effort and leaving recovery unanswered. Save
+and reload, then return and report recovery separately. A runner can also
+mark the outing skipped or leave it unreported. None of these actions edits
+the run, changes the nine-mile Sunday, or proposes a new week.

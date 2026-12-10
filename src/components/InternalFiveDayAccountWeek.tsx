@@ -6,12 +6,15 @@ import {
 import { scheduleWeekdays, weekdays } from "../domain/training/rehearsalWeekCalendar";
 import type { FiveDayCheckPreview } from "../domain/training/fiveDayTrainingCheck";
 import type { FiveDayAccountWeekClient } from "../services/fiveDayAccountWeekClient";
+import type { FiveDayWednesdayEvidenceClient } from "../services/fiveDayWednesdayEvidenceClient";
+import InternalFiveDayWednesdayCheck from "./InternalFiveDayWednesdayCheck";
 import "./InternalPlanProposalRehearsal.css";
 import "./InternalFiveDayAccountWeek.css";
 
 interface Props {
   ownerId: string;
   client: FiveDayAccountWeekClient;
+  evidenceClient?: FiveDayWednesdayEvidenceClient;
   surface: "home" | "plan";
   children?: (panel: ReactNode) => ReactNode;
 }
@@ -80,7 +83,7 @@ function Review({ week, busy, onSave }: {
   </fieldset>;
 }
 
-function AccountWeek({ client, surface, children }: Omit<Props, "ownerId">) {
+function AccountWeek({ client, evidenceClient, surface, children }: Omit<Props, "ownerId">) {
   const [state, setState] = useState<Loaded>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const saving = useRef(false);
@@ -143,7 +146,11 @@ function AccountWeek({ client, surface, children }: Omit<Props, "ownerId">) {
           return <li key={date}><time dateTime={date}>{dateText(date)}</time> · {report.actualMiles} mi · {optional ? "Optional" : "Required"} · {report.outcome}</li>;
         })}</ul>
       </details>
-      {saved.accepted ? <p>The extra mile on Wednesday is saved. Check how the outing and recovery felt before considering any further change.</p>
+      {saved.accepted ? <>
+        <p>The extra mile on Wednesday is saved. Check how the outing and recovery felt before considering any further change.</p>
+        {surface === "home" && evidenceClient && <InternalFiveDayWednesdayCheck
+          key={week.startDate} weekStart={week.startDate} client={evidenceClient} />}
+      </>
         : surface === "home" ? <Review key={saved.revision} week={saved} busy={busy} onSave={save} />
         : <p>You can compare a change to Wednesday from Home.</p>}
     </>}

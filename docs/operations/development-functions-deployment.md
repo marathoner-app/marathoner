@@ -105,6 +105,13 @@ false. The rehearsal seeds a fictional opening log on explicit request.
 It never inserts those runs into the runner's real history. There is no
 change to the beta configuration or participant plan.
 
+The companion callable `internalFiveDayWednesdayEvidence` uses the same
+development flag and membership check. For an accepted week it reads
+the caller’s dated Track runs and saves check-in choices only under
+`users/{uid}/internalRehearsals/fiveDayWednesdayEvidence`. It does not
+write to the activity collection or the saved week. The recording buttons
+in the local browser rehearsal target fictional accounts on the emulators.
+
 `MARATHONER_INTERNAL_FIRST_BASE_WEEK_ENABLED` enables account storage for the
 first learn-to-run to base-building preview in the development project. The
 `internalFirstBaseWeek` callable defaults to disabled outside the emulator,
