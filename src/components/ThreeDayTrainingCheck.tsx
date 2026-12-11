@@ -84,7 +84,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
       <h5 ref={resultHeading} tabIndex={-1}>{matchesSaved ? "Saved weekly report" : "Weekly report preview"}</h5>
       <p><strong>{preview.completed} of 3 required outings completed as planned.</strong> {preview.unknown} unreported.</p>
       <p>{preview.reason.replace(/\b\d{4}-\d{2}-\d{2}\b/g, displayCalendarDate)}</p>
-      {preview.familiar && <p>The familiar outing on {displayCalendarDate(preview.familiar.date)} stays at {formatTrainingMinutes(preview.familiar.minutes)} minutes.</p>}
+      {preview.familiar?.minutes != null && <p>The familiar outing on {displayCalendarDate(preview.familiar.date)} stays at {formatTrainingMinutes(preview.familiar.minutes)} minutes.</p>}
       {proposal && target && <div>
         <p>The last comfortable longer outing was {proposal.minutes} minutes on {displayCalendarDate(proposal.priorDate)}.</p>
         <p><strong>Week {proposal.week} · {displayCalendarDate(proposal.date)}</strong>
