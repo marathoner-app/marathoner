@@ -190,6 +190,11 @@ function issueCodes(
 }
 
 describe("normalizeAdaptationHistory", () => {
+  it("keeps an undated week out of race-specific adaptation", () => {
+    const week = plan({ targetRaceDate: undefined, endDate: createDateOnly("2026-10-25") });
+    expect(issueCodes(normalizeAdaptationHistory({ ...fixture(), plans: [week] }))).toContain("plan_without_target_race");
+  });
+
   it("derives deterministic objective evidence from coherent saved history", () => {
     const request = fixture();
     const result = normalizeAdaptationHistory(request);

@@ -145,6 +145,7 @@ export default function Calendar({
   const weekCount = useMemo(() => {
     if (plan === null) return 0;
     const calendarEndDate = plan.endDate ?? plan.targetRaceDate;
+    if (calendarEndDate === undefined) return 0;
     return Math.max(
       1,
       Math.ceil((daysBetween(plan.startDate, calendarEndDate) + 1) / 7),
@@ -210,6 +211,9 @@ export default function Calendar({
         : workout.targetDistance),
     0,
   );
+  const targetSeconds = weekWorkouts.reduce((total, workout) =>
+    total + (workout.kind === "rest" ? 0 : workout.targetDuration ?? 0), 0);
+  const timedWeek = targetDistance === 0 && targetSeconds > 0;
   const trainingWorkouts = weekWorkouts.filter(
     (workout) => workout.kind !== "rest",
   );
@@ -291,9 +295,9 @@ export default function Calendar({
             <dd>{phaseSummary}</dd>
           </div>
           <div>
-            <dt>Target distance</dt>
+            <dt>{timedWeek ? "Target time" : "Target distance"}</dt>
             <dd>
-              {formatDistance(createDistanceMeters(targetDistance), distanceUnit)}
+              {timedWeek ? formatDuration(targetSeconds) : formatDistance(createDistanceMeters(targetDistance), distanceUnit)}
             </dd>
           </div>
           <div>

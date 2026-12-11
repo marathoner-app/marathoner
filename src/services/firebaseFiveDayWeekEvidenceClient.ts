@@ -1,7 +1,7 @@
 import { createFiveDayWeekEvidenceClient, type FiveDayWeekEvidenceRequest } from "./fiveDayWeekEvidenceClient";
-import { firebaseWeekTransport } from "./firebaseWeekTransport";
+import { firebaseFiveDayTrainingTransport } from "./firebaseWeekTransport";
 
-const transport = firebaseWeekTransport<FiveDayWeekEvidenceRequest>("internalFiveDayWeekEvidence");
+const transport = firebaseFiveDayTrainingTransport<FiveDayWeekEvidenceRequest>("internalFiveDayWeekEvidence");
 
 export function createFirebaseFiveDayWeekEvidenceClient(ownerId: string) {
   return createFiveDayWeekEvidenceClient(ownerId, transport);

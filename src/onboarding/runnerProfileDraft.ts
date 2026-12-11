@@ -135,6 +135,7 @@ function validateDate(value: string): boolean {
 export function validateRunnerProfileDraft(
   draft: RunnerProfileDraft,
   requireComplete: boolean,
+  allowTrainingFirst = false,
 ): RunnerProfileDraftErrors {
   const errors: RunnerProfileDraftErrors = {};
 
@@ -177,7 +178,7 @@ export function validateRunnerProfileDraft(
     } else if (draft.raceWindowEndDate < draft.raceWindowStartDate) {
       errors.targetRace = "The target window must end on or after it begins.";
     }
-  } else if (requireComplete) {
+  } else if (requireComplete && !allowTrainingFirst) {
     errors.targetRace = "Choose a marathon date or a target window.";
   }
 
@@ -244,7 +245,7 @@ export function validateRunnerProfileDraft(
     errors.preferredLongRunDay = "Choose your preferred long-run day.";
   }
 
-  if (requireComplete && !draft.completionGoalConfirmed) {
+  if (requireComplete && !allowTrainingFirst && !draft.completionGoalConfirmed) {
     errors.completionGoal =
       "Confirm that your current goal is to complete your first marathon.";
   }
@@ -369,18 +370,19 @@ export function runnerProfileDraftToInput(
 
 export function isRunnerProfileOnboardingComplete(
   profile: UserProfile | null,
+  allowTrainingFirst = false,
 ): boolean {
   return (
     profile?.experienceLevel !== undefined &&
     (profile.experienceLevel !== "consistent" ||
       profile.consistentRunningWeeks !== undefined) &&
-    profile.targetRace !== undefined &&
+    (allowTrainingFirst || profile.targetRace !== undefined) &&
     profile.currentWeeklyDistance !== undefined &&
     profile.currentRunningFrequencyDaysPerWeek !== undefined &&
     profile.longestRecentRunDistance !== undefined &&
     profile.availableTrainingDays !== undefined &&
     profile.availableTrainingDays.length > 0 &&
     profile.preferredLongRunDay !== undefined &&
-    profile.completionGoal === "complete_first_marathon"
+    (allowTrainingFirst || profile.completionGoal === "complete_first_marathon")
   );
 }

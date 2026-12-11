@@ -1,9 +1,8 @@
 import type { DocumentReference, Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { dateOnlyInTimeZone, isDateOnly, type DateOnly } from '../../src/domain/training/dates.js'
-import { decodeSavedFiveDayAccountWeek } from '../../src/domain/training/fiveDayAccountWeek.js'
 import {
-  decodeFiveDayWednesdayReport, isFiveDayWednesdayMutation, summarizeFiveDayWednesdayEvidence,
+  decodeFiveDayWednesdayReport, isFiveDayWednesdayMutation, wednesdayEvidenceFromWeek,
   type FiveDayWednesdayMutation,
 } from '../../src/domain/training/fiveDayWednesdayEvidence.js'
 import {
@@ -11,6 +10,7 @@ import {
   type FiveDayWeekMutation, type FiveDayWeekReports,
 } from '../../src/domain/training/fiveDayWeekEvidence.js'
 import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
+import { fiveDayWeekScope } from './fiveDayWeekScope.js'
 import { adminTimestamp, completedRunFromAdminDocument } from './firestoreCompletedRunDocuments.js'
 import { checkRehearsalSave, readRehearsalRecord, withRehearsalAccount, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
@@ -57,13 +57,13 @@ async function readWeekRuns(tx: Transaction, owner: DocumentReference, weekStart
 
 // Read the accepted schedule, canonical Track runs and reports in the same transaction
 // for both the runner's check-in and the later approval of a dated week.
-export async function readFiveDayWeekReview(tx: Transaction, owner: DocumentReference) {
+export async function readFiveDayWeekReview(tx: Transaction, owner: DocumentReference, documents: ReturnType<typeof fiveDayWeekScope>) {
   const rehearsals = owner.collection('internalRehearsals')
-  const { record: plan } = await readRehearsalRecord(tx, rehearsals.doc('fiveDayWeek'), owner.id, 'plan', decodeSavedFiveDayAccountWeek)
+  const { record: plan } = await readRehearsalRecord(tx, rehearsals.doc(documents.plan), owner.id, 'plan', documents.decodePlan)
   if (!plan?.accepted) return null
   const weekStart = plan.accepted.reviewedWeekStart
   // Both views use the original document and receipt so they detect edits from each other.
-  const feedbackRef = rehearsals.doc('fiveDayWednesdayEvidence')
+  const feedbackRef = rehearsals.doc(documents.feedback)
   const [{ record: saved, receipt }, runs] = await Promise.all([
     readRehearsalRecord(tx, feedbackRef, owner.id, 'feedback', decodeSavedFiveDayFeedback),
     readWeekRuns(tx, owner, weekStart),
@@ -79,8 +79,9 @@ type EvidenceMutation = FiveDayWednesdayMutation | FiveDayWeekMutation
 async function reviewFiveDayEvidence(call: RehearsalPlanCall, scope: 'week' | 'wednesday') {
   const isMutation: (data: unknown) => data is EvidenceMutation =
     scope === 'week' ? isFiveDayWeekMutation : isFiveDayWednesdayMutation
-  return withRehearsalAccount(call, isMutation, async (tx, owner, request) => {
-    const source = await readFiveDayWeekReview(tx, owner)
+  const documents = fiveDayWeekScope(call)
+  return withRehearsalAccount(documents.request, isMutation, async (tx, owner, request) => {
+    const source = await readFiveDayWeekReview(tx, owner, documents)
     if (!source) {
       if (request.action === 'load') return { evidence: null }
       throw new HttpsError('failed-precondition', 'Accept your dated five-day week before reviewing recorded activity.')
@@ -108,9 +109,8 @@ async function reviewFiveDayEvidence(call: RehearsalPlanCall, scope: 'week' | 'w
         })
       }
     }
-    const evidence = scope === 'week'
-      ? summarizeFiveDayWeekEvidence(plan, runs, reports)
-      : summarizeFiveDayWednesdayEvidence(plan, runs, reports[wednesday] ?? null)
+    const week = summarizeFiveDayWeekEvidence(plan, runs, reports)
+    const evidence = scope === 'week' ? week : wednesdayEvidenceFromWeek(week)
     return { evidence: { ...evidence, revision } }
   })
 }

@@ -44,6 +44,7 @@ export type AdaptationHistoryIssueCode =
   | "duplicate_active_plan"
   | "active_plan_owner_mismatch"
   | "active_plan_not_active"
+  | "plan_without_target_race"
   | "evaluation_after_race"
   | "workout_owner_mismatch"
   | "workout_outside_plan"
@@ -305,6 +306,10 @@ export function normalizeAdaptationHistory(
         "The authoritative active-plan pointer must resolve to an active plan.",
       ),
     );
+  }
+  if (activePlan.targetRaceDate === undefined) {
+    issues.push(issue("plan_without_target_race", "plans.targetRaceDate", "This race-specific check requires a marathon date."));
+    return notReady(issues);
   }
   if (
     request.currentWeekStartDate < activePlan.startDate ||

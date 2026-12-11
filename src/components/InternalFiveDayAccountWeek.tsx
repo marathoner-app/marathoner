@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  evaluateFiveDayAccountWednesday, restoreFiveDayAccountWeek,
-  type FiveDayAccountFeedback, type FiveDayAccountMutation, type SavedFiveDayAccountWeek,
+  evaluateFiveDayAccountWednesday, firstFiveDayWeekStart, fitsFiveDayTrainingStart, fiveDayTrainingStartPreview, restoreFiveDayAccountWeek,
+  type FiveDayTrainingStart, type FiveDayAccountFeedback, type FiveDayAccountMutation, type SavedFiveDayAccountWeek,
 } from "../domain/training/fiveDayAccountWeek";
+import { dateOnlyInTimeZone } from "../domain/training/dates";
+import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
+import type { TrainingPlanId } from "../domain/training/identifiers";
+import type { UserProfile } from "../domain/training/types";
 import { scheduleWeekdays, weekdays } from "../domain/training/rehearsalWeekCalendar";
 import type { FiveDayCheckPreview } from "../domain/training/fiveDayTrainingCheck";
 import type { FiveDayAccountWeekClient } from "../services/fiveDayAccountWeekClient";
@@ -19,6 +23,8 @@ interface Props {
   evidenceClient?: FiveDayWeekEvidenceClient;
   nextWeekClient?: FiveDayNextWeekClient;
   surface: "home" | "plan";
+  trainingProfile?: UserProfile | null;
+  activePlanId?: TrainingPlanId | null;
   children?: (panel: ReactNode) => ReactNode;
 }
 
@@ -86,7 +92,43 @@ function Review({ week, busy, onSave }: {
   </fieldset>;
 }
 
-function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children }: Omit<Props, "ownerId">) {
+function FiveDayStart({ profile, busy, save }: {
+  profile: UserProfile; busy: boolean; save: (mutation: FiveDayTrainingStart) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [weeklyMiles, setWeeklyMiles] = useState<24 | 25>(24);
+  const [usualMinutes, setUsualMinutes] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [start, setStart] = useState(() => firstFiveDayWeekStart(dateOnlyInTimeZone(new Date(), profile.timeZone)));
+  const minutes = usualMinutes === "" ? null : Number(usualMinutes);
+  const choice: FiveDayTrainingStart = { kind: "startTraining", reviewedWeekStart: start, weeklyMiles,
+    elapsedMinutesPerMile: minutes === null ? null : minutes / 4 };
+  if (!open) return <button type="button" onClick={() => {
+    setStart(firstFiveDayWeekStart(dateOnlyInTimeZone(new Date(), profile.timeZone)));
+    setOpen(true);
+  }}>Compare a five-day starting week</button>;
+  return <fieldset disabled={busy}>
+    <legend>Your five-day starting week</legend>
+    <p>Work toward 30 miles a week with five easy outings, including your Sunday long run. Choose the Wednesday distance you already feel comfortable repeating.</p>
+    <label>Wednesday distance
+      <select value={weeklyMiles} onChange={e => { setWeeklyMiles(e.target.value === "25" ? 25 : 24); setConfirmed(false); }}>
+        <option value={24}>3 miles · 24-mile week</option>
+        {fitsFiveDayTrainingStart(profile, 25) && <option value={25}>4 miles · 25-mile week</option>}
+      </select>
+    </label>
+    <WeekTable week={fiveDayTrainingStartPreview(choice)} title="Your five-day starting schedule" />
+    <label>Usual elapsed minutes for four easy miles (optional)
+      <input type="number" min="0" step="any" value={usualMinutes} onChange={e => setUsualMinutes(e.target.value)} />
+    </label>
+    <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+      These five days, distances and recovery time fit my usual running.</label>
+    <button type="button" onClick={() => { setOpen(false); setConfirmed(false); }}>Cancel</button>
+    <button type="button" disabled={!confirmed || (minutes !== null && (!Number.isFinite(minutes) || minutes <= 0))}
+      onClick={() => save(choice)}>Accept my {weeklyMiles}-mile week</button>
+  </fieldset>;
+}
+
+function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children, trainingProfile, activePlanId }: Omit<Props, "ownerId">) {
   const [state, setState] = useState<Loaded>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const saving = useRef(false);
@@ -97,7 +139,7 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
       const nextWeek = week?.accepted && nextWeekClient ? await nextWeekClient.load() : null;
       if (current) setState({ status: "ready", week, nextWeek });
     }).catch(() => {
-      if (current) setState({ status: "error", message: "Could not read the saved practice week for this account. Check access to the development rehearsal and try again." });
+      if (current) setState({ status: "error", message: "Could not load your saved week. Check your connection and try again." });
     });
     return () => { current = false; };
   }, [client, nextWeekClient, attempt]);
@@ -113,10 +155,12 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
       const week = await client.save(state.week?.revision ?? 0, mutation, crypto.randomUUID());
       setState({ status: "ready", week, nextWeek: null });
     } catch (error) {
-      const stale = error instanceof Error && "code" in error && error.code === "functions/aborted";
-      setState({ status: "error", message: stale
-        ? "Your saved practice week changed. Reload it before reviewing another choice."
-        : "The save could not be confirmed. Reload your practice week to see what was saved." });
+      let message = "The save could not be confirmed. Reload your week to see what was saved.";
+      if (error instanceof Error && "code" in error) {
+        if (error.code === "functions/aborted") message = "Your week changed. Reload it before choosing again.";
+        if (error.code === "functions/failed-precondition" || error.code === "functions/invalid-argument") message = error.message;
+      }
+      setState({ status: "error", message });
     } finally {
       saving.current = false;
       setBusy(false);
@@ -124,7 +168,7 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
   }
   const saved = state.status === "ready" ? state.week : null;
   const week = saved ? restoreFiveDayAccountWeek(saved) : null;
-  const credit = saved ? evaluateFiveDayAccountWednesday(saved, initialFeedback).credit : null;
+  const credit = saved && saved.version !== "five-day-training-start@1" ? evaluateFiveDayAccountWednesday(saved, initialFeedback).credit : null;
   const openingActivity = saved && week && credit && <details><summary>Opening week’s practice activity</summary>
     <p>Week of {dateText(saved.openingStartDate)}. The example runner completed {credit.requiredCompleted}/{credit.requiredTotal} required runs
       and logged {credit.actualMiles} actual miles, including {credit.optionalMiles} optional miles.</p>
@@ -135,15 +179,22 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
       return <li key={date}><time dateTime={date}>{dateText(date)}</time> · {report.actualMiles} mi · {optional ? "Optional" : "Required"} · {report.outcome}</li>;
     })}</ul>
   </details>;
-  const panel = <section className="internal-plan-rehearsal five-day-account-week" aria-label="Saved five-day rehearsal">
-    <header><p className="internal-plan-rehearsal-eyebrow">Development account rehearsal · {surface === "home" ? "Home" : "Plan"}</p>
-      <h2>Saved five-day rehearsal</h2></header>
-    {state.status === "loading" && <p role="status">Loading your saved practice week…</p>}
+  const personal = trainingProfile !== undefined;
+  const showPersonalStart = trainingProfile && !activePlanId && fitsFiveDayTrainingStart(trainingProfile, 24);
+  const liveWeek = saved?.version === "five-day-training-start@1";
+  const fiveDayActive = activePlanId === developmentWeekPlanIds.fiveDay;
+  const hidePanel = personal && ((activePlanId && !fiveDayActive) || (!saved && !showPersonalStart && !fiveDayActive)
+    || (surface === "plan" && (liveWeek || fiveDayActive)));
+  const panel = hidePanel ? null : <section className="internal-plan-rehearsal five-day-account-week" aria-label={personal && (!saved || liveWeek) ? "Five-day training" : "Saved five-day rehearsal"}>
+    {personal && (!saved || liveWeek) ? <header><h2>Five-day training</h2></header> : <header><p className="internal-plan-rehearsal-eyebrow">Development account rehearsal · {surface === "home" ? "Home" : "Plan"}</p>
+      <h2>Saved five-day rehearsal</h2></header>}
+    {state.status === "loading" && <p role="status">Loading your saved week…</p>}
     {state.status === "error" && <>
       <p role="alert">{state.message}</p>
       <button type="button" onClick={reload}>Reload saved week</button>
     </>}
-    {state.status === "ready" && !saved && <>
+    {state.status === "ready" && !saved && showPersonalStart && <FiveDayStart profile={trainingProfile} busy={busy} save={mutation => void save(mutation)} />}
+    {state.status === "ready" && !saved && !personal && <>
       <p>This example starts with five familiar runs totaling 24 miles, including a nine-mile Sunday. The weekly goal is 30 miles. No race is selected.</p>
       <p>Starting the rehearsal saves a practice week and an example log on your development account. Your real plan and logged runs stay unchanged.</p>
       {surface === "home" ? <button type="button" disabled={busy} onClick={() => void save({ kind: "start" })}>Save the 24-mile practice week</button>
@@ -153,24 +204,25 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
       <ActiveFiveDayNextWeek saved={state.nextWeek} />
       {openingActivity}
     </>}
-    {state.status === "ready" && !state.nextWeek && saved && week && credit && <>
-      <h3>Practice week of {dateText(week.startDate)}</h3>
-      <p>This worked example runs through {dateText(week.days[6].date)}.</p>
-      <p>Weekly goal {saved.goalWeeklyMiles} mi · No race selected · Sunday long run</p>
-      <WeekTable title="Saved practice week" week={week} />
+    {state.status === "ready" && !state.nextWeek && saved && week && (credit || liveWeek) && <>
+      <h3>{liveWeek ? "Week" : "Practice week"} of {dateText(week.startDate)}</h3>
+      {!liveWeek && <p>This worked example runs through {dateText(week.days[6].date)}.</p>}
+      <p>Weekly goal {saved.goalWeeklyMiles} mi · {liveWeek ? "" : "No race selected · "}Sunday long run</p>
+      <WeekTable title={liveWeek ? "Your approved training week" : "Saved practice week"} week={week} />
       {openingActivity}
       {saved.accepted ? <>
-        <p>The extra mile on Wednesday is saved. Review the five outings to decide what comes next.</p>
+        <p>{!liveWeek && "The extra mile on Wednesday is saved. "}Review the five outings to decide what comes next.</p>
         {surface === "home" && evidenceClient && <InternalFiveDayWeekCheck
           key={week.startDate} weekStart={week.startDate} client={evidenceClient}
           renderDecision={nextWeekClient && ((evidence, editingOuting) => <InternalFiveDayNextWeek
             client={nextWeekClient} evidence={evidence} editingOuting={editingOuting}
+            today={liveWeek && trainingProfile ? dateOnlyInTimeZone(new Date(), trainingProfile.timeZone) : undefined}
             reload={reload} onAccepted={nextWeek => setState({ status: "ready", week: saved, nextWeek })} />)} />}
       </>
         : surface === "home" ? <Review key={saved.revision} week={saved} busy={busy} onSave={save} />
         : <p>You can compare a change to Wednesday from Home.</p>}
     </>}
-    {busy && <p role="status">Saving your practice week…</p>}
+    {busy && <p role="status">Saving your week…</p>}
   </section>;
   return children ? children(panel) : panel;
 }

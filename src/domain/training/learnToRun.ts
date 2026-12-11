@@ -29,6 +29,7 @@ export interface LearnToRunFeedback {
 }
 
 export type LearnToRunAction =
+  | { readonly kind: "activate" }
   | { readonly kind: "start"; readonly input: LearnToRunStart }
   | {
       readonly kind: "restart";
@@ -122,6 +123,7 @@ function isFeedback(value: unknown): value is LearnToRunFeedback {
 }
 
 export function isLearnToRunAction(value: unknown): value is LearnToRunAction {
+  if (fields(value, ["kind"])) return value.kind === "activate";
   if (fields(value, ["kind", "input"])) return value.kind === "start" && isStart(value.input);
   if (fields(value, ["kind", "completion", "comfortableWalking", "safety"])) {
     return (
@@ -196,6 +198,12 @@ export function evaluateLearnToRun(
     return hold("Check your answers, dates and interval lengths before previewing this week.");
   }
   if (today > "9999-12-25") return hold("Choose a date that leaves room for all seven days.");
+  if (action.kind === "activate") {
+    if (!current || current.revision >= Number.MAX_SAFE_INTEGER || current.week.workouts[2].date < today) {
+      return hold("Review a new dated week before using it in your training calendar.");
+    }
+    return { kind: "preview", plan: { ...current, revision: current.revision + 1 } };
+  }
   if (action.kind === "start") {
     const { input } = action;
     if (input.safety === "concern") return hold(symptoms);

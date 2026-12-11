@@ -12,11 +12,11 @@ export interface FiveDayEvidenceClient<Evidence, Mutation> {
   save(expectedRevision: number, mutation: Mutation, requestId: string): Promise<EvidenceSnapshot<Evidence>>;
 }
 
-type ReportedOuting = Pick<FiveDayOutingEvidence, "status" | "needsReview" | "creditedRunId" | "effort" | "recovery">;
+type ReportedOuting = Pick<FiveDayOutingEvidence, "status" | "needsReview" | "creditedFromTrack" | "creditedRunId" | "effort" | "recovery">;
 
 export function matchesSavedOuting(outing: ReportedOuting, mutation: FiveDayOutingMutation) {
   switch (mutation.kind) {
-    case "clear": return outing.status === "unreported" && !outing.needsReview;
+    case "clear": return !outing.needsReview && (outing.status === "unreported" || outing.creditedFromTrack === true);
     case "skip": return outing.status === "skipped";
     case "confirm": return outing.creditedRunId === mutation.runId || outing.needsReview;
     // A retry can arrive after Track removed or relinked a previously confirmed activity.

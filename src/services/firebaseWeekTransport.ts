@@ -25,3 +25,9 @@ export function firebaseWeekTransport<Request>(
     },
   };
 }
+
+// Five-day account training has separate storage from the historical practice examples.
+export function firebaseFiveDayTrainingTransport<Request extends object>(endpoint: string): WeekTransport<Request> {
+  const transport = firebaseWeekTransport<Request & { trainingWeek: true }>(endpoint);
+  return { currentOwner: transport.currentOwner, call: request => transport.call({ ...request, trainingWeek: true }) };
+}

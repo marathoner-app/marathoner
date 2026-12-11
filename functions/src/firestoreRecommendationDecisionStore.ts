@@ -203,6 +203,9 @@ export function projectRecommendationDecisionWorkouts(options: {
   resultingPlanRevision: number
   updatedWorkouts: readonly PlannedWorkout[]
 } {
+  if (options.plan.targetRaceDate === undefined) {
+    throw new RecommendationDecisionStoreError('invalid-projection')
+  }
   let projection
   try {
     projection = projectAdaptationPlan({

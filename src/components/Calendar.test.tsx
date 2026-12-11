@@ -132,6 +132,16 @@ describe("Calendar", () => {
     ).toBeInTheDocument();
   });
 
+  it("uses the inclusive end and shows the time targets of a runner's undated starter week", () => {
+    const firstOuting: PlannedWorkout = { ...workouts[0], kind: "walk_run", status: "planned", targetDistance: undefined,
+      targetDuration: createDurationSeconds(22 * 60), phase: "learn_to_run" };
+    renderCalendar({ plan: { ...plan, targetRaceDate: undefined, endDate: createDateOnly("2026-08-09") }, workouts: [firstOuting] });
+    expect(screen.getByRole("heading", { name: "Week 1 of 1" })).toBeVisible();
+    const summary = screen.getByLabelText("Selected week summary");
+    expect(summary).toHaveTextContent("Target time22 min");
+    expect(summary).not.toHaveTextContent("0 mi");
+  });
+
   it("uses the runner's preferred distance unit", () => {
     renderCalendar({ distanceUnit: "kilometer" });
 

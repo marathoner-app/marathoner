@@ -221,6 +221,39 @@ describe("RunnerOnboarding", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("completes training-first setup undated and lets the runner add a race later", async () => {
+    const user = userEvent.setup();
+    const undated: UserProfile = {
+      ...completeProfile, targetRace: undefined, completionGoal: undefined,
+    };
+    const view = render(
+      <RunnerOnboarding allowTrainingFirst profile={{ ...undated, preferredLongRunDay: undefined }}
+        onSave={onSave} onClose={onClose} />,
+    );
+    expect(screen.getByRole("radio", { name: "No race date yet" })).toBeChecked();
+    await user.selectOptions(screen.getByLabelText("Preferred long-run day"), "sunday");
+    await user.click(screen.getByRole("button", { name: "Complete setup" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty("targetRace");
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty("completionGoal");
+    view.unmount();
+
+    render(<RunnerOnboarding allowTrainingFirst profile={undated} onSave={onSave} onClose={onClose} />);
+    expect(screen.getByRole("heading", { name: "Review your starting point" })).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "I have a date" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(screen.getByText("Choose a valid marathon date.")).toBeInTheDocument();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    await user.type(screen.getByLabelText("Marathon date"), "2027-05-02");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+    expect(onSave.mock.calls[1][0]).toMatchObject({
+      targetRace: { kind: "date", date: "2027-05-02" },
+      preferredLongRunDay: "sunday",
+      currentRunningFrequencyDaysPerWeek: 4,
+    });
+  });
+
   it("prompts a legacy consistent profile for the missing duration instead of inventing it", async () => {
     const user = userEvent.setup();
     render(
@@ -234,16 +267,23 @@ describe("RunnerOnboarding", () => {
     expect(
       screen.getByRole("heading", { name: "Tell us where you are starting" }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText(/How many consecutive weeks/i)).toHaveValue(null);
+    const duration = screen.getByLabelText(/How many consecutive weeks/i);
+    expect(duration).toHaveValue(null);
 
+    await user.click(duration);
     await user.click(screen.getByRole("button", { name: "Complete setup" }));
 
     expect(
       screen.getByText(/Enter how many consecutive weeks/i),
     ).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
-
-    await user.type(screen.getByLabelText(/How many consecutive weeks/i), "12");
+    expect(screen.getByRole("alert")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Complete setup" }));
+    expect(screen.getByRole("alert")).toHaveFocus();
+    await user.click(duration);
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(duration).toHaveFocus();
+    await user.keyboard("12");
     await user.click(screen.getByRole("button", { name: "Complete setup" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
@@ -277,6 +317,7 @@ describe("RunnerOnboarding", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your connection was interrupted.",
     );
+    expect(screen.getByRole("alert")).toHaveFocus();
     expect(onClose).not.toHaveBeenCalled();
   });
 });

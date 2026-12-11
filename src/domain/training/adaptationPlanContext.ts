@@ -83,6 +83,9 @@ export function deriveAdaptationPlanContext({
   basePlanRules,
   adaptationRules,
 }: DeriveAdaptationPlanContextRequest): AdaptationPlanContextResult {
+  if (plan.targetRaceDate === undefined) {
+    return notReady("plan_without_target_race", "This race-specific check requires a marathon date.");
+  }
   const planStartDay = calendarDay(plan.startDate);
   const targetRaceDay = calendarDay(plan.targetRaceDate);
   const inclusivePreRaceDays = targetRaceDay - planStartDay + 1;

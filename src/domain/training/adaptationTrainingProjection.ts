@@ -222,6 +222,9 @@ export function projectAdaptationFromTrainingSnapshot(
         "The inspected evidence no longer matches the loaded active plan.",
       );
     }
+    if (request.activePlan.targetRaceDate === undefined) {
+      return { kind: "not_ready", code: "plan_without_target_race", message: "This race-specific check requires a marathon date." };
+    }
     const workouts = projectionWorkouts(request.activePlan, request.workouts);
     const adjustment = adjustmentFor(request, workouts);
     const projection = projectAdaptationPlan({

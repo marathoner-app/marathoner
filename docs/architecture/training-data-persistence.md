@@ -134,8 +134,8 @@ Path: `users/{userId}/plans/{planId}`
 | `userId` | string |
 | `name` | nonblank string, at most 120 characters |
 | `startDate` | date-only string |
-| `targetRaceDate` | date-only string |
-| `endDate` | optional date-only string; required for generated plans and may extend through recovery |
+| `targetRaceDate` | date-only string when a race anchors the plan |
+| `endDate` | inclusive date-only boundary, required for a block without a race and for generated plans |
 | `completionGoal` | optional `complete_first_marathon`; required for generated plans |
 | `status` | `draft`, `active`, `completed`, or `archived` |
 | `createdAt` | Firestore `Timestamp` |

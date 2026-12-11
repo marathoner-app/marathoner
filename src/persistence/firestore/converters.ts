@@ -510,7 +510,7 @@ export function trainingPlanToDocument(plan: TrainingPlan): Record<string, unkno
     userId: plan.userId,
     name: plan.name,
     startDate: plan.startDate,
-    targetRaceDate: plan.targetRaceDate,
+    ...(plan.targetRaceDate === undefined ? {} : { targetRaceDate: plan.targetRaceDate }),
     status: plan.status,
     createdAt: timestampFromUtc(plan.createdAt),
     updatedAt: timestampFromUtc(plan.updatedAt),
@@ -535,13 +535,14 @@ export function trainingPlanFromDocument(
   verifySchemaVersion(data);
 
   const endDate = readOptionalString(data, "endDate");
+  const targetRaceDate = readOptionalString(data, "targetRaceDate");
 
   const plan: TrainingPlan = {
     id: createTrainingPlanId(id),
     userId: verifyOwner(readString(data, "userId"), expectedUserId),
     name: readString(data, "name"),
     startDate: createDateOnly(readString(data, "startDate")),
-    targetRaceDate: createDateOnly(readString(data, "targetRaceDate")),
+    ...(targetRaceDate === undefined ? {} : { targetRaceDate: createDateOnly(targetRaceDate) }),
     endDate: endDate === undefined ? undefined : createDateOnly(endDate),
     completionGoal: readOptionalEnum(
       data,

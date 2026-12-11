@@ -234,5 +234,5 @@ jobs:
       - name: Install Chromium for the account restore check
         run: npx playwright install --with-deps chromium
 
-      - name: Restore the same five-day practice week on Home and Plan
-        run: npx firebase emulators:exec --project demo-marathoner --only auth,functions,firestore "npm run test:viewport -- fiveDayAccountWeek.spec.ts"
+      - name: Verify signed-in training journeys and five-day week restore
+        run: npx firebase emulators:exec --project demo-marathoner --only auth,functions,firestore "npm run test:viewport -- fiveDayAccountWeek.spec.ts trainingFirstWeek.spec.ts"

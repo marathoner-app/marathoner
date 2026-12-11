@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createDateOnly, createIanaTimeZone, createUtcDateTime } from "./dates";
 import { nextFiveDayAccountWeek } from "./fiveDayAccountWeek";
 import {
-  evaluateFiveDayNextWeek as evaluate, initialFiveDayNextWeekAnswers, isFiveDayNextWeekAnswers,
+  elapsedFiveDayFollowup, evaluateFiveDayNextWeek as evaluate, initialFiveDayNextWeekAnswers, isFiveDayNextWeekAnswers,
   isFiveDayNextWeekPreview, type FiveDayNextWeekAnswers,
 } from "./fiveDayNextWeek";
 import { applyFiveDayWeekEvidence, decodeFiveDayWeekEvidence, summarizeFiveDayWeekEvidence, type FiveDayWeekReports } from "./fiveDayWeekEvidence";
@@ -169,6 +169,22 @@ describe("choosing the week after the accepted 25-mile week", () => {
     expect(evaluate(week(), { ...answers, spacingWorks: null }).increase).toBeNull();
   });
 
+  it("uses the pace reviewed with a live weekday limit while keeping historical practice decisions intact", () => {
+    const evidence = { ...week(), elapsedMinutesPerMile: null };
+    const limited = { ...answers, timeLimitMinutes: 55 };
+    expect(evaluate(evidence, limited).repeat).toBeNull();
+    const updated = { ...limited, elapsedMinutesForFourMiles: 44 };
+    const decision = evaluate(evidence, updated);
+    expect(decision.increase?.days.find(day => day.day === answers.growDay)).toMatchObject({ miles: 5, estimatedMinutes: 55 });
+    expect(evaluate(evidence, { ...updated, timeLimitMinutes: 54 })).toMatchObject({ repeat: { totalMiles: 25 }, increase: null });
+    expect(evaluate({ ...evidence, elapsedMinutesPerMile: 10 }, updated).increase?.elapsedMinutesPerMile).toBe(11);
+    expect(evaluate(week(), updated)).toMatchObject({ repeat: null, increase: null });
+    for (const elapsedMinutesForFourMiles of [0, -1, Infinity, NaN]) {
+      expect(isFiveDayNextWeekAnswers({ ...updated, elapsedMinutesForFourMiles })).toBe(false);
+    }
+    expect(isFiveDayNextWeekAnswers({ ...updated, timeLimitMinutes: null })).toBe(false);
+  });
+
   it("rejects plans with another date, another long run, or an unapproved second change", () => {
     const { increase, repeat } = evaluate(week(), answers);
     expect(isFiveDayNextWeekPreview(increase)).toBe(true);
@@ -191,4 +207,9 @@ describe("choosing the week after the accepted 25-mile week", () => {
       expect(isFiveDayNextWeekAnswers({ ...answers, ...changed })).toBe(false);
     }
   });
+});
+
+it("keeps the live follow-up open through its last outing and flags a wholly elapsed week", () => {
+  expect(elapsedFiveDayFollowup(monday, addDays(monday, 13))).toBeNull();
+  expect(elapsedFiveDayFollowup(monday, addDays(monday, 14))).toContain("follow-up week ended on 2027-01-24");
 });

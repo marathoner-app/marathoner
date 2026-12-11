@@ -549,7 +549,7 @@ function TrainingScreens({
   const runnerProfileOpeningTriggerRef = useRef<HTMLElement | null>(null);
   const runnerProfileTriggerRef = useRef<HTMLButtonElement>(null);
   const restoreRunnerProfileFocus = useRef(false);
-  const onboardingComplete = isRunnerProfileOnboardingComplete(training.profile);
+  const onboardingComplete = isRunnerProfileOnboardingComplete(training.profile, RunnerPathwayEntry !== null);
   const synchronizedActivePlan = useMemo(
     () => training.plans.find((plan) => plan.status === "active") ?? null,
     [training.plans],
@@ -732,6 +732,7 @@ function TrainingScreens({
 
         {showOnboarding && (
           <RunnerOnboarding
+            allowTrainingFirst={RunnerPathwayEntry !== null}
             profile={training.profile}
             onSave={training.saveProfile}
             onClose={closeOnboarding}
@@ -742,6 +743,8 @@ function TrainingScreens({
                   key={ownerId}
                   ownerId={ownerId}
                   entryPoint="setup"
+                  profile={training.profile}
+                  activePlanId={synchronizedActivePlan?.id ?? null}
                   timeZone={training.profile?.timeZone}
                 />
               </Suspense>
@@ -844,7 +847,9 @@ function TrainingScreens({
               <RunnerPathwayEntry
                 key={ownerId}
                 ownerId={ownerId}
-                entryPoint="training-check"
+                entryPoint={onboardingComplete && !synchronizedActivePlan ? "first-week" : "training-check"}
+                profile={training.profile}
+                activePlanId={synchronizedActivePlan?.id ?? null}
                 timeZone={training.profile?.timeZone}
               />
             </Suspense>

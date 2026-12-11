@@ -98,8 +98,9 @@ function ReviewOuting(props: OutingProps) {
           : <span>Linked to another planned workout</span>}
       </li>)}</ul>}
       {outing.status !== "skipped" && <button type="button" onClick={() => save({kind: "skip", weekStart, date})}>Mark {name} as skipped</button>}
+      {outing.creditedFromTrack && <p>Track linked this run to the scheduled workout.</p>}
       {creditedRunId && <p>Changing the match also clears this outing’s effort and recovery reports.</p>}
-      {(outing.status !== "unreported" || outing.needsReview) && <button type="button"
+      {!outing.creditedFromTrack && (outing.status !== "unreported" || outing.needsReview) && <button type="button"
         onClick={() => save({kind: "clear", weekStart, date})}>Clear {name} report</button>}
     </fieldset>
     {creditedRunId && <Feedback key={creditedRunId + ":" + outing.effort + ":" + outing.recovery} {...props} runId={creditedRunId} />}

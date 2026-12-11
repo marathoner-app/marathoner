@@ -147,11 +147,13 @@ export function validateTrainingPlan(plan: TrainingPlan): ValidationIssue[] {
     });
   }
 
-  if (plan.targetRaceDate < plan.startDate) {
+  if (plan.targetRaceDate !== undefined && plan.targetRaceDate < plan.startDate) {
     issues.push({ field: "targetRaceDate", message: "Target race date cannot precede plan start date." });
   }
 
-  if (plan.endDate !== undefined && plan.endDate < plan.targetRaceDate) {
+  if (plan.targetRaceDate === undefined && (plan.endDate === undefined || plan.endDate < plan.startDate)) {
+    issues.push({ field: "endDate", message: "A plan without a race date needs an end date on or after its start." });
+  } else if (plan.targetRaceDate !== undefined && plan.endDate !== undefined && plan.endDate < plan.targetRaceDate) {
     issues.push({ field: "endDate", message: "Plan end date cannot precede target race date." });
   }
 
@@ -203,10 +205,8 @@ export function validateWorkoutForPlan(
     issues.push({ field: "userId", message: "Workout and plan must belong to the same user." });
   }
 
-  if (
-    workout.scheduledDate < plan.startDate ||
-    workout.scheduledDate > (plan.endDate ?? plan.targetRaceDate)
-  ) {
+  const endDate = plan.endDate ?? plan.targetRaceDate;
+  if (endDate === undefined || workout.scheduledDate < plan.startDate || workout.scheduledDate > endDate) {
     issues.push({
       field: "scheduledDate",
       message: "Workout date must fall within the training plan date range.",

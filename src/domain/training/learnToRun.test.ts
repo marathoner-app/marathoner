@@ -45,6 +45,16 @@ function opening(input = start, today = monday) {
 }
 
 describe("the learn-to-run opening", () => {
+  it("can explicitly activate a saved dated week through its last outing without adding training history", () => {
+    const saved = opening();
+    const activate = { kind: "activate" } as const;
+    const lastDate = saved.week.workouts[2].date;
+    expect(isLearnToRunAction(activate)).toBe(true);
+    expect(preview(saved, activate, lastDate)).toEqual({ ...saved, revision: saved.revision + 1 });
+    expect(evaluateLearnToRun(null, activate, monday).kind).toBe("hold");
+    expect(evaluateLearnToRun(saved, activate, createDateOnly("2026-12-14")).kind).toBe("hold");
+  });
+
   it("dates three real outings in the next seven days, including today and across a year boundary", () => {
     const p = opening(start, createDateOnly("2026-12-30"));
     expect(p.week.workouts).toEqual([

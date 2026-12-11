@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createDateOnly, createIanaTimeZone, createUtcDateTime, type DateOnly } from "./dates";
 import { decodeFiveDayWednesdayEvidence, summarizeFiveDayWednesdayEvidence } from "./fiveDayWednesdayEvidence";
+import { developmentWeekPlanIds, developmentWeekWorkoutId } from "./developmentWeekIds";
+import { matchesSavedOuting } from "../../services/fiveDayEvidenceClient";
 import { nextFiveDayAccountWeek } from "./fiveDayAccountWeek";
 import {
   applyFiveDayWeekEvidence as apply, decodeFiveDayWeekEvidence, decodeFiveDayWeekReports,
@@ -32,6 +34,8 @@ const required = [1, 2, 3, 5, 6].map(offset => {
   const date = addDays(weekStart, offset);
   return { date, run: trackRun(date, offset === 6 ? 9 : 4) };
 });
+const training = nextFiveDayAccountWeek(null, { kind: "startTraining", reviewedWeekStart: weekStart,
+  weeklyMiles: 25, elapsedMinutesPerMile: 10 }, weekStart);
 const wednesday = required[1];
 const thursday = required[2];
 function confirmAll(records: readonly CompletedRun[]) {
@@ -57,6 +61,62 @@ describe("Training Check for the full approved five-day week", () => {
     expect(result.actualMiles).toBeCloseTo(27);
     expect(result.optionalMiles).toBeCloseTo(2);
     expect(decodeFiveDayWeekEvidence(JSON.parse(JSON.stringify(result)))).toEqual(result);
+  });
+
+  it("credits a durable Track link once and keeps an explicitly selected outing or skip", () => {
+    const linked = { ...wednesday.run, plannedWorkoutPlanId: developmentWeekPlanIds.fiveDay,
+      plannedWorkoutId: developmentWeekWorkoutId(wednesday.date) };
+    const extra = trackRun(wednesday.date, 1, "second");
+    const runs = [extra, linked, linked];
+    const summarizeWednesday = (reports: FiveDayWeekReports) => summarize(training, runs, reports).days[1];
+    expect(summarizeWednesday({})).toMatchObject({ creditedRunId: linked.id, creditedFromTrack: true, status: "completed" });
+    expect(summarize(training, runs, {}).requiredCompleted).toBe(1);
+    expect(summarize(plan, runs, {}).requiredCompleted).toBe(0);
+    expect(summarize(training, runs, {}).actualMiles).toBeCloseTo(5);
+    expect(decodeFiveDayWednesdayEvidence(summarizeFiveDayWednesdayEvidence(training, runs, null)))
+      .toMatchObject({ creditedRunId: linked.id, creditedFromTrack: true });
+
+    const mutation = { weekStart, date: wednesday.date };
+    const selected = apply(training, runs, {}, { ...mutation, kind: "confirm", runId: extra.id });
+    expect(summarizeWednesday(selected).creditedRunId).toBe(extra.id);
+    const skipped = apply(training, runs, selected, { ...mutation, kind: "skip" });
+    expect(summarizeWednesday(skipped).status).toBe("skipped");
+    const clear = { ...mutation, kind: "clear" } as const;
+    const cleared = apply(training, runs, skipped, clear);
+    expect(summarizeWednesday(cleared)).toMatchObject({ creditedRunId: linked.id, creditedFromTrack: true });
+    expect(matchesSavedOuting(summarizeWednesday(cleared), clear)).toBe(true);
+
+    const feedback = apply(training, runs, {}, { ...mutation, kind: "feedback", runId: linked.id,
+      effort: "unusually_hard", recovery: null });
+    expect(decodeFiveDayWeekReports(feedback, weekStart)).toEqual(feedback);
+    expect(summarizeWednesday(feedback)).toMatchObject({ creditedRunId: linked.id, status: "completed_unusually_hard" });
+    expect(summarize(training, [extra, wednesday.run], feedback).days[1])
+      .toMatchObject({ creditedRunId: null, effort: null, needsReview: true });
+  });
+
+  it("keeps wrong-day, wrong-plan and ambiguous Track links out of automatic credit", () => {
+    const linked = { ...wednesday.run, plannedWorkoutPlanId: developmentWeekPlanIds.fiveDay,
+      plannedWorkoutId: developmentWeekWorkoutId(wednesday.date) };
+    const conflict = { ...linked, id: createCompletedRunId("other-linked-run") };
+    expect(summarize(training, [conflict, linked], {}).days[1]).toMatchObject({ creditedRunId: null });
+    const others = [{ ...linked, plannedWorkoutPlanId: developmentWeekPlanIds.learnToRun },
+      { ...linked, id: conflict.id, plannedWorkoutId: developmentWeekWorkoutId(thursday.date) }];
+    expect(summarize(training, others, {}).days[1]).toMatchObject({ creditedRunId: null, candidates: [
+      { eligible: false }, { eligible: false },
+    ] });
+  });
+
+  it("decodes an accepted 24-mile start with a three-mile Wednesday and preserves the actual pace estimate", () => {
+    const start = nextFiveDayAccountWeek(null, { kind: "startTraining", reviewedWeekStart: weekStart,
+      weeklyMiles: 24, elapsedMinutesPerMile: null }, weekStart);
+    const week = summarize(start, [], {});
+    expect(decodeFiveDayWeekEvidence(week)).toMatchObject({ plannedWeekMiles: 24, elapsedMinutesPerMile: null });
+    const middle = summarizeFiveDayWednesdayEvidence(start, [], null);
+    expect(decodeFiveDayWednesdayEvidence(middle).plannedWednesdayMiles).toBe(3);
+    expect(() => decodeFiveDayWeekEvidence({ ...week, plannedWeekMiles: 25 })).toThrow();
+    expect(() => decodeFiveDayWednesdayEvidence({ ...middle, plannedWednesdayMiles: 4 })).toThrow();
+    expect(() => decodeFiveDayWeekEvidence({ ...week, elapsedMinutesPerMile: -1 })).toThrow();
+    expect(summarize(plan, [], {})).not.toHaveProperty("elapsedMinutesPerMile");
   });
 
   it("keeps optional-only totals identical across both views for runs on different days", () => {

@@ -73,6 +73,19 @@ describe("training plan repository", () => {
     expect(archived.status).toBe("archived");
   });
 
+  it("round-trips a dated training block without attributing a race and requires an inclusive end", async () => {
+    const endDate = createDateOnly("2026-08-09");
+    const saved = await repositories.plans.create({ name: "First run/walk week", startDate: planInput.startDate, endDate });
+    const path = `users/${userId}/plans/${saved.id}`;
+    const document = store.read(path)!;
+    expect(document).not.toHaveProperty("targetRaceDate");
+    await expect(repositories.plans.get(saved.id)).resolves.toMatchObject({ endDate });
+    const { endDate: removed, ...unbounded } = document;
+    expect(removed).toBe(endDate);
+    store.overwrite(path, unbounded);
+    await expect(repositories.plans.get(saved.id)).rejects.toMatchObject({ code: "invalid_data" });
+  });
+
   it("returns null for a missing plan and rejects an invalid update", async () => {
     const missingId = createTrainingPlanId("missing-plan");
     const plan = await repositories.plans.create(planInput);

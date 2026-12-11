@@ -25,6 +25,7 @@ import {
 
 interface RunnerOnboardingProps {
   readonly children?: ReactNode;
+  readonly allowTrainingFirst?: boolean;
   readonly profile: UserProfile | null;
   readonly onSave: (input: SaveUserProfileInput) => Promise<UserProfile>;
   readonly onClose: () => void;
@@ -75,6 +76,7 @@ function distanceLabel(unit: DistanceUnit): string {
 
 export default function RunnerOnboarding({
   children,
+  allowTrainingFirst = false,
   profile,
   onSave,
   onClose,
@@ -86,7 +88,8 @@ export default function RunnerOnboarding({
   const dialogRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
-  const wasComplete = isRunnerProfileOnboardingComplete(profile);
+  const [invalidSubmissions, setInvalidSubmissions] = useState(0);
+  const wasComplete = isRunnerProfileOnboardingComplete(profile, allowTrainingFirst);
   const unitLabel = distanceLabel(draft.preferredDistanceUnit);
 
   const update = <Key extends keyof RunnerProfileDraft>(
@@ -130,12 +133,12 @@ export default function RunnerOnboarding({
   };
 
   const save = async (requireComplete: boolean) => {
-    const nextErrors = validateRunnerProfileDraft(draft, requireComplete);
+    const nextErrors = validateRunnerProfileDraft(draft, requireComplete, allowTrainingFirst);
     setErrors(nextErrors);
     setSubmitError(null);
 
     if (Object.keys(nextErrors).length > 0) {
-      focusErrorSummary();
+      setInvalidSubmissions(count => count + 1);
       return;
     }
 
@@ -149,7 +152,7 @@ export default function RunnerOnboarding({
           ? error.message
           : "Your runner profile could not be saved. Please try again.",
       );
-      focusErrorSummary();
+      setInvalidSubmissions(count => count + 1);
     } finally {
       setIsSaving(false);
     }
@@ -165,6 +168,10 @@ export default function RunnerOnboarding({
   useLayoutEffect(() => {
     headingRef.current?.focus();
   }, []);
+
+  useLayoutEffect(() => {
+    if (invalidSubmissions > 0) errorSummaryRef.current?.focus();
+  }, [invalidSubmissions]);
 
   const handleDialogKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape" && !isSaving) {
@@ -192,15 +199,6 @@ export default function RunnerOnboarding({
     }
   };
 
-  function focusErrorSummary() {
-    if (typeof window.requestAnimationFrame === "function") {
-      window.requestAnimationFrame(() => errorSummaryRef.current?.focus());
-      return;
-    }
-
-    errorSummaryRef.current?.focus();
-  }
-
   return (
     <section
       ref={dialogRef}
@@ -221,8 +219,9 @@ export default function RunnerOnboarding({
               {wasComplete ? "Review your starting point" : "Tell us where you are starting"}
             </h1>
             <p id="onboarding-description">
-              These answers give Marathoner the context to evaluate a first-marathon
-              path. They do not create a plan or promise a finish time yet.
+              {allowTrainingFirst
+                ? "Tell us how you run now and which days fit your week. You can add a race when you have one."
+                : "These answers give Marathoner the context to evaluate a first-marathon path. They do not create a plan or promise a finish time yet."}
             </p>
           </div>
           <button
@@ -380,10 +379,22 @@ export default function RunnerOnboarding({
             <fieldset className="onboarding-question onboarding-question-wide">
               <legend>When are you hoping to run your marathon?</legend>
               <p id="runner-race-help">
-                The available preparation time determines whether a responsible plan
-                is possible. A target window is fine if you have not chosen a race.
+                {allowTrainingFirst
+                  ? "Start training now, or add a date or window to plan for a race."
+                  : "The available preparation time determines whether a responsible plan is possible. A target window is fine if you have not chosen a race."}
               </p>
               <div className="onboarding-choice-row">
+                {allowTrainingFirst && (
+                  <label>
+                    <input
+                      type="radio"
+                      name="race-timing"
+                      checked={draft.raceTimingMode === ""}
+                      onChange={() => update("raceTimingMode", "")}
+                    />
+                    No race date yet
+                  </label>
+                )}
                 <label>
                   <input
                     type="radio"
@@ -689,10 +700,11 @@ export default function RunnerOnboarding({
             </div>
 
             <fieldset className="onboarding-question onboarding-question-wide">
-              <legend>What is the goal for this first plan?</legend>
+              <legend>{allowTrainingFirst ? "First marathon goal (optional)" : "What is the goal for this first plan?"}</legend>
               <p id="runner-goal-help">
-                The founding beta is completion-focused. Finish-time targeting waits
-                until enough trustworthy training data exists.
+                {allowTrainingFirst
+                  ? "Select this if you are working toward your first marathon."
+                  : "The founding beta is completion-focused. Finish-time targeting waits until enough trustworthy training data exists."}
               </p>
               <label className="onboarding-confirmation">
                 <input
