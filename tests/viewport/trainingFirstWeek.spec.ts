@@ -1,3 +1,4 @@
+import { checkTwoDayTravelWeek } from "./twoDayTravelWeek";
 import { acceptWeekWithDelayedCalendar } from "./acceptWeekWithDelayedCalendar";
 import { checkRunWalkBaseHandoff } from "./runWalkBaseHandoff";
 import { checkEstablishedWeekHandoff } from "./establishedWeekHandoff";
@@ -80,4 +81,9 @@ test("a beginner logs three weeks from first setup through the first base-week c
   await page.setViewportSize({ width: 390, height: 844 });
   test.setTimeout(180_000);
   await checkRunWalkBaseHandoff(page);
+});
+
+test("a two-day runner logs one outing, misses one for travel and keeps their usual week", async ({page}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkTwoDayTravelWeek(page);
 });
