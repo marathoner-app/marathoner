@@ -1,3 +1,4 @@
+import { useTrainingCheck } from "./trainingCheckContext";
 import type { DateOnly } from "../domain/training/dates";
 import { useRef, useState } from "react";
 import {
@@ -71,6 +72,8 @@ export default function InternalFiveDayNextWeek({ client, evidence, onAccepted, 
   client: FiveDayNextWeekClient; evidence: FiveDayWeekEvidenceSnapshot;
   onAccepted: (saved: SavedFiveDayNextWeek) => void; reload: () => void; editingOuting: boolean; today?: DateOnly;
 }) {
+  const shared = useTrainingCheck();
+  const direct = Boolean(shared);
   const [weeklyAnswers, setAnswers] = useState<FiveDayNextWeekAnswers>(initialFiveDayNextWeekAnswers);
   const [fourMileMinutes, setFourMileMinutes] = useState("");
   const [skipDrafts, setSkipDrafts] = useState<Record<string, SkipDraft>>({});
@@ -107,6 +110,7 @@ export default function InternalFiveDayNextWeek({ client, evidence, onAccepted, 
     try {
       onAccepted(await client.save(evidence, answers, choice, crypto.randomUUID()));
     } catch (err) {
+      shared?.reportUnconfirmedSave?.(true);
       const stale = err instanceof Error && "code" in err && err.code === "functions/aborted";
       const expired = err instanceof Error && "code" in err && err.code === "functions/failed-precondition" && err.message.includes("follow-up week ended");
       setError(expired ? err.message : stale ? "The week changed while you were comparing it. Reload to review the latest activity and decision."
@@ -119,7 +123,7 @@ export default function InternalFiveDayNextWeek({ client, evidence, onAccepted, 
   }
   const late = today && elapsedFiveDayFollowup(evidence.weekStart, today);
   if (late) return <p>{late}</p>;
-  if (error) return <div><p role="alert">{error}</p><button type="button" onClick={reload}>Reload week decision</button></div>;
+  if (error) return <div><p role="alert">{error}</p><button type="button" onClick={() => { shared?.reportUnconfirmedSave?.(false); reload(); }}>Reload week decision</button></div>;
   return <fieldset disabled={busy || editingOuting}>
     <legend>Decide next week</legend>
     <label>How did the week feel?
@@ -163,7 +167,11 @@ export default function InternalFiveDayNextWeek({ client, evidence, onAccepted, 
     {preview && check.repeat && <section aria-label="Next week preview">
       <h4>Week of {dateText(check.repeat.startDate)}</h4>
       <p>Current schedule {check.repeat.previousTotalMiles} mi{paceLabel(check.repeat)}</p>
-      <Schedule repeat={check.repeat} increase={check.increase} />
+      {check.increase ? check.increase.days.map(day => {
+        const previous = check.repeat?.days.find(run => run.day === day.day);
+        return previous && previous.miles !== day.miles && <p key={day.date}><strong>{dateText(day.date)} · {previous.miles} → {day.miles} mi</strong>. Your other runs keep their distances.</p>;
+      }) : <p>Repeat the same distances on your usual days.</p>}
+      <details open={!direct}><summary>Compare the full week</summary><Schedule repeat={check.repeat} increase={check.increase} /></details>
       <button type="button" onClick={() => setPreviewEvidence(null)}>Cancel next week preview</button>
       <button type="button" onClick={() => void accept("repeat")}>Repeat the {check.repeat.totalMiles}-mile week</button>
       {check.increase && <button type="button" onClick={() => void accept("increase")}>Accept the {check.increase.totalMiles}-mile week</button>}

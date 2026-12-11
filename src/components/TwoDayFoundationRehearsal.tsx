@@ -1,3 +1,5 @@
+import WeekTargetChanges from "./WeekTargetChanges";
+import { useTrainingCheck } from "./trainingCheckContext";
 import { useState, type FormEvent } from "react";
 import type { DateOnly } from "../domain/training/dates";
 import {
@@ -45,11 +47,11 @@ const dates = new Intl.DateTimeFormat("en-US", {
 });
 const showDate = (date: DateOnly) => dates.format(new Date(date + "T00:00:00Z"));
 
-function Options({ name, label, choices }: { name: string; label: string; choices: Record<string, string> }) {
+function Options({ name, label, choices, initial = "" }: { initial?: string; name: string; label: string; choices: Record<string, string> }) {
   return (
     <label>
       {label}
-      <select name={name} defaultValue="" required>
+      <select name={name} defaultValue={initial} required>
         <option value="">Choose an answer</option>
         {Object.entries(choices).map(([key, value]) => (
           <option value={key} key={key}>
@@ -114,6 +116,7 @@ function WeekForm({
   cancel: () => void;
   onEdit: () => void;
 }) {
+  const evidence = useTrainingCheck();
   const [intervals, setIntervals] = useState(false);
   const [shorter, setShorter] = useState(false);
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -181,18 +184,24 @@ function WeekForm({
         <>
           <fieldset>
             <legend>Your last two outings</legend>
+            <p>{describeTwoDayRhythm(saved.week.rhythm)}</p>
             <p>
               Include runs you did without a watch. Count an outing as completed if you did its planned
               minutes.
             </p>
-            {saved.week.workouts.map(({ date, minutes }) => (
-              <Options
-                name={date}
-                label={`${showDate(date)} · ${minutes} min`}
-                choices={outcomes}
-                key={date}
-              />
-            ))}
+            {saved.week.workouts.map(({ date, minutes }) => {
+              const logged = evidence?.linkedMinutes.get(date);
+              const completed = logged !== undefined && logged >= minutes;
+              const answer = <Options name={date} initial={completed ? "completed" : ""}
+                label={showDate(date) + " · " + minutes + " min"} choices={outcomes} />;
+              return completed ? <details key={date}>
+                <summary>{showDate(date)} · {Math.round(logged)} min logged · Edit</summary>
+                {answer}
+              </details> : <div key={date}>
+                {evidence && <p>{logged === undefined ? "No linked run for " + showDate(date) + ". Did you get out that day?" : Math.round(logged) + " min logged."}</p>}
+                {answer}
+              </div>;
+            })}
           </fieldset>
           <label>
             <span>
@@ -222,7 +231,7 @@ function WeekForm({
             <fieldset key={key}>
               <legend>{key} familiar outing</legend>
               <div className="first-base-grid">
-                <Options name={key + "Day"} label={key + " outing day"} choices={days} />
+                <Options name={key + "Day"} label={key + " outing day"} choices={days} initial={evidence?.days.length === 2 ? evidence.days[key === "First" ? 0 : 1] : ""} />
                 <DurationField name={key + "Minutes"} label={key + " outing minutes"} />
               </div>
             </fieldset>
@@ -284,7 +293,8 @@ export default function TwoDayFoundationRehearsal({ today, client }: Props) {
       }
       savedTitle={() => "Your saved two-run week"}
       form={(props) => <WeekForm {...props} />}
-      summary={(plan, preview) => (
+      changes={(before, after) => <WeekTargetChanges before={before.week.workouts} after={after.week.workouts} />}
+        summary={(plan, preview) => (
         <>
           {preview && plan.lastCompletedCount !== null && (
             <p>

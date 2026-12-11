@@ -1,3 +1,4 @@
+import { useTrainingCheck } from "./trainingCheckContext";
 import { PublishWeekContext } from "../training/usePublishedWeek";
 import { useContext, useEffect, useRef, useState } from "react";
 import type { DateOnly } from "../domain/training/dates";
@@ -268,7 +269,9 @@ function CheckIn({
   onReview: (action: LearnToRunAction) => void;
   onCancel: () => void;
 }) {
-  const [completion, setCompletion] = useState<LearnToRunFeedback["completion"] | "">("");
+  const evidence = useTrainingCheck();
+  const allLinked = current.week.workouts.every(({ date }) => (evidence?.linkedMinutes.get(date) ?? 0) * 60 >= current.week.totalSeconds);
+  const [completion, setCompletion] = useState<LearnToRunFeedback["completion"] | "">(allLinked ? "all" : "");
   const [feeling, setFeeling] = useState<LearnToRunFeedback["feeling"] | "">("");
   const [repeatable, setRepeatable] = useState("");
   const [safety, setSafety] = useState<LearnToRunFeedback["safety"] | "">("");
@@ -287,6 +290,7 @@ function CheckIn({
         Think about the three outings starting {shortDate(current.week.workouts[0].date)}. Include any you did
         without a watch.
       </p>
+      <details open={!allLinked || completion !== "all"}><summary>{allLinked ? "Three planned outings logged · Edit" : "Your outings this week"}</summary>
       <Answer
         label="Which outings did you complete?"
         value={completion}
@@ -307,6 +311,7 @@ function CheckIn({
           ["unknown", "Unsure"],
         ]}
       />
+      </details>
       {restart && (
         <fieldset>
           <legend>Start again on fresh dates</legend>
@@ -414,6 +419,9 @@ interface Props {
 type Preview = { action: LearnToRunAction; plan: SavedLearnToRun; date: DateOnly; id: string };
 
 export default function LearnToRunRehearsal({ today, client, profile, activePlanId, baseWeekActive, onOpenBaseWeek, onOpenTwoDayWeek, requireCreditedBaseHandoff = false }: Props) {
+  const shared = useTrainingCheck();
+  const direct = Boolean(shared);
+  const reportUnconfirmedSave = shared?.reportUnconfirmedSave;
   const publishWeek = useContext(PublishWeekContext);
   const [saved, setSaved] = useState<SavedLearnToRun | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -440,7 +448,10 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
       .load()
       .then((record) => {
         if (active) {
+          reportUnconfirmedSave?.(false);
           setSaved(record);
+          const last = record?.week.workouts.at(-1);
+          setChecking(Boolean(direct && last && today >= last.date && !record?.baseCheckAvailable));
           setLoading(false);
         }
       })
@@ -453,7 +464,7 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
     return () => {
       active = false;
     };
-  }, [client, attempt]);
+  }, [client, attempt, direct, reportUnconfirmedSave, today]);
 
   function review(action: LearnToRunAction) {
     const result = evaluateLearnToRun(saved, action, today);
@@ -492,6 +503,7 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
       setChecking(false);
       setHold("");
     } catch {
+      reportUnconfirmedSave?.(true);
       setError("The save could not be confirmed. Reload your account to see which week is saved.");
       setPreview(null);
     } finally {

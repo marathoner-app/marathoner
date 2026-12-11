@@ -49,6 +49,7 @@ const run = {
 function renderSurface(
   client: ClosedBetaAdaptationRecommendationClient,
   evidence: readonly RecommendationEvidenceV2[] = [],
+  pathway?: React.ReactNode,
 ) {
   return render(
     <RecommendationEvidenceContext.Provider
@@ -62,6 +63,7 @@ function renderSurface(
       }}
     >
       <ClosedBetaAdaptationSurface
+        pathway={pathway}
         manifest={closedBetaMethodologyManifestFixture}
         activePlanState={activePlanState}
         workouts={[workout]}
@@ -192,7 +194,8 @@ describe("ClosedBetaAdaptationSurface", () => {
       decision: "pending",
       evaluationInput: { evaluatedPlanRevision: 3 },
     } as unknown as RecommendationEvidenceV2;
-    renderSurface(client, [pendingEvidence]);
+    renderSurface(client, [pendingEvidence], <button>Review my week</button>);
+    expect(screen.queryByRole("button", { name: "Review my week" })).toBeNull();
 
     await user.click(
       screen.getByRole("button", { name: "Review recommendation" }),

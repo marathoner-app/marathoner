@@ -148,7 +148,7 @@ export default function InternalPlanProposalRehearsalLive({
         sessionDraftPlan={sessionDraftPlan}
         isSessionAdaptationActive={isSessionAdaptationActive}
       />
-      <InternalFourDayPlanRehearsal
+      <InternalFourDayPlanRehearsal fromPlan
         account={{ ownerId, client: fourDayClient, timeZone: profile?.timeZone ?? utcTimeZone }}
       />
       <InternalPlanProposalRehearsal

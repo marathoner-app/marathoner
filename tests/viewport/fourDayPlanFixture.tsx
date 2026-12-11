@@ -5,4 +5,4 @@ import "../../src/index.css";
 const root = document.getElementById("root");
 if (!root) throw new Error("Four-day plan preview root was not found.");
 
-createRoot(root).render(<InternalFourDayPlanRehearsal />);
+createRoot(root).render(<InternalFourDayPlanRehearsal fromPlan />);

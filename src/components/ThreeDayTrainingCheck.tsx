@@ -1,3 +1,4 @@
+import { useTrainingCheck } from "./trainingCheckContext";
 import { formatTrainingMinutes } from "../domain/training/trainingMinutes";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { DateOnly } from "../domain/training/dates";
@@ -127,7 +128,13 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
 }) {
   const eligible = state.calendar.weeks.filter(week => week.phase !== "race" && week.startDate <= today);
   const [choice, setChoice] = useState<number | null>(null);
-  const week = eligible.find(w => w.week === choice) ?? eligible.at(-1);
+  const direct = Boolean(useTrainingCheck());
+  const pendingWeek = direct && [...state.reports].reverse().find(report => {
+    const preview = previewThreeDayTrainingCheck(calendar.input, calendar.trainingChecks ?? [], report, today);
+    return preview.proposal || preview.resumption;
+  });
+  const next = direct && eligible.find(w => !state.reports.some(report => report.week === w.week));
+  const week = eligible.find(w => w.week === choice) ?? (pendingWeek && eligible.find(w => w.week === pendingWeek.week) || next || eligible.at(-1));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);

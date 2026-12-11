@@ -28,7 +28,7 @@ function fiveDayCalendar(days: CalendarDays): PublishedWeek {
 export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
   ownerId: string;
   surface: "home" | "plan";
-  children: (panel: ReactNode, updatingNextWorkout: boolean) => ReactNode;
+  children: (panel: ReactNode, updatingNextWorkout: boolean, fiveDayReviewAvailable: boolean) => ReactNode;
 }) {
   const training = useTrainingData();
   const activePlan = training.plans.find(plan => plan.status === "active");
@@ -61,10 +61,10 @@ export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
   const evidenceClient = useMemo(() => createFirebaseFiveDayWeekEvidenceClient(ownerId), [ownerId]);
 
   return <PublishWeekContext.Provider value={publish}>
-    {import.meta.env.MODE === "ios-beta" && isTwoDayTestFlightAccount(ownerId) ? children(null, updating) :
+    {import.meta.env.MODE === "ios-beta" && isTwoDayTestFlightAccount(ownerId) ? children(null, updating, false) :
     <InternalFiveDayAccountWeek ownerId={ownerId} client={client} evidenceClient={evidenceClient}
       nextWeekClient={nextWeekClient} surface={surface} trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
-      {panel => children(panel, updating)}
+      {(panel, reviewAvailable) => children(panel, updating, reviewAvailable)}
     </InternalFiveDayAccountWeek>}
   </PublishWeekContext.Provider>;
 }

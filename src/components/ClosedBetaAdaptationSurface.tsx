@@ -1,4 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import TrainingCheckEntry from "./TrainingCheckEntry";
+import TrainingCheckGraphic from "./TrainingCheckGraphic";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   CLOSED_BETA_ADAPTATION_RECOMMENDATION_SCHEMA_VERSION,
@@ -20,7 +22,8 @@ import RecommendationDecisionSurface from "./RecommendationDecisionSurface";
 import "./ClosedBetaAdaptationSurface.css";
 
 interface ClosedBetaAdaptationSurfaceProps {
-  readonly manifest: ClosedBetaProvisionalMethodologyManifest;
+  readonly manifest: ClosedBetaProvisionalMethodologyManifest | null;
+  readonly pathway?: ReactNode;
   readonly activePlanState: ActivePlanState | null;
   readonly workouts: readonly PlannedWorkout[];
   readonly runs: readonly CompletedRun[];
@@ -55,30 +58,6 @@ function adaptationVersion(
   );
 }
 
-function TrainingCheckGraphic({
-  active = false,
-  large = false,
-}: {
-  readonly active?: boolean;
-  readonly large?: boolean;
-}) {
-  return (
-    <div
-      className={`closed-beta-adaptation-graphic${active ? " is-active" : ""}${large ? " is-large" : ""}`}
-      aria-hidden="true"
-    >
-      <span className="closed-beta-adaptation-graphic-pulse" />
-      <svg viewBox="0 0 56 56" focusable="false">
-        <path d="M8 39 20 27l10 6 17-19" />
-        <circle cx="8" cy="39" r="3" />
-        <circle cx="20" cy="27" r="3" />
-        <circle cx="30" cy="33" r="3" />
-        <circle cx="47" cy="14" r="3" />
-      </svg>
-    </div>
-  );
-}
-
 function TrainingCheckInputs() {
   return (
     <ul
@@ -94,6 +73,7 @@ function TrainingCheckInputs() {
 
 export default function ClosedBetaAdaptationSurface({
   manifest,
+  pathway,
   activePlanState,
   workouts,
   runs,
@@ -125,7 +105,7 @@ export default function ClosedBetaAdaptationSurface({
   const pendingCount = evidenceState.evidence.filter(
     ({ decision }) => decision === "pending",
   ).length;
-  const artifactVersion = adaptationVersion(manifest);
+  const artifactVersion = manifest && adaptationVersion(manifest);
   const checkAvailable =
     evidenceState.status === "ready" &&
     evidenceState.origin === "server" &&
@@ -179,7 +159,7 @@ export default function ClosedBetaAdaptationSurface({
   const submit = async (
     existingCommand?: ClosedBetaAdaptationRecommendationCommand,
   ) => {
-    if (trigger === null || triggerKey === null || artifactVersion === null) {
+    if (!manifest || trigger === null || triggerKey === null || artifactVersion === null) {
       return;
     }
     const command = existingCommand ?? {
@@ -200,7 +180,8 @@ export default function ClosedBetaAdaptationSurface({
     }
   };
 
-  if (pendingCount === 0 && !checkAvailable) return null;
+  if (!experienceOpen && pendingCount === 0 && visibleGenerationState.kind === "idle" && pathway !== undefined) return pathway;
+  if (pendingCount === 0 && !checkAvailable && visibleGenerationState.kind === "idle") return null;
 
   let entryTitle = "See whether your plan still fits";
   let entryCopy =
@@ -295,33 +276,10 @@ export default function ClosedBetaAdaptationSurface({
 
   return (
     <>
-      <section
-        className="closed-beta-adaptation-surface closed-beta-adaptation-surface--entry"
-        aria-labelledby={`${titleId}-entry`}
-        hidden={experienceOpen}
-      >
-        <TrainingCheckGraphic />
-        <div className="closed-beta-adaptation-entry-heading">
-          <p className="closed-beta-adaptation-eyebrow">Training check</p>
-          <h2 id={`${titleId}-entry`}>{entryTitle}</h2>
-        </div>
-        <p className="closed-beta-adaptation-copy">{entryCopy}</p>
+      <TrainingCheckEntry title={entryTitle} copy={entryCopy} action={entryAction}
+        trigger={entryActionRef} hidden={experienceOpen} onOpen={openExperience}>
         <TrainingCheckInputs />
-        <button
-          ref={entryActionRef}
-          className="closed-beta-adaptation-action"
-          type="button"
-          onClick={openExperience}
-        >
-          <span>{entryAction}</span>
-          <span
-            className="closed-beta-adaptation-action-arrow"
-            aria-hidden="true"
-          >
-            →
-          </span>
-        </button>
-      </section>
+      </TrainingCheckEntry>
 
       {experienceOpen && (
         <section

@@ -17,7 +17,7 @@ export async function checkTwoDayTravelWeek(page: Page) {
     await page.getByLabel("Preferred long-run day").selectOption("friday");
     await button("Complete setup").click();
     await see(page.getByRole("dialog")).toHaveCount(0);
-    await button("Keep my two usual runs").click();
+    await button("Review my starting week").click();
     const routine = page.getByRole("region", { name: "Two-day running routine" });
     await routine.getByLabel("First outing day").selectOption("tuesday");
     await routine.getByLabel("First outing minutes").fill("25");
@@ -32,7 +32,7 @@ export async function checkTwoDayTravelWeek(page: Page) {
     await button("Preview my week").click();
     const accept = button("Accept this week");
     await acceptWeekWithDelayedCalendar(page, accept, "internalTwoDayFoundation", "2026-11-03");
-    await see(routine.getByRole("heading", { name: "Your saved two-run week" })).toBeVisible();
+    await see(page.getByRole("dialog", {name: "Training Check"})).toHaveCount(0);
     await button("Track").click();
     await page.getByLabel("Shoe name", { exact: true }).fill("Everyday shoes");
     await button("Add shoe").click();
@@ -51,23 +51,35 @@ export async function checkTwoDayTravelWeek(page: Page) {
 
     await clock.set("2026-11-06");
     await see(homeDate).toHaveAttribute("datetime", "2026-11-06");
-    await button("Training Check for my two-day week").click();
-    await button("Check in on this week").click();
-    await routine.getByLabel(/Tuesday, Nov 3/).selectOption("completed");
+    await button("Review my week").click();
+    await see(routine.getByText(/Tuesday, Nov 3 · 25 min logged/)).toBeVisible();
+    await see(routine.getByLabel(/Tuesday, Nov 3/)).toHaveValue("completed");
+    await see(routine.getByLabel(/Friday, Nov 6/)).toHaveValue("");
     // Friday was missed for travel. Report it here without creating a run in Track.
     await routine.getByLabel(/Friday, Nov 6/).selectOption({ label: "Missed this outing" });
     await routine.getByLabel(/Could you comfortably repeat/).selectOption("yes");
     await routine.getByLabel(/Any unusual pain/).selectOption("clear");
+    await page.setViewportSize({width: 320, height: 700});
+    const largeText = await page.addStyleTag({content: "html { font-size: 200% !important }"});
+    const dialog = page.getByRole("dialog", {name: "Training Check"});
+    await see(dialog).toBeVisible();
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await largeText.evaluate(el => el.remove());
+    await page.keyboard.press("Escape");
+    await see(button("Review my week")).toBeFocused();
+    await button("Review my week").click();
+    await see(routine.getByLabel(/Friday, Nov 6/)).toHaveValue("skipped");
     await button("Preview next week").click();
     const preview = routine.getByRole("region", { name: "Two-run week preview" });
+    await see(preview.getByText("Same days and minutes next week.")).toBeVisible();
+    await preview.getByText("See next week’s schedule").click();
     await see(preview).toContainText("1 of 2 outings completed as planned");
     await see(preview).toContainText(/180 seconds running and 60 seconds walking/);
     await see(homeDate).toHaveAttribute("datetime", "2026-11-06");
     await acceptWeekWithDelayedCalendar(page, accept, "internalTwoDayFoundation", "2026-11-10");
     await page.reload();
     await see(homeDate).toHaveAttribute("datetime", "2026-11-10");
-    await button("Training Check for my two-day week").click();
-    await see(routine).toContainText("Last check-in · 1 of 2 outings completed as planned");
+    await see(button("Review my week")).toHaveCount(0);
     await button("Plan").click();
     const plan = page.locator(".plan-container");
     const outing = (date: string) => plan.getByRole("button").filter({ has: page.locator('time[datetime="' + date + '"]') });

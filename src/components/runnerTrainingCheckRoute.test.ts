@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import {
+  createCompletedRunId, createDateOnly, createDistanceMeters, createDurationSeconds, createIanaTimeZone,
+  createPlannedWorkoutId, createTrainingPlanId, createUserId, createUtcDateTime,
+  type CompletedRun, type PlannedWorkout, type UserProfile,
+} from "../domain/training";
+import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
+import { runnerReviewPath, weeklyReviewEvidence } from "./runnerTrainingCheckRoute";
+
+const owner = createUserId("runner");
+const time = createUtcDateTime("2026-12-12T01:00:00Z");
+const timeZone = createIanaTimeZone("America/Los_Angeles");
+const profile: UserProfile = { id: owner, timeZone, preferredDistanceUnit: "mile", createdAt: time, updatedAt: time,
+  experienceLevel: "inconsistent", availableTrainingDays: ["tuesday", "friday"] };
+const planId = developmentWeekPlanIds.twoDay;
+const date = createDateOnly("2026-12-11");
+const workout: PlannedWorkout = { id: createPlannedWorkoutId("friday"), userId: owner, planId, scheduledDate: date,
+  phase: "base_building", kind: "run", purpose: "easy", status: "completed", createdAt: time, updatedAt: time };
+const run: CompletedRun = { id: createCompletedRunId("one"), userId: owner, plannedWorkoutPlanId: planId,
+  plannedWorkoutId: workout.id, startedAt: time, timeZone, distance: createDistanceMeters(2000),
+  duration: createDurationSeconds(1500), createdAt: time, updatedAt: time };
+describe("Home Training Check", () => {
+  it("routes the approved plan ahead of the old setup answers", () => {
+    expect(runnerReviewPath(profile, developmentWeekPlanIds.learnToRun, true, true, false)).toBe("base");
+    expect(runnerReviewPath(profile, developmentWeekPlanIds.fiveDay, false, true, false)).toBe("five-days");
+    expect(runnerReviewPath(profile, createTrainingPlanId("marathon"), false, true, false)).toBeNull();
+  });
+  it("keeps the two-day and return rehearsals inside their account and build gates", () => {
+    expect(runnerReviewPath(profile, null, false, true, true)).toBe("two-days");
+    expect(runnerReviewPath(profile, developmentWeekPlanIds.fiveDay, false, true, true)).toBeNull();
+    expect(runnerReviewPath(profile, planId, false, true, false)).toBeNull();
+    expect(runnerReviewPath({...profile, experienceLevel: "returning"}, null, false, false, false)).toBe("return");
+  });
+  it("uses a uniquely linked same-day outing and leaves the unlogged one unanswered", () => {
+    const later = createDateOnly("2026-12-15");
+    const evidence = weeklyReviewEvidence(owner, planId, [workout, {...workout, id: createPlannedWorkoutId("tuesday"), scheduledDate: later, status: "planned"}], [run]);
+    expect(evidence.lastDate).toBe(later);
+    expect([...evidence.linkedMinutes]).toEqual([[date, 25]]);
+    for (const runs of [[run, run], [{...run, userId: createUserId("other")}], [{...run, plannedWorkoutPlanId: undefined}],
+      [{...run, startedAt: createUtcDateTime("2026-12-13T01:00:00Z")}]]) {
+      expect(weeklyReviewEvidence(owner, planId, [workout], runs).linkedMinutes.size).toBe(0);
+    }
+  });
+});
