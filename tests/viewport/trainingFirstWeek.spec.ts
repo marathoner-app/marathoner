@@ -1,3 +1,4 @@
+import { acceptWeekWithDelayedCalendar } from "./acceptWeekWithDelayedCalendar";
 import { checkRunWalkBaseHandoff } from "./runWalkBaseHandoff";
 import { checkEstablishedWeekHandoff } from "./establishedWeekHandoff";
 import { expect, test, type Page } from "@playwright/test";
@@ -41,6 +42,7 @@ async function completeEstablishedProfile(page: Page) {
 }
 
 test("an established runner chooses a dated five-day week from ordinary setup and sees the same workouts after reload", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await completeEstablishedProfile(page);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Compare a five-day starting week").click();
@@ -50,9 +52,11 @@ test("an established runner chooses a dated five-day week from ordinary setup an
   await expect(schedule.getByRole("row", { name: /Wednesday/ })).toContainText("4 mi");
   await expect(schedule.getByRole("row", { name: /Weekly total/ })).toContainText("25 mi");
   const dates = await schedule.locator("tbody time").evaluateAll(times => times.map(time => time.getAttribute("datetime")!));
-  await page.getByLabel(/Usual elapsed minutes for four easy miles/).fill("44");
+  const minutes = page.getByLabel(/Usual elapsed minutes for four easy miles/);
+  await minutes.fill("44");
+  expect(await minutes.evaluate(input => parseFloat(getComputedStyle(input).fontSize))).toBeGreaterThanOrEqual(16);
   await page.getByLabel(/These five days/).check();
-  await button("Accept my 25-mile week").click();
+  await acceptWeekWithDelayedCalendar(page, button("Accept my 25-mile week"), "internalFiveDayAccountWeek", dates[0]);
   const home = page.locator(".next-workout-summary");
   await expect(home.locator("time")).toHaveAttribute("datetime", dates[0]);
   await expect(home).toContainText("4 mi");

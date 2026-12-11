@@ -8,6 +8,7 @@ import {
 } from "../domain/training";
 
 type NextWorkoutSummaryProps = {
+  readonly updating?: boolean;
   readonly plan: TrainingPlan | null;
   readonly workout: PlannedWorkout | null;
   readonly distanceUnit: DistanceUnit;
@@ -72,12 +73,19 @@ function workoutTarget(
 }
 
 export default function NextWorkoutSummary({
+  updating = false,
   plan,
   workout,
   distanceUnit,
   onOpenPlan,
 }: NextWorkoutSummaryProps) {
   const titleId = `${useId()}-title`;
+
+  if (updating) {
+    return <section className="next-workout-summary" aria-label="Next workout">
+      <p role="status">Updating your next workout…</p>
+    </section>;
+  }
 
   if (plan === null) {
     return (

@@ -520,13 +520,14 @@ function AuthenticatedExperience(props: AuthenticatedExperienceProps) {
   if (!InternalFiveDayAccountWeek || (pairedTestFlight && !isTestFlightRunnerAccount(props.ownerId))) return <TrainingScreens {...props} />;
   return <Suspense fallback={<SignedInStartupScreen />}>
     <InternalFiveDayAccountWeek ownerId={props.ownerId} surface={props.activeSection === "plan" ? "plan" : "home"}>
-      {panel => <TrainingScreens {...props} fiveDayWeek={panel} />}
+      {(panel, updatingNextWorkout) => <TrainingScreens {...props} fiveDayWeek={panel} updatingNextWorkout={updatingNextWorkout} />}
     </InternalFiveDayAccountWeek>
   </Suspense>;
 }
 
 function TrainingScreens({
   fiveDayWeek,
+  updatingNextWorkout = false,
   ownerId,
   activeSection,
   activeSectionDetails,
@@ -536,7 +537,7 @@ function TrainingScreens({
   onOpenSection,
   onSelectHome,
   onRegisterHomeTrigger,
-}: AuthenticatedExperienceProps & { fiveDayWeek?: ReactNode }) {
+}: AuthenticatedExperienceProps & { fiveDayWeek?: ReactNode; updatingNextWorkout?: boolean }) {
   const training = useTrainingData();
   const closedBetaMethodologyManifest =
     getClosedBetaProvisionalMethodologyManifest();
@@ -798,7 +799,7 @@ function TrainingScreens({
 
         {!onboardingComplete && runnerProfileEntry}
 
-        {!activeSection && hasReadableTraining && showExistingHomeBehindOnboarding && (
+        {!activeSection && (updatingNextWorkout || (hasReadableTraining && showExistingHomeBehindOnboarding)) && (
           <div className="home-training-overview">
           {InternalSessionPlanNotice && sessionPlanProjection && (
             <Suspense fallback={null}>
@@ -809,6 +810,7 @@ function TrainingScreens({
             </Suspense>
           )}
           <NextWorkoutSummary
+            updating={updatingNextWorkout}
             plan={planSurfaceData.activePlan}
             workout={nextWorkout}
             distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
