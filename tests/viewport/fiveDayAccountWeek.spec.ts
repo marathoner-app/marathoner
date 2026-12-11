@@ -39,36 +39,60 @@ test("a canceled Wednesday stays at three miles on reload and an approved Wednes
   }
 });
 
-test("Wednesday Training Check reads a recorded Track run and restores effort without guessing recovery", async ({ page }) => {
-  test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "Runs in the material-command emulator job.");
-  test.setTimeout(90_000); // Auth, Functions and Firestore can all start cold in CI.
-  const expectLoaded = expect.configure({ timeout: 20_000 });
-  await page.goto(await prepareFiveDayEmulatorRunner());
-  await page.getByRole("button", { name: "Save the 24-mile practice week" }).click();
-  await page.getByRole("combobox", { name: "How did five running days feel?" }).selectOption({ label: "Manageable" });
-  await page.getByRole("combobox", { name: "Would you repeat this schedule?" }).selectOption({ label: "Yes" });
-  await page.getByRole("button", { name: "Preview Wednesday’s extra mile" }).click();
-  await page.getByRole("button", { name: "Accept the 25-mile week" }).click();
-  const open = page.getByRole("button", { name: "Review Wednesday in Training Check" });
-  await open.click();
-  const check = page.getByRole("region", { name: "Wednesday Training Check" });
-  await expectLoaded(check.getByText("Unreported", { exact: true })).toBeVisible();
-  const track = page.getByRole("region", { name: "Local Track examples" });
-  for (const [miles, day] of [[4, "Wednesday"], [2, "Monday"]] as const) {
-    await track.getByRole("button", { name: `Record ${miles} miles on ${day}` }).click();
-    await expectLoaded(track.getByRole("status")).toContainText(`Recorded ${miles} miles`);
-  }
-  await check.getByRole("button", { name: "Refresh recorded activity" }).click();
-  await expectLoaded(check).toContainText("6 recorded miles, including 2 optional miles");
-  await expectLoaded(check).toContainText("0 of 1 required runs credited");
-  await check.getByRole("button", { name: "Use this run for Wednesday" }).click();
-  await expectLoaded(check).toContainText("1 of 1 required runs credited");
-  await check.getByLabel("How did Wednesday feel?").selectOption({ label: "Unusually hard" });
-  await check.getByRole("button", { name: "Save check-in" }).click();
-  await expectLoaded(check.getByText("Completed and felt unusually hard", { exact: true })).toBeVisible();
-  await page.reload();
-  await open.click();
-  await expectLoaded(check.getByText("Completed and felt unusually hard", { exact: true })).toBeVisible();
-  await expectLoaded(check.getByLabel("How is your recovery?")).toHaveValue("");
-  await expectLoaded(check).toContainText("25-mile week and 9-mile Sunday");
-});
+for (const skipped of [false, true]) {
+  const outcome = skipped ? "four completions and 25 miles" : "five completions and 27 miles";
+  test(`Weekly Training Check restores ${outcome} from Track`, async ({ page }) => {
+    test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "Runs in the material-command emulator job.");
+    test.setTimeout(90_000);
+    const see = expect.configure({ timeout: 20_000 });
+    await page.goto(await prepareFiveDayEmulatorRunner());
+    await page.getByRole("button", { name: "Save the 24-mile practice week" }).click();
+    await page.getByRole("combobox", { name: "How did five running days feel?" }).selectOption({ label: "Manageable" });
+    await page.getByRole("combobox", { name: "Would you repeat this schedule?" }).selectOption({ label: "Yes" });
+    await page.getByRole("button", { name: "Preview Wednesday’s extra mile" }).click();
+    await page.getByRole("button", { name: "Accept the 25-mile week" }).click();
+    const open = page.getByRole("button", { name: "Review week in Training Check" });
+    await open.click();
+    const check = page.getByRole("region", { name: "Weekly Training Check" });
+    await see(check).toContainText("0/5 prescribed runs completed");
+
+    const track = page.getByRole("region", { name: "Local Track examples" });
+    const required = ["Tuesday", "Wednesday", "Thursday", "Saturday", "Sunday"];
+    const recorded = skipped ? ["Monday", "Tuesday", "Thursday", "Friday", "Saturday", "Sunday"] : ["Monday", ...required];
+    for (const name of recorded) {
+      await track.getByRole("combobox", { name: "Example outing" }).selectOption(name.toLowerCase());
+      await track.getByRole("button", { name: "Record example run" }).click();
+      await see(track.getByRole("status")).toContainText("Recorded");
+    }
+    await check.getByRole("button", { name: "Refresh recorded activity" }).click();
+    const miles = skipped ? "25 recorded miles, including 4 optional miles" : "27 recorded miles, including 2 optional miles";
+    await see(check).toContainText(miles);
+    await see(check).toContainText("0/5 prescribed runs completed");
+    for (const name of required) {
+      await check.getByRole("button", { name: `Review ${name}`, exact: true }).click();
+      const editor = check.getByRole("region", { name: name + " outing" });
+      if (skipped && name === "Wednesday") {
+        await editor.getByRole("button", { name: "Mark Wednesday as skipped" }).click();
+        await see(check.getByRole("row", { name: /Review Wednesday/ })).toContainText("Intentionally skipped");
+      } else {
+        await editor.getByRole("button", { name: `Use this run for ${name}` }).click();
+        await see(editor).toContainText(`Credited to ${name}`);
+        if (name === "Wednesday") {
+          await editor.getByLabel("How did Wednesday feel?").selectOption({ label: "Unusually hard" });
+          await editor.getByRole("button", { name: "Save check-in" }).click();
+          await see(check.getByRole("row", { name: /Review Wednesday/ })).toContainText("Recovery pending");
+        }
+      }
+    }
+    await page.reload();
+    await open.click();
+    await see(check).toContainText(`${skipped ? 4 : 5}/5 prescribed runs completed`);
+    await see(check).toContainText(miles);
+    const wednesday = check.getByRole("row", { name: /Review Wednesday/ });
+    await see(wednesday).toContainText(skipped ? "Intentionally skipped" : "Completed and felt unusually hard");
+    if (!skipped) await see(wednesday).toContainText("Recovery pending");
+    await page.getByRole("link", { name: "Plan", exact: true }).click();
+    await see(page.getByRole("table", { name: "Saved practice week" }).getByRole("row", { name: /Sunday/ })).toContainText("9 mi");
+    await see(page.getByText(/Weekly goal 30 mi/)).toBeVisible();
+  });
+}

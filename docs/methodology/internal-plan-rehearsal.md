@@ -615,10 +615,11 @@ runner who kept five familiar outings. The public beta does not offer it.
    records five required outings totaling 24 miles and an optional two-mile
    Monday. Those 26 actual miles are fictional and stay in the rehearsal.
    The weekly goal is 30 miles, the long run is nine on Sunday, and there
-   is no race date. Dates are anchored on the first save using the last
-   complete Monday–Sunday in the account’s time zone (UTC if unknown).
-   The following week is the one under review. It stays on the same dates
-   when reopened, even if its Wednesday is already in the past.
+   is no race date. On the first save, the week under review is the most
+   recently completed Monday–Sunday in the account’s time zone (UTC if
+   unknown). All five outings, including Sunday, can then be recorded in
+   Track. The synthetic opening log covers the preceding week. Reopening
+   an existing account uses the dates saved for that account.
 2. Say that five days felt manageable and that you would repeat them.
    Preview Wednesday increasing from three miles to four. Cancel, reopen
    Plan and check that Wednesday is still three and the week is still 24.
@@ -645,21 +646,21 @@ variables with `npm run test:viewport -- fiveDayAccountWeek.spec.ts`.
 It prepares a separate runner. The integration suite also exercises
 concurrent requests, stale approvals and cross-account access.
 
-### Compare a recorded Wednesday with the approved week
+### Review the five prescribed outings
 
-After accepting the 25-mile week, open **Review Wednesday in Training Check**
-on Home. It shows the date and four-mile target. The fictional opening log
-is from a different week and supplies no evidence for this Wednesday.
+After accepting the 25-mile week, open **Review week in Training Check**
+on Home. Use **Example outing** and **Record example run** on the local
+emulator page to log the prescribed distance through Track’s command.
+Monday and Friday each record a two-mile optional outing. Repeat a button
+press to retrieve the original run receipt.
 
-On the local emulator page, **Record 4 miles on Wednesday** submits the
-same run-completion command used by Track. Choose **Refresh recorded
-activity**. Compare the recorded activity to the target and choose **Use this
-run for Wednesday** if it was the right outing. Pressing the example button
-again reuses the original command and run. **Record 2 miles on Monday**
-adds an off-day outing. With both recorded, the week shows six actual miles,
-including two optional miles, and at most one Wednesday completion.
+| Try on a fresh practice account | What the review should show |
+| --- | --- |
+| Record all five prescribed runs and Monday. Refresh and confirm each prescribed outing. | 5/5 completed, 27 recorded miles, 2 optional miles. |
+| Record Tuesday, Thursday, Saturday, Sunday and both optional outings. Confirm those four prescribed runs and mark Wednesday skipped. | 4/5 completed, 25 recorded miles, 4 optional miles. |
 
-Try reporting unusually hard effort and leaving recovery unanswered. Save
-and reload, then return and report recovery separately. A runner can also
-mark the outing skipped or leave it unreported. None of these actions edits
-the run, changes the nine-mile Sunday, or proposes a new week.
+Use **Review Wednesday** to inspect the actual run, confirm a match or
+record a skip. On a confirmed run, save an unusually hard effort and leave
+recovery open. Reopen the review to see which answer is still pending.
+A runner who already checked in on Wednesday can see the same report
+in this table. Return to Plan to see the approved nine-mile Sunday.

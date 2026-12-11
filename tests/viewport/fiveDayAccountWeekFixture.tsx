@@ -5,7 +5,7 @@ import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from "fireba
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 import InternalFiveDayAccountWeek from "../../src/components/InternalFiveDayAccountWeek";
 import { createFiveDayAccountWeekClient, type FiveDayAccountWeekRequest } from "../../src/services/fiveDayAccountWeekClient";
-import { createFiveDayWednesdayEvidenceClient, type FiveDayWednesdayEvidenceRequest } from "../../src/services/fiveDayWednesdayEvidenceClient";
+import { createFiveDayWeekEvidenceClient, type FiveDayWeekEvidenceRequest } from "../../src/services/fiveDayWeekEvidenceClient";
 import "../../src/index.css";
 
 // This fixture never uses the app's Firebase configuration or a real runner's sign-in.
@@ -32,8 +32,8 @@ async function showWeek() {
       currentOwner: () => auth.currentUser?.uid ?? null,
       call: async request => (await call(request)).data,
     });
-    const evidenceCall = httpsCallable<FiveDayWednesdayEvidenceRequest, unknown>(functions, "internalFiveDayWednesdayEvidence");
-    const evidenceClient = createFiveDayWednesdayEvidenceClient(user.uid, {
+    const evidenceCall = httpsCallable<FiveDayWeekEvidenceRequest, unknown>(functions, "internalFiveDayWeekEvidence");
+    const evidenceClient = createFiveDayWeekEvidenceClient(user.uid, {
       currentOwner: () => auth.currentUser?.uid ?? null,
       call: async request => (await evidenceCall(request)).data,
     });

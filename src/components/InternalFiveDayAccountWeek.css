@@ -6,3 +6,5 @@
 .five-day-account-week :is(th, td) { padding: .4rem .25rem; border-bottom: 1px solid var(--app-border); text-align: start; overflow-wrap: anywhere; }
 .five-day-account-week summary { cursor: pointer; margin-block: 1rem .25rem; }
 .five-day-account-week button { margin-inline-end: .5rem; margin-block: .25rem; }
+.five-day-review-table :is(time, small) { display: block; font-weight: normal; }
+.five-day-review-table th button { max-width: 100%; min-height: 2.75rem; margin-inline-end: 0; }

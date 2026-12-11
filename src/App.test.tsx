@@ -831,7 +831,7 @@ describe('App five-day development rehearsal', () => {
     vi.resetModules()
     vi.stubEnv('MODE', 'internal-plan-rehearsal')
     const { nextFiveDayAccountWeek } = await import('./domain/training/fiveDayAccountWeek')
-    const date = createDateOnly('2027-01-14')
+    const date = createDateOnly('2027-01-21')
     const accepted = nextFiveDayAccountWeek(nextFiveDayAccountWeek(null, { kind: 'start' }, date), {
       kind: 'acceptWednesday', reviewedWeekStart: createDateOnly('2027-01-11'), feel: 'manageable',
       wouldRepeat: true, wednesdayAvailable: true, wednesdayLimitMinutes: null
@@ -840,14 +840,12 @@ describe('App five-day development rehearsal', () => {
     vi.doMock('./services/firebaseFiveDayAccountWeekClient', () => ({
       createFirebaseFiveDayAccountWeekClient: () => ({ load, save: vi.fn() })
     }))
+    const { summarizeFiveDayWeekEvidence } = await import('./domain/training/fiveDayWeekEvidence')
     const evidenceLoad = vi.fn(async () => ({
-      weekStart: createDateOnly('2027-01-11'), wednesdayDate: createDateOnly('2027-01-13'),
-      plannedWednesdayMiles: 4, plannedSundayMiles: 9, plannedWeekMiles: 25, revision: 0,
-      actualMiles: 0, optionalMiles: 0, optionalRuns: [], candidates: [], status: 'unreported',
-      creditedRunId: null, needsReview: false, effort: null, recovery: null
+      ...summarizeFiveDayWeekEvidence(accepted, [], {}), revision: 0
     }))
-    vi.doMock('./services/firebaseFiveDayWednesdayEvidenceClient', () => ({
-      createFirebaseFiveDayWednesdayEvidenceClient: () => ({ load: evidenceLoad, save: vi.fn() })
+    vi.doMock('./services/firebaseFiveDayWeekEvidenceClient', () => ({
+      createFirebaseFiveDayWeekEvidenceClient: () => ({ load: evidenceLoad, save: vi.fn() })
     }))
     vi.doMock('./components/InternalPlanProposalRehearsalLive', () => ({ default: () => null }))
     vi.doMock('./components/RunnerPathwayEntry', () => ({ default: () => null }))
@@ -860,8 +858,8 @@ describe('App five-day development rehearsal', () => {
       expect(home).toHaveTextContent('rehearsal · Home')
       expect(await screen.findByRole('table', { name: 'Saved practice week' })).toHaveTextContent('25 mi')
       expect(evidenceLoad).not.toHaveBeenCalled()
-      await user.click(within(home).getByRole('button', { name: 'Review Wednesday in Training Check' }))
-      expect(await within(home).findByText('Unreported')).toBeVisible()
+      await user.click(within(home).getByRole('button', { name: 'Review week in Training Check' }))
+      expect(await within(home).findByRole('table', { name: 'Required outings' })).toBeVisible()
       expect(evidenceLoad).toHaveBeenCalledOnce()
       await user.click(screen.getByRole('button', { name: 'Plan' }))
       const plan = screen.getByRole('region', { name: 'Plan Your Workouts' })
@@ -873,7 +871,7 @@ describe('App five-day development rehearsal', () => {
       expect(load).toHaveBeenCalledOnce()
     } finally {
       vi.doUnmock('./services/firebaseFiveDayAccountWeekClient')
-      vi.doUnmock('./services/firebaseFiveDayWednesdayEvidenceClient')
+      vi.doUnmock('./services/firebaseFiveDayWeekEvidenceClient')
       vi.doUnmock('./components/InternalPlanProposalRehearsalLive')
       vi.doUnmock('./components/RunnerPathwayEntry')
       vi.unstubAllEnvs()

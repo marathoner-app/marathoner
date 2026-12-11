@@ -156,8 +156,10 @@ export function nextFiveDayAccountWeek(current: SavedFiveDayAccountWeek | null, 
   if (!isFiveDayAccountMutation(mutation)) throw new Error("Invalid five-day practice choice.");
   if (mutation.kind === "start") {
     if (current) throw new Error("Your saved five-day example already exists. Reopen it to continue.");
-    // Pin the last complete Monday–Sunday once using the owner-local date supplied by the store.
-    const openingStartDate = addDays(today, -7 - ((dayOfWeek(today) + 6) % 7));
+    // All five outings under review must already be loggable in Track, including Sunday's long run.
+    const daysSinceMonday = (dayOfWeek(today) + 6) % 7;
+    const reviewedWeekStart = addDays(today, -daysSinceMonday - 7);
+    const openingStartDate = addDays(reviewedWeekStart, -7);
     return { version, revision: 1, openingStartDate, goalWeeklyMiles: 30, raceDate: null, reports: exampleReports(), accepted: null };
   }
   if (!current || current.revision !== 1 || current.accepted !== null) {

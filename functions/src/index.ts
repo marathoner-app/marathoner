@@ -75,7 +75,7 @@ import { executeLearnToRun } from './learnToRun.js'
 import { executeThreeDayCalendar } from './threeDayCalendar.js'
 import { executeFirstBaseWeek } from './firstBaseWeek.js'
 import { executeFiveDayAccountWeek } from './fiveDayAccountWeek.js'
-import { executeFiveDayWednesdayEvidence } from './fiveDayWednesdayEvidence.js'
+import { executeFiveDayWednesdayEvidence, executeFiveDayWeekEvidence } from './fiveDayWeekEvidence.js'
 import { executeFourDayAccountPlan } from './fourDayAccountPlan.js'
 import { executeInternalAdaptationRecommendation } from './internalAdaptationRecommendationHandler.js'
 import { executeClosedBetaAdaptationRecommendation } from './closedBetaAdaptationRecommendationHandler.js'
@@ -423,6 +423,7 @@ function rehearsalPlanCallable<Plan>(
 
 export const internalThreeDayCalendar = rehearsalPlanCallable(threeDayCalendarEnabled, executeThreeDayCalendar)
 export const internalFiveDayAccountWeek = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayAccountWeek)
+export const internalFiveDayWeekEvidence = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayWeekEvidence)
 export const internalFiveDayWednesdayEvidence = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayWednesdayEvidence)
 export const internalFourDayAccountPlan = rehearsalPlanCallable(fourDayAccountPlansEnabled, executeFourDayAccountPlan)
 export const internalFirstBaseWeek = rehearsalPlanCallable(firstBaseWeekEnabled, executeFirstBaseWeek)

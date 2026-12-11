@@ -5,7 +5,7 @@ import { createDateOnly } from "../domain/training/dates";
 import { nextFiveDayAccountWeek, type FiveDayAccountMutation, type SavedFiveDayAccountWeek } from "../domain/training/fiveDayAccountWeek";
 import InternalFiveDayAccountWeek from "./InternalFiveDayAccountWeek";
 
-const today = createDateOnly("2027-01-14");
+const today = createDateOnly("2027-01-21");
 function memoryClient(initial: SavedFiveDayAccountWeek | null = null) {
   let record = initial;
   return {
