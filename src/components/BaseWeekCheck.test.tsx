@@ -388,9 +388,12 @@ describe("Training Check after the first base week", () => {
     expect(openingWeeks.getByRole("row", { name: /^Friday/ })).toHaveTextContent(/20 min reported comfortable.*10 min to build/);
     expect(openingWeeks.getByRole("row", { name: /^Total/ })).toHaveTextContent(/80 min scheduled.*120 min.*60 min \+ your shorter outing/);
 
-    const shorter = screen.getByRole("spinbutton", { name: "Usual shorter Wednesday (minutes)" });
+    const shorter = screen.getByRole("textbox", { name: "Usual shorter Wednesday (minutes or m:ss)" });
     await user.type(shorter, "60");
     expect(shorter).toBeInvalid();
+    await user.clear(shorter);
+    await user.type(shorter, "35:52");
+    expect(openingWeeks.getByRole("row", { name: /^Total/ })).toHaveTextContent("95:52 min");
     await user.clear(shorter);
     await user.type(shorter, "20");
     expect(screen.getByText(/The draft comparison uses 20 minutes/)).toHaveTextContent(/following base week returns to 30 minutes/);
@@ -473,7 +476,7 @@ describe("Training Check after the first base week", () => {
     expect(openingWeeks.getByRole("row", { name: /^Wednesday/ })).toHaveTextContent(
       /30 min scheduled.*30 min reported comfortable.*32 min on your last comfortable longer outing.*28 min to build/,
     );
-    expect(screen.queryByRole("spinbutton", { name: /Usual shorter/ })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /Usual shorter/ })).toBeNull();
   });
 
   it("uses a new comfortable longer outing as evidence and keeps the earlier one if the new outing was missed", async () => {

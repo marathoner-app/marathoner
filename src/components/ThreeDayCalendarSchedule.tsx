@@ -1,16 +1,17 @@
+import { formatTrainingMinutes } from "../domain/training/trainingMinutes";
 import type { FirstBaseWeekInput } from "../domain/training/firstBaseWeek";
 import type { evaluateThreeDayCalendar, ThreeDayCalendarWorkout } from "../domain/training/threeDayCalendar";
-import { displayCalendarDate, displayDay } from "./threeDayCalendarLabels";
+import { displayOutingDuration, displayCalendarDate, displayDay } from "./threeDayCalendarLabels";
 
 const phases = { building: "Build", lighter: "Lighter week", taper: "Taper", race: "Race week" };
 const roles = { fixed: "Easy outing", growing: "Building easy outing", long: "Longer-day outing", race: "Marathon" };
 
 function commitment(run: ThreeDayCalendarWorkout) {
-  return `${run.minutes} min on ${displayCalendarDate(run.date)} (week ${run.week})`;
+  return `${displayOutingDuration(run.minutes)} on ${displayCalendarDate(run.date)} (week ${run.week})`;
 }
 
 function weekBreakdown(week: ReturnType<typeof evaluateThreeDayCalendar>["weeks"][number]) {
-  return week.workouts.map((run) => `${displayDay(run.day)} ${run.minutes} min`).join(" · ");
+  return week.workouts.map((run) => `${displayDay(run.day)} ${displayOutingDuration(run.minutes)}`).join(" · ");
 }
 
 export default function ThreeDayCalendarSchedule({ calendar, mode, undated }: {
@@ -40,7 +41,7 @@ export default function ThreeDayCalendarSchedule({ calendar, mode, undated }: {
         {weeks.map((week) => (
           <li key={week.week}>
             <details>
-              <summary>Week {week.week} · {phases[week.phase]} · {displayCalendarDate(week.startDate)} · {week.totalMinutes} training min</summary>
+              <summary>Week {week.week} · {phases[week.phase]} · {displayCalendarDate(week.startDate)} · {formatTrainingMinutes(week.totalMinutes)} training min</summary>
               <ul className="first-base-schedule" aria-label={`Week ${week.week} outings`}>
                 {week.workouts.map((run) => (
                   <li key={run.date}>
@@ -48,7 +49,7 @@ export default function ThreeDayCalendarSchedule({ calendar, mode, undated }: {
                       <small>{roles[run.role]} · Required</small>
                       {run.measured && <small>Measured outing · Record elapsed time and distance</small>}
                     </span>
-                    <span><strong>{run.role === "race" ? "26.2 mi · Race day" : `${run.minutes} min`}</strong>
+                    <span><strong>{displayOutingDuration(run.minutes)}</strong>
                       <small>{rhythm}</small>
                     </span>
                   </li>

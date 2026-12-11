@@ -5,11 +5,11 @@ import { FIRST_BASE_WEEK_VERSION, firstBaseWeekStart } from "../domain/training/
 import { acceptedFirstBaseWeek, acceptedFirstBaseWeekCheck } from "../domain/training/firstBaseWeekAccount";
 
 /** All six outings in the opening pair are reported through the existing versioned base rules. */
-export function readyThreeDayBase(reviewDate: DateOnly) {
+export function readyThreeDayBase(reviewDate: DateOnly, initialSundayMinutes = 20) {
   let saved = acceptedFirstBaseWeek({
     version: FIRST_BASE_WEEK_VERSION, reviewDate, weekStart: firstBaseWeekStart(reviewDate),
     input: {
-      outings: (["tuesday", "thursday", "sunday"] as const).map(day => ({ day, minutes: 20 })),
+      outings: (["tuesday", "thursday", "sunday"] as const).map(day => ({ day, minutes: day === "sunday" ? initialSundayMinutes : 20 })),
       longerDay: "sunday", mode: { kind: "run_walk", runSeconds: 180, walkSeconds: 60 },
       weeks: ["comfortable_full", "travel_miss", "comfortable_full"], ready: true, repeatable: true, safety: "clear",
     },
@@ -28,7 +28,7 @@ export function readyThreeDayBase(reviewDate: DateOnly) {
     if (state()!.completionBridge!.suggestEasierWeek) check("repeat");
     check("build_bridge_easy");
   }
-  for (let longer = 32; longer <= 60; longer += 2) {
+  for (let longer = initialSundayMinutes + 10; longer < 60; longer += 2) {
     if (state()!.completionBridge!.suggestEasierWeek) {
       check("repeat_bridge_long");
       check("return_bridge_familiar");

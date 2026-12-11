@@ -19,9 +19,9 @@ beforeAll(() => {
 })
 afterAll(() => deleteApp(admin))
 
-async function fixture(source: ThreeDaySource, missingPair = false) {
+async function fixture(source: ThreeDaySource, missingPair = false, initialSundayMinutes = 20) {
   const ownerId = 'three-day-' + randomUUID()
-  const saved = readyThreeDayBase(createDateOnly('2025-09-03'))
+  const saved = readyThreeDayBase(createDateOnly('2025-09-03'), initialSundayMinutes)
   // The preceding revision has scheduled the lighter week but has not recorded its three outcomes.
   const direct = missingPair ? { ...saved, revision:saved.revision - 1, baseReviews:saved.baseReviews!.slice(0, -1) } : saved
   const block = savedBaseBlock(direct.week, direct)!
@@ -44,7 +44,7 @@ async function fixture(source: ThreeDaySource, missingPair = false) {
   ])
   const start = earliestThreeDayCalendarStart(block, today)
   const input: ThreeDayCalendarInput = { earliestStartDate: start, raceDate: addDays(start, 139), fixedDay: 'tuesday',
-    growingDay: 'thursday', longDay: 'sunday', familiarLongMinutes: 30, dayLimitsMinutes: {}, cutoffMinutes: 360 }
+    growingDay: 'thursday', longDay: 'sunday', familiarLongMinutes: block.completionBridge!.longCycle!.familiarMinutes, dayLimitsMinutes: {}, cutoffMinutes: 360 }
   const request = { action:'save', expectedOwnerId: ownerId, expectedRevision: 0, requestId: randomUUID(),
     mutation: { version: THREE_DAY_CALENDAR_VERSION, input, sourceRevision: base.revision, source, deviceTimeZone:'UTC' } }
   const load = { action:'load', expectedOwnerId: ownerId }
@@ -53,6 +53,15 @@ async function fixture(source: ThreeDaySource, missingPair = false) {
   })
   return { request, input, execute, load, owner, seed, baseRef, raceRef, today }
 }
+
+it('restores the exact lighter timer and intervals after approving the marathon schedule', async () => {
+  const { execute, load, request } = await fixture('firstBaseWeek', false, 1552 / 60)
+  await execute(request)
+  const { plan } = await execute(load)
+  expect(plan?.mode).toEqual({ kind: 'run_walk', runSeconds: 180, walkSeconds: 60 })
+  expect(plan?.input.familiarLongMinutes).toBe(2152 / 60)
+  expect(evaluateThreeDayCalendar(plan!.input).weeks[1].workouts[2].minutes).toBe(2152 / 60)
+})
 
 it.each(['firstBaseWeek','returnWeek'] as const)('saves a separate race schedule only after checking the full calendar and saved %s', async source => {
   const { request, input, execute, load, owner, seed, baseRef, raceRef, today } = await fixture(source)

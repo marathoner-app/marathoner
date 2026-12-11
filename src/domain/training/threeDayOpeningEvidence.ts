@@ -15,7 +15,7 @@ export function summarizeOpeningWeek(
   let matches: "longer" | "lighter" | null = null;
   if (comfortableCount === 3 && ordinaryDaysFit) {
     if (longer.minutes >= COMPLETION_LONG_MINUTES) matches = "longer";
-    else if (longer.minutes === familiarLongMinutes) matches = "lighter";
+    else if (familiarLongMinutes !== null && Math.round(longer.minutes * 60) === Math.round(familiarLongMinutes * 60)) matches = "lighter";
   }
   return {
     date: longer.date,

@@ -1,3 +1,4 @@
+import { formatTrainingMinutes } from "../domain/training/trainingMinutes";
 import { useEffect, useId, useRef, useState } from "react";
 import type { DateOnly } from "../domain/training/dates";
 import type { ThreeDayCalendarWeek } from "../domain/training/threeDayCalendar";
@@ -5,10 +6,10 @@ import type { SavedThreeDayCalendar } from "../domain/training/threeDayCalendarA
 import { compareThreeDayRemainingCalendar, type RemainingCalendarComparison } from "../domain/training/threeDayRemainingCalendar";
 import type { ThreeDayCalendarAccount } from "../services/threeDayCalendarClient";
 import type { ThreeDayTrainingState } from "../domain/training/threeDayTrainingCheck";
-import { displayCalendarDate, displayDay } from "./threeDayCalendarLabels";
+import { displayOutingDuration, displayCalendarDate, displayDay } from "./threeDayCalendarLabels";
 
 function outingTimes(week: ThreeDayCalendarWeek) {
-  return week.workouts.map(run => run.role === "race" ? `${displayDay(run.day)} marathon` : `${displayDay(run.day)} ${run.minutes} min`).join(" · ");
+  return week.workouts.map(run => run.role === "race" ? `${displayDay(run.day)} marathon` : `${displayDay(run.day)} ${displayOutingDuration(run.minutes)}`).join(" · ");
 }
 
 function relativeDate(date: DateOnly, today: DateOnly) {
@@ -88,7 +89,7 @@ function NextOutingChoice({ comparison, revision, client, onSaved, reload }: Sav
       <legend>Choose only the outing on {displayCalendarDate(next.date)}</legend>
       <p>If your recovery has changed, update your weekly report first.</p>
       <p>Current target {next.originalMinutes} minutes · Week {next.week} total {next.originalWeekTotal} minutes.</p>
-      <p>{ordinary.map(run => `${displayDay(run.day)} ${run.minutes} min`).join(" · ")}. Both other outings stay in place.
+      <p>{ordinary.map(run => `${displayDay(run.day)} ${displayOutingDuration(run.minutes)}`).join(" · ")}. Both other outings stay in place.
         {next.measured && " The longer outing stays a measured outing."}</p>
       <p>The original peak is {comparison.peakMinutes} minutes on {displayCalendarDate(last.date)}.
         The comparisons below assume you feel comfortable, recover and choose one step on each later longer day.</p>
@@ -176,7 +177,7 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
     <h4>{heading}</h4>
     {receipt}
     <p>You reported {confirmed.minutes} minutes comfortably on {displayCalendarDate(confirmed.date)}.
-      Your familiar {familiar.minutes}-minute outing was on {displayCalendarDate(familiar.date)},
+      Your familiar {formatTrainingMinutes(familiar.minutes)}-minute outing was on {displayCalendarDate(familiar.date)},
       and you reported feeling back to usual after that week.</p>
     <p><strong>{displayCalendarDate(next.date)} is the first gap.</strong> Your original target of {next.originalMinutes} minutes
       is {comparison.firstJumpMinutes} minutes longer than the {confirmed.minutes} you completed comfortably.</p>
@@ -211,14 +212,14 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
       <ul aria-label="Unchanged outings and dates">{remaining.map(week => {
         const unchanged = week.workouts.filter(run => week.phase !== "building" || run.role !== "long");
         return <li key={week.week}>Week {week.week}{week.phase === "lighter" ? " · Lighter week" : week.phase === "race" ? " · Race week" : week.phase === "taper" ? " · Taper" : ""}{" · "}
-          {unchanged.map(run => run.role === "race" ? `${displayCalendarDate(run.date)} marathon` : `${displayCalendarDate(run.date)} · ${run.minutes} min`).join(" / ")}
+          {unchanged.map(run => run.role === "race" ? `${displayCalendarDate(run.date)} marathon` : `${displayCalendarDate(run.date)} · ${displayOutingDuration(run.minutes)}`).join(" / ")}
         </li>;
       })}</ul>
     </details>
 
     <details><summary>Hold my familiar week</summary>
       <p>One option is to keep the last complete week you reported as comfortable. Week {baseWeek.week} totaled
-        {" "}<strong>{baseWeek.totalMinutes} minutes</strong>. All three outings stay familiar.</p>
+        {" "}<strong>{formatTrainingMinutes(baseWeek.totalMinutes)} minutes</strong>. All three outings stay familiar.</p>
       <p>{outingTimes(baseWeek)}</p>
       <p>You can keep building your base and revisit the race goal later. Viewing this option leaves your targets in place.</p>
     </details>

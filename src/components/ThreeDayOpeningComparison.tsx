@@ -1,4 +1,5 @@
-import { formatTrainingMinutes } from "./elapsedDuration";
+import { isFamiliarLongMinutes } from "../domain/training/threeDayCalendar";
+import { formatTrainingMinutes, readTrainingMinutes } from "./elapsedDuration";
 import { useId, useState } from "react";
 import { COMPLETION_LONG_MINUTES, SECOND_DAY_TARGET_MINUTES, type BaseBlockState } from "../domain/training/baseBlock";
 import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
@@ -18,8 +19,8 @@ export default function ThreeDayOpeningComparison({ block, today, savedRevision,
   const bridge = block.completionBridge;
   if (!bridge) return null;
   const familiarMinutes = bridge.longCycle?.familiarMinutes;
-  const shorter = familiarMinutes ?? Number(shorterInput);
-  const validShorter = Number.isInteger(shorter) && shorter > 0 && shorter < COMPLETION_LONG_MINUTES;
+  const shorter = familiarMinutes ?? readTrainingMinutes(shorterInput);
+  const validShorter = isFamiliarLongMinutes(shorter);
   const longDay = bridge.longerDay[0].toUpperCase() + bridge.longerDay.slice(1);
   const scheduledLong = block.week.workouts.find((run) => run.longer)!;
   const scheduledLongTurn = block.lastCheck.action.choice === "build_bridge_long" || block.lastCheck.action.choice === "repeat_bridge_long";
@@ -67,7 +68,7 @@ export default function ThreeDayOpeningComparison({ block, today, savedRevision,
                   {cycle && comparisonMinutes != null && <small>{formatTrainingMinutes(comparisonMinutes)} min on your last comfortable longer outing</small>}
                   {gap !== null && <small>{gap ? `${formatTrainingMinutes(gap)} min to build` : "Duration covered"}</small>}
                 </td>
-                <td>{run.longer ? validShorter ? `${shorter} min` : "Your shorter outing" : `${SECOND_DAY_TARGET_MINUTES} min`}</td>
+                <td>{run.longer ? validShorter ? `${formatTrainingMinutes(shorter)} min` : "Your shorter outing" : `${SECOND_DAY_TARGET_MINUTES} min`}</td>
               </tr>
             );
           })}
@@ -77,7 +78,7 @@ export default function ThreeDayOpeningComparison({ block, today, savedRevision,
             <th scope="row">Total</th>
             <td>{formatTrainingMinutes(block.week.totalMinutes)} min scheduled</td>
             <td>{twoEasy + COMPLETION_LONG_MINUTES} min</td>
-            <td>{validShorter ? `${twoEasy + shorter} min` : `${twoEasy} min + your shorter outing`}</td>
+            <td>{validShorter ? `${formatTrainingMinutes(twoEasy + shorter)} min` : `${twoEasy} min + your shorter outing`}</td>
           </tr>
         </tfoot>
       </table>
@@ -86,17 +87,17 @@ export default function ThreeDayOpeningComparison({ block, today, savedRevision,
       ) : (
         <>
           <label>
-            Usual shorter {longDay} (minutes)
-            <input type="number" inputMode="numeric" min={1} max={COMPLETION_LONG_MINUTES - 1} step={1}
+            Usual shorter {longDay} (minutes or m:ss)
+            <input type="text"
               value={shorterInput} onChange={(event) => setShorterInput(event.target.value)}
               aria-invalid={Boolean(shorterInput) && !validShorter} aria-describedby={hintId} />
           </label>
           <small id={hintId}>{shorterInput && !validShorter
-            ? `Enter a whole number of minutes below the ${COMPLETION_LONG_MINUTES}-minute longer outing.`
+            ? `Enter at least one minute and less than ${COMPLETION_LONG_MINUTES} minutes, for example 35 or 35:52.`
             : "Optional. Use a duration you already do on easier weeks to compare the draft marathon opening."}</small>
           {validShorter && shorter !== scheduledLong.minutes && scheduledLong.minutes < COMPLETION_LONG_MINUTES && (
             <p>
-              The draft comparison uses {shorter} minutes. If you choose to build from a comfortable {formatTrainingMinutes(scheduledLong.minutes)}-minute {longDay},
+              The draft comparison uses {formatTrainingMinutes(shorter)} minutes. If you choose to build from a comfortable {formatTrainingMinutes(scheduledLong.minutes)}-minute {longDay},
               your following base week returns to {formatTrainingMinutes(scheduledLong.minutes)} minutes.
             </p>
           )}
