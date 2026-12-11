@@ -197,6 +197,7 @@ export function trainingPlanFromAdminDocument(
   if (data === undefined) return null
   requireTrainingSchema(data)
   const endDate = readOptionalString(data, 'endDate')
+  const targetRaceDate = readOptionalString(data, 'targetRaceDate')
   const completionGoal = readOptionalString(data, 'completionGoal')
   if (
     completionGoal !== undefined &&
@@ -209,7 +210,7 @@ export function trainingPlanFromAdminDocument(
     userId: createUserId(readString(data, 'userId')),
     name: readString(data, 'name'),
     startDate: createDateOnly(readString(data, 'startDate')),
-    targetRaceDate: createDateOnly(readString(data, 'targetRaceDate')),
+    ...(targetRaceDate === undefined ? {} : { targetRaceDate: createDateOnly(targetRaceDate) }),
     ...(endDate === undefined ? {} : { endDate: createDateOnly(endDate) }),
     ...(completionGoal === undefined
       ? {}

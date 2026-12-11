@@ -16,6 +16,11 @@ import { createFiveDayNextWeekClient, type FiveDayNextWeekRequest } from '../../
 import { createFiveDayWeekEvidenceClient, type FiveDayWeekEvidenceRequest } from '../../src/services/fiveDayWeekEvidenceClient.js'
 import { createFiveDayWednesdayEvidenceClient, type FiveDayWednesdayEvidenceRequest } from '../../src/services/fiveDayWednesdayEvidenceClient.js'
 import { createRunUpdateCommand, isMaterialCommandResult } from '../../src/domain/materialCommands/contract.js'
+import { createDateOnly, createUtcDateTime } from '../../src/domain/training/dates.js'
+import { developmentWeekPlanIds, developmentWeekWorkoutId } from '../../src/domain/training/developmentWeekIds.js'
+import { milesToMeters } from '../../src/domain/training/units.js'
+import { executeFiveDayNextWeek } from './fiveDayNextWeek.js'
+import { executeFiveDayAccountWeek } from './fiveDayAccountWeek.js'
 import { fiveDayTrackCommand } from '../../tests/support/fiveDayTrackCommand.js'
 
 const projectId = 'demo-marathoner'
@@ -391,4 +396,92 @@ it.each(['increase', 'repeat'] as const)('accepts the next dated week once for t
   await expect(other.chooseNextWeek({ action: 'save', expectedOwnerId: runner.uid, expectedRevision: 0,
     requestId: randomUUID(), mutation: { reviewedDigest: '0'.repeat(64), answers, choice } }))
     .rejects.toMatchObject({ code: 'functions/permission-denied' })
+}, 90_000)
+
+
+it('uses an honest undated opening with the normal Track command and keeps the dated links across approval', async () => {
+  await prepareFiveDayTrackEmulator(store)
+  const runner = await enroll(first)
+  const owner = store.doc('users/' + runner.uid)
+  const calendar = owner.collection('plans').doc(developmentWeekPlanIds.fiveDay)
+  const state = owner.collection('planState').doc('active')
+  const requestId = randomUUID()
+  const today = new Date()
+  const monday = addDays(createDateOnly(today.toISOString().slice(0, 10)), -7 - (today.getUTCDay() + 6) % 7)
+  // Freeze only this first approval's date. Log the elapsed week through the normal signed-in Track command.
+  const start = (trainingWeek: boolean, weeklyMiles: 24 | 25 = 25) => executeFiveDayAccountWeek({
+    database: store, ownerId: runner.uid, appVerified: true, enabled: true, now: () => new Date(monday + 'T12:00:00Z'),
+    data: { ...(trainingWeek && { trainingWeek: true }), expectedOwnerId: runner.uid, action: 'save', expectedRevision: 0,
+      requestId, mutation: { kind: 'startTraining', reviewedWeekStart: monday, weeklyMiles, elapsedMinutesPerMile: null } },
+  })
+  const example = await runner.client.save(0, { kind: 'start' }, randomUUID())
+  expect((await state.get()).exists).toBe(false)
+  await expect(start(false)).rejects.toMatchObject({ code: 'aborted' })
+  await expect(start(true)).rejects.toMatchObject({ code: 'failed-precondition' })
+  await owner.set({ schemaVersion: 1, userId: runner.uid, timeZone: 'UTC', experienceLevel: 'consistent',
+    currentWeeklyDistanceMeters: milesToMeters(30), currentRunningFrequencyDaysPerWeek: 7,
+    longestRecentRunDistanceMeters: milesToMeters(9), preferredLongRunDay: 'sunday',
+    availableTrainingDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] })
+  const accepted = (await start(true)).plan!
+  expect((await start(true)).plan).toEqual(accepted)
+  expect(await runner.client.load()).toEqual(example)
+  expect((await calendar.get()).get('targetRaceDate')).toBeUndefined()
+  expect((await state.get()).get('activePlanRevision')).toBe(1)
+  const savedRuns = new Map<string, string>()
+  for (const day of restoreFiveDayAccountWeek(accepted).days.filter(day => day.miles > 0)) {
+    const workoutId = developmentWeekWorkoutId(day.date)
+    const workout = await calendar.collection('workouts').doc(workoutId).get()
+    expect(workout.data()).toMatchObject({ planId: calendar.id, targetDistanceMeters: milesToMeters(day.miles), scheduledDate: day.date })
+    const logged = fiveDayTrackCommand(day.date, day.miles, randomUUID())
+    logged.command.input.plannedWorkout = {
+      planId: developmentWeekPlanIds.fiveDay, workoutId,
+      expectedUpdatedAt: createUtcDateTime(workout.get('updatedAt').toDate().toISOString()),
+    }
+    const result = (await first.record(logged)).data
+    if (!isMaterialCommandResult(result) || result.status !== 'run_completed') throw new Error('Expected a linked Track run')
+    savedRuns.set(day.date, result.completedRunId)
+  }
+  await first.record(fiveDayTrackCommand(monday, 2, randomUUID()))
+  const full = createFiveDayWeekEvidenceClient(runner.uid, {
+    currentOwner: () => first.auth.currentUser?.uid ?? null,
+    call: async req => {
+      const envelope = { ...req, trainingWeek: true as const }
+      return (await first.reviewWeek(envelope)).data
+    },
+  })
+  const review = await full.load()
+  expect(review).toMatchObject({ requiredCompleted: 5, actualMiles: expect.closeTo(27, 2), optionalMiles: expect.closeTo(2, 2) })
+  expect((await first.weekEvidence(runner.uid).load())).toBeNull()
+  const next = createFiveDayNextWeekClient(runner.uid, {
+    currentOwner: () => first.auth.currentUser?.uid ?? null,
+    call: async req => {
+      const envelope = { ...req, trainingWeek: true as const }
+      return (await first.chooseNextWeek(envelope)).data
+    },
+  })
+  const answers: FiveDayNextWeekAnswers = {
+    weekFeel: 'comfortable', wouldRepeat: true, growDay: 'tuesday', timeLimitMinutes: 55, elapsedMinutesForFourMiles: 44, spacingWorks: true, skips: {},
+  }
+  const expired = createFiveDayNextWeekClient(runner.uid, {
+    currentOwner: () => runner.uid,
+    call: req => executeFiveDayNextWeek({ database: store, ownerId: runner.uid, enabled: true, appVerified: true,
+      now: () => new Date(addDays(monday, 14) + 'T12:00:00Z'), data: { ...req, trainingWeek: true } }),
+  })
+  await expect(expired.save(review!, answers, 'increase', randomUUID())).rejects.toThrow(/follow-up week ended/)
+  expect(await next.load()).toBeNull()
+  const saved = await next.save(review!, answers, 'increase', randomUUID())
+  expect(saved.evidence.elapsedMinutesPerMile).toBeNull()
+  expect(saved.week).toMatchObject({ totalMiles: 26, startDate: addDays(monday, 7), elapsedMinutesPerMile: 11 })
+  expect(saved.week.days.find(day => day.day === 'tuesday')?.estimatedMinutes).toBe(55)
+  expect((await calendar.collection('workouts').get()).size).toBe(10)
+  expect((await state.get()).get('activePlanRevision')).toBe(2)
+  expect((await calendar.collection('workouts').doc(developmentWeekWorkoutId(addDays(monday, 8))).get())
+    .get('targetDistanceMeters')).toBe(milesToMeters(5))
+  expect(await next.load()).toEqual(saved)
+  expect(await first.nextWeek(runner.uid).load()).toBeNull()
+  for (const [date, runId] of savedRuns) {
+    const workoutId = developmentWeekWorkoutId(createDateOnly(date))
+    expect((await calendar.collection('workouts').doc(workoutId).get()).get('status')).toBe('completed')
+    expect((await owner.collection('runs').doc(runId).get()).get('plannedWorkoutId')).toBe(workoutId)
+  }
 }, 90_000)

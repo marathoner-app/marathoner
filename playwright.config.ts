@@ -17,10 +17,15 @@ export default defineConfig({
     browserName: "chromium",
     trace: "retain-on-failure",
   },
-  webServer: {
+  webServer: [{
     command: `npm run dev -- --host 127.0.0.1 --port ${port}`,
     url: `${origin}${applicationBasePath}tests/viewport/track.html`,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
-  },
+  }, ...(process.env.FIRESTORE_EMULATOR_HOST ? [{
+    command: "node tests/viewport/serveTrainingFirstApp.mjs",
+    url: "http://127.0.0.1:4228/",
+    timeout: 30_000,
+    reuseExistingServer: !process.env.CI,
+  }] : [])],
 });

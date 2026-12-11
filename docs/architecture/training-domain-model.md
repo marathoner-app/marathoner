@@ -64,7 +64,7 @@ both distance-based and time-based training.
 The domain validation and persistence boundaries enforce rules that TypeScript
 cannot guarantee when data arrives from a form, network request, or database:
 
-1. A plan's target race date cannot precede its start date.
+1. A plan ends on its stated end date or target race date. A block without a race requires an end date. Each date must be on or after the plan start, and an explicit end date can include post-race recovery.
 2. A workout must belong to the same user as its plan.
 3. A workout's date must fall within its plan's inclusive date range.
 4. A run or walk-run workout needs a positive distance or duration target.

@@ -17,7 +17,7 @@ export type FiveDayWednesdayReport = FiveDayOutingReport;
 
 export type FiveDayWednesdayEvidence =
   Pick<FiveDayWeekEvidence, "weekStart" | "plannedWeekMiles" | "actualMiles" | "optionalMiles" | "optionalRuns"> &
-  Pick<FiveDayOutingEvidence, "candidates" | "creditedRunId" | "effort" | "recovery" | "status" | "needsReview"> &
+  Pick<FiveDayOutingEvidence, "candidates" | "creditedRunId" | "effort" | "recovery" | "status" | "needsReview" | "creditedFromTrack"> &
   { readonly wednesdayDate: DateOnly; readonly plannedWednesdayMiles: number; readonly plannedSundayMiles: number };
 
 function approvedWednesday(plan: SavedFiveDayAccountWeek) {
@@ -30,12 +30,17 @@ export function summarizeFiveDayWednesdayEvidence(
 ): FiveDayWednesdayEvidence {
   const wednesdayDate = approvedWednesday(plan);
   const week = summarizeFiveDayWeekEvidence(plan, runs, report ? { [wednesdayDate]: report } : {});
-  const wednesday = week.days.find(day => day.date === wednesdayDate)!;
+  return wednesdayEvidenceFromWeek(week);
+}
+
+export function wednesdayEvidenceFromWeek(week: FiveDayWeekEvidence): FiveDayWednesdayEvidence {
+  const wednesday = week.days.find(day => day.day === "wednesday")!;
   const sunday = week.days.find(day => day.day === "sunday")!;
   return {
-    weekStart: week.weekStart, wednesdayDate, plannedWednesdayMiles: wednesday.plannedMiles, plannedSundayMiles: sunday.plannedMiles,
+    weekStart: week.weekStart, wednesdayDate: wednesday.date, plannedWednesdayMiles: wednesday.plannedMiles, plannedSundayMiles: sunday.plannedMiles,
     plannedWeekMiles: week.plannedWeekMiles, actualMiles: week.actualMiles, optionalMiles: week.optionalMiles, optionalRuns: week.optionalRuns,
     candidates: wednesday.candidates, creditedRunId: wednesday.creditedRunId, needsReview: wednesday.needsReview,
+    ...(wednesday.creditedFromTrack ? { creditedFromTrack: true } : {}),
     effort: wednesday.effort, recovery: wednesday.recovery, status: wednesday.status,
   };
 }
@@ -54,7 +59,8 @@ function isEvidence(value: unknown): value is FiveDayWednesdayEvidence {
   const record = value as Record<string, unknown>;
   if (!isDateOnly(record.weekStart) || !isDateOnly(record.wednesdayDate)
     || record.wednesdayDate !== addDays(record.weekStart, 2)
-    || record.plannedWednesdayMiles !== 4 || record.plannedSundayMiles !== 9 || record.plannedWeekMiles !== 25
+    || (record.plannedWeekMiles !== 24 && record.plannedWeekMiles !== 25)
+    || record.plannedWednesdayMiles !== record.plannedWeekMiles - 21 || record.plannedSundayMiles !== 9
     || !finiteMiles(record.actualMiles) || !finiteMiles(record.optionalMiles) || record.optionalMiles > record.actualMiles
     || !Array.isArray(record.optionalRuns) || !record.optionalRuns.every(isRecordedOuting)) return false;
   return isOutingFeedbackEvidence(record, record.wednesdayDate);

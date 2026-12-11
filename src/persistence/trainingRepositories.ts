@@ -44,16 +44,19 @@ export interface SaveUserProfileInput {
   readonly completionGoal?: CompletionGoal;
 }
 
-export interface CreateTrainingPlanInput {
+export type CreateTrainingPlanInput = {
   readonly name: string;
   readonly startDate: DateOnly;
-  readonly targetRaceDate: DateOnly;
-}
+} & (
+  | { readonly targetRaceDate: DateOnly; readonly endDate?: DateOnly }
+  | { readonly targetRaceDate?: undefined; readonly endDate: DateOnly }
+);
 
 export interface UpdateTrainingPlanInput {
   readonly name?: string;
   readonly startDate?: DateOnly;
   readonly targetRaceDate?: DateOnly;
+  readonly endDate?: DateOnly;
   readonly status?: TrainingPlanStatus;
 }
 

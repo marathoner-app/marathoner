@@ -2,6 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createDateOnly } from "../domain/training/dates";
+import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
+import type { TrainingPlanId } from "../domain/training/identifiers";
 import {
   evaluateLearnToRun,
   type LearnToRunAction,
@@ -9,6 +11,7 @@ import {
 } from "../domain/training/learnToRun";
 import type { LearnToRunClient } from "../services/learnToRunClient";
 import LearnToRunRehearsal from "./LearnToRunRehearsal";
+import RunnerPathwayEntry from "./RunnerPathwayEntry";
 
 const start = createDateOnly("2026-12-02");
 const monday = createDateOnly("2026-12-07");
@@ -57,6 +60,71 @@ async function fillCheck(
 }
 
 describe("learning to run from an honest starting point", () => {
+  it("offers a start, a check-in, or a read-only entry according to the active plan", () => {
+    const entry = (activePlanId: TrainingPlanId | null) => (
+      <RunnerPathwayEntry entryPoint="setup" ownerId="runner-1" activePlanId={activePlanId} />
+    );
+    const view = render(entry(null));
+    expect(button("Start with run/walk")).toBeInTheDocument();
+    view.rerender(entry(developmentWeekPlanIds.fiveDay));
+    expect(button("View run/walk training")).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Start with run/walk"})).toBeNull();
+    view.rerender(entry(developmentWeekPlanIds.learnToRun));
+    expect(button("Training Check for first runs")).toBeInTheDocument();
+  });
+  it("explains an existing plan and preserves a saved run/walk week as history", async () => {
+    const user = userEvent.setup();
+    const client = account(accepted(null, first));
+    const view = render(<LearnToRunRehearsal today={monday} client={client} activePlanId={developmentWeekPlanIds.fiveDay} />);
+    expect(await screen.findByText(/You already have an active training plan/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Check in on this week"})).toBeNull();
+    expect(screen.queryByRole("button", {name: "Preview my first week"})).toBeNull();
+    await user.click(screen.getByText("Previously saved run/walk week"));
+    expect(screen.getByRole("list", {name: "Planned outings"})).toHaveTextContent("MondayDec 7");
+    expect(client.save).not.toHaveBeenCalled();
+    view.rerender(<LearnToRunRehearsal today={monday} client={client} activePlanId={developmentWeekPlanIds.learnToRun} />);
+    await user.click(button("Check in on this week"));
+    expect(select(/Which outings/)).toBeInTheDocument();
+  });
+  it("does not offer an empty starter intake while another plan is active", async () => {
+    const client = account();
+    render(<LearnToRunRehearsal today={start} client={client} activePlanId={developmentWeekPlanIds.fiveDay} />);
+    expect(await screen.findByText(/Open Plan to see your scheduled workouts/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Preview my first week"})).toBeNull();
+    expect(screen.queryByText("Previously saved run/walk week")).toBeNull();
+    expect(client.save).not.toHaveBeenCalled();
+  });
+  it("lets an account activate its previously saved week on the same dates after reviewing it", async () => {
+    const user = userEvent.setup();
+    const prior = accepted(null, first);
+    const client = account(prior);
+    const view = render(<LearnToRunRehearsal today={monday} client={client} activePlanId={null} />);
+    const offer = "Review this week for Home, Plan and Track";
+    await user.click(await screen.findByRole("button", { name: offer }));
+    expect(screen.getByRole("region", { name: "Run/walk week preview" })).toHaveTextContent("MondayDec 7");
+    await user.click(button("Keep my saved week"));
+    expect(client.save).not.toHaveBeenCalled();
+    await user.click(button(offer));
+    await user.click(button("Make this my active week"));
+    expect(await screen.findByText("This week is active on Home, Plan and Track.")).toBeInTheDocument();
+    expect(client.save).toHaveBeenCalledWith(prior.revision, { kind: "activate" }, monday, expect.any(String));
+    expect(screen.queryByRole("button", { name: offer })).toBeNull();
+    view.unmount();
+    const reopened = render(<LearnToRunRehearsal today={monday} client={client} activePlanId={developmentWeekPlanIds.learnToRun} />);
+    expect(await screen.findByText("This week is active on Home, Plan and Track.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: offer })).toBeNull();
+    reopened.rerender(<LearnToRunRehearsal today={monday} client={client} activePlanId={developmentWeekPlanIds.fiveDay} />);
+    expect(screen.queryByRole("button", { name: offer })).toBeNull();
+    reopened.rerender(<LearnToRunRehearsal today={createDateOnly("2026-12-08")} client={client} activePlanId={null} />);
+    expect(screen.queryByRole("button", { name: offer })).toBeNull();
+  });
+  it("carries forward recent running while leaving the three training days for the runner to choose", () => {
+    render(<LearnToRunRehearsal today={start}
+      profile={{ experienceLevel: "inconsistent", availableTrainingDays: ["monday", "wednesday", "saturday"] }} />);
+    expect(select(/recent running/)).toHaveValue("occasional_start");
+    expect(screen.getByText(/Your profile lists/)).toHaveTextContent("Monday, Wednesday, Saturday");
+    expect(screen.queryAllByRole("checkbox", { checked: true })).toHaveLength(0);
+  });
   it("waits for a real check-in and confirms the proposed duration when a runner changes their rhythm", async () => {
     const user = userEvent.setup();
     const client = account();

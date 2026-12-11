@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore'
+import type { DocumentData, DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { canonicalJson } from '../../src/domain/materialCommands/contract.js'
 import {
@@ -37,7 +37,7 @@ export interface RehearsalPlanCall {
   now?: () => Date
 }
 
-type RehearsalDocument = 'fiveDayWeek' | 'fourDay' | 'firstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'returnWeek' | 'threeDayCalendar'
+type RehearsalDocument = 'trainingFiveDayWeek' | 'fiveDayWeek' | 'fourDay' | 'firstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'returnWeek' | 'threeDayCalendar'
 type ReadSource = <P extends { revision: number }>(document: RehearsalDocument, decode: (value: unknown) => P) => Promise<P | null>
 
 type Save<Mutation> = {
@@ -156,8 +156,9 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
     document: RehearsalDocument
     decode(value: unknown): Plan
     isMutation(value: unknown): value is Mutation
+    publish?(tx: Transaction, owner: DocumentReference, next: Plan, now: Date): Promise<void>
     fallbackTimeZone?(mutation: Mutation): IanaTimeZone
-    next(current: Plan | null, mutation: Mutation, today: DateOnly, readSource: ReadSource): Plan | Promise<Plan>
+    next(current: Plan | null, mutation: Mutation, today: DateOnly, readSource: ReadSource, profile: DocumentData | undefined): Plan | Promise<Plan>
   },
 ): Promise<{ plan: Plan | null }> {
   return withRehearsalAccount(call, rules.isMutation, async (tx, owner, request) => {
@@ -173,11 +174,12 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
     const zone = isIanaTimeZone(profileZone)
       ? profileZone
       : rules.fallbackTimeZone?.(request.mutation) ?? createIanaTimeZone('UTC')
-    const today = dateOnlyInTimeZone(call.now?.() ?? new Date(), zone)
+    const now = call.now?.() ?? new Date()
+    const today = dateOnlyInTimeZone(now, zone)
     let next: Plan
     try {
       next = await rules.next(plan, request.mutation, today, async (document, decode) =>
-        (await readRehearsalRecord(tx, rehearsals.doc(document), owner.id, 'plan', decode)).record)
+        (await readRehearsalRecord(tx, rehearsals.doc(document), owner.id, 'plan', decode)).record, profile.data())
     } catch (error) {
       // Preserve original Firestore read errors so the SDK can retry a contended transaction.
       if (error instanceof HttpsError || (error instanceof Error && 'code' in error && typeof error.code === 'number')) throw error
@@ -186,6 +188,7 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
         error instanceof Error ? error.message : 'The requested rehearsal plan change does not fit.',
       )
     }
+    await rules.publish?.(tx, owner, next, now)
     tx.set(planRef, {
       ownerId: owner.id,
       plan: next,

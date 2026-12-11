@@ -163,6 +163,32 @@ describe("next week from the full Training Check", () => {
     expect(screen.getByRole("button", { name: "Repeat the 25-mile week" })).toBeEnabled();
   });
 
+  it("fills a missing personal elapsed pace without removing the runner's weekday limit", async () => {
+    const user = userEvent.setup();
+    const { mount, evidence, evidenceClient, nextWeekClient } = fixture();
+    evidenceClient.load.mockResolvedValue({ ...evidence, elapsedMinutesPerMile: null });
+    mount("home");
+    await checkIn(user);
+    await user.selectOptions(screen.getByRole("combobox", { name: /Which weekday has room/ }), "tuesday");
+    await user.type(screen.getByRole("spinbutton", { name: /Tuesday time limit/ }), "55");
+    await user.click(screen.getByRole("checkbox", { name: /enough recovery/ }));
+    const preview = screen.getByRole("button", { name: "Preview next week" });
+    expect(preview).toBeDisabled();
+    const elapsed = screen.getByRole("spinbutton", { name: /Usual elapsed minutes/ });
+    await user.type(elapsed, "44");
+    await user.click(preview);
+    expect(within(screen.getByRole("table", {name: "Next week comparison"}))
+      .getByRole("row", { name: /Tuesday/ })).toHaveTextContent("5 mi · 55 min");
+    await user.clear(elapsed);
+    expect(screen.queryByRole("button", { name: "Accept the 26-mile week" })).toBeNull();
+    await user.type(elapsed, "44");
+    await user.click(screen.getByRole("button", { name: "Preview next week" }));
+    await user.click(screen.getByRole("button", { name: "Accept the 26-mile week" }));
+    expect(await screen.findByRole("table", { name: "Active training week" })).toHaveTextContent("5 mi · 55 min");
+    expect(nextWeekClient.save).toHaveBeenCalledWith(expect.objectContaining({ elapsedMinutesPerMile: null }),
+      expect.objectContaining({ timeLimitMinutes: 55, elapsedMinutesForFourMiles: 44 }), "increase", expect.any(String));
+  });
+
   it("keeps the individual recovery check visible even when the overall report is comfortable", async () => {
     const user = userEvent.setup();
     const { mount } = fixture("completed_unusually_hard");

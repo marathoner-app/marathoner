@@ -1,0 +1,72 @@
+import { checkEstablishedWeekHandoff } from "./establishedWeekHandoff";
+import { expect, test, type Page } from "@playwright/test";
+import { prepareFiveDayEmulatorRunner } from "../../scripts/prepare-five-day-emulator-runner.mjs";
+import { checkBeginnerJourney } from "./undatedRunnerJourneys";
+
+test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "Runs with the local Firebase emulators.");
+test.setTimeout(90_000);
+
+test.beforeEach(async ({ page }) => {
+  const path = await prepareFiveDayEmulatorRunner();
+  const runner = new URL(path, "http://localhost").searchParams.get("runner");
+  await page.route("**/*", route => {
+    const host = new URL(route.request().url()).hostname;
+    return ["127.0.0.1", "localhost", ""].includes(host) ? route.continue() : route.abort();
+  });
+  await page.goto("http://127.0.0.1:4228/");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await page.getByLabel("Email", { exact: true }).fill(`five-day-${runner}@example.test`);
+  await page.getByLabel("Password", { exact: true }).fill("local-five-day-practice");
+  await page.getByLabel("Password", { exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Tell us where you are starting" })).toBeVisible();
+});
+
+test("a new runner can accept an undated run/walk week and log its workout", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkBeginnerJourney(page);
+});
+
+async function completeEstablishedProfile(page: Page) {
+  await page.getByRole("radio", { name: "I run consistently now" }).check();
+  await page.getByRole("spinbutton", { name: /consecutive weeks/ }).fill("6");
+  await page.getByRole("spinbutton", { name: /current week/ }).fill("30");
+  await page.getByRole("spinbutton", { name: /days per week/ }).fill("7");
+  await page.getByRole("spinbutton", { name: /longest recent continuous/ }).fill("9");
+  for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) {
+    await page.getByRole("checkbox", { name: day, exact: true }).check();
+  }
+  await page.getByRole("combobox", { name: "Preferred long-run day" }).selectOption("sunday");
+  await page.getByRole("button", { name: "Complete setup", exact: true }).click();
+}
+
+test("an established runner chooses a dated five-day week from ordinary setup and sees the same workouts after reload", async ({ page }) => {
+  await completeEstablishedProfile(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Compare a five-day starting week").click();
+  const schedule = page.getByRole("table", { name: "Your five-day starting schedule" });
+  await expect(schedule).toContainText("24 mi");
+  await page.getByLabel("Wednesday distance").selectOption("25");
+  await expect(schedule.getByRole("row", { name: /Wednesday/ })).toContainText("4 mi");
+  await expect(schedule.getByRole("row", { name: /Weekly total/ })).toContainText("25 mi");
+  const dates = await schedule.locator("tbody time").evaluateAll(times => times.map(time => time.getAttribute("datetime")!));
+  await page.getByLabel(/Usual elapsed minutes for four easy miles/).fill("44");
+  await page.getByLabel(/These five days/).check();
+  await button("Accept my 25-mile week").click();
+  const home = page.locator(".next-workout-summary");
+  await expect(home.locator("time")).toHaveAttribute("datetime", dates[0]);
+  await expect(home).toContainText("4 mi");
+  await button("Plan").click();
+  await expect(page.locator(".plan-container").getByText("Five-day training", { exact: true })).toBeVisible();
+  await expect(page.getByText("No training plan yet.", { exact: false })).toHaveCount(0);
+  await page.reload();
+  await button("Track").click();
+  const options = page.getByRole("combobox", { name: "Planned workout", exact: true }).getByRole("option");
+  await expect(options).toHaveCount(6);
+  const ids = await options.evaluateAll(items => items.map(item => (item as HTMLOptionElement).value).filter(Boolean));
+  expect(ids.sort()).toEqual(dates.map(date => `development-five-day/outing-${date}`));
+});
+
+test("an established runner logs a full elapsed week and approves the next week in the everyday app", async ({page}) => {
+  await completeEstablishedProfile(page);
+  await checkEstablishedWeekHandoff(page);
+});

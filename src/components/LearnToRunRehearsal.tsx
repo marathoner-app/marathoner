@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DateOnly } from "../domain/training/dates";
+import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
+import type { TrainingPlanId } from "../domain/training/identifiers";
 import {
   evaluateLearnToRun,
   learnToRunOpeningDose,
@@ -8,7 +10,7 @@ import {
   type LearnToRunStart,
   type SavedLearnToRun,
 } from "../domain/training/learnToRun";
-import type { Weekday } from "../domain/training/types";
+import type { UserProfile, Weekday } from "../domain/training/types";
 import type { LearnToRunClient } from "../services/learnToRunClient";
 import "./FirstBaseWeekRehearsal.css";
 
@@ -100,9 +102,18 @@ function Schedule({ week }: { week: SavedLearnToRun["week"] }) {
   );
 }
 
-function Intake({ onReview }: { onReview: (action: LearnToRunAction) => void }) {
+type RunnerStartingPoint = Pick<UserProfile, "experienceLevel" | "availableTrainingDays">;
+
+function Intake({ profile, onReview }: { profile?: RunnerStartingPoint | null; onReview: (action: LearnToRunAction) => void }) {
   const [selected, setSelected] = useState<Weekday[]>([]);
-  const [recent, setRecent] = useState<LearnToRunStart["startingPoint"] | "">("");
+  const [recent, setRecent] = useState<LearnToRunStart["startingPoint"] | "">(() => {
+    switch (profile?.experienceLevel) {
+      case "not_running": return "no_recent_runs";
+      case "inconsistent": return "occasional_start";
+      case "consistent": return "regular";
+      default: return "";
+    }
+  });
   const [walking, setWalking] = useState("");
   const [safety, setSafety] = useState<LearnToRunStart["safety"] | "">("");
   const [custom, setCustom] = useState(false);
@@ -137,6 +148,9 @@ function Intake({ onReview }: { onReview: (action: LearnToRunAction) => void }) 
       />
       <fieldset>
         <legend>Your running days</legend>
+        {profile?.availableTrainingDays?.length ? <p>
+          Your profile lists {profile.availableTrainingDays.map(weekdayName).join(", ")} as available.
+        </p> : null}
         <p>Choose three days with a rest day between outings, including the start of the following week.</p>
         <div className="first-base-days">
           {days.map((day) => (
@@ -384,13 +398,15 @@ function CheckIn({
 interface Props {
   today: DateOnly;
   client?: LearnToRunClient;
+  profile?: RunnerStartingPoint | null;
+  activePlanId?: TrainingPlanId | null;
   onOpenBaseWeek?: () => void;
   onOpenTwoDayWeek?: () => void;
 }
 
 type Preview = { action: LearnToRunAction; plan: SavedLearnToRun; date: DateOnly; id: string };
 
-export default function LearnToRunRehearsal({ today, client, onOpenBaseWeek, onOpenTwoDayWeek }: Props) {
+export default function LearnToRunRehearsal({ today, client, profile, activePlanId, onOpenBaseWeek, onOpenTwoDayWeek }: Props) {
   const [saved, setSaved] = useState<SavedLearnToRun | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(Boolean(client));
@@ -400,8 +416,12 @@ export default function LearnToRunRehearsal({ today, client, onOpenBaseWeek, onO
   const [hold, setHold] = useState("");
   const [suggestBase, setSuggestBase] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [justActivated, setJustActivated] = useState(false);
   const savingLock = useRef(false);
   const previewHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    setJustActivated(false);
+  }, [client, activePlanId]);
   useEffect(() => {
     if (preview) previewHeading.current?.focus();
   }, [preview]);
@@ -456,6 +476,7 @@ export default function LearnToRunRehearsal({ today, client, onOpenBaseWeek, onO
         ? await client.save(saved?.revision ?? 0, preview.action, preview.date, preview.id)
         : preview.plan;
       setSaved(accepted);
+      if (client && activePlanId === null) setJustActivated(true);
       setPreview(null);
       setChecking(false);
       setHold("");
@@ -490,7 +511,17 @@ export default function LearnToRunRehearsal({ today, client, onOpenBaseWeek, onO
     );
   }
   const lastOuting = saved?.week.workouts[saved.week.workouts.length - 1];
+  const otherPlanActive = activePlanId != null && activePlanId !== developmentWeekPlanIds.learnToRun;
+  const isActive = activePlanId === developmentWeekPlanIds.learnToRun || (activePlanId === null && justActivated);
+  const canActivate = client && activePlanId === null && !isActive && lastOuting && today <= lastOuting.date;
   if (loading) return <p role="status">Loading your saved week…</p>;
+  if (otherPlanActive) {
+    return <section className="first-base-week" aria-label="Learn to run">
+      <h2>Run/walk training</h2>
+      <p>You already have an active training plan. Open Plan to see your scheduled workouts. You can start a run/walk week when your schedule is free.</p>
+      {saved && <details><summary>Previously saved run/walk week</summary><Schedule week={saved.week} /></details>}
+    </section>;
+  }
   if (error)
     return (
       <div className="first-base-week" role="alert">
@@ -516,7 +547,7 @@ export default function LearnToRunRehearsal({ today, client, onOpenBaseWeek, onO
           {saved ? (
             <CheckIn today={today} current={saved} onReview={review} onCancel={cancelReview} />
           ) : (
-            <Intake onReview={review} />
+            <Intake profile={profile} onReview={review} />
           )}
         </div>
       )}
@@ -555,7 +586,8 @@ export default function LearnToRunRehearsal({ today, client, onOpenBaseWeek, onO
       {preview && (
         <section aria-label="Run/walk week preview">
           <h2 tabIndex={-1} ref={previewHeading}>
-            {preview.action.kind === "start" ? "Your first week preview" : "Your next week preview"}
+            {preview.action.kind === "activate" ? "Use your saved week" :
+              preview.action.kind === "start" ? "Your first week preview" : "Your next week preview"}
           </h2>
           {preview.action.kind === "check" && <p>{weekChange(preview.action)}</p>}
           {preview.action.kind === "restart" && (
@@ -572,7 +604,7 @@ export default function LearnToRunRehearsal({ today, client, onOpenBaseWeek, onO
               disabled={saving}
               onClick={() => void accept()}
             >
-              {saving ? "Saving…" : "Accept this week"}
+              {saving ? "Saving…" : preview.action.kind === "activate" ? "Make this my active week" : "Accept this week"}
             </button>
             <button type="button" disabled={saving} onClick={cancelReview}>
               {saved ? "Keep my saved week" : "Back to setup"}
@@ -584,7 +616,11 @@ export default function LearnToRunRehearsal({ today, client, onOpenBaseWeek, onO
         <section aria-label="Accepted run/walk week">
           <h2>Your saved run/walk week</h2>
           <Schedule week={saved.week} />
-          <p>{client ? "Saved to your rehearsal account." : "Accepted for this preview session."}</p>
+          <p>{isActive ? "This week is active on Home, Plan and Track."
+            : client ? "Saved to your rehearsal account." : "Accepted for this preview session."}</p>
+          {canActivate && <button type="button" onClick={() => review({ kind: "activate" })}>
+            Review this week for Home, Plan and Track
+          </button>}
           {saved.baseCheckAvailable && baseInvitation(saved.week)}
           {lastOuting &&
             (today >= lastOuting.date ? (

@@ -605,11 +605,37 @@ The [first five-day check-in rules](runner-pathways.md#first-training-check-afte
 explain what the log can establish and what still requires the runner's
 answer. Refreshing clears the practice session.
 
+### Start training from an undated profile
+
+In the development app, finish Runner setup with **No race date yet**.
+Home offers a starting week using the runner's saved routine.
+
+- For someone returning to occasional runs, choose **Start with run/walk**.
+  Select the outing days and a suggested or familiar run/walk rhythm, then
+  review the dates and duration before accepting. Open an outing in Plan
+  to see its intervals. Log it as a planned workout in Track and return to
+  Home to see the next outing. You can add a race later in **Edit runner profile**.
+- For a consistent runner with five available outings and a familiar
+  nine-mile Sunday long run, choose **Compare a five-day starting week**.
+  The authored days are Tuesday, Wednesday, Thursday, Saturday and Sunday.
+  Compare the three- and four-mile Wednesdays when both fit the runner's
+  weekly mileage. The two opening weeks total 24 and 25 miles respectively.
+  Approval puts those dated workouts in Home, Plan and Track. The weekly
+  check uses the runs the runner actually logged, including optional mileage.
+
+With the Auth, Firestore and Functions emulators running, the normal signed-in
+browser journeys can be repeated with the default emulator ports:
+
+```sh
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 \
+  npm run test:viewport -- trainingFirstWeek.spec.ts
+```
+
 ### Save a five-day practice week and return to it
 
-In the signed-in internal rehearsal, Home and Plan show the same saved
-practice week. This is a separate worked example using the seven-day
-runner who kept five familiar outings. The public beta does not offer it.
+The standalone emulator walkthrough below shows the Home and Plan panels
+for a worked example using the seven-day runner who kept five familiar outings.
+Its opening activity is fictional.
 
 1. On Home, choose **Save the 24-mile practice week**. The example log
    records five required outings totaling 24 miles and an optional two-mile

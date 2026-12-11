@@ -30,7 +30,7 @@ import { assembleAdaptationRecommendationEvidence } from "./adaptationRecommenda
 const planId = createTrainingPlanId("plan-active");
 const recommendedAt = createUtcDateTime("2026-10-27T18:00:00.000Z");
 const timestamp = createUtcDateTime("2026-10-01T12:00:00.000Z");
-const plan: TrainingPlan = {
+const plan = {
   id: planId,
   userId: createUserId("runner-owner"),
   name: "Internal draft plan",
@@ -39,7 +39,7 @@ const plan: TrainingPlan = {
   status: "active",
   createdAt: timestamp,
   updatedAt: timestamp,
-};
+} satisfies TrainingPlan;
 
 const evaluationInput: AdaptationEvaluationInputV1 = {
   schemaVersion: ADAPTATION_EVALUATION_INPUT_SCHEMA_VERSION,

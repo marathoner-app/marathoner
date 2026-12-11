@@ -1,3 +1,4 @@
+import type { Transaction, DocumentReference } from 'firebase-admin/firestore'
 import { isDateOnly, isIanaTimeZone, type DateOnly, type IanaTimeZone } from '../../src/domain/training/dates.js'
 import { executeRehearsalPlan, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
@@ -12,6 +13,7 @@ export function reviewedWeekHandler<Action, Plan extends { revision: number }>(r
   document: 'learnToRun' | 'twoDayFoundation' | 'returnWeek'
   version: string
   isAction(value: unknown): value is Action
+  publish?(tx: Transaction, owner: DocumentReference, next: Plan, now: Date): Promise<void>
   decode(value: unknown): Plan
   evaluate(current: Plan | null, action: Action, today: DateOnly):
     | { kind: 'preview'; plan: Plan }
@@ -30,6 +32,7 @@ export function reviewedWeekHandler<Action, Plan extends { revision: number }>(r
   return (call: RehearsalPlanCall) => executeRehearsalPlan(call, {
     document: rules.document,
     decode: rules.decode,
+    publish: rules.publish,
     isMutation: isReviewedAction,
     fallbackTimeZone: (mutation) => mutation.deviceTimeZone,
     next(current, mutation, today) {

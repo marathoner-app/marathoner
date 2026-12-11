@@ -97,7 +97,8 @@ export interface TrainingPlan extends EntityTimestamps {
   readonly userId: UserId;
   readonly name: string;
   readonly startDate: DateOnly;
-  readonly targetRaceDate: DateOnly;
+  /** Absent for a development training block with a defined end and no race. */
+  readonly targetRaceDate?: DateOnly;
   readonly endDate?: DateOnly;
   readonly completionGoal?: CompletionGoal;
   readonly status: TrainingPlanStatus;

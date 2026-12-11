@@ -3,8 +3,10 @@ import * as checks from "./fiveDayTrainingCheck";
 import { createDateOnly } from "./dates";
 import {
   decodeSavedFiveDayAccountWeek, evaluateFiveDayAccountWednesday, isFiveDayAccountMutation,
-  nextFiveDayAccountWeek, restoreFiveDayAccountWeek, type FiveDayAccountFeedback, type FiveDayAccountMutation,
+  firstFiveDayWeekStart, fitsFiveDayTrainingStart, nextFiveDayAccountWeek, restoreFiveDayAccountWeek,
+  type FiveDayAccountFeedback, type FiveDayAccountMutation, type FiveDayTrainingStart,
 } from "./fiveDayAccountWeek";
+import { milesToMeters } from "./units";
 
 const today = createDateOnly("2027-01-18");
 const monday = createDateOnly("2027-01-11");
@@ -14,6 +16,44 @@ const feedback: FiveDayAccountFeedback = {
 };
 const accept = { ...feedback, kind: "acceptWednesday", reviewedWeekStart: monday } satisfies FiveDayAccountMutation;
 const familiar = nextFiveDayAccountWeek(null, start, today);
+
+describe("a five-day start chosen from the runner’s own routine", () => {
+  const profile = {
+    experienceLevel: "consistent", currentWeeklyDistance: milesToMeters(24),
+    currentRunningFrequencyDaysPerWeek: 7, longestRecentRunDistance: milesToMeters(9),
+    preferredLongRunDay: "sunday", availableTrainingDays: ["tuesday", "wednesday", "thursday", "saturday", "sunday"],
+  };
+
+  it("offers only the weeks that fit the runner’s miles, long outing and actual days", () => {
+    expect(fitsFiveDayTrainingStart(profile, 24)).toBe(true);
+    expect(fitsFiveDayTrainingStart(profile, 25)).toBe(false);
+    expect(fitsFiveDayTrainingStart({ ...profile, currentWeeklyDistance: milesToMeters(35) }, 25)).toBe(true);
+    for (const change of [
+      { currentRunningFrequencyDaysPerWeek: 4 }, { longestRecentRunDistance: milesToMeters(8) },
+      { availableTrainingDays: profile.availableTrainingDays.slice(1) }, { preferredLongRunDay: "saturday" },
+      { experienceLevel: "inconsistent" },
+    ]) expect(fitsFiveDayTrainingStart({ ...profile, ...change }, 24)).toBe(false);
+  });
+
+  it.each([
+    ["2027-01-11", "2027-01-11"], ["2027-01-12", "2027-01-11"], ["2027-01-13", "2027-01-18"],
+    ["2027-01-17", "2027-01-18"], ["2027-12-31", "2028-01-03"],
+  ])("on %s offers the complete schedule starting the week of %s", (date, expected) => {
+    expect(firstFiveDayWeekStart(createDateOnly(date))).toBe(expected);
+  });
+
+  it.each([24, 25] as const)("restores all %i miles with an empty history and the runner’s pace", weeklyMiles => {
+    const choice: FiveDayTrainingStart = { kind: "startTraining", reviewedWeekStart: monday, weeklyMiles, elapsedMinutesPerMile: 11 };
+    const saved = nextFiveDayAccountWeek(null, choice, monday);
+    const reopened = decodeSavedFiveDayAccountWeek(JSON.parse(JSON.stringify(saved)));
+    expect(reopened).toEqual({ ...saved, reports: {}, accepted: choice });
+    const week = restoreFiveDayAccountWeek(reopened);
+    expect(week.days.map(day => day.miles)).toEqual([0, 4, weeklyMiles - 21, 4, 0, 4, 9]);
+    expect(week.totalMiles).toBe(weeklyMiles);
+    expect(() => nextFiveDayAccountWeek(null, choice, today)).toThrow(/dates/);
+    expect(() => decodeSavedFiveDayAccountWeek({ ...saved, reports: familiar.reports })).toThrow();
+  });
+});
 
 describe("the development account's five-day practice week", () => {
   it.each([

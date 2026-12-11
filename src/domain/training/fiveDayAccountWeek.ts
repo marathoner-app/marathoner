@@ -3,7 +3,8 @@ import { buildFiveDayOpening } from "./fiveDayOpening.js";
 import type { FiveDayOpeningReports } from "./fiveDayOpeningCredit.js";
 import type { Weekday } from "./types.js";
 import { evaluateFiveDayTrainingCheck, type FiveDayCheckPreview } from "./fiveDayTrainingCheck.js";
-import { addDays } from "./rehearsalWeekCalendar.js";
+import { milesToMeters } from "./units.js";
+import { addDays, scheduleWeekdays, weekdays } from "./rehearsalWeekCalendar.js";
 
 const version = "five-day-account-week@1";
 const familiar = buildFiveDayOpening("seven-day").options.find(option => option.id === "retain")!;
@@ -20,9 +21,16 @@ interface AcceptWednesday extends FiveDayAccountFeedback {
   readonly reviewedWeekStart: DateOnly;
 }
 
-export type FiveDayAccountMutation = { readonly kind: "start" } | AcceptWednesday;
+export interface FiveDayTrainingStart {
+  readonly kind: "startTraining";
+  readonly reviewedWeekStart: DateOnly;
+  readonly weeklyMiles: 24 | 25;
+  readonly elapsedMinutesPerMile: number | null;
+}
 
-export interface SavedFiveDayAccountWeek {
+export type FiveDayAccountMutation = { readonly kind: "start" } | AcceptWednesday | FiveDayTrainingStart;
+
+interface SavedPracticeExample {
   readonly version: typeof version;
   readonly revision: 1 | 2;
   readonly openingStartDate: DateOnly;
@@ -30,6 +38,51 @@ export interface SavedFiveDayAccountWeek {
   readonly raceDate: null;
   readonly reports: FiveDayOpeningReports;
   readonly accepted: AcceptWednesday | null;
+}
+
+interface SavedTrainingStart {
+  readonly version: "five-day-training-start@1";
+  readonly revision: 1;
+  readonly openingStartDate: DateOnly;
+  readonly goalWeeklyMiles: 30;
+  readonly raceDate: null;
+  readonly reports: FiveDayOpeningReports;
+  readonly accepted: FiveDayTrainingStart;
+}
+
+export type SavedFiveDayAccountWeek = SavedPracticeExample | SavedTrainingStart;
+
+const retainedDays = familiar.days.filter(day => day.miles > 0).map(day => day.day);
+
+/** Check the demands of this particular opening against the runner's saved profile. */
+export function fitsFiveDayTrainingStart(profile: {
+  experienceLevel?: unknown; currentWeeklyDistance?: unknown; currentRunningFrequencyDaysPerWeek?: unknown;
+  longestRecentRunDistance?: unknown; preferredLongRunDay?: unknown; availableTrainingDays?: unknown;
+} | null, weeklyMiles: 24 | 25): boolean {
+  if (!profile || profile.experienceLevel !== "consistent") return false;
+  const days = profile.availableTrainingDays;
+  return typeof profile.currentWeeklyDistance === "number" && profile.currentWeeklyDistance >= milesToMeters(weeklyMiles)
+    && typeof profile.currentRunningFrequencyDaysPerWeek === "number" && profile.currentRunningFrequencyDaysPerWeek >= 5
+    && typeof profile.longestRecentRunDistance === "number" && profile.longestRecentRunDistance >= milesToMeters(9)
+    && (!profile.preferredLongRunDay || profile.preferredLongRunDay === "sunday")
+    && Array.isArray(days) && retainedDays.every(day => days.includes(day));
+}
+
+// Tuesday is the first outing. Once it has passed, offer the next complete five-day week.
+export function firstFiveDayWeekStart(today: DateOnly): DateOnly {
+  const daysSinceMonday = (dayOfWeek(today) + 6) % 7;
+  return addDays(today, daysSinceMonday <= 1 ? -daysSinceMonday : 7 - daysSinceMonday);
+}
+
+export function fiveDayTrainingStartPreview(start: FiveDayTrainingStart): FiveDayCheckPreview {
+  const days = scheduleWeekdays(start.reviewedWeekStart, weekdays).map(({ day, date }) => {
+    const familiarRun = familiar.days.find(row => row.day === day)!;
+    const miles = day === "wednesday" && start.weeklyMiles === 25 ? 4 : familiarRun.miles;
+    return { day, date, kind: familiarRun.kind, previousMiles: miles, miles, deltaMiles: 0, effort: familiarRun.effort };
+  });
+  return { version: "five-day-training-check@1", kind: "hold", startDate: start.reviewedWeekStart, raceDate: null,
+    days, workout: null, previousTotalMiles: start.weeklyMiles, totalMiles: start.weeklyMiles, conflicts: [],
+    reviewedEvidence: JSON.stringify(start) };
 }
 
 // Explicitly synthetic worked history. A start never reads or writes real activities.
@@ -58,8 +111,16 @@ function isAcceptance(value: unknown): value is AcceptWednesday {
       Number.isFinite(value.wednesdayLimitMinutes) && value.wednesdayLimitMinutes >= 0));
 }
 
+function isTrainingStart(value: unknown): value is FiveDayTrainingStart {
+  return hasFields(value, ["kind", "reviewedWeekStart", "weeklyMiles", "elapsedMinutesPerMile"]) && value.kind === "startTraining"
+    && isDateOnly(value.reviewedWeekStart) && dayOfWeek(value.reviewedWeekStart) === 1
+    && (value.weeklyMiles === 24 || value.weeklyMiles === 25)
+    && (value.elapsedMinutesPerMile === null || (typeof value.elapsedMinutesPerMile === "number"
+      && Number.isFinite(value.elapsedMinutesPerMile) && value.elapsedMinutesPerMile > 0));
+}
+
 export function isFiveDayAccountMutation(value: unknown): value is FiveDayAccountMutation {
-  return (hasFields(value, ["kind"]) && value.kind === "start") || isAcceptance(value);
+  return (hasFields(value, ["kind"]) && value.kind === "start") || isAcceptance(value) || isTrainingStart(value);
 }
 
 // V1 saves a decision against this dated workout pattern, not a copy of the whole table.
@@ -119,6 +180,7 @@ function checkedWednesday(plan: SavedFiveDayAccountWeek, mutation: AcceptWednesd
 }
 
 export function restoreFiveDayAccountWeek(plan: SavedFiveDayAccountWeek) {
+  if (plan.version === "five-day-training-start@1") return fiveDayTrainingStartPreview(plan.accepted);
   if (plan.accepted) return checkedWednesday(plan, plan.accepted);
   return evaluateFiveDayAccountWednesday(plan, {
     feel: null, wouldRepeat: null, wednesdayAvailable: true, wednesdayLimitMinutes: null,
@@ -126,6 +188,13 @@ export function restoreFiveDayAccountWeek(plan: SavedFiveDayAccountWeek) {
 }
 
 export function decodeSavedFiveDayAccountWeek(value: unknown): SavedFiveDayAccountWeek {
+  if (hasFields(value, ["version", "revision", "openingStartDate", "goalWeeklyMiles", "raceDate", "reports", "accepted"])
+    && value.version === "five-day-training-start@1" && value.revision === 1 && value.raceDate === null
+    && value.goalWeeklyMiles === 30 && hasFields(value.reports, []) && isTrainingStart(value.accepted)
+    && value.openingStartDate === value.accepted.reviewedWeekStart) {
+    return { version: value.version, revision: 1, openingStartDate: value.accepted.reviewedWeekStart,
+      accepted: value.accepted, raceDate: null, goalWeeklyMiles: 30, reports: {} };
+  }
   if (!hasFields(value, ["version", "revision", "openingStartDate", "goalWeeklyMiles", "raceDate", "reports", "accepted"])
     || value.version !== version || !isDateOnly(value.openingStartDate) || dayOfWeek(value.openingStartDate) !== 1
     || value.goalWeeklyMiles !== 30 || value.raceDate !== null
@@ -154,6 +223,12 @@ function dayOfWeek(date: DateOnly) {
 
 export function nextFiveDayAccountWeek(current: SavedFiveDayAccountWeek | null, mutation: FiveDayAccountMutation, today: DateOnly): SavedFiveDayAccountWeek {
   if (!isFiveDayAccountMutation(mutation)) throw new Error("Invalid five-day practice choice.");
+  if (mutation.kind === "startTraining") {
+    if (current) throw new Error("You have already accepted a five-day week. Reopen it to continue.");
+    if (mutation.reviewedWeekStart !== firstFiveDayWeekStart(today)) throw new Error("The starting week changed. Review the new dates before accepting.");
+    return { version: "five-day-training-start@1", revision: 1, openingStartDate: mutation.reviewedWeekStart,
+      goalWeeklyMiles: 30, raceDate: null, reports: {}, accepted: mutation };
+  }
   if (mutation.kind === "start") {
     if (current) throw new Error("Your saved five-day example already exists. Reopen it to continue.");
     // All five outings under review must already be loggable in Track, including Sunday's long run.
@@ -162,7 +237,7 @@ export function nextFiveDayAccountWeek(current: SavedFiveDayAccountWeek | null, 
     const openingStartDate = addDays(reviewedWeekStart, -7);
     return { version, revision: 1, openingStartDate, goalWeeklyMiles: 30, raceDate: null, reports: exampleReports(), accepted: null };
   }
-  if (!current || current.revision !== 1 || current.accepted !== null) {
+  if (!current || current.version !== version || current.revision !== 1 || current.accepted !== null) {
     throw new Error("Start the five-day example first. It allows one approved change.");
   }
   checkedWednesday(current, mutation);

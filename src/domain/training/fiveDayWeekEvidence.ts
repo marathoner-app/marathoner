@@ -1,5 +1,6 @@
 import { dateOnlyInTimeZone, isDateOnly, isIanaTimeZone, isUtcDateTime,
   type DateOnly, type IanaTimeZone, type UtcDateTime } from "./dates.js";
+import { developmentWeekPlanIds, developmentWeekWorkoutId } from "./developmentWeekIds.js";
 import { restoreFiveDayAccountWeek, type SavedFiveDayAccountWeek } from "./fiveDayAccountWeek.js";
 import { isCompletedRunIdValue } from "./identifiers.js";
 import { addDays } from "./rehearsalWeekCalendar.js";
@@ -22,7 +23,7 @@ export type FiveDayOutingMutation = WeekKey & (
 
 // Only a runner's decision is saved. Activity facts are read again from Track on every check.
 export type FiveDayOutingReport = WeekKey & Feedback & {
-  readonly resolution: { readonly kind: "confirmed"; readonly runId: string } | { readonly kind: "skipped" };
+  readonly resolution: { readonly kind: "confirmed" | "track"; readonly runId: string } | { readonly kind: "skipped" };
 };
 
 interface RecordedOuting {
@@ -48,11 +49,15 @@ export interface FiveDayOutingEvidence extends Feedback {
   readonly recordedMiles: number;
   readonly candidates: readonly (RecordedOuting & { readonly eligible: boolean })[];
   readonly creditedRunId: string | null;
+  /** A durable Track link credited this outing without a separate Training Check report. */
+  readonly creditedFromTrack?: true;
   readonly needsReview: boolean;
   readonly status: "unreported" | "skipped" | "completed" | "completed_unusually_hard";
 }
 
 export interface FiveDayWeekEvidence extends WeekKey {
+  /** The account runner’s estimate. Older worked examples use their original pace. */
+  readonly elapsedMinutesPerMile?: number | null;
   readonly plannedWeekMiles: number;
   readonly goalWeeklyMiles: number;
   readonly actualMiles: number;
@@ -95,7 +100,7 @@ function isReport(value: unknown): value is FiveDayOutingReport {
     || !object(value.resolution)) return false;
   const resolution = value.resolution;
   return (resolution.kind === "skipped" && fields(resolution, ["kind"]) && value.effort === null && value.recovery === null)
-    || (resolution.kind === "confirmed" && fields(resolution, ["kind", "runId"]) && isCompletedRunIdValue(resolution.runId));
+    || ((resolution.kind === "confirmed" || resolution.kind === "track") && fields(resolution, ["kind", "runId"]) && isCompletedRunIdValue(resolution.runId));
 }
 
 export function decodeFiveDayOutingReport(value: unknown): FiveDayOutingReport | null {
@@ -134,7 +139,7 @@ export function decodeFiveDayWeekReports(value: unknown, weekStart: DateOnly): F
     if (!isDateOnly(date) || !dates.has(date) || !isReport(report) || report.weekStart !== weekStart) {
       throw new Error("An outing report belongs to a different week or an unsupported date.");
     }
-    if (report.resolution.kind === "confirmed") {
+    if (report.resolution.kind !== "skipped") {
       const { runId } = report.resolution;
       if (assigned.has(runId)) throw new Error("One activity was assigned to two outings.");
       assigned.add(runId);
@@ -155,21 +160,35 @@ function latestRecords(runs: readonly CompletedRun[]) {
 
 function summarizeOuting(
   day: Weekday, date: DateOnly, plannedMiles: number,
-  runs: readonly CompletedRun[], report: FiveDayOutingReport | undefined,
+  runs: readonly CompletedRun[], reports: FiveDayWeekReports, hasPublishedWorkouts: boolean,
 ): FiveDayOutingEvidence {
+  const report = reports[date];
+  const workoutId = developmentWeekWorkoutId(date);
+  const linked = hasPublishedWorkouts ? runs.filter(run => run.plannedWorkoutPlanId === developmentWeekPlanIds.fiveDay
+    && run.plannedWorkoutId === workoutId) : [];
+  const linkedIds = new Set<string>(linked.map(run => run.id));
   const candidates = runs.map(run => ({
     ...describeRun(run, date),
-    // The practice schedule has no native workout ID; a native link belongs to another plan.
-    eligible: !run.plannedWorkoutId && !run.plannedWorkoutPlanId,
+    eligible: linkedIds.has(run.id) || (!run.plannedWorkoutId && !run.plannedWorkoutPlanId),
   })).sort(compareOutings);
-  const confirmed = report?.resolution.kind === "confirmed" ? report.resolution.runId : null;
-  const credited = candidates.find(run => run.eligible && run.runId === confirmed);
+  const resolution = report?.resolution;
+  const confirmed = resolution && resolution.kind !== "skipped" ? resolution.runId : null;
+  let credited = candidates.find(run => run.eligible && run.runId === confirmed &&
+    (resolution?.kind !== "track" || linkedIds.has(run.runId)));
+  // A Track link is itself a choice. A prior explicit skip or selection still takes priority.
+  if (!report && linked.length === 1) {
+    const runId = linked[0].id;
+    const assignedElsewhere = Object.values(reports).some(other => other && other.resolution.kind !== "skipped"
+      && other.resolution.runId === runId);
+    if (!assignedElsewhere) credited = candidates.find(run => run.runId === runId);
+  }
   const effort = credited ? report?.effort ?? null : null;
   let status: FiveDayOutingEvidence["status"] = "unreported";
   if (report?.resolution.kind === "skipped") status = "skipped";
   if (credited) status = effort === "unusually_hard" ? "completed_unusually_hard" : "completed";
   return {
     day, date, plannedMiles, recordedMiles: sumMiles(runs), candidates, creditedRunId: credited?.runId ?? null,
+    ...(!report && credited ? { creditedFromTrack: true as const } : {}),
     needsReview: confirmed !== null && !credited, status, effort, recovery: credited ? report?.recovery ?? null : null,
   };
 }
@@ -203,10 +222,11 @@ export function summarizeFiveDayWeekEvidence(
     } else {
       const report = reports[day.date];
       if (report && report.weekStart !== week.startDate) throw new Error("That report belongs to a different week.");
-      days.push(summarizeOuting(day.day, day.date, day.miles, records, report));
+      days.push(summarizeOuting(day.day, day.date, day.miles, records, reports, plan.accepted.kind === "startTraining"));
     }
   }
   return {
+    ...(plan.accepted.kind === "startTraining" ? { elapsedMinutesPerMile: plan.accepted.elapsedMinutesPerMile } : {}),
     weekStart: week.startDate, plannedWeekMiles: week.totalMiles, goalWeeklyMiles: plan.goalWeeklyMiles,
     days, requiredCompleted: days.filter(day => day.creditedRunId !== null).length,
     actualMiles: sumMiles(Array.from(byDate.values()).flat()), optionalMiles: optionalMeters / METERS_PER_MILE, optionalRuns: optionalRuns.sort(compareOutings),
@@ -236,15 +256,16 @@ export function applyFiveDayWeekEvidence(
       }
       if (row.creditedRunId === mutation.runId) return reports;
       const previousOuting = Object.entries(reports).find(([otherDate, report]) =>
-        otherDate !== date && report?.resolution.kind === "confirmed" && report.resolution.runId === mutation.runId);
+        otherDate !== date && report !== undefined && report.resolution.kind !== "skipped" && report.resolution.runId === mutation.runId);
       if (previousOuting) throw new Error(`Clear the report for ${previousOuting[0]} before assigning this activity to another date.`);
       updated[date] = { weekStart, resolution: { kind: "confirmed", runId: mutation.runId }, effort: null, recovery: null };
       break;
     }
     case "feedback": {
       const current = reports[date];
-      if (!current || row.creditedRunId !== mutation.runId) throw new Error("Confirm this recorded activity before reporting effort or recovery.");
-      updated[date] = { ...current, effort: mutation.effort, recovery: mutation.recovery };
+      if (row.creditedRunId !== mutation.runId) throw new Error("Confirm this recorded activity before reporting effort or recovery.");
+      updated[date] = { weekStart, resolution: current?.resolution ?? { kind: "track", runId: mutation.runId },
+        effort: mutation.effort, recovery: mutation.recovery };
       break;
     }
   }
@@ -268,6 +289,8 @@ export function isOutingFeedbackEvidence(value: Record<string, unknown>, date: D
   if (typeof value.needsReview !== "boolean" || !isEffort(value.effort) || !isRecovery(value.recovery)
     || !Array.isArray(value.candidates) || !value.candidates.every(entry => isRecordedOuting(entry)
       && entry.date === date && "eligible" in entry && typeof entry.eligible === "boolean")) return false;
+  if (value.creditedFromTrack !== undefined && (value.creditedFromTrack !== true || value.creditedRunId === null
+    || value.effort !== null || value.recovery !== null)) return false;
   if (value.creditedRunId === null) {
     if (value.effort !== null || value.recovery !== null) return false;
     return value.status === "unreported" || (value.status === "skipped" && !value.needsReview);
@@ -278,9 +301,11 @@ export function isOutingFeedbackEvidence(value: Record<string, unknown>, date: D
 }
 
 function isWeekEvidence(value: unknown): value is FiveDayWeekEvidence {
-  if (!object(value) || !isDateOnly(value.weekStart) || value.plannedWeekMiles !== 25 || value.goalWeeklyMiles !== 30
+  if (!object(value) || !isDateOnly(value.weekStart) || (value.plannedWeekMiles !== 24 && value.plannedWeekMiles !== 25) || value.goalWeeklyMiles !== 30
     || !finiteMiles(value.actualMiles) || !finiteMiles(value.optionalMiles) || value.optionalMiles > value.actualMiles
     || !Array.isArray(value.optionalRuns) || !Array.isArray(value.days) || value.days.length !== requiredDays.length) return false;
+  if (value.elapsedMinutesPerMile != null && (typeof value.elapsedMinutesPerMile !== "number"
+    || !Number.isFinite(value.elapsedMinutesPerMile) || value.elapsedMinutesPerMile <= 0)) return false;
   const weekStart = value.weekStart;
   const optionalDates = [weekStart, addDays(weekStart, 4)];
   const seen = new Set<string>();
@@ -300,7 +325,8 @@ function isWeekEvidence(value: unknown): value is FiveDayWeekEvidence {
   for (const [index, row] of value.days.entries()) {
     const target = requiredDays[index];
     const date = addDays(weekStart, target.offset);
-    if (!object(row) || row.day !== target.day || row.date !== date || row.plannedMiles !== target.miles
+    const plannedMiles = target.day === "wednesday" ? value.plannedWeekMiles - 21 : target.miles;
+    if (!object(row) || row.day !== target.day || row.date !== date || row.plannedMiles !== plannedMiles
       || !finiteMiles(row.recordedMiles) || !isOutingFeedbackEvidence(row, date) || !Array.isArray(row.candidates)) return false;
     const recordedMeters = countOutings(row.candidates, [date]);
     if (recordedMeters === null || recordedMeters !== Math.round(row.recordedMiles * METERS_PER_MILE)) return false;

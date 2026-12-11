@@ -52,7 +52,7 @@ function hasExactKeys(data: DocumentData, expected: readonly string[]): boolean 
   )
 }
 
-function parseActivePlanState(
+export function parseActivePlanState(
   data: DocumentData | undefined,
   ownerId: string,
 ): StoredActivePlanState | null {
@@ -103,13 +103,13 @@ function timestamp(value: string): Timestamp {
   return Timestamp.fromMillis(milliseconds)
 }
 
-function trainingPlanDocument(plan: TrainingPlan): DocumentData {
+export function trainingPlanDocument(plan: TrainingPlan): DocumentData {
   return {
     schemaVersion: TRAINING_SCHEMA_VERSION,
     userId: plan.userId,
     name: plan.name,
     startDate: plan.startDate,
-    targetRaceDate: plan.targetRaceDate,
+    ...(plan.targetRaceDate === undefined ? {} : { targetRaceDate: plan.targetRaceDate }),
     ...(plan.endDate === undefined ? {} : { endDate: plan.endDate }),
     ...(plan.completionGoal === undefined
       ? {}

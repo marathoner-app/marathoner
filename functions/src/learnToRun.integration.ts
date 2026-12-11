@@ -5,8 +5,9 @@ import { initializeApp, deleteApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth'
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createIanaTimeZone, dateOnlyInTimeZone } from '../../src/domain/training/dates.js'
-import { LEARN_TO_RUN_VERSION, type LearnToRunAction, type SavedLearnToRun } from '../../src/domain/training/learnToRun.js'
+import { createDateOnly, createIanaTimeZone, dateOnlyInTimeZone } from '../../src/domain/training/dates.js'
+import { evaluateLearnToRun, LEARN_TO_RUN_VERSION, type LearnToRunAction, type SavedLearnToRun } from '../../src/domain/training/learnToRun.js'
+import { developmentWeekPlanIds, developmentWeekWorkoutId } from '../../src/domain/training/developmentWeekIds.js'
 import { executeLearnToRun } from './learnToRun.js'
 
 const projectId = 'demo-marathoner'
@@ -95,6 +96,46 @@ describe('learn-to-run rehearsal account storage', () => {
     expect((await first.call(load(runner))).data.plan).toEqual(saved.data.plan)
   })
 
+  it('requires an explicit choice to put a previously saved rehearsal on the training calendar', async () => {
+    const ownerId = `legacy-starter-${randomUUID()}`
+    await approve(ownerId)
+    let clock = new Date('2026-12-02T12:00:00Z')
+    const run = (data: unknown) => executeLearnToRun({ database, ownerId, appVerified: true, enabled: true, now: () => clock, data })
+    const seed = evaluateLearnToRun(null, start, createDateOnly('2026-12-02'))
+    if (seed.kind !== 'preview') throw new Error('Expected an approved legacy fixture')
+    const owner = database.collection('users').doc(ownerId)
+    await owner.collection('internalRehearsals').doc('learnToRun').set({ ownerId, plan: seed.plan,
+      lastReceipt: { digest: 'a'.repeat(64), revision: 1, requestId: randomUUID() } })
+    const load = { action: 'load', expectedOwnerId: ownerId }
+    expect((await run(load)).plan).toEqual(seed.plan)
+    expect((await owner.collection('plans').get()).empty).toBe(true)
+    clock = new Date('2026-12-08T12:00:00Z')
+    const activate: LearnToRunAction = { kind: 'activate' }
+    await expect(run(save(ownerId, 1, activate, '2026-12-08'))).rejects.toMatchObject({ code: 'invalid-argument' })
+    expect((await owner.collection('plans').get()).empty).toBe(true)
+    clock = new Date('2026-12-07T12:00:00Z')
+    const request = save(ownerId, 1, activate, '2026-12-07')
+    const applied = await run(request)
+    expect((await run(request)).plan).toEqual(applied.plan)
+    expect(applied.plan).toEqual({ ...seed.plan, revision: 2 })
+    const active = await owner.collection('planState').doc('active').get()
+    expect(active.get('activePlanRevision')).toBe(1)
+    expect(active.get('activePlanId')).toBe(developmentWeekPlanIds.learnToRun)
+  })
+
+  it('keeps an existing active plan even when the older account has no active-plan pointer', async () => {
+    const ownerId = `existing-plan-${randomUUID()}`
+    await approve(ownerId)
+    const realPlan = database.doc(`users/${ownerId}/plans/my-marathon`)
+    await realPlan.set({ status: 'active', userId: ownerId })
+    const before = await realPlan.get()
+    const today = dateOnlyInTimeZone(new Date(), zone)
+    await expect(executeLearnToRun({ database, ownerId, appVerified: true, enabled: true,
+      data: save(ownerId, 0, start, today) })).rejects.toMatchObject({ code: 'failed-precondition' })
+    expect((await realPlan.get()).updateTime).toEqual(before.updateTime)
+    expect((await database.doc(`users/${ownerId}/internalRehearsals/learnToRun`).get()).exists).toBe(false)
+  })
+
   it('re-evaluates checked-in weeks against the stored prescription and runner-local date', async () => {
     const ownerId = `starter-weeks-${randomUUID()}`
     await approve(ownerId)
@@ -110,6 +151,16 @@ describe('learn-to-run rehearsal account storage', () => {
     clock = new Date('2026-12-08T01:30:00.000Z')
     await database.doc(`users/${ownerId}`).set({ timeZone: 'UTC' })
     await expect(run(save(ownerId, 1, difficult, '2026-12-07'))).rejects.toMatchObject({ code: 'invalid-argument' })
+    const active = database.doc(`users/${ownerId}/planState/active`)
+    const calendar = database.doc(`users/${ownerId}/plans/${developmentWeekPlanIds.learnToRun}`)
+    expect((await active.get()).data()).toMatchObject({ userId: ownerId, activePlanId: calendar.id, activePlanRevision: 1 })
+    expect((await calendar.get()).data()).not.toHaveProperty('targetRaceDate')
+    const firstDate = opening.plan!.week.workouts[0].date
+    const workout = calendar.collection('workouts').doc(developmentWeekWorkoutId(firstDate))
+    expect((await workout.get()).data()).toMatchObject({ scheduledDate: firstDate, kind: 'walk_run',
+      targetDurationSeconds: 22 * 60, notes: expect.stringContaining('60 seconds, then walk 120 seconds') })
+    await workout.update({ status: 'completed' })
+    const completedWorkout = await workout.get()
     const review = save(ownerId, 1, difficult, '2026-12-08')
     const concern = { ...difficult, feedback: { ...difficult.feedback, safety: 'concern' } }
     await expect(run({ ...review, mutation: { ...review.mutation, action: concern } })).rejects.toMatchObject({ code: 'invalid-argument' })
@@ -118,6 +169,9 @@ describe('learn-to-run rehearsal account storage', () => {
     expect(eased.plan).toMatchObject({ revision: 2, week: { repetitions: 3, totalSeconds: 19 * 60 } })
     expect(eased.plan?.week.workouts.map(({ date }) => date)).toEqual(['2026-12-09', '2026-12-12', '2026-12-14'])
     expect((await run(review)).plan).toEqual(eased.plan)
+    expect((await active.get()).get('activePlanRevision')).toBe(2)
+    expect((await workout.get()).updateTime).toEqual(completedWorkout.updateTime)
+    expect((await calendar.collection('workouts').get()).size).toBe(6)
     await expect(run({ ...review, mutation: { ...review.mutation, action: repeat } })).rejects.toMatchObject({ code: 'already-exists' })
     const stale = { ...review, requestId: randomUUID(), mutation: { ...review.mutation, action: repeat } }
     await expect(run(stale)).rejects.toMatchObject({ code: 'aborted' })

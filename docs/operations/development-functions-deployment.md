@@ -96,28 +96,23 @@ member’s internal rehearsal under their user document. The existing active
 training plan has its own approval workflow. The standalone preview can run
 without this callable.
 
-The five-day check-in has its own callable, `internalFiveDayAccountWeek`.
-It writes only to the approved development runner's
-`users/{uid}/internalRehearsals/fiveDayWeek` document. Outside the emulators
-it requires the development project and
-`MARATHONER_INTERNAL_FIVE_DAY_ACCOUNT_WEEK_ENABLED=true`. The default is
-false. The rehearsal seeds a fictional opening log on explicit request.
-It never inserts those runs into the runner's real history. There is no
-change to the beta configuration or participant plan.
+`internalFiveDayAccountWeek`, `internalFiveDayWeekEvidence` and
+`internalFiveDayNextWeek` require an approved development membership. Outside
+the emulators they also require the development project and
+`MARATHONER_INTERNAL_FIVE_DAY_ACCOUNT_WEEK_ENABLED=true`, which defaults to
+false. The normal development app sends `trainingWeek: true` on these calls.
 
-The weekly review uses `internalFiveDayWeekEvidence` with the same development
-flag and membership check. It reads the caller’s dated Track runs and stores
-their choices in the original `users/{uid}/internalRehearsals/fiveDayWednesdayEvidence`
-document. Opening a Wednesday-only report displays it in the weekly review.
-The first edit saves the dated reports in the new format. Both callables
-check the same revision so a stale edit from an older client prompts a reload.
+| Decision under `users/{uid}/internalRehearsals` | Runner’s training | Historical example |
+| --- | --- | --- |
+| Starting week | `trainingFiveDayWeek` | `fiveDayWeek` |
+| Outing reports | `trainingFiveDayWeekFeedback` | `fiveDayWednesdayEvidence` |
+| Following week | `trainingFiveDayNextWeek` | `fiveDayNextWeek` |
 
-`internalFiveDayNextWeek` uses the same development flag and membership
-check. It rereads the approved week, outing reports and dated Track runs
-in a transaction. Approval must match the evidence and calendar in the
-runner’s preview. It saves that decision once at
-`users/{uid}/internalRehearsals/fiveDayNextWeek`. Home and Plan can reopen
-the approved week and its historical check-in after later activity edits.
+On personal approval the same transaction updates `users/{uid}/planState/active`
+and publishes workouts under `users/{uid}/plans/development-five-day/workouts`.
+The following-week approval rereads the reports and Track runs and checks
+them against the preview. Retrying an approval uses the saved receipt.
+The historical example keeps its fictional opening log in the example record.
 
 `MARATHONER_INTERNAL_FIRST_BASE_WEEK_ENABLED` enables account storage for the
 first learn-to-run to base-building preview in the development project. The
@@ -128,9 +123,12 @@ that same record. The beta app continues to use its pinned methodology.
 
 The `internalLearnToRun` callable uses the same account checks and a
 separate `MARATHONER_INTERNAL_LEARN_TO_RUN_ENABLED` development flag.
-It stores a starter week at `users/{uid}/internalRehearsals/learnToRun` when
-the runner accepts a preview. A weekly check-in writes a revised week only
-when the runner accepts the repeat or easier option.
+Accepting a starter or a revised week saves the decision at
+`users/{uid}/internalRehearsals/learnToRun` and publishes the dated outings
+under `users/{uid}/plans/development-learn-to-run/workouts`. A previously
+saved starter needs explicit activation while its dates are still relevant.
+Both training paths preserve another active plan and retain workout IDs
+when the runner adds a race to their profile.
 
 The development callable `internalTwoDayFoundation` stores a runner's
 accepted two-day week at `users/{uid}/internalRehearsals/twoDayFoundation`.

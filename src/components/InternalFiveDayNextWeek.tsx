@@ -1,6 +1,7 @@
+import type { DateOnly } from "../domain/training/dates";
 import { useRef, useState } from "react";
 import {
-  evaluateFiveDayNextWeek, initialFiveDayNextWeekAnswers, type FiveDayNextWeekAnswers,
+  elapsedFiveDayFollowup, evaluateFiveDayNextWeek, initialFiveDayNextWeekAnswers, type FiveDayNextWeekAnswers,
   type FiveDayNextWeekChoice, type FiveDayNextWeekPreview,
 } from "../domain/training/fiveDayNextWeek";
 import type { FiveDayNextWeekClient, SavedFiveDayNextWeek } from "../services/fiveDayNextWeekClient";
@@ -14,18 +15,23 @@ const skipReasons = { travel: "Travel", schedule: "Schedule conflict", felt_hard
 type SkipReason = keyof typeof skipReasons;
 const growDays = ["tuesday", "wednesday", "thursday"] as const;
 
+function paceLabel(week: FiveDayNextWeekPreview) {
+  if (week.elapsedMinutesPerMile === null) return "";
+  return ` · Estimated at ${miles.format(week.elapsedMinutesPerMile ?? 10)} min/mi`;
+}
+
 function Schedule({ repeat, increase, active = false }: {
   repeat: FiveDayNextWeekPreview; increase?: FiveDayNextWeekPreview | null; active?: boolean;
 }) {
-  return <table aria-label={active ? "Active practice week" : "Next week comparison"}>
+  return <table aria-label={active ? (repeat.version === "five-day-next-week@2" ? "Active training week" : "Active practice week") : "Next week comparison"}>
     <thead><tr><th scope="col">Date</th>
       <th scope="col">{active ? "Approved run" : "Repeat this week’s distances"}</th>
       {increase && <th scope="col">Add one easy mile</th>}
     </tr></thead>
     <tbody>{repeat.days.map((day, i) => day.miles > 0 && <tr key={day.date}>
       <th scope="row"><time dateTime={day.date}>{dateText(day.date)}</time></th>
-      <td>{day.miles} mi · {day.estimatedMinutes} min</td>
-      {increase && <td>{increase.days[i].miles} mi · {increase.days[i].estimatedMinutes} min</td>}
+      <td>{day.miles} mi{day.estimatedMinutes !== null && ` · ${day.estimatedMinutes} min`}</td>
+      {increase && <td>{increase.days[i].miles} mi{increase.days[i].estimatedMinutes !== null && ` · ${increase.days[i].estimatedMinutes} min`}</td>}
     </tr>)}</tbody>
     <tfoot><tr><th scope="row">Weekly total</th><td>{repeat.totalMiles} mi</td>{increase && <td>{increase.totalMiles} mi</td>}</tr></tfoot>
   </table>;
@@ -34,8 +40,8 @@ function Schedule({ repeat, increase, active = false }: {
 export function ActiveFiveDayNextWeek({ saved }: { saved: SavedFiveDayNextWeek }) {
   const { evidence, answers, week } = saved;
   return <>
-    <h3>Active practice week of {dateText(week.startDate)}</h3>
-    <p>Weekly goal {week.goalWeeklyMiles} mi · Sunday long run · Estimated at 10 min/mi</p>
+    <h3>{week.version === "five-day-next-week@2" ? "Training week" : "Active practice week"} of {dateText(week.startDate)}</h3>
+    <p>Weekly goal {week.goalWeeklyMiles} mi · Sunday long run{paceLabel(week)}</p>
     <Schedule repeat={week} active />
     <details><summary>Previous week’s Training Check</summary>
       <p>Week of {dateText(evidence.weekStart)}. {evidence.requiredCompleted}/{evidence.days.length} prescribed runs completed.
@@ -61,11 +67,12 @@ export function ActiveFiveDayNextWeek({ saved }: { saved: SavedFiveDayNextWeek }
 
 type SkipDraft = { reason?: SkipReason; affectsNextWeek?: boolean };
 
-export default function InternalFiveDayNextWeek({ client, evidence, onAccepted, reload, editingOuting }: {
+export default function InternalFiveDayNextWeek({ client, evidence, onAccepted, reload, editingOuting, today }: {
   client: FiveDayNextWeekClient; evidence: FiveDayWeekEvidenceSnapshot;
-  onAccepted: (saved: SavedFiveDayNextWeek) => void; reload: () => void; editingOuting: boolean;
+  onAccepted: (saved: SavedFiveDayNextWeek) => void; reload: () => void; editingOuting: boolean; today?: DateOnly;
 }) {
   const [weeklyAnswers, setAnswers] = useState<FiveDayNextWeekAnswers>(initialFiveDayNextWeekAnswers);
+  const [fourMileMinutes, setFourMileMinutes] = useState("");
   const [skipDrafts, setSkipDrafts] = useState<Record<string, SkipDraft>>({});
   const [previewEvidence, setPreviewEvidence] = useState<FiveDayWeekEvidenceSnapshot | null>(null);
   const preview = previewEvidence === evidence;
@@ -81,7 +88,9 @@ export default function InternalFiveDayNextWeek({ client, evidence, onAccepted, 
       skips[day.date] = { reason: draft.reason, affectsNextWeek: draft.affectsNextWeek };
     }
   }
-  const answers = { ...weeklyAnswers, skips };
+  const checkingPersonalLimit = evidence.elapsedMinutesPerMile !== undefined && weeklyAnswers.timeLimitMinutes !== null;
+  const answers = { ...weeklyAnswers, skips, ...(checkingPersonalLimit && fourMileMinutes !== ""
+    ? { elapsedMinutesForFourMiles: Number(fourMileMinutes) } : {}) };
   const check = evaluateFiveDayNextWeek(evidence, answers);
   function answer(patch: Partial<FiveDayNextWeekAnswers>) {
     setAnswers(previous => ({ ...previous, ...patch }));
@@ -99,7 +108,8 @@ export default function InternalFiveDayNextWeek({ client, evidence, onAccepted, 
       onAccepted(await client.save(evidence, answers, choice, crypto.randomUUID()));
     } catch (err) {
       const stale = err instanceof Error && "code" in err && err.code === "functions/aborted";
-      setError(stale ? "The week changed while you were comparing it. Reload to review the latest activity and decision."
+      const expired = err instanceof Error && "code" in err && err.code === "functions/failed-precondition" && err.message.includes("follow-up week ended");
+      setError(expired ? err.message : stale ? "The week changed while you were comparing it. Reload to review the latest activity and decision."
         : "The decision could not be confirmed. Reload to check which week was saved.");
       setPreviewEvidence(null);
     } finally {
@@ -107,6 +117,8 @@ export default function InternalFiveDayNextWeek({ client, evidence, onAccepted, 
       setBusy(false);
     }
   }
+  const late = today && elapsedFiveDayFollowup(evidence.weekStart, today);
+  if (late) return <p>{late}</p>;
   if (error) return <div><p role="alert">{error}</p><button type="button" onClick={reload}>Reload week decision</button></div>;
   return <fieldset disabled={busy || editingOuting}>
     <legend>Decide next week</legend>
@@ -139,13 +151,18 @@ export default function InternalFiveDayNextWeek({ client, evidence, onAccepted, 
         <label>{titleCase(answers.growDay)} time limit next week in minutes (optional)
           <input type="number" min="0" step="1" value={answers.timeLimitMinutes ?? ""} onChange={e => answer({ timeLimitMinutes: e.target.value === "" ? null : Number(e.target.value) })} />
         </label>
+        {checkingPersonalLimit && <label>Usual elapsed minutes for four easy miles, including stops
+          <input type="number" min="0" step="any" value={fourMileMinutes}
+            placeholder={evidence.elapsedMinutesPerMile == null ? undefined : String(evidence.elapsedMinutesPerMile * 4)}
+            onChange={e => { setFourMileMinutes(e.target.value); setPreviewEvidence(null); }} />
+        </label>}
         {!missed.length && <label><input type="checkbox" checked={answers.spacingWorks === true} onChange={e => answer({ spacingWorks: e.target.checked })} /> An extra mile on this day leaves me enough recovery time</label>}
       </>}
     {check.reasons.length > 0 && <ul>{check.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
     {!preview && <button type="button" disabled={!check.repeat} onClick={() => setPreviewEvidence(evidence)}>Preview next week</button>}
     {preview && check.repeat && <section aria-label="Next week preview">
       <h4>Week of {dateText(check.repeat.startDate)}</h4>
-      <p>Current schedule {check.repeat.previousTotalMiles} mi · Estimated at 10 min/mi</p>
+      <p>Current schedule {check.repeat.previousTotalMiles} mi{paceLabel(check.repeat)}</p>
       <Schedule repeat={check.repeat} increase={check.increase} />
       <button type="button" onClick={() => setPreviewEvidence(null)}>Cancel next week preview</button>
       <button type="button" onClick={() => void accept("repeat")}>Repeat the {check.repeat.totalMiles}-mile week</button>
