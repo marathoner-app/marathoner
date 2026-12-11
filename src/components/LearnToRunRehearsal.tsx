@@ -404,6 +404,7 @@ interface Props {
   client?: LearnToRunClient;
   profile?: RunnerStartingPoint | null;
   activePlanId?: TrainingPlanId | null;
+  requireCreditedBaseHandoff?: boolean;
   onOpenBaseWeek?: (entry?: FirstBaseWeekEntry) => void;
   baseWeekActive?: boolean;
   onOpenTwoDayWeek?: () => void;
@@ -411,7 +412,7 @@ interface Props {
 
 type Preview = { action: LearnToRunAction; plan: SavedLearnToRun; date: DateOnly; id: string };
 
-export default function LearnToRunRehearsal({ today, client, profile, activePlanId, baseWeekActive, onOpenBaseWeek, onOpenTwoDayWeek }: Props) {
+export default function LearnToRunRehearsal({ today, client, profile, activePlanId, baseWeekActive, onOpenBaseWeek, onOpenTwoDayWeek, requireCreditedBaseHandoff = false }: Props) {
   const [saved, setSaved] = useState<SavedLearnToRun | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(Boolean(client));
@@ -588,7 +589,7 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
               Keep my two usual runs
             </button>
           )}
-          {suggestBase &&
+          {suggestBase && !requireCreditedBaseHandoff &&
             (onOpenBaseWeek ? (
               <button type="button" onClick={() => onOpenBaseWeek()}>
                 Explore a first base week

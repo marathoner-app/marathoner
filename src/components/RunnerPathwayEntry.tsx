@@ -23,7 +23,7 @@ import TwoDayFoundationRehearsal from "./TwoDayFoundationRehearsal";
 const raceTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
 
 type Pathway = "first-runs" | "two-days" | "return" | "base" | "marathon";
-interface RunnerPathwayEntryProps {
+export interface RunnerPathwayEntryProps {
   readonly entryPoint: "setup" | "first-week" | "training-check";
   readonly ownerId: string;
   readonly timeZone?: IanaTimeZone;

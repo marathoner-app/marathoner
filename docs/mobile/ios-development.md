@@ -514,3 +514,31 @@ proof. Future organization migration remains deferred in #281. Beta proof,
 observation, and enforcement remain in #205 and #206;
 implementation or an unsigned compile is not evidence that an API rejects
 missing tokens.
+
+## Internal paired runner check, build 23
+
+For #959, build the signed internal candidate with
+`VITE_PAIRED_RUNNER_TESTFLIGHT=true npm run check:ios:beta`. Archive the
+Release scheme with the paid team and export for App Store Connect with
+`testFlightInternalTestingOnly` enabled. Both runs use version 1.0 (23) and
+the Firebase project `marathonerapp-beta`. The beta operator provisions two
+fresh, verified fictional accounts. Only their assigned Auth UIDs can open
+the paired paths. The callable also requires the beta iOS App Check
+registration, approved membership, and current methodology access and consent.
+
+1. Sign in with the beginner fixture and accept the beta disclosure. Leave
+   race date empty, choose an inconsistent running history and three days,
+   then choose **Start with run/walk**. Accept a week, log one of its outings
+   in Track, and relaunch. Check the completed outing in Plan and the next
+   outing on Home. Record any prepared training history separately before
+   checking the transition after two credited weeks.
+2. Sign out and use the established fixture on the same build. Enter six
+   consistent weeks, 30 miles per week, seven running days, a recent
+   16-mile long run and Sunday as the preferred long-run day. Compare the
+   five-day openings, accept 25 miles and relaunch. Check the dates in Home,
+   Plan and Track. After an elapsed opening week, verify five prescribed
+   runs plus two optional miles give 5/5 completion and 27 actual miles.
+   Accept the 26-mile follow-up and verify the three screens again.
+3. Record the build number, actual on-device results and any prepared dates
+   in #902. A fresh install starts with empty history. Logging results in
+   the local emulator leaves both live accounts fresh for the phone check.

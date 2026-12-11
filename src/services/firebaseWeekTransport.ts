@@ -1,3 +1,4 @@
+import type { TestFlightWeekOperation } from "../domain/training/testFlightRunnerAccounts";
 import {
   connectFunctionsEmulator,
   getFunctions,
@@ -30,4 +31,9 @@ export function firebaseWeekTransport<Request>(
 export function firebaseFiveDayTrainingTransport<Request extends object>(endpoint: string): WeekTransport<Request> {
   const transport = firebaseWeekTransport<Request & { trainingWeek: true }>(endpoint);
   return { currentOwner: transport.currentOwner, call: request => transport.call({ ...request, trainingWeek: true }) };
+}
+
+export function testFlightWeekTransport<Request>(operation: TestFlightWeekOperation): WeekTransport<Request> {
+  const transport = firebaseWeekTransport<{ operation: TestFlightWeekOperation; request: Request }>("testFlightRunnerWeek");
+  return { currentOwner: transport.currentOwner, call: request => transport.call({ operation, request }) };
 }

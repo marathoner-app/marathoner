@@ -254,7 +254,7 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
           <option value="unknown">Unsure</option>
         </select>
       </label>
-      {block && bridge && <ThreeDayOpeningComparison block={block} today={today} results={results} />}
+      {import.meta.env.MODE !== "ios-beta" && block && bridge && <ThreeDayOpeningComparison block={block} today={today} results={results} />}
       {(safetyHold || (showOptions && options.length === 0)) && holdDecision.kind === "hold" && (
         <p role="status">{holdDecision.reason}</p>
       )}
@@ -519,7 +519,7 @@ export function BaseWeekFollowUpSchedule({ block, today, savedRevision }: { bloc
       {(check.action.choice === "build_bridge_long" || check.action.choice === "repeat_bridge_long") && block.completionBridge?.longCycle && (
         <FollowingFamiliarWeek week={check.week} minutes={block.completionBridge.longCycle.familiarMinutes} />
       )}
-      {block.completionBridge && (
+      {import.meta.env.MODE !== "ios-beta" && block.completionBridge && (
         <details>
           <summary>Compare with the three-day opening</summary>
           <ThreeDayOpeningComparison block={block} today={today} savedRevision={savedRevision} />

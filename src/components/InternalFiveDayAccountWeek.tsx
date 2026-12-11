@@ -168,7 +168,7 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
   }
   const saved = state.status === "ready" ? state.week : null;
   const week = saved ? restoreFiveDayAccountWeek(saved) : null;
-  const credit = saved && saved.version !== "five-day-training-start@1" ? evaluateFiveDayAccountWednesday(saved, initialFeedback).credit : null;
+  const credit = import.meta.env.MODE !== "ios-beta" && saved && saved.version !== "five-day-training-start@1" ? evaluateFiveDayAccountWednesday(saved, initialFeedback).credit : null;
   const openingActivity = saved && week && credit && <details><summary>Opening week’s practice activity</summary>
     <p>Week of {dateText(saved.openingStartDate)}. The example runner completed {credit.requiredCompleted}/{credit.requiredTotal} required runs
       and logged {credit.actualMiles} actual miles, including {credit.optionalMiles} optional miles.</p>
@@ -179,14 +179,14 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
       return <li key={date}><time dateTime={date}>{dateText(date)}</time> · {report.actualMiles} mi · {optional ? "Optional" : "Required"} · {report.outcome}</li>;
     })}</ul>
   </details>;
-  const personal = trainingProfile !== undefined;
+  const personal = import.meta.env.MODE === "ios-beta" || trainingProfile !== undefined;
   const showPersonalStart = trainingProfile && !activePlanId && fitsFiveDayTrainingStart(trainingProfile, 24);
   const liveWeek = saved?.version === "five-day-training-start@1";
   const fiveDayActive = activePlanId === developmentWeekPlanIds.fiveDay;
   const hidePanel = personal && ((activePlanId && !fiveDayActive) || (!saved && !showPersonalStart && !fiveDayActive)
     || (surface === "plan" && (liveWeek || fiveDayActive)));
-  const panel = hidePanel ? null : <section className="internal-plan-rehearsal five-day-account-week" aria-label={personal && (!saved || liveWeek) ? "Five-day training" : "Saved five-day rehearsal"}>
-    {personal && (!saved || liveWeek) ? <header><h2>Five-day training</h2></header> : <header><p className="internal-plan-rehearsal-eyebrow">Development account rehearsal · {surface === "home" ? "Home" : "Plan"}</p>
+  const panel = hidePanel ? null : <section className={import.meta.env.MODE === "ios-beta" ? "five-day-account-week" : "internal-plan-rehearsal five-day-account-week"} aria-label={(import.meta.env.MODE === "ios-beta" || (personal && (!saved || liveWeek))) ? "Five-day training" : "Saved five-day rehearsal"}>
+    {(import.meta.env.MODE === "ios-beta" || (personal && (!saved || liveWeek))) ? <header><h2>Five-day training</h2></header> : <header><p className="internal-plan-rehearsal-eyebrow">Development account rehearsal · {surface === "home" ? "Home" : "Plan"}</p>
       <h2>Saved five-day rehearsal</h2></header>}
     {state.status === "loading" && <p role="status">Loading your saved week…</p>}
     {state.status === "error" && <>
@@ -219,7 +219,7 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
             today={liveWeek && trainingProfile ? dateOnlyInTimeZone(new Date(), trainingProfile.timeZone) : undefined}
             reload={reload} onAccepted={nextWeek => setState({ status: "ready", week: saved, nextWeek })} />)} />}
       </>
-        : surface === "home" ? <Review key={saved.revision} week={saved} busy={busy} onSave={save} />
+        : import.meta.env.MODE !== "ios-beta" && surface === "home" ? <Review key={saved.revision} week={saved} busy={busy} onSave={save} />
         : <p>You can compare a change to Wednesday from Home.</p>}
     </>}
     {busy && <p role="status">Saving your week…</p>}
