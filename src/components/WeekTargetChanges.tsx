@@ -1,0 +1,18 @@
+import type { DateOnly } from "../domain/training/dates";
+import type { Weekday } from "../domain/training/types";
+
+type Target = { readonly date: DateOnly; readonly day: Weekday; readonly minutes: number };
+const format = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+export default function WeekTargetChanges({ before, after }: { before: readonly Target[]; after: readonly Target[] }) {
+  const changed = after.filter(run => before.find(previous => previous.day === run.day)?.minutes !== run.minutes);
+  const removed = before.filter(run => !after.some(next => next.day === run.day));
+  if (!changed.length && !removed.length) return <p><strong>Same days and minutes next week.</strong></p>;
+  return <ul aria-label="What changes next week">
+    {changed.map(next => {
+      const previous = before.find(run => run.day === next.day);
+      return <li key={next.date}><time dateTime={next.date}>{format.format(new Date(next.date + "T12:00:00Z"))}</time>
+        {" · "}{previous ? previous.minutes + " → " : "New outing · "}<strong>{next.minutes} min</strong></li>;
+    })}
+    {removed.map(run => <li key={run.date}>{run.day} · No outing next week</li>)}
+  </ul>;
+}

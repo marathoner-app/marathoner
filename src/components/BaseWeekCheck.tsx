@@ -1,3 +1,4 @@
+import { useTrainingCheck } from "./trainingCheckContext";
 import { formatTrainingMinutes } from "./elapsedDuration";
 import { useState } from "react";
 import { evaluateBaseBlockCheck, SECOND_DAY_TARGET_MINUTES, type BaseBlockState } from "../domain/training/baseBlock";
@@ -137,6 +138,7 @@ interface CheckFormProps {
 }
 
 export function BaseWeekCheckForm({ opening, block, today, review, cancel, onReviewRoutine }: CheckFormProps) {
+  const recorded = useTrainingCheck()?.linkedMinutes;
   const [byDate, setByDate] = useState<Partial<Record<DateOnly, Outcome>>>({});
   const [safety, setSafety] = useState<BaseWeekCheckAction["safety"] | "">("");
   const [choice, setChoice] = useState<BaseWeekCheckAction["choice"] | "">("");
@@ -221,7 +223,7 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
         </p>}
         {week.workouts.map(({ date, day, minutes, longer: isLonger }) => (
           <label key={date}>
-            {showDate(date)} · {formatTrainingMinutes(minutes)} min{isLonger && " · Longer outing"}{block?.secondDay === day && " · Extended outing"}
+            {showDate(date)} · {formatTrainingMinutes(minutes)} min{recorded?.has(date) && " · " + Math.round(recorded.get(date)!) + " min logged"}{isLonger && " · Longer outing"}{block?.secondDay === day && " · Extended outing"}
             <select
               value={byDate[date] ?? ""}
               onChange={({ target }) => {

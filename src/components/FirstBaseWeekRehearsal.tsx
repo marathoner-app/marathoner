@@ -1,3 +1,4 @@
+import WeekTargetChanges from "./WeekTargetChanges";
 import { useContext, useEffect, useRef, useState } from "react";
 import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
 import { reviewBaseProgress, savedBaseBlock } from "../domain/training/baseWeekProgress";
@@ -421,6 +422,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
             onReviewRoutine={record.followUp || record.source ? undefined : restart}
           />
         </>)}
+        changes={(before, after) => <WeekTargetChanges before={(savedBaseBlock(before.week, before)?.week ?? before.week).workouts} after={(savedBaseBlock(after.week, after)?.week ?? after.week).workouts} />}
         summary={(record, preview) => {
           const block = savedBaseBlock(record.week, record);
           return (

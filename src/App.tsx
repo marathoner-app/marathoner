@@ -84,6 +84,7 @@ const RunnerTrainingWeeks =
   pairedTestFlight || isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/RunnerTrainingWeeks"))
     : null;
+const RunnerHomeTrainingCheck = RunnerTrainingWeeks ? lazy(() => import("./components/RunnerHomeTrainingCheck")) : null;
 const RunnerPathwayEntry =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/RunnerPathwayEntry"))
@@ -520,13 +521,14 @@ function AuthenticatedExperience(props: AuthenticatedExperienceProps) {
   if (!RunnerTrainingWeeks || (pairedTestFlight && !isTestFlightRunnerAccount(props.ownerId))) return <TrainingScreens {...props} />;
   return <Suspense fallback={<SignedInStartupScreen />}>
     <RunnerTrainingWeeks ownerId={props.ownerId} surface={props.activeSection === "plan" ? "plan" : "home"}>
-      {(panel, updatingNextWorkout) => <TrainingScreens {...props} fiveDayWeek={panel} updatingNextWorkout={updatingNextWorkout} />}
+      {(panel, updatingNextWorkout, fiveDayReviewAvailable) => <TrainingScreens fiveDayReviewAvailable={fiveDayReviewAvailable} {...props} fiveDayWeek={panel} updatingNextWorkout={updatingNextWorkout} />}
     </RunnerTrainingWeeks>
   </Suspense>;
 }
 
 function TrainingScreens({
   fiveDayWeek,
+  fiveDayReviewAvailable,
   updatingNextWorkout = false,
   ownerId,
   activeSection,
@@ -537,7 +539,7 @@ function TrainingScreens({
   onOpenSection,
   onSelectHome,
   onRegisterHomeTrigger,
-}: AuthenticatedExperienceProps & { fiveDayWeek?: ReactNode; updatingNextWorkout?: boolean }) {
+}: AuthenticatedExperienceProps & { fiveDayWeek?: ReactNode; fiveDayReviewAvailable?: boolean; updatingNextWorkout?: boolean }) {
   const training = useTrainingData();
   const closedBetaMethodologyManifest =
     getClosedBetaProvisionalMethodologyManifest();
@@ -699,6 +701,38 @@ function TrainingScreens({
     if (initialExperienceReady) setInitialStartupComplete(true);
   }, [initialExperienceReady]);
 
+  const normalTrainingCheck = <>
+          {runsReady &&
+            InternalAdaptationDogfood === null &&
+            closedBetaMethodologyManifest === null && (
+            <RecommendationDecisionSurface />
+          )}
+          {runsReady &&
+            InternalAdaptationDogfood === null &&
+            closedBetaMethodologyManifest !== null && (
+              <ClosedBetaAdaptationSurface
+                manifest={closedBetaMethodologyManifest}
+                activePlanState={training.activePlanState}
+                workouts={training.workouts}
+                runs={training.runs}
+              />
+            )}
+          {runsReady && InternalAdaptationDogfood && onboardingComplete && (
+            <Suspense
+              fallback={
+                <div className="training-home-status" role="status">
+                  <p>Loading the internal training check...</p>
+                </div>
+              }
+            >
+              <InternalAdaptationDogfood
+                activePlanState={training.activePlanState}
+                workouts={training.workouts}
+                runs={training.runs}
+              />
+            </Suspense>
+          )}
+  </>;
   const runnerProfileEntry = !activeSection && hasReadableTraining && showExistingHomeBehindOnboarding ? (
     <div
       key="runner-profile"
@@ -850,19 +884,6 @@ function TrainingScreens({
 
         {!activeSection && hasReadableTraining && showExistingHomeBehindOnboarding && (
           <div className="home-training-support">
-          {pathwayEnabled && RunnerPathwayEntry && !showOnboarding && (
-            <Suspense fallback={null}>
-              <RunnerPathwayEntry
-                key={ownerId}
-                ownerId={ownerId}
-                entryPoint={onboardingComplete && !synchronizedActivePlan ? "first-week" : "training-check"}
-                profile={training.profile}
-                activePlanId={synchronizedActivePlan?.id ?? null}
-                baseWeekActive={baseWeekActive}
-                timeZone={training.profile?.timeZone}
-              />
-            </Suspense>
-          )}
           {runsReady &&
             InternalSessionTodayComparison &&
             sessionPlanProjection &&
@@ -884,36 +905,13 @@ function TrainingScreens({
                 />
               </Suspense>
             )}
-          {runsReady &&
-            InternalAdaptationDogfood === null &&
-            closedBetaMethodologyManifest === null && (
-            <RecommendationDecisionSurface />
-          )}
-          {runsReady &&
-            InternalAdaptationDogfood === null &&
-            closedBetaMethodologyManifest !== null && (
-              <ClosedBetaAdaptationSurface
-                manifest={closedBetaMethodologyManifest}
-                activePlanState={training.activePlanState}
-                workouts={training.workouts}
-                runs={training.runs}
-              />
-            )}
-          {runsReady && InternalAdaptationDogfood && onboardingComplete && (
-            <Suspense
-              fallback={
-                <div className="training-home-status" role="status">
-                  <p>Loading the internal training check...</p>
-                </div>
-              }
-            >
-              <InternalAdaptationDogfood
-                activePlanState={training.activePlanState}
-                workouts={training.workouts}
-                runs={training.runs}
-              />
+          {runsReady && (pathwayEnabled && RunnerHomeTrainingCheck && onboardingComplete && !showOnboarding ? (
+            <Suspense fallback={null}>
+              <RunnerHomeTrainingCheck key={ownerId} ownerId={ownerId} Entry={RunnerPathwayEntry}
+                fiveDayWeek={fiveDayWeek} fiveDayReviewAvailable={Boolean(fiveDayReviewAvailable)} updating={Boolean(updatingNextWorkout)} manifest={closedBetaMethodologyManifest}
+                fallback={normalTrainingCheck} />
             </Suspense>
-          )}
+          ) : normalTrainingCheck)}
           </div>
         )}
 
@@ -928,34 +926,9 @@ function TrainingScreens({
           />
         )}
 
+
       {!activeSection && hasReadableTraining && showExistingHomeBehindOnboarding && (
         <>
-          {runsReady && fiveDayWeek}
-          {runsReady && InternalPlanProposalRehearsal && (
-            <Suspense
-              fallback={
-                <div className="training-home-status" role="status">
-                  <p>Loading the internal plan rehearsal...</p>
-                </div>
-              }
-            >
-              <InternalPlanProposalRehearsal
-                key={training.profile?.updatedAt ?? "no-profile"}
-                ownerId={ownerId}
-                profile={training.profile}
-                activePlanState={training.activePlanState}
-                plans={training.plans}
-                workouts={training.workouts}
-                runs={training.runs}
-                sessionDraftPlan={sessionDraftPlan}
-                onSessionDraftPlanChange={setSessionDraftPlan}
-                onSessionPlanProjectionChange={setSessionPlanProjection}
-                onSessionAdaptationStateChange={
-                  setIsSessionAdaptationActive
-                }
-              />
-            </Suspense>
-          )}
           {runsReady && BetaRunCommandRehearsal && (
             <Suspense
               fallback={
@@ -991,6 +964,37 @@ function TrainingScreens({
               startupDelayElapsed={startupDelayElapsed}
               onEditRunnerProfile={editRunnerProfile}
             />
+          {activeSection === "plan" && runsReady && InternalPlanProposalRehearsal && (
+            <details><summary>Development plan rehearsals</summary>
+            {RunnerHomeTrainingCheck && RunnerPathwayEntry && <Suspense fallback={null}>
+              <RunnerHomeTrainingCheck practiceOnly ownerId={ownerId} Entry={RunnerPathwayEntry}
+                fiveDayWeek={null} fiveDayReviewAvailable={false} updating={false} manifest={null} fallback={null} />
+            </Suspense>}
+            <Suspense
+              fallback={
+                <div className="training-home-status" role="status">
+                  <p>Loading the internal plan rehearsal...</p>
+                </div>
+              }
+            >
+              <InternalPlanProposalRehearsal
+                key={training.profile?.updatedAt ?? "no-profile"}
+                ownerId={ownerId}
+                profile={training.profile}
+                activePlanState={training.activePlanState}
+                plans={training.plans}
+                workouts={training.workouts}
+                runs={training.runs}
+                sessionDraftPlan={sessionDraftPlan}
+                onSessionDraftPlanChange={setSessionDraftPlan}
+                onSessionPlanProjectionChange={setSessionPlanProjection}
+                onSessionAdaptationStateChange={
+                  setIsSessionAdaptationActive
+                }
+              />
+            </Suspense>
+            </details>
+          )}
           </section>
         )}
       </div>

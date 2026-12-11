@@ -1,3 +1,5 @@
+import { useTrainingCheck } from "./trainingCheckContext";
+import WeekTargetChanges from "./WeekTargetChanges";
 import { useState, type FormEvent } from "react";
 import { returnBaseOpening } from "../domain/training/baseWeekCheck";
 import { savedBaseBlock } from "../domain/training/baseWeekProgress";
@@ -207,9 +209,10 @@ function CheckIn({
   onEdit,
   cancel,
 }: Omit<Editor, "saved"> & { saved: SavedReturnWeek; today: DateOnly }) {
+  const evidence = useTrainingCheck();
   const remaining = saved.week.workouts.filter((w) => !w.credited);
   const target = remaining[0].minutes;
-  const [results, setResults] = useState<Record<string, Check["results"][number]["status"]>>({});
+  const [results, setResults] = useState<Record<string, Check["results"][number]["status"]>>(() => Object.fromEntries(remaining.filter(w => (evidence?.linkedMinutes.get(w.date) ?? 0) >= w.minutes).map(w => [w.date, "completed"])));
   const [feeling, setFeeling] = useState<Check["feeling"] | "">("");
   const [choice, setChoice] = useState<Check["choice"]["kind"] | "">("");
   const [reportedSafety, setReportedSafety] = useState<Check["safety"] | "">("");
@@ -485,7 +488,8 @@ export default function ReturnWeekRehearsal({
           <Opening today={today} {...editor} />
         )
       }
-      summary={(plan, preview) => {
+      changes={(before, after) => <WeekTargetChanges before={(before.followUp && savedBaseBlock(returnBaseOpening(before), before)?.week || before.week).workouts} after={(after.followUp && savedBaseBlock(returnBaseOpening(after), after)?.week || after.week).workouts} />}
+        summary={(plan, preview) => {
         const block = plan.followUp && savedBaseBlock(returnBaseOpening(plan), plan);
         return block ? <BaseWeekFollowUpSchedule block={block} today={today} savedRevision={preview ? undefined : plan.revision} /> : <Schedule plan={plan} />;
       }}

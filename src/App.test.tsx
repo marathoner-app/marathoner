@@ -820,7 +820,7 @@ describe('App authentication state', () => {
 })
 
 describe('App five-day development rehearsal', () => {
-  it('restores the accepted week on real Home and Plan routes only in rehearsal mode', async () => {
+  it('keeps the saved practice calendar in the rehearsal Plan and off the runner’s Home', async () => {
     const user = userEvent.setup()
     const participant = renderSignedInApp()
     expect(screen.queryByRole('region', { name: 'Saved five-day rehearsal' })).toBeNull()
@@ -857,16 +857,11 @@ describe('App five-day development rehearsal', () => {
       const { default: RehearsalAuth } = await import('./auth/AuthProvider')
       render(<RehearsalAuth><RehearsalApp /></RehearsalAuth>)
       act(() => emitAuthState(signedInUser))
-      const home = await screen.findByRole('region', { name: 'Saved five-day rehearsal' })
-      expect(home).toHaveTextContent('rehearsal · Home')
-      expect(await screen.findByRole('table', { name: 'Saved practice week' })).toHaveTextContent('25 mi')
+      expect(screen.queryByRole('region', { name: 'Saved five-day rehearsal' })).toBeNull()
       expect(evidenceLoad).not.toHaveBeenCalled()
-      await user.click(within(home).getByRole('button', { name: 'Review week in Training Check' }))
-      expect(await within(home).findByRole('table', { name: 'Required outings' })).toBeVisible()
-      expect(evidenceLoad).toHaveBeenCalledOnce()
-      await user.click(screen.getByRole('button', { name: 'Plan' }))
+      await user.click(await screen.findByRole('button', { name: 'Plan' }))
       const plan = screen.getByRole('region', { name: 'Plan Your Workouts' })
-      expect(plan).toContainElement(screen.getByRole('table', { name: 'Saved practice week' }))
+      expect(plan).toContainElement(await screen.findByRole('table', { name: 'Saved practice week' }))
       expect(plan).toHaveTextContent('rehearsal · Plan')
       expect(within(plan).getByRole('row', { name: /Sunday, Jan 17, 2027/ })).toHaveTextContent('9 mi')
       await user.click(screen.getByRole('button', { name: 'Track' }))

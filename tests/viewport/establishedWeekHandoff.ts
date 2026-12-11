@@ -37,7 +37,7 @@ async function approveLastWeek(email: string) {
 export async function checkEstablishedWeekHandoff(page: Page) {
   const see = expect.configure({ timeout: 15_000 });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await see(button("Compare a five-day starting week")).toBeVisible();
+  await see(button("Review my starting week")).toBeVisible();
   const signedIn = await page.getByText(/^Signed in as five-day-.*@example\.test$/i).textContent();
   const email = signedIn?.match(/five-day-[a-f0-9-]+@example\.test/i)?.[0];
   if (!email) throw new Error("Expected the enrolled runner.");
@@ -66,7 +66,7 @@ export async function checkEstablishedWeekHandoff(page: Page) {
     await see(page.getByText("Run logged for " + day.date + ".", {exact:true}).first()).toBeVisible();
   }
   await button("Home").click();
-  await button("Review week in Training Check").click();
+  await button("Review my week").click();
   const review = page.getByRole("region", {name: "Weekly Training Check"});
   await see(review).toContainText("5/5 prescribed runs completed");
   await see(review).toContainText("27 recorded miles");
@@ -77,6 +77,7 @@ export async function checkEstablishedWeekHandoff(page: Page) {
   await review.getByLabel(/enough recovery time/).check();
   await button("Preview next week").click();
   const comparison = page.getByRole("region", {name:"Next week preview"});
+  await comparison.getByText("Compare the full week").click();
   await see(comparison.getByRole("row", {name:/Tuesday/})).toContainText("5 mi");
   const nextDates = required.map(outing => addDays(outing.date, 7));
   const next = nextDates.find(date => date >= today)!;

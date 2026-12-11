@@ -29,7 +29,7 @@ export async function checkBeginnerJourney(page: Page) {
   await button("Complete setup").click();
   await see(page.getByRole("dialog")).toHaveCount(0);
 
-  await button("Start with run/walk").click();
+  await button("Review my starting week").click();
   const starter = page.getByRole("region", { name: "Learn to run" });
   await see(starter.getByLabel("Which describes your recent running?")).toHaveValue("occasional_start");
   for (const {day} of schedule) await starter.getByRole("checkbox", { name: day, exact: true }).check();
@@ -42,6 +42,7 @@ export async function checkBeginnerJourney(page: Page) {
   await see(starter.getByRole("region", { name: "Run/walk week preview" })).toContainText("15 min per outing");
   await button("Accept this week").click();
 
+  await see(page.getByRole("dialog", {name: "Training Check"})).toHaveCount(0);
   const nextRun = page.getByRole("region", { name: "Walk/run", exact: true });
   await see(nextRun.locator("time")).toHaveAttribute("datetime", today.date);
   await see(nextRun).toContainText("15 min");

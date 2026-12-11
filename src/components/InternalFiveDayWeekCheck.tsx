@@ -1,3 +1,4 @@
+import { useTrainingCheck } from "./trainingCheckContext";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { DateOnly } from "../domain/training/dates";
 import { fiveDayReviewMiles as miles, type FiveDayOutingEvidence, type FiveDayWeekMutation } from "../domain/training/fiveDayWeekEvidence";
@@ -110,10 +111,12 @@ function ReviewOuting(props: OutingProps) {
 function EvidenceDetails({ evidence, save, busy, selectedDate, selectDate, allowsWeekReport, draft, setDraft }: DraftProps & {
   evidence: Snapshot; save: Save; busy: boolean; allowsWeekReport: boolean; selectedDate: DateOnly | null; selectDate: (date: DateOnly | null) => void;
 }) {
+  const direct = Boolean(useTrainingCheck());
   return <>
     <p><strong>{evidence.requiredCompleted}/{evidence.days.length} prescribed runs completed</strong></p>
     <p>{miles.format(evidence.actualMiles)} recorded miles, including {miles.format(evidence.optionalMiles)} optional miles.</p>
     <p>{allowsWeekReport ? "Confirm the prescribed outings. You can report how the week felt once below and open any outing to record an exception." : "Choose an outing to review its recorded runs and report how it felt."}</p>
+    <details open={!direct || evidence.days.some(day => day.needsReview || day.status === "unreported")}><summary>Review individual outings</summary>
     <table aria-label="Required outings" className="five-day-review-table">
       <thead><tr><th scope="col">Outing</th><th scope="col">Planned</th><th scope="col">Recorded</th><th scope="col">Check-in</th></tr></thead>
       <tbody>{evidence.days.map(outing => {
@@ -135,6 +138,7 @@ function EvidenceDetails({ evidence, save, busy, selectedDate, selectDate, allow
         </Fragment>;
       })}</tbody>
     </table>
+    </details>
     {evidence.optionalRuns.length > 0 && <details><summary>Optional runs this week</summary>
       <ul>{evidence.optionalRuns.map(run => <li key={run.runId}><time dateTime={run.date}>{dateText(run.date)}</time> · <RunDescription run={run} /></li>)}</ul>
     </details>}
@@ -145,7 +149,9 @@ export default function InternalFiveDayWeekCheck({ client, weekStart, renderDeci
   client: FiveDayWeekEvidenceClient; weekStart: DateOnly;
   renderDecision?: (evidence: Snapshot, busy: boolean) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const shared = useTrainingCheck();
+  const direct = Boolean(shared);
+  const [open, setOpen] = useState(direct);
   const [selectedDate, setSelectedDate] = useState<DateOnly | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<FeedbackDraft | null>(null);
@@ -166,6 +172,7 @@ export default function InternalFiveDayWeekCheck({ client, weekStart, renderDeci
     return () => { current = false; };
   }, [open, attempt, client, weekStart]);
   function refresh() {
+    shared?.reportUnconfirmedSave?.(false);
     setDraft(null);
     setState({status: "loading"});
     setAttempt(value => value + 1);
@@ -190,6 +197,7 @@ export default function InternalFiveDayWeekCheck({ client, weekStart, renderDeci
           return;
         }
       }
+      shared?.reportUnconfirmedSave?.(true);
       setDraft(null);
       setState({ status: "error", message });
     } finally {
@@ -198,10 +206,10 @@ export default function InternalFiveDayWeekCheck({ client, weekStart, renderDeci
     }
   }
   return <>
-    <button type="button" aria-expanded={open} disabled={editing} onClick={() => {
+    {!direct && <button type="button" aria-expanded={open} disabled={editing} onClick={() => {
       setOpen(previous => !previous);
       setState({status: "loading"});
-    }}>{open ? "Close weekly Training Check" : "Review week in Training Check"}</button>
+    }}>{open ? "Close weekly Training Check" : "Review week in Training Check"}</button>}
     {open && <section aria-label="Weekly Training Check">
       <h4>Weekly Training Check</h4>
       {state.status === "loading" && <p role="status">Loading recorded activity…</p>}

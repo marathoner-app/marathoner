@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
 async function setCalendarDelivery(page: Page, enabled: boolean) {
   await page.evaluate(async (resume) => {
@@ -9,9 +9,16 @@ async function setCalendarDelivery(page: Page, enabled: boolean) {
 }
 
 export async function acceptWeekWithDelayedCalendar(page: Page, accept: Locator, endpoint: string, nextDate: string) {
-  await setCalendarDelivery(page, false);
+  // Keep the evidence current while the runner is deciding. Delay only the calendar
+  // delivery after the callable starts, before its response can reach the app.
+  const pattern = "**/" + endpoint;
+  const delayCalendar = async (route: Route) => {
+    if (route.request().method() === "POST") await setCalendarDelivery(page, false);
+    await route.fallback();
+  };
+  await page.route(pattern, delayCalendar);
   const home = page.locator(".next-workout-summary");
-  const updating = home.getByRole("status");
+  const updating = home.locator('[role="status"]');
   const observation = await accept.evaluateHandle(button => {
     const emptyHeadings: string[] = [];
     const observer = new MutationObserver(() => {
@@ -34,6 +41,7 @@ export async function acceptWeekWithDelayedCalendar(page: Page, accept: Locator,
     await expect(accept).toHaveCount(0);
     await expect(updating).toHaveText("Updating your next workout…");
   } finally {
+    await page.unroute(pattern, delayCalendar);
     await setCalendarDelivery(page, true);
   }
   await expect(home.locator("time")).toHaveAttribute("datetime", nextDate);

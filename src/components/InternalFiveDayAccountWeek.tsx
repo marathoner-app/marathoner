@@ -1,3 +1,4 @@
+import { useTrainingCheck } from "./trainingCheckContext";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   evaluateFiveDayAccountWednesday, firstFiveDayWeekStart, fitsFiveDayTrainingStart, fiveDayTrainingStartPreview, restoreFiveDayAccountWeek,
@@ -25,7 +26,7 @@ interface Props {
   surface: "home" | "plan";
   trainingProfile?: UserProfile | null;
   activePlanId?: TrainingPlanId | null;
-  children?: (panel: ReactNode) => ReactNode;
+  children?: (panel: ReactNode, reviewAvailable: boolean) => ReactNode;
 }
 
 type Loaded = { status: "loading" } | { status: "ready"; week: SavedFiveDayAccountWeek | null; nextWeek: SavedFiveDayNextWeek | null }
@@ -95,7 +96,7 @@ function Review({ week, busy, onSave }: {
 function FiveDayStart({ profile, busy, save }: {
   profile: UserProfile; busy: boolean; save: (mutation: FiveDayTrainingStart) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(useTrainingCheck()));
   const [weeklyMiles, setWeeklyMiles] = useState<24 | 25>(24);
   const [usualMinutes, setUsualMinutes] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -208,7 +209,9 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
       <h3>{liveWeek ? "Week" : "Practice week"} of {dateText(week.startDate)}</h3>
       {!liveWeek && <p>This worked example runs through {dateText(week.days[6].date)}.</p>}
       <p>Weekly goal {saved.goalWeeklyMiles} mi · {liveWeek ? "" : "No race selected · "}Sunday long run</p>
-      <WeekTable title={liveWeek ? "Your approved training week" : "Saved practice week"} week={week} />
+      <details open={!liveWeek || surface === "plan"}><summary>See the saved schedule</summary>
+        <WeekTable title={liveWeek ? "Your approved training week" : "Saved practice week"} week={week} />
+      </details>
       {openingActivity}
       {saved.accepted ? <>
         <p>{!liveWeek && "The extra mile on Wednesday is saved. "}Review the five outings to decide what comes next.</p>
@@ -224,7 +227,7 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
     </>}
     {busy && <p role="status">Saving your week…</p>}
   </section>;
-  return children ? children(panel) : panel;
+  return children ? children(panel, state.status !== "ready" || !state.nextWeek) : panel;
 }
 
 export default function InternalFiveDayAccountWeek({ ownerId, ...props }: Props) {

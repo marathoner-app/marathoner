@@ -1,3 +1,4 @@
+import { useTrainingCheck } from "./trainingCheckContext";
 import type { DateOnly } from "../domain/training/dates";
 import type { SavedThreeDayCalendar } from "../domain/training/threeDayCalendarAccount";
 import { replayThreeDayTraining } from "../domain/training/threeDayTrainingCheck";
@@ -13,6 +14,7 @@ export default function AcceptedThreeDayCalendar({ accepted, today, client, onSa
   accepted: SavedThreeDayCalendar; today: DateOnly; client: ThreeDayCalendarAccount;
   onSaved: (calendar: SavedThreeDayCalendar) => void; reload: () => void;
 }) {
+  const direct = Boolean(useTrainingCheck());
   const input = accepted.input;
   const state = replayThreeDayTraining(input, accepted.trainingChecks ?? []);
   const calendar = state.calendar;
@@ -23,6 +25,7 @@ export default function AcceptedThreeDayCalendar({ accepted, today, client, onSa
     <p>Your race is {displayCalendarDate(input.raceDate!)}. This calendar is saved separately from your base training.</p>
     <ThreeDayTrainingCheck calendar={accepted} state={state} today={today} client={client} onSaved={onSaved} reload={reload} />
     <ThreeDayRemainingCalendar accepted={accepted} state={state} today={today} client={client} onSaved={onSaved} reload={reload} />
+    <details open={!direct}><summary>See your full marathon schedule</summary>
     <p>{displayDay(input.fixedDay)} is your short easy day, {displayDay(input.growingDay)} is your growing easy day and {displayDay(input.longDay)} is your longer day.</p>
     {Object.entries(input.dayLimitsMinutes).map(([day, minutes]) => <p key={day}>{displayDay(day as Weekday)} training limit · {minutes} min</p>)}
     {calendar.startDate && calendar.startDate > today && <p>Keep base building until week 1 begins on {displayCalendarDate(calendar.startDate)}. Check how your running feels again before starting that week.</p>}
@@ -33,6 +36,7 @@ export default function AcceptedThreeDayCalendar({ accepted, today, client, onSa
           .map(run => `${displayCalendarDate(run.date)} · ${run.minutes} min`).join(" / ")}</li>)}</ul>
     </div>}
     <ThreeDayCalendarSchedule calendar={calendar} mode={accepted.mode} undated={false} />
+    </details>
     {input.cutoffMinutes !== null && <ThreeDayCutoffEvidence cutoffMinutes={input.cutoffMinutes} asOf={today}
       measuredOutings={calendar.weeks.flatMap(week => week.workouts.filter(run => run.measured))} />}
   </section>;

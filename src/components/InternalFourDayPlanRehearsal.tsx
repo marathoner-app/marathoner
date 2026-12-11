@@ -1,3 +1,4 @@
+import PathwayTrainingCheck from "./PathwayTrainingCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   restoreFourDayCalendar,
@@ -125,13 +126,15 @@ function loadErrorMessage(error: unknown) {
 }
 
 export default function InternalFourDayPlanRehearsal({
-  account,
+  account, fromPlan = false,
 }: {
+  fromPlan?: boolean;
   account?: { ownerId: string; client: FourDayAccountPlanClient; timeZone?: IanaTimeZone };
 } = {}) {
   if (account)
     return (
       <AccountWorkspace
+        fromPlan={fromPlan}
         key={account.ownerId}
         client={account.client}
         timeZone={account.timeZone ?? createIanaTimeZone("UTC")}
@@ -141,9 +144,11 @@ export default function InternalFourDayPlanRehearsal({
 }
 
 function AccountWorkspace({
+  fromPlan,
   client,
   timeZone,
 }: {
+  fromPlan: boolean;
   client: FourDayAccountPlanClient;
   timeZone: IanaTimeZone;
 }) {
@@ -207,6 +212,7 @@ function AccountWorkspace({
   if (loaded.kind === "ready") {
     return (
       <FourDayWorkspace
+        fromPlan={fromPlan}
         savedPlan={loaded.plan}
         save={save}
         saving={saving}
@@ -238,11 +244,13 @@ function AccountWorkspace({
 }
 
 function FourDayWorkspace({
+  fromPlan = false,
   savedPlan,
   save,
   saving = false,
   currentDate,
 }: {
+  fromPlan?: boolean;
   currentDate?: () => string;
   savedPlan?: SavedFourDayPlan | null;
   save?: (mutation: FourDayMutation) => Promise<boolean>;
@@ -264,7 +272,10 @@ function FourDayWorkspace({
         : sessionChoice,
     [savedPlan, sessionChoice],
   );
-  const [selectedWeek, setSelectedWeek] = useState(1);
+  const [selectedWeek, setSelectedWeek] = useState(() => {
+    const today = currentDate?.();
+    return approved?.calendar.weeks.find(w => today && w.dates[0] <= today && w.dates[3] >= today)?.number ?? 1;
+  });
   const [approvalRevision, setApprovalRevision] = useState(0);
   const [message, setMessage] = useState("");
 
@@ -360,6 +371,35 @@ function FourDayWorkspace({
     );
   }
 
+  const weekReview = approved && <>
+    <label>
+      Week to check
+      <select
+        value={selectedWeek}
+        onChange={(event) => {
+          setSelectedWeek(Number(event.target.value));
+          setMessage("");
+        }}
+      >
+        {approved.calendar.weeks.map((week) => (
+          <option key={week.number} value={week.number}>
+            Week {week.number} · {week.dates[0]} · {trainingMiles(week)} training miles
+          </option>
+        ))}
+      </select>
+    </label>
+    <InternalFourDayWeekChange
+      key={`${approvalRevision}-${selectedWeek}`}
+      week={approved.calendar.weeks[selectedWeek - 1]}
+      priority={approved.priority}
+      accountMode={Boolean(save)}
+      secondsPerMile={approved.elapsedSecondsPerMile}
+      minuteLimits={approved.dayLimitsMinutes}
+      asOfDate={approved.rehearsalDate}
+      currentDate={currentDate}
+      onApply={applyWeek}
+    />
+  </>;
   return (
     <section
       className="internal-plan-rehearsal four-day-rehearsal"
@@ -465,33 +505,10 @@ function FourDayWorkspace({
               calendar={approved.calendar}
               pace={approved.elapsedSecondsPerMile ?? undefined}
             />
-            <label>
-              Week to check
-              <select
-                value={selectedWeek}
-                onChange={(event) => {
-                  setSelectedWeek(Number(event.target.value));
-                  setMessage("");
-                }}
-              >
-                {approved.calendar.weeks.map((week) => (
-                  <option key={week.number} value={week.number}>
-                    Week {week.number} · {week.dates[0]} · {trainingMiles(week)} training miles
-                  </option>
-                ))}
-              </select>
-            </label>
-            <InternalFourDayWeekChange
-              key={`${approvalRevision}-${selectedWeek}`}
-              week={approved.calendar.weeks[selectedWeek - 1]}
-              priority={approved.priority}
-              accountMode={Boolean(save)}
-              secondsPerMile={approved.elapsedSecondsPerMile}
-              minuteLimits={approved.dayLimitsMinutes}
-              asOfDate={approved.rehearsalDate}
-              currentDate={currentDate}
-              onApply={applyWeek}
-            />
+            {fromPlan ? <PathwayTrainingCheck title="Does a workout need to move?" copy="Choose the affected week and compare what fits your available time."
+              action="Review a schedule conflict" backLabel="Back to Plan" available evidence={{ days: [], linkedMinutes: new Map() }}>
+              {weekReview}
+            </PathwayTrainingCheck> : weekReview}
           </section>
         )}
       </fieldset>

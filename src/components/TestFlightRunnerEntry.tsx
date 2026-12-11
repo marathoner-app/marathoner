@@ -16,7 +16,7 @@ const twoDayTransport = testFlightWeekTransport<TwoDayFoundationRequest>("twoDay
 const starterTransport = testFlightWeekTransport<LearnToRunRequest>("firstRuns");
 const baseTransport = testFlightWeekTransport<FirstBaseWeekRequest>("base");
 
-export default function TestFlightRunnerEntry({ ownerId, entryPoint, profile, activePlanId, baseWeekActive, timeZone }: RunnerPathwayEntryProps) {
+export default function TestFlightRunnerEntry({ directPath, ownerId, entryPoint, profile, activePlanId, baseWeekActive, timeZone }: RunnerPathwayEntryProps) {
   const zone = useMemo(() => {
     const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return timeZone ?? (isIanaTimeZone(local) ? local : createIanaTimeZone("UTC"));
@@ -25,7 +25,7 @@ export default function TestFlightRunnerEntry({ ownerId, entryPoint, profile, ac
   const base = useMemo(() => createFirstBaseWeekClient(ownerId, baseTransport, zone, true), [ownerId, zone]);
   const storage = useMemo(() => createTwoDayFoundationClient(ownerId, twoDayTransport, zone), [ownerId, zone]);
   const twoDay = useTwoDayCalendarClient(storage, true);
-  const [open, setOpen] = useState<"starter" | "base" | "two-day" | null>(null);
+  const [open, setOpen] = useState<"starter" | "base" | "two-day" | null>(directPath === "two-days" ? "two-day" : directPath === "base" ? "base" : directPath === "first-runs" ? "starter" : null);
   const [entry, setEntry] = useState<FirstBaseWeekEntry>();
   const [today, setToday] = useState(() => dateOnlyInTimeZone(new Date(), zone));
   useEffect(() => {
@@ -38,7 +38,7 @@ export default function TestFlightRunnerEntry({ ownerId, entryPoint, profile, ac
   if (isTwoDayTestFlightAccount(ownerId)) {
     if (activePlanId && activePlanId !== developmentWeekPlanIds.twoDay) return null;
     return <section className="first-base-week-entry">
-      <button type="button" aria-expanded={open === "two-day"} onClick={() => setOpen(open ? null : "two-day")}>
+      <button hidden={Boolean(directPath)} type="button" aria-expanded={open === "two-day"} onClick={() => setOpen(open ? null : "two-day")}>
         {activePlanId ? "Training Check for my two-day week" : "Keep my two usual runs"}
       </button>
       {open === "two-day" && <TwoDayFoundationRehearsal today={today} client={twoDay} />}
@@ -47,7 +47,7 @@ export default function TestFlightRunnerEntry({ ownerId, entryPoint, profile, ac
   if (activePlanId && activePlanId !== developmentWeekPlanIds.learnToRun) return null;
   const activeBase = baseWeekActive && activePlanId === developmentWeekPlanIds.learnToRun;
   return <section className="first-base-week-entry">
-    <button type="button" aria-expanded={open !== null} onClick={() => {
+    <button hidden={Boolean(directPath)} type="button" aria-expanded={open !== null} onClick={() => {
       setEntry(undefined);
       setOpen(open ? null : activeBase ? "base" : "starter");
     }}>{activeBase ? "Training Check for base building" : activePlanId ? "Training Check for first runs" : "Start with run/walk"}</button>

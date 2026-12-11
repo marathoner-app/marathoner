@@ -378,3 +378,41 @@
     grid-column: auto;
   }
 }
+
+dialog.pathway-check-dialog {
+  margin: 0;
+  border: 0;
+  max-width: none;
+  max-height: none;
+  height: 100dvh;
+}
+
+dialog.pathway-check-dialog:not([open]) {
+  display: none;
+}
+
+.pathway-check-dialog .closed-beta-adaptation-experience-shell {
+  align-content: start;
+  justify-items: stretch;
+  margin-inline: auto;
+  min-width: 0;
+}
+
+.pathway-check-dialog header:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.pathway-check-dialog fieldset,
+.pathway-check-dialog section {
+  min-inline-size: 0;
+}
+
+.pathway-check-content {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}

@@ -29,9 +29,8 @@ export async function checkRunWalkBaseHandoff(page: Page) {
   }
   async function checkWeek(date: string) {
     await clock.set(date);
-    await button("Training Check for first runs").click();
-    await button("Check in on this week").click();
-    await starter.getByLabel("Which outings did you complete?").selectOption("all");
+    await button("Review my week").click();
+    await see(starter.getByText("Three planned outings logged · Edit")).toBeVisible();
     await starter.getByLabel("How did the outings feel overall?").selectOption("comfortable");
     await starter.getByLabel("Could you comfortably repeat that week?").selectOption("yes");
     await starter.getByLabel(/Any unusual pain/).selectOption("clear");
@@ -48,13 +47,13 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     await page.getByRole("combobox", { name: "Preferred long-run day" }).selectOption("sunday");
     await button("Complete setup").click();
     await see(page.getByRole("dialog")).toHaveCount(0);
-    await button("Start with run/walk").click();
+    await button("Review my starting week").click();
     for (const day of days) await starter.getByRole("checkbox", { name: day, exact: true }).check();
     await starter.getByLabel(/Can you comfortably walk/).selectOption("yes");
     await starter.getByLabel(/Do you have unusual pain/).selectOption("clear");
     await button("Preview my first week").click();
     await acceptWeekWithDelayedCalendar(page, preview.getByRole("button", { name: "Accept this week" }), "internalLearnToRun", "2026-10-30");
-    await see(starter.getByRole("heading", { name: "Your saved run/walk week" })).toBeVisible();
+    await see(page.getByRole("dialog", {name: "Training Check"})).toHaveCount(0);
 
     await logOuting("2026-10-30", 22, true);
     await logOuting("2026-11-01", 22);
@@ -62,7 +61,7 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     await checkWeek("2026-11-06");
     await see(preview.getByRole("button", { name: "Explore a first base week" })).toHaveCount(0);
     await acceptWeekWithDelayedCalendar(page, preview.getByRole("button", { name: "Accept this week" }), "internalLearnToRun", "2026-11-06");
-    await see(starter.getByRole("heading", { name: "Your saved run/walk week" })).toBeVisible();
+    await see(page.getByRole("dialog", {name: "Training Check"})).toHaveCount(0);
 
     await logOuting("2026-11-06", 22);
     await logOuting("2026-11-08", 22);
@@ -86,10 +85,9 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     await see(sunday).toContainText("24 min total outing");
     await see(base.getByText("22 min total outing", { exact: true })).toHaveCount(2);
     await acceptWeekWithDelayedCalendar(page, base.getByRole("button", { name: "Accept this week" }), "internalFirstBaseWeek", "2026-11-17");
-    await see(page.getByRole("heading", { name: "Accepted first base week" })).toBeVisible();
+    await see(page.getByRole("dialog", {name: "Training Check"})).toHaveCount(0);
     await page.reload();
-    await button("Training Check for base building").click();
-    await see(page.getByRole("heading", { name: "Accepted first base week" })).toBeVisible();
+    await see(button("Review my week")).toHaveCount(0);
     await button("Plan").click();
     await see(page.locator(".plan-container")).toContainText("Base building");
     await button("Track").click();
@@ -99,8 +97,7 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     await logOuting("2026-11-20", 22);
     await logOuting("2026-11-22", 24);
     await clock.set("2026-11-23");
-    await button("Training Check for base building").click();
-    await button("Check in on this week").click();
+    await button("Review my week").click();
     const check = page.getByRole("region", { name: "First base week check-in" });
     for (const day of days) await check.getByRole("combobox", { name: new RegExp("^" + day + ",") }).selectOption("comfortable");
     await check.getByLabel(/Any unusual pain/).selectOption("clear");
@@ -108,7 +105,7 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     await check.getByLabel(/Could you comfortably repeat/).selectOption("yes");
     await check.getByRole("button", { name: "Preview next week" }).click();
     await acceptWeekWithDelayedCalendar(page, button("Accept this week"), "internalFirstBaseWeek", "2026-11-24");
-    await see(page.getByRole("heading", { name: "Your next base week" })).toBeVisible();
+    await see(page.getByRole("dialog", {name: "Training Check"})).toHaveCount(0);
     await page.reload();
     await see(page.locator(".next-workout-summary time")).toHaveAttribute("datetime", "2026-11-24");
     await button("Plan").click();

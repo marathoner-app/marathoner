@@ -1,3 +1,4 @@
+import { useTrainingCheck } from "./trainingCheckContext";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DateOnly } from "../domain/training/dates";
 import type { ReviewedWeekClient } from "../services/reviewedWeekClient";
@@ -19,6 +20,7 @@ interface Props<Action, Plan> {
   savedTitle(plan: Plan): string;
   previewTitle(plan: Plan, saved: Plan | null): string;
   form(props: WeekEditorProps<Action, Plan>): ReactNode;
+  changes?(before: Plan, after: Plan): ReactNode;
   summary(plan: Plan, preview: boolean): ReactNode;
   nextCheck(plan: Plan): { date: DateOnly; notice: string } | null;
   evaluate(
@@ -43,7 +45,13 @@ export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
 ) {
   const { today, save, initial, reload, evaluate } = props;
   const [saved, setSaved] = useState(initial);
-  const [checking, setChecking] = useState(false);
+  const direct = useTrainingCheck();
+  const reportUnconfirmedSave = direct?.reportUnconfirmedSave;
+  useEffect(() => { reportUnconfirmedSave?.(false); }, [reportUnconfirmedSave]);
+  const [checking, setChecking] = useState(() => {
+    const next = initial && props.nextCheck(initial);
+    return Boolean(direct && next && today >= next.date);
+  });
   const [preview, setPreview] = useState<Preview<Action, Plan> | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
@@ -76,6 +84,7 @@ export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
       setPreview(null);
       setChecking(false);
     } catch {
+      reportUnconfirmedSave?.(true);
       setError(true);
     } finally {
       savingLock.current = false;
@@ -108,7 +117,10 @@ export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
           <h2 tabIndex={-1} ref={previewHeading}>
             {props.previewTitle(preview.plan, saved)}
           </h2>
-          {props.summary(preview.plan, true)}
+          {direct && saved && props.changes ? <>
+            {props.changes(saved, preview.plan)}
+            <details><summary>See next week’s schedule</summary>{props.summary(preview.plan, true)}</details>
+          </> : props.summary(preview.plan, true)}
           <div className="first-base-actions">
             <button
               className="first-base-primary"

@@ -25,6 +25,7 @@ const raceTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("internalTh
 
 type Pathway = "first-runs" | "two-days" | "return" | "base" | "marathon";
 export interface RunnerPathwayEntryProps {
+  readonly directPath?: Pathway;
   readonly entryPoint: "setup" | "first-week" | "training-check";
   readonly ownerId: string;
   readonly timeZone?: IanaTimeZone;
@@ -33,7 +34,7 @@ export interface RunnerPathwayEntryProps {
   readonly baseWeekActive?: boolean;
 }
 
-export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, profile, activePlanId, baseWeekActive }: RunnerPathwayEntryProps) {
+export default function RunnerPathwayEntry({ directPath, entryPoint, ownerId, timeZone, profile, activePlanId, baseWeekActive }: RunnerPathwayEntryProps) {
   const id = useId();
   const baseButton = useRef<HTMLButtonElement>(null);
   const starterButton = useRef<HTMLButtonElement>(null);
@@ -44,7 +45,7 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
     return isIanaTimeZone(detected) ? detected : createIanaTimeZone("UTC");
   });
   const zone = timeZone ?? deviceZone;
-  const [active, setActive] = useState<Pathway | null>(null);
+  const [active, setActive] = useState<Pathway | null>(directPath ?? null);
   const [baseEntry, setBaseEntry] = useState<FirstBaseWeekEntry>();
   const handedOff = baseWeekActive && activePlanId === developmentWeekPlanIds.learnToRun;
   const personalBase = Boolean(baseEntry || handedOff);
@@ -97,8 +98,8 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
 
   return (
     <ThreeDayCalendarAccountContext.Provider value={raceClient}>
-      <section className="first-base-week-entry">
-        <button
+      <section hidden={Boolean(directPath && active !== "first-runs")} className="first-base-week-entry">
+        <button hidden={Boolean(directPath)}
           ref={starterButton}
           type="button"
           aria-expanded={active === "first-runs"}
@@ -126,8 +127,8 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
           )}
         </div>
       </section>
-      <section className="first-base-week-entry">
-        <button
+      <section hidden={Boolean(directPath && active !== "two-days")} className="first-base-week-entry">
+        <button hidden={Boolean(directPath)}
           ref={twoDayButton}
           type="button"
           aria-expanded={active === "two-days"}
@@ -142,8 +143,8 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
           )}
         </div>
       </section>
-      <section className="first-base-week-entry">
-        <button
+      <section hidden={Boolean(directPath && active !== "return")} className="first-base-week-entry">
+        <button hidden={Boolean(directPath)}
           ref={returnButton}
           type="button"
           aria-expanded={active === "return"}
@@ -158,8 +159,8 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
           )}
         </div>
       </section>
-      <section className="first-base-week-entry">
-        <button
+      <section hidden={Boolean(directPath && active !== "base")} className="first-base-week-entry">
+        <button hidden={Boolean(directPath)}
           ref={baseButton}
           type="button"
           aria-expanded={active === "base"}
@@ -184,8 +185,8 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
           )}
         </div>
       </section>
-      <section className="first-base-week-entry">
-        <button type="button" aria-expanded={active === "marathon"} aria-controls={id + "-marathon"}
+      <section hidden={Boolean(directPath && active !== "marathon")} className="first-base-week-entry">
+        <button hidden={Boolean(directPath)} type="button" aria-expanded={active === "marathon"} aria-controls={id + "-marathon"}
           onClick={() => open(active === "marathon" ? null : "marathon")}>Training Check for my marathon calendar</button>
         <div id={id + "-marathon"} hidden={active !== "marathon"}>
           {active === "marathon" && raceClient && <ThreeDayCalendarTrainingEntry key={ownerId} today={today} client={raceClient} />}
