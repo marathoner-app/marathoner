@@ -7,6 +7,7 @@ import { qualifyingFirstBaseWeekIndices } from "../domain/training/firstBaseWeek
 import type { TrainingPlanId } from "../domain/training/identifiers";
 import {
   evaluateLearnToRun,
+  hasSpacedRunningDays,
   learnToRunBaseHandoff,
   learnToRunHandoffIsCurrent,
   learnToRunOpeningDose,
@@ -111,7 +112,10 @@ function Schedule({ week }: { week: SavedLearnToRun["week"] }) {
 type RunnerStartingPoint = Pick<UserProfile, "experienceLevel" | "availableTrainingDays">;
 
 function Intake({ profile, onReview }: { profile?: RunnerStartingPoint | null; onReview: (action: LearnToRunAction) => void }) {
-  const [selected, setSelected] = useState<Weekday[]>([]);
+  const available = profile?.availableTrainingDays ?? [];
+  const [selected, setSelected] = useState<readonly Weekday[]>(() =>
+    hasSpacedRunningDays(available) ? available : [],
+  );
   const [recent, setRecent] = useState<LearnToRunStart["startingPoint"] | "">(() => {
     switch (profile?.experienceLevel) {
       case "not_running": return "no_recent_runs";
@@ -139,9 +143,8 @@ function Intake({ profile, onReview }: { profile?: RunnerStartingPoint | null; o
       },
     });
   }
-  return (
-    <div className="first-base-form">
-      <h2>Your first run/walk week</h2>
+  const startingPoint = (
+    <>
       <Answer
         label="Which describes your recent running?"
         value={recent}
@@ -154,10 +157,10 @@ function Intake({ profile, onReview }: { profile?: RunnerStartingPoint | null; o
       />
       <fieldset>
         <legend>Your running days</legend>
-        {profile?.availableTrainingDays?.length ? <p>
-          Your profile lists {profile.availableTrainingDays.map(weekdayName).join(", ")} as available.
-        </p> : null}
-        <p>Choose three days with a rest day between outings, including the start of the following week.</p>
+        {available.length > 0 && !hasSpacedRunningDays(available) && (
+          <p>Your profile lists {available.map(weekdayName).join(", ")} as available.</p>
+        )}
+        {!hasSpacedRunningDays(selected) && <p>Choose three days with a rest day between outings, including the start of the following week.</p>}
         <div className="first-base-days">
           {days.map((day) => (
             <label key={day}>
@@ -173,6 +176,22 @@ function Intake({ profile, onReview }: { profile?: RunnerStartingPoint | null; o
           ))}
         </div>
       </fieldset>
+    </>
+  );
+  return (
+    <div className="first-base-form">
+      <h2>Your first run/walk week</h2>
+      {hasSpacedRunningDays(available) && (profile?.experienceLevel === "not_running" || profile?.experienceLevel === "inconsistent") ? (
+        <>
+          <p>{recent === "no_recent_runs"
+            ? "Ease into running with short intervals and a rest day between outings."
+            : "Try three easy outings with walk breaks and a rest day between them."}</p>
+          <details>
+            <summary>{selected.length ? selected.map(weekdayName).join(", ") : "Choose your days"} · Edit starting point</summary>
+            <div className="first-base-form">{startingPoint}</div>
+          </details>
+        </>
+      ) : startingPoint}
       <fieldset>
         <legend>Run and walk intervals</legend>
         <Answer

@@ -46,7 +46,7 @@ test("an established runner chooses a dated five-day week from ordinary setup an
   await page.setViewportSize({ width: 390, height: 844 });
   await completeEstablishedProfile(page);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Review my starting week").click();
+  await expect(page.getByRole("dialog", { name: "Training Check" })).toBeVisible();
   const schedule = page.getByRole("table", { name: "Your five-day starting schedule" });
   await expect(schedule).toContainText("24 mi");
   await page.getByLabel("Wednesday distance").selectOption("25");

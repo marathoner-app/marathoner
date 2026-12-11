@@ -63,12 +63,13 @@ function Options({ name, label, choices, initial = "" }: { initial?: string; nam
   );
 }
 
-function DurationField({ name, label, max }: { name: string; label: string; max?: number }) {
+function DurationField({ name, label, max, accessibleLabel }: { name: string; label: string; max?: number; accessibleLabel?: string }) {
   return (
     <label>
       {label}
       <input
         type="number"
+        aria-label={accessibleLabel}
         name={name}
         inputMode="numeric"
         min="1"
@@ -226,15 +227,15 @@ function WeekForm({
         </>
       ) : (
         <>
-          <p>Start with two easy outings you already do. Include any walk breaks in your minutes.</p>
-          {["First", "Second"].map((key) => (
-            <fieldset key={key}>
-              <legend>{key} familiar outing</legend>
-              <div className="first-base-grid">
-                <Options name={key + "Day"} label={key + " outing day"} choices={days} initial={evidence?.days.length === 2 ? evidence.days[key === "First" ? 0 : 1] : ""} />
-                <DurationField name={key + "Minutes"} label={key + " outing minutes"} />
-              </div>
-            </fieldset>
+          <p>{evidence?.days.length === 2
+            ? "Start with two familiar outings on the days you chose."
+            : "Start with two easy outings you already do."} Include walk breaks in your minutes.</p>
+          {["First", "Second"].map((key, index) => (
+            <div key={key} className="first-base-grid">
+              <Options name={key + "Day"} label={key + " outing day"} choices={days}
+                initial={evidence?.days.length === 2 ? evidence.days[index] : ""} />
+              <DurationField name={key + "Minutes"} label="Minutes" accessibleLabel={key + " outing minutes"} />
+            </div>
           ))}
           <Options name="baseline" label="When did these outings feel comfortable?" choices={baselines} />
           <Options name="rhythm" label="How do you usually run?" choices={rhythms} />

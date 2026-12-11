@@ -118,11 +118,20 @@ describe("learning to run from an honest starting point", () => {
     reopened.rerender(<LearnToRunRehearsal today={createDateOnly("2026-12-08")} client={client} activePlanId={null} />);
     expect(screen.queryByRole("button", { name: offer })).toBeNull();
   });
-  it("carries forward recent running while leaving the three training days for the runner to choose", () => {
+  it("preselects three compatible days and keeps the recommendation editable", async () => {
     render(<LearnToRunRehearsal today={start}
       profile={{ experienceLevel: "inconsistent", availableTrainingDays: ["monday", "wednesday", "saturday"] }} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByText(/Monday, Wednesday, Saturday · Edit starting point/));
     expect(select(/recent running/)).toHaveValue("occasional_start");
-    expect(screen.getByText(/Your profile lists/)).toHaveTextContent("Monday, Wednesday, Saturday");
+    expect(screen.getAllByRole("checkbox", { checked: true })).toHaveLength(3);
+    await user.click(screen.getByRole("checkbox", { name: "Saturday" }));
+    expect(screen.getByText("Monday, Wednesday · Edit starting point")).toBeVisible();
+  });
+  it("leaves the choice open if the saved days put outings back to back across the weekend", () => {
+    render(<LearnToRunRehearsal today={start}
+      profile={{ experienceLevel: "not_running", availableTrainingDays: ["monday", "wednesday", "sunday"] }} />);
+    expect(screen.getByText(/Your profile lists/)).toHaveTextContent("Monday, Wednesday, Sunday");
     expect(screen.queryAllByRole("checkbox", { checked: true })).toHaveLength(0);
   });
   it("waits for a real check-in and confirms the proposed duration when a runner changes their rhythm", async () => {

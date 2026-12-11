@@ -27,12 +27,11 @@ export async function checkBeginnerJourney(page: Page) {
   }
   await page.getByRole("combobox", { name: "Preferred long-run day" }).selectOption(today.day.toLowerCase());
   await button("Complete setup").click();
-  await see(page.getByRole("dialog")).toHaveCount(0);
-
-  await button("Review my starting week").click();
+  await see(page.getByRole("dialog", { name: "Training Check" })).toBeVisible();
   const starter = page.getByRole("region", { name: "Learn to run" });
+  await starter.getByText(/Edit starting point/).click();
   await see(starter.getByLabel("Which describes your recent running?")).toHaveValue("occasional_start");
-  for (const {day} of schedule) await starter.getByRole("checkbox", { name: day, exact: true }).check();
+  for (const {day} of schedule) await see(starter.getByRole("checkbox", { name: day, exact: true })).toBeChecked();
   await starter.getByLabel("Starting rhythm").selectOption("custom");
   await starter.getByLabel("Run interval (seconds)").fill("90");
   await starter.getByLabel("Walk interval (seconds)").fill("60");

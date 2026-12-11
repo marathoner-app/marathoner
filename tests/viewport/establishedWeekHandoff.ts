@@ -37,7 +37,11 @@ async function approveLastWeek(email: string) {
 export async function checkEstablishedWeekHandoff(page: Page) {
   const see = expect.configure({ timeout: 15_000 });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await see(page.getByRole("table", { name: "Your five-day starting schedule" })).toBeVisible();
+  await button("Back to Home").click();
+  await page.reload();
   await see(button("Review my starting week")).toBeVisible();
+  await see(page.getByRole("dialog")).toHaveCount(0);
   const signedIn = await page.getByText(/^Signed in as five-day-.*@example\.test$/i).textContent();
   const email = signedIn?.match(/five-day-[a-f0-9-]+@example\.test/i)?.[0];
   if (!email) throw new Error("Expected the enrolled runner.");

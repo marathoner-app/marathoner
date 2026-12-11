@@ -20,8 +20,9 @@ const cues = {
   marathon: "Review your longer outing and recovery before choosing the next one.",
 };
 
-export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, fiveDayReviewAvailable, manifest, fallback, updating, practiceOnly = false }: {
+export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, fiveDayReviewAvailable, manifest, fallback, updating, startAfterSetup, practiceOnly = false }: {
   ownerId: string; Entry: ComponentType<RunnerPathwayEntryProps>; fiveDayWeek: ReactNode;
+  startAfterSetup?: () => void;
   practiceOnly?: boolean; fiveDayReviewAvailable: boolean;
   manifest: ClosedBetaProvisionalMethodologyManifest | null; fallback: ReactNode; updating: boolean;
 }) {
@@ -48,7 +49,9 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
     if (!path || !profile) return fallback;
     const reviewing = Boolean(plan || practice);
     const due = practice ? Boolean(practice.due && today >= practice.due) : !plan || Boolean(lastDate && today >= lastDate);
-    const check = <PathwayTrainingCheck backLabel={practiceOnly ? "Back to Plan" : "Back to Home"} onDismiss={refresh} title={reviewing ? "How did your week go?" : "Your first training week"}
+    const check = <PathwayTrainingCheck
+          startAfterSetup={!reviewing && ready ? startAfterSetup : undefined}
+          backLabel={practiceOnly ? "Back to Plan" : "Back to Home"} onDismiss={refresh} title={reviewing ? "How did your week go?" : "Your first training week"}
           copy={practice ? "Practice calendar · " + cues[path] : plan ? cues[path] : "Review a week built around your starting point and the days you can run."}
           action={reviewing ? "Review my week" : "Review my starting week"} available={due && !updating && (path !== "five-days" || fiveDayReviewAvailable)} reviewKey={path + "/" + (practice?.due ?? lastDate ?? "start")}
           evidence={{ days: profile.availableTrainingDays ?? [], linkedMinutes: practice ? new Map() : linkedMinutes }}>

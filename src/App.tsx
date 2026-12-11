@@ -545,6 +545,7 @@ function TrainingScreens({
     getClosedBetaProvisionalMethodologyManifest();
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [onboardingDeferred, setOnboardingDeferred] = useState(false);
+  const [firstWeekRequested, setFirstWeekRequested] = useState(false);
   const [sessionDraftPlan, setSessionDraftPlan] =
     useState<GeneratedPlanResultV1 | null>(null);
   const [sessionPlanProjection, setSessionPlanProjection] =
@@ -675,6 +676,7 @@ function TrainingScreens({
       (document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null);
+    setFirstWeekRequested(false);
     setOnboardingDeferred(false);
     setIsOnboardingOpen(true);
   };
@@ -776,21 +778,8 @@ function TrainingScreens({
             profile={training.profile}
             onSave={training.saveProfile}
             onClose={closeOnboarding}
-          >
-            {pathwayEnabled && RunnerPathwayEntry && (
-              <Suspense fallback={null}>
-                <RunnerPathwayEntry
-                  key={ownerId}
-                  ownerId={ownerId}
-                  entryPoint="setup"
-                  profile={training.profile}
-                  activePlanId={synchronizedActivePlan?.id ?? null}
-                  baseWeekActive={baseWeekActive}
-                  timeZone={training.profile?.timeZone}
-                />
-              </Suspense>
-            )}
-          </RunnerOnboarding>
+            onSetupComplete={() => setFirstWeekRequested(pathwayEnabled && !synchronizedActivePlan)}
+          />
         )}
 
         {!activeSection && training.status === "loading" && (
@@ -909,6 +898,7 @@ function TrainingScreens({
             <Suspense fallback={null}>
               <RunnerHomeTrainingCheck key={ownerId} ownerId={ownerId} Entry={RunnerPathwayEntry}
                 fiveDayWeek={fiveDayWeek} fiveDayReviewAvailable={Boolean(fiveDayReviewAvailable)} updating={Boolean(updatingNextWorkout)} manifest={closedBetaMethodologyManifest}
+                startAfterSetup={firstWeekRequested ? () => setFirstWeekRequested(false) : undefined}
                 fallback={normalTrainingCheck} />
             </Suspense>
           ) : normalTrainingCheck)}
@@ -967,6 +957,14 @@ function TrainingScreens({
           {activeSection === "plan" && runsReady && InternalPlanProposalRehearsal && (
             <details><summary>Development plan rehearsals</summary>
             {RunnerHomeTrainingCheck && RunnerPathwayEntry && <Suspense fallback={null}>
+              <RunnerPathwayEntry
+                ownerId={ownerId}
+                entryPoint="setup"
+                profile={training.profile}
+                activePlanId={synchronizedActivePlan?.id ?? null}
+                baseWeekActive={baseWeekActive}
+                timeZone={training.profile?.timeZone}
+              />
               <RunnerHomeTrainingCheck practiceOnly ownerId={ownerId} Entry={RunnerPathwayEntry}
                 fiveDayWeek={null} fiveDayReviewAvailable={false} updating={false} manifest={null} fallback={null} />
             </Suspense>}

@@ -170,8 +170,9 @@ describe("RunnerOnboarding", () => {
 
   it("saves coherent partial progress without requiring research first", async () => {
     const user = userEvent.setup();
+    const onSetupComplete = vi.fn();
     render(
-      <RunnerOnboarding profile={null} onSave={onSave} onClose={onClose} />,
+      <RunnerOnboarding onSetupComplete={onSetupComplete} profile={null} onSave={onSave} onClose={onClose} />,
     );
 
     await user.type(screen.getByLabelText(/What should we call you/i), "Kevin");
@@ -186,6 +187,7 @@ describe("RunnerOnboarding", () => {
       experienceLevel: "inconsistent",
     });
     expect(onClose).toHaveBeenCalledOnce();
+    expect(onSetupComplete).not.toHaveBeenCalled();
   });
 
   it("loads a saved profile and persists revisions through the same boundary", async () => {
@@ -223,22 +225,24 @@ describe("RunnerOnboarding", () => {
 
   it("completes training-first setup undated and lets the runner add a race later", async () => {
     const user = userEvent.setup();
+    const onSetupComplete = vi.fn();
     const undated: UserProfile = {
       ...completeProfile, targetRace: undefined, completionGoal: undefined,
     };
     const view = render(
-      <RunnerOnboarding allowTrainingFirst profile={{ ...undated, preferredLongRunDay: undefined }}
+      <RunnerOnboarding allowTrainingFirst onSetupComplete={onSetupComplete} profile={{ ...undated, preferredLongRunDay: undefined }}
         onSave={onSave} onClose={onClose} />,
     );
     expect(screen.getByRole("radio", { name: "No race date yet" })).toBeChecked();
     await user.selectOptions(screen.getByLabelText("Preferred long-run day"), "sunday");
     await user.click(screen.getByRole("button", { name: "Complete setup" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(onSetupComplete).toHaveBeenCalledOnce();
     expect(onSave.mock.calls[0][0]).not.toHaveProperty("targetRace");
     expect(onSave.mock.calls[0][0]).not.toHaveProperty("completionGoal");
     view.unmount();
 
-    render(<RunnerOnboarding allowTrainingFirst profile={undated} onSave={onSave} onClose={onClose} />);
+    render(<RunnerOnboarding allowTrainingFirst onSetupComplete={onSetupComplete} profile={undated} onSave={onSave} onClose={onClose} />);
     expect(screen.getByRole("heading", { name: "Review your starting point" })).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "I have a date" }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));
@@ -247,6 +251,7 @@ describe("RunnerOnboarding", () => {
     await user.type(screen.getByLabelText("Marathon date"), "2027-05-02");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+    expect(onSetupComplete).toHaveBeenCalledOnce();
     expect(onSave.mock.calls[1][0]).toMatchObject({
       targetRace: { kind: "date", date: "2027-05-02" },
       preferredLongRunDay: "sunday",

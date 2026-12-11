@@ -8,3 +8,38 @@
 .five-day-account-week button { margin-inline-end: .5rem; margin-block: .25rem; }
 .five-day-review-table :is(time, small) { display: block; font-weight: normal; }
 .five-day-review-table th button { max-width: 100%; min-height: 2.75rem; margin-inline-end: 0; }
+
+.first-base-week .five-day-start {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.first-base-week .five-day-start legend {
+  padding: 0;
+  margin-block-end: .75rem;
+  font-size: 1.25rem;
+}
+
+.first-base-week .five-day-start label {
+  margin-block: 0;
+}
+
+.first-base-week .five-day-start :is(select, input[type="number"]) {
+  width: 100%;
+  margin: 0;
+  font-size: max(16px, 1rem);
+}
+
+.five-day-start :is(th, td) {
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.five-day-start td {
+  text-align: end;
+}
+
+.five-day-start tfoot :is(th, td) {
+  font-weight: 700;
+}
