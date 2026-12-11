@@ -9,7 +9,9 @@ import { createDateOnly, createIanaTimeZone, dateOnlyInTimeZone } from '../../sr
 import { BASE_WEEK_CHECK_VERSION, type BaseWeekCheckAction } from '../../src/domain/training/baseWeekCheck.js'
 import { savedBaseBlock } from '../../src/domain/training/baseWeekProgress.js'
 import { FIRST_BASE_WEEK_VERSION, firstBaseWeekStart, type FirstBaseWeekInput } from '../../src/domain/training/firstBaseWeek.js'
+import { evaluateLearnToRun, LEARN_TO_RUN_VERSION, learnToRunBaseHandoff, type LearnToRunAction } from '../../src/domain/training/learnToRun.js'
 import { executeFirstBaseWeek } from './firstBaseWeek.js'
+import { executeLearnToRun } from './learnToRun.js'
 import type { SavedFirstBaseWeek } from '../../src/domain/training/firstBaseWeekAccount.js'
 
 const projectId = 'demo-marathoner'
@@ -64,6 +66,100 @@ afterAll(async () => {
 })
 
 describe('accepted first base week on an account', () => {
+  it.each([false, true])('carries Friday-start credit into the same calendar (second check previously saved: %s)', async secondSaved => {
+    const runner = 'personal-base-' + randomUUID()
+    await approval(runner)
+    const deviceTimeZone = createIanaTimeZone('America/Los_Angeles')
+    const owner = database.doc('users/' + runner)
+    const check = { kind: 'check', choice: 'repeat',
+      feedback: { completion: 'all', feeling: 'comfortable', repeatable: true, safety: 'clear' } } as const
+    let date = createDateOnly('2026-11-27')
+    const call = (data: unknown) => ({ database, ownerId: runner, appVerified: true, enabled: true, data,
+      now: () => new Date(date + 'T18:00:00Z') })
+    const save = (expectedRevision: number, mutation: unknown) =>
+      ({ action: 'save', expectedOwnerId: runner, expectedRevision, requestId: randomUUID(), mutation })
+    const starter = async (expectedRevision: number, action: LearnToRunAction) => {
+      const { plan } = await executeLearnToRun(call(save(expectedRevision, { action, version: LEARN_TO_RUN_VERSION, reviewDate: date, deviceTimeZone })))
+      if (!plan) throw new Error('Expected starter approval')
+      return plan
+    }
+    // A previous rehearsal on the account can have its own reviewed week and revision.
+    let rehearsal = await executeFirstBaseWeek(call(save(0, {
+      acceptance: { version: FIRST_BASE_WEEK_VERSION, input: history, reviewDate: date, weekStart: firstBaseWeekStart(date) }, deviceTimeZone,
+    })))
+    await starter(0, { kind: 'start', input: { days: ['friday', 'sunday', 'tuesday'], startingPoint: 'occasional_start',
+      comfortableWalking: true, safety: 'clear', rhythm: { runSeconds: 47, walkSeconds: 41 } } })
+    const calendar = owner.collection('plans').doc('development-learn-to-run')
+    const workouts = calendar.collection('workouts')
+    const firstRun = workouts.doc('outing-2026-11-27')
+    await firstRun.update({ status: 'completed' })
+    const completed = await firstRun.get()
+    date = createDateOnly('2026-12-04')
+    let stored = await starter(1, check)
+    const inputs = (projected: typeof stored) => {
+      const handoff = learnToRunBaseHandoff(projected)
+      const input: FirstBaseWeekInput = { outings: handoff.outings, mode: handoff.mode,
+        longerDay: 'sunday', weeks: handoff.weeks.map(item => item.outcome), safety: 'clear', repeatable: true, ready: true }
+      return { input, weeks: handoff.weeks }
+    }
+    const first = inputs(stored)
+    const acceptance = (input: FirstBaseWeekInput, source: unknown) => ({ acceptance: {
+      version: FIRST_BASE_WEEK_VERSION, reviewDate: date, weekStart: firstBaseWeekStart(date), input, source,
+    }, deviceTimeZone })
+    const personal = (mutation: unknown) => ({ ...save(0, mutation), trainingWeek: true })
+    if (secondSaved && rehearsal.plan) {
+      date = createDateOnly('2026-12-05')
+      rehearsal = await executeFirstBaseWeek(call(save(1, { version: BASE_WEEK_CHECK_VERSION, deviceTimeZone, reviewDate: date,
+        check: { choice: 'repeat', safety: 'clear', repeatable: true,
+          results: rehearsal.plan.week.workouts.map(({ date }) => ({ date, outcome: 'comfortable' })) } })))
+      expect(rehearsal.plan?.followUp).toBeDefined()
+    }
+    const before = await owner.collection('internalRehearsals').doc('firstBaseWeek').get()
+    await expect(executeFirstBaseWeek(call(personal(acceptance(first.input, { starterRevision: 2, weeks: first.weeks })))))
+      .rejects.toMatchObject({ code: 'failed-precondition' })
+    date = createDateOnly('2026-12-11')
+    const second = evaluateLearnToRun(stored, check, date)
+    if (second.kind !== 'preview') throw new Error('Expected two comfortable weeks')
+    if (secondSaved) stored = await starter(2, check)
+    const { input, weeks } = inputs(second.plan)
+    expect(weeks.map(week => [week.start, week.end])).toEqual([
+      ['2026-11-27', '2026-12-03'], ['2026-12-04', '2026-12-10'],
+    ])
+    const source = { starterRevision: stored.revision, weeks, ...(!secondSaved && { pendingCheck: check }) }
+    const corrected = { ...input, outings: input.outings.map(outing => outing.day === 'tuesday' ? { ...outing, day: 'wednesday' as const } : outing) }
+    const request = personal(acceptance(corrected, source))
+    await expect(executeFirstBaseWeek(call(personal(acceptance(corrected, { ...source, starterRevision: 1 })))))
+      .rejects.toMatchObject({ code: 'aborted' })
+    await expect(executeFirstBaseWeek(call(personal(acceptance(corrected, { ...source, weeks: [
+      { ...weeks[0], start: '2026-11-26', end: '2026-12-02' }, weeks[1],
+    ] }))))).rejects.toMatchObject({ code: 'failed-precondition' })
+    if (secondSaved) {
+      date = createDateOnly('2027-01-04')
+      await expect(executeFirstBaseWeek(call(personal(acceptance(corrected, source)))))
+        .rejects.toThrow(/recent run.walk training/)
+      date = createDateOnly('2026-12-11')
+    }
+    const [result, retry] = await Promise.all([executeFirstBaseWeek(call(request)), executeFirstBaseWeek(call(request))])
+    expect(retry.plan).toEqual(result.plan)
+    expect((await executeFirstBaseWeek(call({ ...load(runner), trainingWeek: true }))).plan).toEqual(result.plan)
+    expect((await executeFirstBaseWeek(call(load(runner)))).plan).toEqual(rehearsal.plan)
+    expect((await before.ref.get()).updateTime).toEqual(before.updateTime)
+    expect(result.plan?.source).toEqual(source)
+    expect((await calendar.get()).get('name')).toBe('Base building')
+    expect((await workouts.doc('outing-2026-12-15').get()).exists).toBe(false)
+    expect((await workouts.doc('outing-2026-12-16').get()).data()).toMatchObject({ phase: 'base_building', kind: 'walk_run', targetDurationSeconds: 952 })
+    expect((await workouts.doc('outing-2026-12-20').get()).data()).toMatchObject({ phase: 'base_building', targetDurationSeconds: 1072 })
+    expect((await firstRun.get()).updateTime).toEqual(completed.updateTime)
+    expect((await firstRun.get()).get('status')).toBe('completed')
+    date = createDateOnly('2026-12-20')
+    await expect(starter(stored.revision, check)).rejects.toMatchObject({ code: 'failed-precondition' })
+    if (!result.plan) throw new Error('Expected accepted first base week')
+    const review = { check: { choice: 'build', repeatable: true, safety: 'clear',
+      results: result.plan.week.workouts.map(({ date }) => ({ date, outcome: 'comfortable' })) },
+      deviceTimeZone, reviewDate: date, version: BASE_WEEK_CHECK_VERSION }
+    await executeFirstBaseWeek(call({ ...save(1, review), trainingWeek: true }))
+    expect((await workouts.doc('outing-2026-12-27').get()).get('targetDurationSeconds')).toBe(1192)
+  })
   it('replays a base check against the approved dates and stores its accepted week once', async () => {
     const runner = 'first-base-check-' + randomUUID()
     await approval(runner)

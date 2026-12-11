@@ -43,6 +43,26 @@ describe("first base week account client", () => {
     expect(call).toHaveBeenCalledOnce();
   });
 
+  it("keeps the personal calendar and its credited weeks separate from a practice week", async () => {
+    const source = { starterRevision: 3, weeks: [
+      { start: createDateOnly("2026-11-13"), end: createDateOnly("2026-11-19"), outcome: "comfortable_full" },
+      { start: createDateOnly("2026-11-20"), end: createDateOnly("2026-11-26"), outcome: "comfortable_full" },
+    ] } as const;
+    const confirmed = { ...input, weeks: source.weeks.map(week => week.outcome) };
+    const personal = acceptedFirstBaseWeek({ ...acceptance, input: confirmed, source }, 1);
+    const call = vi.fn().mockResolvedValue({ plan: personal });
+    const client = createFirstBaseWeekClient("owner", { currentOwner: () => "owner", call }, deviceTimeZone, true);
+    expect(await client.load()).toEqual(personal);
+    expect(call).toHaveBeenLastCalledWith({ action: "load", expectedOwnerId: "owner", trainingWeek: true });
+    expect(await client.save(0, confirmed, reviewDate, weekStart, "personal", source)).toEqual(personal);
+    expect(call).toHaveBeenLastCalledWith(expect.objectContaining({ trainingWeek: true,
+      mutation: { acceptance: { ...acceptance, input: confirmed, source }, deviceTimeZone } }));
+    call.mockResolvedValueOnce({ plan: { ...personal, source: { ...source, starterRevision: 2 } } });
+    await expect(client.save(0, confirmed, reviewDate, weekStart, "personal", source)).rejects.toThrow(/could not be confirmed/);
+    call.mockResolvedValueOnce({ plan: saved });
+    await expect(client.load()).rejects.toThrow(/another calendar/);
+  });
+
   it("sends feedback for the original dates and restores the server's accepted follow-up", async () => {
     const review = saved.week.workouts[2].date;
     const check: BaseWeekCheckAction = {

@@ -24,7 +24,7 @@ export interface FirstBaseWeekInput {
   readonly outings: readonly FamiliarOuting[];
   readonly longerDay: Weekday;
   readonly mode: RunningMode;
-  /** Three most recent completed weeks, oldest first, compared with these outings and mode. */
+  /** Up to three weeks of reported training, oldest first, compared with these outings and mode. */
   readonly weeks: readonly FirstBaseWeekHistory[];
   readonly ready: boolean | null;
   readonly repeatable: boolean | null;
@@ -70,7 +70,9 @@ export function isFirstBaseRunningMode(value: unknown): value is RunningMode {
 
 function isOuting(value: unknown): value is FamiliarOuting {
   return hasFields(value, ["day", "minutes"])
-    && isWeekday(value.day) && isWholeAmount(value.minutes, 1_440);
+    && isWeekday(value.day) && typeof value.minutes === "number"
+    && value.minutes > 0 && value.minutes <= 1_440
+    && Math.round(value.minutes * 60) / 60 === value.minutes;
 }
 
 export function isFirstBaseWeekInput(value: unknown): value is FirstBaseWeekInput {
@@ -85,7 +87,7 @@ export function isFirstBaseWeekInput(value: unknown): value is FirstBaseWeekInpu
   return new Set(scheduled.map((outing) => outing.day)).size === 3
     && usual !== undefined && usual.minutes + extraEasyMinutes <= 1_440
     && isFirstBaseRunningMode(value.mode)
-    && Array.isArray(weeks) && weeks.length === 3
+    && Array.isArray(weeks) && weeks.length >= 1 && weeks.length <= 3
     && Array.from(weeks).every((week) => historyOptions.some((option) => option === week))
     && (typeof ready === "boolean" || ready === null)
     && (typeof repeatable === "boolean" || repeatable === null)

@@ -4,12 +4,18 @@ import {
   decodeSavedLearnToRun,
   evaluateLearnToRun,
   isLearnToRunAction,
+  isLearnToRunBaseHandoffWeeks,
+  learnToRunBaseHandoff,
+  learnToRunHandoffIsCurrent,
   learnToRunOpeningDose,
   type LearnToRunAction,
   type LearnToRunFeedback,
   type LearnToRunStart,
   type SavedLearnToRun,
 } from "./learnToRun";
+import { evaluateFirstBaseWeek } from "./firstBaseWeek";
+import { decodeBaseWeekCheck, evaluateBaseWeekCheck } from "./baseWeekCheck";
+import { createDurationSeconds } from "./units";
 
 const start: LearnToRunStart = {
   days: ["saturday", "monday", "wednesday"],
@@ -189,6 +195,10 @@ describe("checking an accepted learn-to-run week", () => {
     const next = preview(p, check(), createDateOnly("2026-12-14"));
     expect(next.week.workouts[0].date).toBe("2026-12-14");
     expect(next.history).toEqual(["comfortable"]);
+    expect(learnToRunBaseHandoff(next).weeks).toEqual([
+      { start: "2026-12-06", end: "2026-12-12", outcome: "comfortable_full" },
+    ]);
+    expect(decodeSavedLearnToRun(next)).toEqual(next);
   });
 
   it("offers fewer complete cycles after difficulty, including when the runner completed every outing", () => {
@@ -330,6 +340,90 @@ describe("checking an accepted learn-to-run week", () => {
     expect(
       evaluateLearnToRun(first, check({ ...difficult, safety: "concern" }), monday),
     ).toMatchObject({ kind: "hold", reason: /pause running/i });
+  });
+});
+
+describe("the handoff from dated run/walk weeks into a first base week", () => {
+  const friday = createDateOnly("2026-11-27");
+  const days = ["friday", "sunday", "tuesday"] as const;
+  const review = createDateOnly("2026-12-11");
+  const first = opening({ ...start, days }, friday);
+  const repeated = preview(first, check(), createDateOnly("2026-12-04"));
+  const eligible = preview(repeated, check(), review);
+  const nextMonday = createDateOnly("2026-12-14");
+
+  function base(saved: SavedLearnToRun) {
+    const { weeks, outings, mode } = learnToRunBaseHandoff(decodeSavedLearnToRun(saved));
+    return evaluateFirstBaseWeek({
+      weeks: weeks.map(week => week.outcome), outings, mode, longerDay: "sunday", ready: true, repeatable: true, safety: "clear",
+    }, nextMonday);
+  }
+
+  it("carries both Friday–Thursday check-ins, the familiar interval block and the days that were prescribed", () => {
+    const source = learnToRunBaseHandoff(eligible);
+    expect(source.weeks).toEqual([
+      { start: "2026-11-27", end: "2026-12-03", outcome: "comfortable_full" },
+      { start: "2026-12-04", end: "2026-12-10", outcome: "comfortable_full" },
+    ]);
+    expect(isLearnToRunBaseHandoffWeeks(source.weeks)).toBe(true);
+    expect(source.outings).toEqual(days.map(day => ({ day, minutes: 12 })));
+    expect(source.mode).toEqual({ kind: "run_walk", runSeconds: 60, walkSeconds: 120 });
+    expect(base(repeated)).toMatchObject({ kind: "hold", reason: "recent_history", qualifyingWeeks: 1 });
+    expect(base(eligible)).toMatchObject({ kind: "preview", qualifyingWeeks: 2, week: {
+      totalMinutes: 38, workouts: [
+        { day: "tuesday", minutes: 12 }, { day: "friday", minutes: 12 }, { day: "sunday", minutes: 14 },
+      ],
+    } });
+  });
+
+  it("preserves the exact number of active seconds for custom intervals", () => {
+    const custom = opening({ ...start, days, rhythm: { runSeconds: 47, walkSeconds: 41 } }, friday);
+    const repeat = preview(custom, check(), createDateOnly("2026-12-04"));
+    const result = base(preview(repeat, check(), review));
+    expect(result.kind).toBe("preview");
+    if (result.kind === "preview") {
+      expect(result.week.workouts.map(outing => Math.round(outing.minutes * 60))).toEqual([352, 352, 472]);
+      const lastOuting = result.week.workouts[2].date;
+      const next = evaluateBaseWeekCheck(result.week, {
+        choice: "build",
+        results: result.week.workouts.map(({ date }) => ({ date, outcome: "comfortable" })),
+        safety: "clear", repeatable: true,
+      }, lastOuting);
+      expect(next.kind).toBe("preview");
+      if (next.kind === "preview") {
+        const saved = decodeBaseWeekCheck(result.week, JSON.parse(JSON.stringify(next.check)));
+        const seconds = saved.week.workouts.map(run => createDurationSeconds(Math.round(run.minutes * 60) + 600));
+        expect(seconds).toEqual([952, 952, 1192]);
+      }
+    }
+  });
+
+  it("uses the last checked outing immediately and requires a fresh check after the current prescription", () => {
+    expect(learnToRunHandoffIsCurrent(eligible, createDateOnly("2026-12-07"))).toBe(false);
+    expect(learnToRunHandoffIsCurrent(eligible, createDateOnly("2026-12-08"))).toBe(true);
+    expect(learnToRunHandoffIsCurrent(eligible, createDateOnly("2026-12-17"))).toBe(true);
+    expect(learnToRunHandoffIsCurrent(eligible, createDateOnly("2026-12-18"))).toBe(false);
+    expect(learnToRunHandoffIsCurrent(eligible, createDateOnly("2027-02-01"))).toBe(false);
+  });
+
+  it("preserves credited outcomes from an old save and starts recording exact dates at the next check", () => {
+    const legacy = { ...repeated, version: "learn-to-run@1" };
+    delete legacy.historyWeekStarts;
+    const saved = decodeSavedLearnToRun(legacy);
+    const next = preview(saved, check(), review);
+    expect(base(next)).toMatchObject({ kind: "preview", qualifyingWeeks: 2 });
+    expect(learnToRunBaseHandoff(next).weeks).toEqual([
+      { start: null, end: null, outcome: "comfortable_full" },
+      { start: "2026-12-04", end: "2026-12-10", outcome: "comfortable_full" },
+    ]);
+  });
+
+  it("rejects duplicate, shifted or malformed credited windows on reload", () => {
+    for (const historyWeekStarts of [[], ["2026-11-27", null], ["2026-11-27", "2026-12-03"],
+      ["2026-11-20", "2026-12-04"], ["2026-11-27", "not a date"]]) {
+      expect(() => decodeSavedLearnToRun({ ...eligible, historyWeekStarts })).toThrow();
+    }
+    expect(isLearnToRunBaseHandoffWeeks([{ start: friday, end: "2026-12-10", outcome: "comfortable_full" }])).toBe(false);
   });
 });
 

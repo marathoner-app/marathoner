@@ -10,7 +10,11 @@ import {
   applyThreeDayTrainingAction, replayThreeDayTraining, type ThreeDayTrainingAction, type ThreeDayTrainingReview,
 } from "./threeDayTrainingCheck.js";
 
-export type ThreeDaySource = "firstBaseWeek" | "returnWeek";
+export type ThreeDaySource = "firstBaseWeek" | "trainingFirstBaseWeek" | "returnWeek";
+
+export function isThreeDaySource(value: unknown): value is ThreeDaySource {
+  return value === "firstBaseWeek" || value === "trainingFirstBaseWeek" || value === "returnWeek";
+}
 
 export interface SavedThreeDayCalendar {
   readonly revision: number;
@@ -39,7 +43,7 @@ export function decodeSavedThreeDayCalendar(value: unknown): SavedThreeDayCalend
   const record = value as Record<string, unknown>;
   const hasHistory = "trainingChecks" in record;
   if (Object.keys(record).length !== (hasHistory ? 10 : 9) || record.version !== THREE_DAY_CALENDAR_VERSION ||
-      !isDateOnly(record.acceptedOn) || (record.source !== "firstBaseWeek" && record.source !== "returnWeek") ||
+      !isDateOnly(record.acceptedOn) || !isThreeDaySource(record.source) ||
       typeof record.sourceRevision !== "number" || !Number.isSafeInteger(record.sourceRevision) || record.sourceRevision < 1 ||
       !isDateOnly(record.longerDate) || !isDateOnly(record.lighterDate) ||
       Date.parse(record.lighterDate) - Date.parse(record.longerDate) !== 7 * 86_400_000 ||

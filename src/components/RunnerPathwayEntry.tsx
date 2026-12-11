@@ -15,7 +15,7 @@ import { createFirebaseTwoDayFoundationClient } from "../services/firebaseTwoDay
 import { createThreeDayCalendarClient, ThreeDayCalendarAccountContext, type ThreeDayCalendarRequest } from "../services/threeDayCalendarClient";
 import { firebaseWeekTransport } from "../services/firebaseWeekTransport";
 import ThreeDayCalendarTrainingEntry from "./ThreeDayCalendarTrainingEntry";
-import FirstBaseWeekRehearsal from "./FirstBaseWeekRehearsal";
+import FirstBaseWeekRehearsal, { type FirstBaseWeekEntry } from "./FirstBaseWeekRehearsal";
 import LearnToRunRehearsal from "./LearnToRunRehearsal";
 import ReturnWeekRehearsal from "./ReturnWeekRehearsal";
 import TwoDayFoundationRehearsal from "./TwoDayFoundationRehearsal";
@@ -29,11 +29,13 @@ interface RunnerPathwayEntryProps {
   readonly timeZone?: IanaTimeZone;
   readonly profile?: UserProfile | null;
   readonly activePlanId?: TrainingPlanId | null;
+  readonly baseWeekActive?: boolean;
 }
 
-export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, profile, activePlanId }: RunnerPathwayEntryProps) {
+export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, profile, activePlanId, baseWeekActive }: RunnerPathwayEntryProps) {
   const id = useId();
   const baseButton = useRef<HTMLButtonElement>(null);
+  const starterButton = useRef<HTMLButtonElement>(null);
   const twoDayButton = useRef<HTMLButtonElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
   const [deviceZone] = useState(() => {
@@ -42,11 +44,14 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
   });
   const zone = timeZone ?? deviceZone;
   const [active, setActive] = useState<Pathway | null>(null);
+  const [baseEntry, setBaseEntry] = useState<FirstBaseWeekEntry>();
+  const handedOff = baseWeekActive && activePlanId === developmentWeekPlanIds.learnToRun;
+  const personalBase = Boolean(baseEntry || handedOff);
   const [today, setToday] = useState(() => dateOnlyInTimeZone(new Date(), zone));
   const otherPlanActive = activePlanId != null && activePlanId !== developmentWeekPlanIds.learnToRun;
   const baseClient = useMemo(
-    () => createFirebaseFirstBaseWeekClient(ownerId, deviceZone),
-    [ownerId, deviceZone],
+    () => createFirebaseFirstBaseWeekClient(ownerId, deviceZone, personalBase),
+    [ownerId, deviceZone, personalBase],
   );
   const starterClient = useMemo(
     () => createFirebaseLearnToRunClient(ownerId, zone),
@@ -63,9 +68,9 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
 
   const raceClient = useMemo(() => {
     if (active === "return") return createThreeDayCalendarClient(ownerId, "returnWeek", deviceZone, returnClient, raceTransport);
-    if (active === "base" || active === "marathon") return createThreeDayCalendarClient(ownerId, "firstBaseWeek", deviceZone, baseClient, raceTransport);
+    if (active === "base" || active === "marathon") return createThreeDayCalendarClient(ownerId, personalBase ? "trainingFirstBaseWeek" : "firstBaseWeek", deviceZone, baseClient, raceTransport);
     return null;
-  }, [active, ownerId, deviceZone, returnClient, baseClient]);
+  }, [active, ownerId, deviceZone, returnClient, baseClient, personalBase]);
 
   useEffect(() => {
     if (!active) return;
@@ -79,12 +84,14 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
   }, [active, zone]);
 
   function open(pathway: Pathway | null) {
+    setBaseEntry(undefined);
     setToday(dateOnlyInTimeZone(new Date(), zone));
     setActive(pathway);
   }
 
-  function openBaseWeek() {
+  function openBaseWeek(entry?: FirstBaseWeekEntry) {
     open("base");
+    setBaseEntry(entry);
     baseButton.current?.focus();
   }
 
@@ -92,12 +99,13 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
     <ThreeDayCalendarAccountContext.Provider value={raceClient}>
       <section className="first-base-week-entry">
         <button
+          ref={starterButton}
           type="button"
           aria-expanded={active === "first-runs"}
           aria-controls={id + "-first-runs"}
           onClick={() => open(active === "first-runs" ? null : "first-runs")}
         >
-          {otherPlanActive ? "View run/walk training" :
+          {otherPlanActive || handedOff ? "View run/walk training" :
             entryPoint === "training-check" || activePlanId === developmentWeekPlanIds.learnToRun
               ? "Training Check for first runs" : "Start with run/walk"}
         </button>
@@ -108,6 +116,7 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
               client={starterClient}
               profile={profile}
               activePlanId={activePlanId}
+              baseWeekActive={handedOff}
               onOpenTwoDayWeek={() => {
                 open("two-days");
                 twoDayButton.current?.focus();
@@ -145,7 +154,7 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
         </button>
         <div id={id + "-return"} hidden={active !== "return"}>
           {active === "return" && (
-            <ReturnWeekRehearsal today={today} client={returnClient} onReviewRoutine={openBaseWeek} />
+            <ReturnWeekRehearsal today={today} client={returnClient} onReviewRoutine={() => openBaseWeek()} />
           )}
         </div>
       </section>
@@ -165,6 +174,8 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
               entryPoint={entryPoint === "first-week" ? "setup" : entryPoint}
               today={today}
               client={baseClient}
+              starterEntry={baseEntry}
+              onOpenStarter={() => { open("first-runs"); starterButton.current?.focus(); }}
               onOpenReturnWeek={() => {
                 open("return");
                 returnButton.current?.focus();

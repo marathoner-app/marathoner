@@ -1,3 +1,4 @@
+import { checkRunWalkBaseHandoff } from "./runWalkBaseHandoff";
 import { checkEstablishedWeekHandoff } from "./establishedWeekHandoff";
 import { expect, test, type Page } from "@playwright/test";
 import { prepareFiveDayEmulatorRunner } from "../../scripts/prepare-five-day-emulator-runner.mjs";
@@ -69,4 +70,9 @@ test("an established runner chooses a dated five-day week from ordinary setup an
 test("an established runner logs a full elapsed week and approves the next week in the everyday app", async ({page}) => {
   await completeEstablishedProfile(page);
   await checkEstablishedWeekHandoff(page);
+});
+
+test("a Friday-start runner carries two credited weeks into a saved base week", async ({page}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkRunWalkBaseHandoff(page);
 });

@@ -1,18 +1,10 @@
 import { decodeSavedFiveDayAccountWeek } from '../../src/domain/training/fiveDayAccountWeek.js'
-import { HttpsError } from 'firebase-functions/v2/https'
-import type { RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { trainingWeekScope, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 // An omitted selector preserves the historical exercise and its receipts. Live callers
 // cannot read or approve a synthetic week's evidence through the training calendar.
 export function fiveDayWeekScope(call: RehearsalPlanCall) {
-  const value = call.data
-  const training = value !== null && typeof value === 'object' && 'trainingWeek' in value
-  let request = call
-  if (training) {
-    const { trainingWeek, ...data } = value
-    if (trainingWeek !== true) throw new HttpsError('invalid-argument', 'Invalid training week selector.')
-    request = { ...call, data }
-  }
+  const { training, request } = trainingWeekScope(call)
   function decodePlan(value: unknown) {
     const plan = decodeSavedFiveDayAccountWeek(value)
     if ((plan.accepted?.kind === 'startTraining') !== training) {

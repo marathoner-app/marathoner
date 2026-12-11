@@ -216,7 +216,8 @@ export function replayBaseBlock(
     return {
       reviews, reviewedWeek, lastCheck: check, week: check.week, completionBridge: bridge, reportedChecks,
       easierMinutes: longHistory.easier, previousComfortablePeak: longHistory.peak,
-      suggestEasierWeek: longHistory.suggestEasier, reviewOtherDays: longer.minutes >= baseline + minutesBeforeBalanceReview,
+      suggestEasierWeek: longHistory.suggestEasier,
+      reviewOtherDays: Math.round((longer.minutes - baseline) * 60) >= minutesBeforeBalanceReview * 60,
       secondDay, secondDayTargetMinutes: goalDay ? SECOND_DAY_TARGET_MINUTES : null,
       easierSecondMinutes: secondHistory?.easier ?? null, previousComfortableSecondPeak: secondHistory?.peak ?? null,
       suggestEasierSecondWeek: secondHistory?.suggestEasier ?? false,

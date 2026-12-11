@@ -1,3 +1,4 @@
+import { formatTrainingMinutes } from "./elapsedDuration";
 import { useState } from "react";
 import { evaluateBaseBlockCheck, SECOND_DAY_TARGET_MINUTES, type BaseBlockState } from "../domain/training/baseBlock";
 import {
@@ -85,16 +86,16 @@ function WeekComparison({ steady, extended, day, comparePlanOpenings }: WeekComp
                 <time dateTime={run.date}>{showDate(run.date)}</time>
                 {run.longer && <small>Longer day</small>}
               </th>
-              <td>{run.minutes} min</td>
-              <td>{run.day === day ? <strong>{updated.minutes} min</strong> : `${run.minutes} min`}</td>
+              <td>{formatTrainingMinutes(run.minutes)} min</td>
+              <td>{run.day === day ? <strong>{formatTrainingMinutes(updated.minutes)} min</strong> : `${formatTrainingMinutes(run.minutes)} min`}</td>
             </tr>
           ))}
         </tbody>
         <tfoot>
           <tr>
             <th scope="row">Weekly total</th>
-            <td>{steady.totalMinutes} min</td>
-            <td>{extended.totalMinutes} min</td>
+            <td>{formatTrainingMinutes(steady.totalMinutes)} min</td>
+            <td>{formatTrainingMinutes(extended.totalMinutes)} min</td>
           </tr>
         </tfoot>
       </table>
@@ -112,16 +113,16 @@ function FollowingFamiliarWeek({ week, minutes }: { week: SavedBaseWeekCheck["we
   return (
     <div>
       <p>
-        After {showDate(longer.date)} at {longer.minutes} minutes, your next check-in returns the longer day
-        to {minutes} familiar minutes.
+        After {showDate(longer.date)} at {formatTrainingMinutes(longer.minutes)} minutes, your next check-in returns the longer day
+        to {formatTrainingMinutes(minutes)} familiar minutes.
       </p>
       <ul aria-label="Following familiar week" className="first-base-schedule">
         {week.workouts.map((outing) => {
           const date = addDays(outing.date, 7);
-          return <li key={date}><time dateTime={date}>{showDate(date)}</time> <strong>{outing.longer ? minutes : outing.minutes} min</strong></li>;
+          return <li key={date}><time dateTime={date}>{showDate(date)}</time> <strong>{formatTrainingMinutes(outing.longer ? minutes : outing.minutes)} min</strong></li>;
         })}
       </ul>
-      <p><strong>{week.totalMinutes - longer.minutes + minutes} minutes in the familiar week</strong></p>
+      <p><strong>{formatTrainingMinutes(week.totalMinutes - longer.minutes + minutes)} minutes in the familiar week</strong></p>
     </div>
   );
 }
@@ -216,11 +217,11 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
       <fieldset>
         <legend>Your three outings</legend>
         {extendedOuting && !bridge && <p>
-          How did the full {extendedOuting.minutes} minutes on {dayName(extendedOuting.day)} feel?
+          How did the full {formatTrainingMinutes(extendedOuting.minutes)} minutes on {dayName(extendedOuting.day)} feel?
         </p>}
         {week.workouts.map(({ date, day, minutes, longer: isLonger }) => (
           <label key={date}>
-            {showDate(date)} · {minutes} min{isLonger && " · Longer outing"}{block?.secondDay === day && " · Extended outing"}
+            {showDate(date)} · {formatTrainingMinutes(minutes)} min{isLonger && " · Longer outing"}{block?.secondDay === day && " · Extended outing"}
             <select
               value={byDate[date] ?? ""}
               onChange={({ target }) => {
@@ -268,13 +269,13 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
       {showOptions && options.length > 0 && missedDay && !block?.secondDay && (
         <p>
           You missed {missedDay} for travel. There’s nothing to make up. On {dayName(longer.day)}, you can
-          repeat {longer.minutes} minutes{easier && ` or return to your familiar ${easier.next.minutes}`}.
+          repeat {formatTrainingMinutes(longer.minutes)} minutes{easier && ` or return to your familiar ${formatTrainingMinutes(easier.next.minutes)}`}.
         </p>
       )}
       {comfortableWeek && block?.suggestEasierWeek && !block.reviewOtherDays && easier && (
         <p>
           You’ve increased your {dayName(longer.day)} outing three times. We suggest an easier week
-          at {easier.next.minutes} minutes. You can also repeat {longer.minutes} minutes. Check in after
+          at {formatTrainingMinutes(easier.next.minutes)} minutes. You can also repeat {formatTrainingMinutes(longer.minutes)} minutes. Check in after
           that week to decide whether to add time again.
         </p>
       )}
@@ -311,7 +312,7 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
             <>
               <p>
                 Your target is {SECOND_DAY_TARGET_MINUTES} easy minutes on {dayName(extendedOuting.day)}.
-                You can keep this outing at {extendedOuting.minutes} minutes or try {towardTarget.next.minutes}.
+                You can keep this outing at {formatTrainingMinutes(extendedOuting.minutes)} minutes or try {formatTrainingMinutes(towardTarget.next.minutes)}.
               </p>
               <WeekComparison steady={steady.week} extended={towardTarget.week} day={extendedOuting.day} />
             </>
@@ -322,7 +323,7 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
         extendedOuting.minutes < SECOND_DAY_TARGET_MINUTES && (
         <p>
           After three comfortable increases on {dayName(extendedOuting.day)}, try a lighter
-          week at {secondRelief.next.minutes} minutes or repeat {extendedOuting.minutes}.
+          week at {formatTrainingMinutes(secondRelief.next.minutes)} minutes or repeat {formatTrainingMinutes(extendedOuting.minutes)}.
           Check in after that week before building toward 30 again.
         </p>
       )}
@@ -345,12 +346,12 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
       )}
       {showOptions && familiarNext && (
         <p>
-          Your next {dayName(familiarNext.next.day)} is the familiar {familiarNext.next.minutes}-minute outing.
+          Your next {dayName(familiarNext.next.day)} is the familiar {formatTrainingMinutes(familiarNext.next.minutes)}-minute outing.
           Check in after that week before choosing another longer outing.
         </p>
       )}
       {showOptions && repeatLong && (
-        <p>You can repeat your comfortable {repeatLong.next.minutes}-minute {dayName(repeatLong.next.day)} on the next longer week.</p>
+        <p>You can repeat your comfortable {formatTrainingMinutes(repeatLong.next.minutes)}-minute {dayName(repeatLong.next.day)} on the next longer week.</p>
       )}
       {comfortableWeek && bridge?.suggestEasierWeek && !familiarNext && (
         <p>After three comfortable increases, hold this week’s durations or choose a lighter outing before building again.</p>
@@ -362,14 +363,14 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
         const dayProgress = bridge.days.find((outing) => outing.day === next.day);
         let note = "";
         if (outcome === "travel_miss") note = `You missed ${dayName(run.day)} for travel.`;
-        else if (outcome === "difficult") note = `The ${run.minutes}-minute outing on ${dayName(run.day)} felt unusually hard.`;
+        else if (outcome === "difficult") note = `The ${formatTrainingMinutes(run.minutes)}-minute outing on ${dayName(run.day)} felt unusually hard.`;
         else if (comfortableWeek && !bridge.suggestEasierWeek && dayProgress?.suggestEasierWeek) note = `After three comfortable increases on ${dayName(run.day)}, try a lighter week or hold.`;
-        return note && <p key={action.choice}>{note} You can return to {next.minutes} minutes on that day.</p>;
+        return note && <p key={action.choice}>{note} You can return to {formatTrainingMinutes(next.minutes)} minutes on that day.</p>;
       })}
       {showOptions && secondRelief && (extendedOutcome === "travel_miss" || extendedOutcome === "difficult") && (
         <p>
           {extendedOutcome === "travel_miss" ? "You missed the extended outing for travel." : "The extended outing felt unusually hard."}
-          {" "}Try your familiar {secondRelief.next.minutes} minutes on {dayName(secondRelief.next.day)}.
+          {" "}Try your familiar {formatTrainingMinutes(secondRelief.next.minutes)} minutes on {dayName(secondRelief.next.day)}.
           Your other outings keep their durations.
         </p>
       )}
@@ -390,8 +391,8 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
                 : action.choice === "build_second_toward_30" ? block?.previousComfortableSecondPeak : null;
               if (priorPeak != null && next.minutes <= priorPeak) label = "Return to a previously comfortable duration";
               const description = weeklyChoice && action.choice === "repeat"
-                ? `Keep this week · ${proposed.totalMinutes} min total`
-                : `${dayName(next.day)} · ${next.minutes} min · ${label}`;
+                ? `Keep this week · ${formatTrainingMinutes(proposed.totalMinutes)} min total`
+                : `${dayName(next.day)} · ${formatTrainingMinutes(next.minutes)} min · ${label}`;
               return <option key={action.choice} value={action.choice}>{description}</option>;
             })}
           </select>
@@ -406,10 +407,10 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
       {showOptions && selected && (
         <label>
           {weeklyChoice
-            ? `Could you comfortably repeat this schedule of ${selected.week.totalMinutes} easy minutes?`
+            ? `Could you comfortably repeat this schedule of ${formatTrainingMinutes(selected.week.totalMinutes)} easy minutes?`
             : selected.action.choice === "build"
-              ? `Could you comfortably repeat your completed week and try ${selected.next.minutes} minutes on ${dayName(longer.day)}?`
-              : `Could you comfortably repeat ${selected.next.minutes} minutes on ${dayName(longer.day)} and your two usual outings?`}
+              ? `Could you comfortably repeat your completed week and try ${formatTrainingMinutes(selected.next.minutes)} minutes on ${dayName(longer.day)}?`
+              : `Could you comfortably repeat ${formatTrainingMinutes(selected.next.minutes)} minutes on ${dayName(longer.day)} and your two usual outings?`}
           <select value={repeat} onChange={({ target }) => setRepeat(target.value)}>
             <option value="">Choose an answer</option>
             <option value="yes">Yes</option>
@@ -451,26 +452,26 @@ export function BaseWeekFollowUpSchedule({ block, today, savedRevision }: { bloc
     reason = `You chose to add two easy minutes on ${day}. Check in after this week to report how the extra time felt.`;
   } else if (check.action.choice === "build_second_toward_30") {
     const changed = workouts.find((run) => run.day === block.secondDay)!;
-    reason = `You chose ${changed.minutes} easy minutes on ${dayName(changed.day)} toward the completion plan’s 30-minute outing. Check in after that week.`;
+    reason = `You chose ${formatTrainingMinutes(changed.minutes)} easy minutes on ${dayName(changed.day)} toward the completion plan’s 30-minute outing. Check in after that week.`;
   } else if (check.action.choice === "ease_second") {
     const changed = workouts.find((run, i) => opening.workouts[i].minutes !== run.minutes)!;
-    reason = `Your next ${dayName(changed.day)} returns to ${changed.minutes} easy minutes. The other two days keep their durations.`;
+    reason = `Your next ${dayName(changed.day)} returns to ${formatTrainingMinutes(changed.minutes)} easy minutes. The other two days keep their durations.`;
   } else if (check.action.choice === "build_bridge_easy" || check.action.choice === "ease_bridge_easy") {
     const chosen = workouts.find((run) => run.day === block.completionBridge?.easyDay)!;
-    reason = `You chose ${chosen.minutes} easy minutes on ${dayName(chosen.day)}. The other two outings keep their durations.`;
+    reason = `You chose ${formatTrainingMinutes(chosen.minutes)} easy minutes on ${dayName(chosen.day)}. The other two outings keep their durations.`;
   } else if (check.action.choice === "build_bridge_long" || check.action.choice === "repeat_bridge_long") {
-    reason = `Your longer ${day} is scheduled for ${approvedLonger.minutes} easy minutes. Check in afterward to confirm how it felt.`;
+    reason = `Your longer ${day} is scheduled for ${formatTrainingMinutes(approvedLonger.minutes)} easy minutes. Check in afterward to confirm how it felt.`;
   } else if (check.action.choice === "return_bridge_familiar" || check.action.choice === "ease_bridge_long") {
-    reason = `This is your familiar week. Your ${day} is ${approvedLonger.minutes} easy minutes.`;
+    reason = `This is your familiar week. Your ${day} is ${formatTrainingMinutes(approvedLonger.minutes)} easy minutes.`;
   } else if (outcome === "travel_miss") {
-    reason = `You missed ${day} for travel. Your next ${day} is ${approvedLonger.minutes} easy minutes.`;
+    reason = `You missed ${day} for travel. Your next ${day} is ${formatTrainingMinutes(approvedLonger.minutes)} easy minutes.`;
   } else if (outcome === "difficult") {
-    reason = `The longer outing felt unusually hard. Your next ${day} is ${approvedLonger.minutes} easy minutes.`;
+    reason = `The longer outing felt unusually hard. Your next ${day} is ${formatTrainingMinutes(approvedLonger.minutes)} easy minutes.`;
   } else if (check.action.choice === "ease") {
-    reason = `You chose your familiar ${approvedLonger.minutes} minutes on ${day}. Both other outings keep their usual durations.`;
+    reason = `You chose your familiar ${formatTrainingMinutes(approvedLonger.minutes)} minutes on ${day}. Both other outings keep their usual durations.`;
   } else if (check.action.choice === "build") {
     reason = approvedLonger.minutes <= block.previousComfortablePeak
-      ? `All three outings felt comfortable. Your next ${day} returns to a familiar ${approvedLonger.minutes} minutes.`
+      ? `All three outings felt comfortable. Your next ${day} returns to a familiar ${formatTrainingMinutes(approvedLonger.minutes)} minutes.`
       : `All three outings felt comfortable. This adds two easy minutes on ${day}.`;
   }
   return (
@@ -490,7 +491,7 @@ export function BaseWeekFollowUpSchedule({ block, today, savedRevision }: { bloc
       {targetOuting && check.action.choice !== "build_second_toward_30" && (
         <p>
           Your target is {block.secondDayTargetMinutes} easy minutes on {dayName(targetOuting.day)}.
-          This week schedules {targetOuting.minutes} minutes on that day.
+          This week schedules {formatTrainingMinutes(targetOuting.minutes)} minutes on that day.
         </p>
       )}
       <ul className="first-base-schedule" aria-label="Your next three outings">
@@ -504,15 +505,15 @@ export function BaseWeekFollowUpSchedule({ block, today, savedRevision }: { bloc
                 {block.secondDay === day && <small>Extended outing</small>}
               </span>
               <span>
-                <strong>{minutes} min</strong>
-                <small>{previous === minutes ? "Same duration" : `Previously ${previous} min`}</small>
+                <strong>{formatTrainingMinutes(minutes)} min</strong>
+                <small>{previous === minutes ? "Same duration" : `Previously ${formatTrainingMinutes(previous)} min`}</small>
               </span>
             </li>
           );
         })}
       </ul>
       <p>
-        <strong>{totalMinutes} minutes this week</strong> · Previous week planned {priorTotal} minutes.
+        <strong>{formatTrainingMinutes(totalMinutes)} minutes this week</strong> · Previous week planned {formatTrainingMinutes(priorTotal)} minutes.
       </p>
       <p>{runningApproach(mode)}</p>
       {(check.action.choice === "build_bridge_long" || check.action.choice === "repeat_bridge_long") && block.completionBridge?.longCycle && (

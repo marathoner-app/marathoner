@@ -118,8 +118,14 @@ The historical example keeps its fictional opening log in the example record.
 first learn-to-run to base-building preview in the development project. The
 `internalFirstBaseWeek` callable defaults to disabled outside the emulator,
 uses the runner’s approved development membership and writes an internal
-rehearsal record on explicit acceptance. Runner setup and Training Check read
-that same record. The beta app continues to use its pinned methodology.
+rehearsal record on explicit acceptance. When the runner comes from a saved
+run/walk week, approval also verifies the source check-in and writes the base
+workouts to that runner's active development calendar in the same transaction.
+The signed-in app reads the saved base week after a reload. The callable uses
+`trainingWeek: true` for this path and saves it in `trainingFirstBaseWeek`.
+The three-day calendar uses that same record when checking the runner’s base
+training. Runners reporting training directly continue to use `firstBaseWeek`
+for the standalone rehearsal.
 
 The `internalLearnToRun` callable uses the same account checks and a
 separate `MARATHONER_INTERNAL_LEARN_TO_RUN_ENABLED` development flag.

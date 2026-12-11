@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { DateOnly } from "../domain/training/dates";
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
+import { qualifyingFirstBaseWeekIndices } from "../domain/training/firstBaseWeek";
 import type { TrainingPlanId } from "../domain/training/identifiers";
 import {
   evaluateLearnToRun,
+  learnToRunBaseHandoff,
+  learnToRunHandoffIsCurrent,
   learnToRunOpeningDose,
   type LearnToRunAction,
   type LearnToRunFeedback,
@@ -12,6 +15,7 @@ import {
 } from "../domain/training/learnToRun";
 import type { UserProfile, Weekday } from "../domain/training/types";
 import type { LearnToRunClient } from "../services/learnToRunClient";
+import type { FirstBaseWeekEntry } from "./FirstBaseWeekRehearsal";
 import "./FirstBaseWeekRehearsal.css";
 
 const days: readonly Weekday[] = [
@@ -400,13 +404,14 @@ interface Props {
   client?: LearnToRunClient;
   profile?: RunnerStartingPoint | null;
   activePlanId?: TrainingPlanId | null;
-  onOpenBaseWeek?: () => void;
+  onOpenBaseWeek?: (entry?: FirstBaseWeekEntry) => void;
+  baseWeekActive?: boolean;
   onOpenTwoDayWeek?: () => void;
 }
 
 type Preview = { action: LearnToRunAction; plan: SavedLearnToRun; date: DateOnly; id: string };
 
-export default function LearnToRunRehearsal({ today, client, profile, activePlanId, onOpenBaseWeek, onOpenTwoDayWeek }: Props) {
+export default function LearnToRunRehearsal({ today, client, profile, activePlanId, baseWeekActive, onOpenBaseWeek, onOpenTwoDayWeek }: Props) {
   const [saved, setSaved] = useState<SavedLearnToRun | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(Boolean(client));
@@ -494,7 +499,11 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
     setSuggestBase(false);
     setChecking(false);
   }
-  function baseInvitation(week: SavedLearnToRun["week"]) {
+  function baseInvitation(record: SavedLearnToRun, pending?: Preview) {
+    const { week } = record;
+    if (!learnToRunHandoffIsCurrent(record, today)) {
+      return <p>Check in on your current run/walk week before moving into base building.</p>;
+    }
     return (
       <div>
         <p>
@@ -503,7 +512,19 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
           and cool-down walking.
         </p>
         {onOpenBaseWeek && (
-          <button type="button" disabled={saving} onClick={onOpenBaseWeek}>
+          <button type="button" disabled={saving} onClick={() => {
+            if (!saved) return;
+            if (pending && pending.date !== today) {
+              setPreview(null);
+              setHold("The date changed. Review your check-in again before exploring base building.");
+              return;
+            }
+            onOpenBaseWeek({
+              routine: learnToRunBaseHandoff(record),
+              starterRevision: saved.revision,
+              ...(pending?.action.kind === "check" ? { pendingCheck: pending.action } : {}),
+            });
+          }}>
             Explore a first base week
           </button>
         )}
@@ -515,6 +536,14 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
   const isActive = activePlanId === developmentWeekPlanIds.learnToRun || (activePlanId === null && justActivated);
   const canActivate = client && activePlanId === null && !isActive && lastOuting && today <= lastOuting.date;
   if (loading) return <p role="status">Loading your saved week…</p>;
+  if (baseWeekActive) {
+    return <section className="first-base-week" aria-label="Learn to run">
+      <h2>Your run/walk training</h2>
+      <p>Your base-building week is active. Continue your check-ins there.</p>
+      {onOpenBaseWeek && <button type="button" onClick={() => onOpenBaseWeek()}>Open base building</button>}
+      {saved && <details><summary>Previous run/walk schedule</summary><Schedule week={saved.week} /></details>}
+    </section>;
+  }
   if (otherPlanActive) {
     return <section className="first-base-week" aria-label="Learn to run">
       <h2>Run/walk training</h2>
@@ -561,7 +590,7 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
           )}
           {suggestBase &&
             (onOpenBaseWeek ? (
-              <button type="button" onClick={onOpenBaseWeek}>
+              <button type="button" onClick={() => onOpenBaseWeek()}>
                 Explore a first base week
               </button>
             ) : (
@@ -596,7 +625,7 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
             </p>
           )}
           <Schedule week={preview.plan.week} />
-          {preview.plan.baseCheckAvailable && baseInvitation(preview.plan.week)}
+          {preview.plan.baseCheckAvailable && baseInvitation(preview.plan, preview)}
           <div className="first-base-actions">
             <button
               type="button"
@@ -621,7 +650,10 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
           {canActivate && <button type="button" onClick={() => review({ kind: "activate" })}>
             Review this week for Home, Plan and Track
           </button>}
-          {saved.baseCheckAvailable && baseInvitation(saved.week)}
+          {saved.baseCheckAvailable && baseInvitation(saved)}
+          {!saved.baseCheckAvailable && qualifyingFirstBaseWeekIndices(learnToRunBaseHandoff(saved).weeks.map(week => week.outcome)).length === 1 && (
+            <p>One comfortable week counts. Check in after another full, comfortable week to explore base building.</p>
+          )}
           {lastOuting &&
             (today >= lastOuting.date ? (
               <button type="button" className="first-base-primary" onClick={() => setChecking(true)}>

@@ -6,7 +6,7 @@ import { decodeSavedReturnWeek } from '../../src/domain/training/returnWeek.js'
 import { isIanaTimeZone, type IanaTimeZone } from '../../src/domain/training/dates.js'
 import { THREE_DAY_CALENDAR_VERSION, isThreeDayCalendarInput, type ThreeDayCalendarInput } from '../../src/domain/training/threeDayCalendar.js'
 import { isThreeDayTrainingVersion, isThreeDayTrainingAction, type ThreeDayTrainingAction, type ThreeDayTrainingReview } from '../../src/domain/training/threeDayTrainingCheck.js'
-import { acceptThreeDayCalendar, applyThreeDayCalendarCheck, decodeSavedThreeDayCalendar, type ThreeDaySource } from '../../src/domain/training/threeDayCalendarAccount.js'
+import { acceptThreeDayCalendar, applyThreeDayCalendarCheck, decodeSavedThreeDayCalendar, isThreeDaySource, type ThreeDaySource } from '../../src/domain/training/threeDayCalendarAccount.js'
 import { executeRehearsalPlan, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 interface Accept {
@@ -29,7 +29,7 @@ function isMutation(value: unknown): value is Accept | Check {
       'action' in value && isThreeDayTrainingAction(value.action)) return true
   if (!value || typeof value !== 'object' || Object.keys(value).length !== 5) return false
   const m = value as Record<string, unknown>
-  return m.version === THREE_DAY_CALENDAR_VERSION && (m.source === 'firstBaseWeek' || m.source === 'returnWeek') &&
+  return m.version === THREE_DAY_CALENDAR_VERSION && isThreeDaySource(m.source) &&
     typeof m.sourceRevision === 'number' && Number.isSafeInteger(m.sourceRevision) && m.sourceRevision > 0 &&
     isIanaTimeZone(m.deviceTimeZone) && isThreeDayCalendarInput(m.input)
 }
@@ -45,9 +45,9 @@ export function executeThreeDayCalendar(call: RehearsalPlanCall) {
       }
       const { input, source, sourceRevision } = mutation
       if (current) throw new Error('A race calendar is already saved. Reopen it to see the accepted schedule.')
-      const base = source === 'firstBaseWeek'
-        ? await readSource(source, decodeSavedFirstBaseWeek)
-        : await readSource(source, decodeSavedReturnWeek)
+      const base = source === 'returnWeek'
+        ? await readSource(source, decodeSavedReturnWeek)
+        : await readSource(source, decodeSavedFirstBaseWeek)
       if (!base || base.revision !== sourceRevision) {
         throw new HttpsError('aborted', 'The saved base week changed. Reopen it before accepting the race calendar.')
       }
