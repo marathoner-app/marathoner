@@ -16,7 +16,7 @@ export default function InternalFiveDayAccountWeekLive({ ownerId, surface, child
   const evidenceClient = useMemo(() => createFirebaseFiveDayWeekEvidenceClient(ownerId), [ownerId]);
   const nextWeekClient = useMemo(() => createFirebaseFiveDayNextWeekClient(ownerId), [ownerId]);
   return <InternalFiveDayAccountWeek ownerId={ownerId} client={client} evidenceClient={evidenceClient} nextWeekClient={nextWeekClient} surface={surface}
-    trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
+    onTrainingWeekPublished={training.reload} trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
     {children}
   </InternalFiveDayAccountWeek>;
 }

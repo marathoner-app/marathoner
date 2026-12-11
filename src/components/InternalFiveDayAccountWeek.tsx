@@ -23,6 +23,7 @@ interface Props {
   evidenceClient?: FiveDayWeekEvidenceClient;
   nextWeekClient?: FiveDayNextWeekClient;
   surface: "home" | "plan";
+  onTrainingWeekPublished?: () => void;
   trainingProfile?: UserProfile | null;
   activePlanId?: TrainingPlanId | null;
   children?: (panel: ReactNode) => ReactNode;
@@ -128,7 +129,7 @@ function FiveDayStart({ profile, busy, save }: {
   </fieldset>;
 }
 
-function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children, trainingProfile, activePlanId }: Omit<Props, "ownerId">) {
+function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children, trainingProfile, activePlanId, onTrainingWeekPublished }: Omit<Props, "ownerId">) {
   const [state, setState] = useState<Loaded>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const saving = useRef(false);
@@ -154,6 +155,7 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
     try {
       const week = await client.save(state.week?.revision ?? 0, mutation, crypto.randomUUID());
       setState({ status: "ready", week, nextWeek: null });
+      if (mutation.kind === "startTraining") onTrainingWeekPublished?.();
     } catch (error) {
       let message = "The save could not be confirmed. Reload your week to see what was saved.";
       if (error instanceof Error && "code" in error) {
@@ -217,7 +219,10 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
           renderDecision={nextWeekClient && ((evidence, editingOuting) => <InternalFiveDayNextWeek
             client={nextWeekClient} evidence={evidence} editingOuting={editingOuting}
             today={liveWeek && trainingProfile ? dateOnlyInTimeZone(new Date(), trainingProfile.timeZone) : undefined}
-            reload={reload} onAccepted={nextWeek => setState({ status: "ready", week: saved, nextWeek })} />)} />}
+            reload={reload} onAccepted={nextWeek => {
+              setState({ status: "ready", week: saved, nextWeek });
+              if (liveWeek) onTrainingWeekPublished?.();
+            }} />)} />}
       </>
         : import.meta.env.MODE !== "ios-beta" && surface === "home" ? <Review key={saved.revision} week={saved} busy={busy} onSave={save} />
         : <p>You can compare a change to Wednesday from Home.</p>}
