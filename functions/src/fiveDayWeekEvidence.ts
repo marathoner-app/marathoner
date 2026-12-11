@@ -55,29 +55,38 @@ async function readWeekRuns(tx: Transaction, owner: DocumentReference, weekStart
   })
 }
 
+// Read the accepted schedule, canonical Track runs and reports in the same transaction
+// for both the runner's check-in and the later approval of a dated week.
+export async function readFiveDayWeekReview(tx: Transaction, owner: DocumentReference) {
+  const rehearsals = owner.collection('internalRehearsals')
+  const { record: plan } = await readRehearsalRecord(tx, rehearsals.doc('fiveDayWeek'), owner.id, 'plan', decodeSavedFiveDayAccountWeek)
+  if (!plan?.accepted) return null
+  const weekStart = plan.accepted.reviewedWeekStart
+  // Both views use the original document and receipt so they detect edits from each other.
+  const feedbackRef = rehearsals.doc('fiveDayWednesdayEvidence')
+  const [{ record: saved, receipt }, runs] = await Promise.all([
+    readRehearsalRecord(tx, feedbackRef, owner.id, 'feedback', decodeSavedFiveDayFeedback),
+    readWeekRuns(tx, owner, weekStart),
+  ])
+  if (saved && saved.weekStart !== weekStart) {
+    throw new HttpsError('failed-precondition', 'The activity report belongs to a different accepted week.')
+  }
+  return { plan, weekStart, feedbackRef, saved, receipt, runs }
+}
+
 type EvidenceMutation = FiveDayWednesdayMutation | FiveDayWeekMutation
 
 async function reviewFiveDayEvidence(call: RehearsalPlanCall, scope: 'week' | 'wednesday') {
   const isMutation: (data: unknown) => data is EvidenceMutation =
     scope === 'week' ? isFiveDayWeekMutation : isFiveDayWednesdayMutation
   return withRehearsalAccount(call, isMutation, async (tx, owner, request) => {
-    const rehearsals = owner.collection('internalRehearsals')
-    const { record: plan } = await readRehearsalRecord(tx, rehearsals.doc('fiveDayWeek'), owner.id, 'plan', decodeSavedFiveDayAccountWeek)
-    if (!plan?.accepted) {
+    const source = await readFiveDayWeekReview(tx, owner)
+    if (!source) {
       if (request.action === 'load') return { evidence: null }
       throw new HttpsError('failed-precondition', 'Accept your dated five-day week before reviewing recorded activity.')
     }
-    const weekStart = plan.accepted.reviewedWeekStart
+    const { plan, weekStart, feedbackRef, saved, receipt, runs } = source
     const wednesday = addDays(weekStart, 2)
-    // Both views use the original document and receipt so they can detect edits from each other.
-    const feedbackRef = rehearsals.doc('fiveDayWednesdayEvidence')
-    const [{ record: saved, receipt }, runs] = await Promise.all([
-      readRehearsalRecord(tx, feedbackRef, owner.id, 'feedback', decodeSavedFiveDayFeedback),
-      readWeekRuns(tx, owner, weekStart),
-    ])
-    if (saved && saved.weekStart !== weekStart) {
-      throw new HttpsError('failed-precondition', 'The activity report belongs to a different accepted week.')
-    }
     let revision = saved?.revision ?? 0
     let reports = saved?.reports ?? {}
     if (request.action === 'save') {

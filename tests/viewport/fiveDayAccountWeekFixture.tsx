@@ -6,6 +6,7 @@ import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/
 import InternalFiveDayAccountWeek from "../../src/components/InternalFiveDayAccountWeek";
 import { createFiveDayAccountWeekClient, type FiveDayAccountWeekRequest } from "../../src/services/fiveDayAccountWeekClient";
 import { createFiveDayWeekEvidenceClient, type FiveDayWeekEvidenceRequest } from "../../src/services/fiveDayWeekEvidenceClient";
+import { createFiveDayNextWeekClient, type FiveDayNextWeekRequest } from "../../src/services/fiveDayNextWeekClient";
 import "../../src/index.css";
 
 // This fixture never uses the app's Firebase configuration or a real runner's sign-in.
@@ -37,6 +38,11 @@ async function showWeek() {
       currentOwner: () => auth.currentUser?.uid ?? null,
       call: async request => (await evidenceCall(request)).data,
     });
+    const nextCall = httpsCallable<FiveDayNextWeekRequest, unknown>(functions, "internalFiveDayNextWeek");
+    const nextWeekClient = createFiveDayNextWeekClient(user.uid, {
+      currentOwner: () => auth.currentUser?.uid ?? null,
+      call: async request => (await nextCall(request)).data,
+    });
     const surface = url.searchParams.get("screen") === "plan" ? "plan" : "home";
     root.render(<main style={{ maxWidth: "52rem", padding: "1rem", margin: "auto" }}>
       <p>Local Firebase emulator · Fictional runner</p>
@@ -44,7 +50,7 @@ async function showWeek() {
         <a href={`?runner=${runner}&screen=home`} aria-current={surface === "home" ? "page" : undefined}>Home</a>
         {" · "}<a href={`?runner=${runner}&screen=plan`} aria-current={surface === "plan" ? "page" : undefined}>Plan</a>
       </nav>
-      <InternalFiveDayAccountWeek ownerId={user.uid} client={client} evidenceClient={evidenceClient} surface={surface} />
+      <InternalFiveDayAccountWeek ownerId={user.uid} client={client} evidenceClient={evidenceClient} nextWeekClient={nextWeekClient} surface={surface} />
       <FiveDayEmulatorTrack client={client} functions={functions} />
     </main>);
   } catch {

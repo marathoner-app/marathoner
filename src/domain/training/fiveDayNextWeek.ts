@@ -1,0 +1,190 @@
+import { isDateOnly, type DateOnly } from "./dates.js";
+import { evaluateFiveDayWeek } from "./fiveDayOpening.js";
+import { fiveDayReviewMiles as formatMiles, type FiveDayWeekEvidence } from "./fiveDayWeekEvidence.js";
+import { addDays, scheduleWeekdays, weekdays } from "./rehearsalWeekCalendar.js";
+import type { Weekday } from "./types.js";
+
+export type FiveDayGrowthDay = "tuesday" | "wednesday" | "thursday";
+export type FiveDayNextWeekChoice = "repeat" | "increase";
+export interface FiveDaySkipAnswer {
+  readonly reason: "travel" | "schedule" | "felt_hard" | "other";
+  readonly affectsNextWeek: boolean;
+}
+
+export interface FiveDayNextWeekAnswers {
+  readonly weekFeel: "comfortable" | "hard" | null;
+  readonly wouldRepeat: boolean | null;
+  readonly growDay: FiveDayGrowthDay | null;
+  readonly timeLimitMinutes: number | null;
+  readonly spacingWorks: boolean | null;
+  readonly skips: Readonly<Record<string, FiveDaySkipAnswer>>;
+}
+
+export const initialFiveDayNextWeekAnswers: FiveDayNextWeekAnswers = {
+  weekFeel: null, wouldRepeat: null, growDay: null, timeLimitMinutes: null, spacingWorks: null, skips: {},
+};
+
+export interface FiveDayNextWeekPreview {
+  readonly version: "five-day-next-week@1";
+  readonly choice: FiveDayNextWeekChoice;
+  readonly sourceWeekStart: DateOnly;
+  readonly startDate: DateOnly;
+  readonly previousTotalMiles: 25;
+  readonly totalMiles: number;
+  readonly goalWeeklyMiles: 30;
+  readonly days: readonly {
+    readonly day: Weekday;
+    readonly date: DateOnly;
+    readonly previousMiles: number;
+    readonly miles: number;
+    readonly estimatedMinutes: number;
+  }[];
+}
+
+const growthDays: readonly FiveDayGrowthDay[] = ["tuesday", "wednesday", "thursday"];
+// v1 follows the accepted, all-easy 25-mile practice week. Its worked elapsed pace is 10 min/mi.
+const approvedMiles: Readonly<Record<Weekday, number>> = {
+  monday: 0, tuesday: 4, wednesday: 4, thursday: 4, friday: 0, saturday: 4, sunday: 9,
+};
+const elapsedMinutesPerMile = 10;
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function hasFields(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
+  return record(value) && Object.keys(value).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(value, key));
+}
+function isGrowthDay(value: unknown): value is FiveDayGrowthDay {
+  return growthDays.some(day => day === value);
+}
+
+export function isFiveDayNextWeekAnswers(value: unknown): value is FiveDayNextWeekAnswers {
+  if (!hasFields(value, ["weekFeel", "wouldRepeat", "growDay", "timeLimitMinutes", "spacingWorks", "skips"])) return false;
+  return (value.weekFeel === null || value.weekFeel === "comfortable" || value.weekFeel === "hard")
+    && (value.wouldRepeat === null || typeof value.wouldRepeat === "boolean")
+    && (value.growDay === null || isGrowthDay(value.growDay))
+    && (value.timeLimitMinutes === null || (isGrowthDay(value.growDay) && typeof value.timeLimitMinutes === "number"
+      && Number.isFinite(value.timeLimitMinutes) && value.timeLimitMinutes >= 0))
+    && (value.spacingWorks === null || typeof value.spacingWorks === "boolean")
+    && record(value.skips) && Object.keys(value.skips).length <= 5
+    && Object.entries(value.skips).every(([date, answer]) => isDateOnly(date)
+      && hasFields(answer, ["reason", "affectsNextWeek"]) && typeof answer.affectsNextWeek === "boolean"
+      && ["travel", "schedule", "felt_hard", "other"].some(reason => reason === answer.reason));
+}
+
+function buildNextWeek(sourceWeekStart: DateOnly, choice: FiveDayNextWeekChoice, growDay: FiveDayGrowthDay | null): FiveDayNextWeekPreview {
+  const startDate = addDays(sourceWeekStart, 7);
+  const days = scheduleWeekdays(startDate, weekdays).map(({ day, date }) => {
+    const previousMiles = approvedMiles[day];
+    const miles = previousMiles + (choice === "increase" && day === growDay ? 1 : 0);
+    return { day, date, previousMiles, miles, estimatedMinutes: miles * elapsedMinutesPerMile };
+  });
+  return { version: "five-day-next-week@1", choice, sourceWeekStart, startDate,
+    previousTotalMiles: 25, totalMiles: days.reduce((sum, day) => sum + day.miles, 0), goalWeeklyMiles: 30, days };
+}
+
+// Reopen the exact accepted v1 calendar, including the dates and the distance of every easy run.
+export function isFiveDayNextWeekPreview(value: unknown): value is FiveDayNextWeekPreview {
+  if (!hasFields(value, ["version", "choice", "sourceWeekStart", "startDate", "previousTotalMiles", "totalMiles", "goalWeeklyMiles", "days"])
+    || value.version !== "five-day-next-week@1" || !isDateOnly(value.sourceWeekStart)
+    || new Date(value.sourceWeekStart + "T00:00:00Z").getUTCDay() !== 1
+    || (value.choice !== "repeat" && value.choice !== "increase") || value.previousTotalMiles !== 25
+    || value.goalWeeklyMiles !== 30 || !Array.isArray(value.days) || value.days.length !== 7) return false;
+  const days: unknown[] = value.days;
+  const growing = days.find(day => record(day) && day.previousMiles !== day.miles);
+  let growDay: FiveDayGrowthDay | null = null;
+  if (value.choice === "increase") {
+    if (!record(growing) || !isGrowthDay(growing.day)) return false;
+    growDay = growing.day;
+  }
+  const expected = buildNextWeek(value.sourceWeekStart, value.choice, growDay);
+  return value.startDate === expected.startDate && value.totalMiles === expected.totalMiles
+    && expected.days.every((row, index) => {
+      const actual = days[index];
+      return hasFields(actual, ["day", "date", "previousMiles", "miles", "estimatedMinutes"])
+        && row.day === actual.day && row.date === actual.date && row.miles === actual.miles
+        && row.previousMiles === actual.previousMiles && row.estimatedMinutes === actual.estimatedMinutes;
+    });
+}
+
+function missingChecks(evidence: FiveDayWeekEvidence, answers: FiveDayNextWeekAnswers) {
+  const reasons: string[] = [];
+  const skippedDays = evidence.days.filter(day => day.status === "skipped");
+  if (skippedDays.length > 1) {
+    reasons.push("You missed several prescribed outings. Review how many days and miles you can repeat before choosing the next schedule.");
+  }
+  const ratedEveryRun = evidence.requiredCompleted > 0 && evidence.days.every(day => day.status === "skipped" || day.effort !== null);
+  if (answers.weekFeel === null && !ratedEveryRun) {
+    reasons.push("Tell Training Check how the week felt overall, or review the individual outings.");
+  }
+  if (answers.wouldRepeat === null) reasons.push("Say whether these five running days felt repeatable.");
+  if (answers.wouldRepeat === false) reasons.push("Revisit the five-day schedule before planning another week at this load.");
+  for (const date of Object.keys(answers.skips)) {
+    if (!evidence.days.some(day => day.date === date && day.status === "skipped")) {
+      reasons.push("An outing in your skip report has changed. Review the latest week.");
+      break;
+    }
+  }
+  for (const outing of evidence.days) {
+    const day = outing.day[0].toUpperCase() + outing.day.slice(1);
+    if (outing.needsReview || outing.status === "unreported") {
+      reasons.push(`Review ${day} and confirm a recorded run or mark the outing as skipped.`);
+    } else if (outing.status === "skipped") {
+      const skip = answers.skips[outing.date];
+      if (!skip) reasons.push(`Say why you skipped ${day} and whether it affects the coming week.`);
+      else if (skip.affectsNextWeek) reasons.push(`The reason you skipped ${day} still affects next week. Revisit that day's schedule before accepting it.`);
+    } else {
+      const credited = outing.candidates.find(run => run.runId === outing.creditedRunId);
+      if (credited && credited.miles < outing.plannedMiles && formatMiles.format(credited.miles) !== formatMiles.format(outing.plannedMiles)) {
+        reasons.push(`Your credited ${day} run covered ${formatMiles.format(credited.miles)} of ${outing.plannedMiles} planned miles. Review the distance you can comfortably repeat on that day before planning next week.`);
+      }
+      if (outing.recovery === "still_recovering" || (outing.effort === "unusually_hard" && !outing.recovery)) {
+        reasons.push(`Check in on recovery from ${day} before choosing next week.`);
+      }
+      const recorded = credited?.recordedEffort;
+      if (!outing.effort && (recorded === "harder_than_expected" || recorded === "much_harder_than_expected")) {
+        reasons.push(`Your ${day} run was logged as harder than expected. Review how that outing felt.`);
+      }
+    }
+  }
+  return reasons;
+}
+
+function scheduleConflicts(preview: FiveDayNextWeekPreview, answers: FiveDayNextWeekAnswers) {
+  const { growDay, timeLimitMinutes } = answers;
+  return evaluateFiveDayWeek("seven-day", preview.days, {
+    elapsedMinutesPerMile,
+    dayLimitsMinutes: growDay && timeLimitMinutes !== null ? { [growDay]: timeLimitMinutes } : {},
+    spacingConfirmed: preview.choice === "increase" ? answers.spacingWorks === true : undefined,
+  }).conflicts;
+}
+
+export function evaluateFiveDayNextWeek(evidence: FiveDayWeekEvidence, answers: FiveDayNextWeekAnswers): {
+  repeat: FiveDayNextWeekPreview | null;
+  increase: FiveDayNextWeekPreview | null;
+  reasons: string[];
+} {
+  // Review a pain report from any recorded outing, including an unmatched or optional run.
+  if (evidence.optionalRuns.some(run => run.unusualPain === true)
+    || evidence.days.some(day => day.candidates.some(run => run.unusualPain === true))) {
+    return { repeat: null, increase: null, reasons: [
+      "Pause running and follow up on the pain or concerning symptoms you reported before planning another outing.",
+    ] };
+  }
+  if (!isFiveDayNextWeekAnswers(answers)) return { repeat: null, increase: null, reasons: ["Review the weekly answers and selected weekday limit."] };
+  const reasons = missingChecks(evidence, answers);
+  const repeat = buildNextWeek(evidence.weekStart, "repeat", null);
+  reasons.push(...scheduleConflicts(repeat, answers));
+  if (reasons.length) return { repeat: null, increase: null, reasons };
+  if (evidence.requiredCompleted < 5) {
+    reasons.push(`You completed ${evidence.requiredCompleted} of five prescribed runs. Your ${formatMiles.format(evidence.actualMiles)} recorded miles include ${formatMiles.format(evidence.optionalMiles)} optional miles. You can repeat the 25-mile week.`);
+  }
+  if (answers.weekFeel === "hard" || evidence.days.some(day => day.effort === "unusually_hard")) {
+    reasons.push("You reported unusually hard running this week. Repeat the familiar distances and check in again.");
+  }
+  if (reasons.length) return { repeat, increase: null, reasons };
+  if (!answers.growDay) return { repeat, increase: null, reasons: ["Choose a weekday with room for one more easy mile to compare it with repeating this week."] };
+  const increase = buildNextWeek(evidence.weekStart, "increase", answers.growDay);
+  const conflicts = scheduleConflicts(increase, answers);
+  return { repeat, increase: conflicts.length ? null : increase, reasons: conflicts };
+}

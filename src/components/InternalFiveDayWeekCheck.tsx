@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { DateOnly } from "../domain/training/dates";
-import type { FiveDayOutingEvidence, FiveDayWeekMutation } from "../domain/training/fiveDayWeekEvidence";
+import { fiveDayReviewMiles as miles, type FiveDayOutingEvidence, type FiveDayWeekMutation } from "../domain/training/fiveDayWeekEvidence";
 import type { FiveDayWeekEvidenceClient, FiveDayWeekEvidenceSnapshot } from "../services/fiveDayWeekEvidenceClient";
 import { formatPerceivedEffort } from "./perceivedEffort";
 
@@ -11,7 +11,6 @@ type LoadState = { status: "loading" } | { status: "error"; message: string }
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const dateText = (date: DateOnly) => dateFormat.format(new Date(date + "T12:00:00Z"));
-const miles = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const weekday = (outing: FiveDayOutingEvidence) => outing.day.charAt(0).toUpperCase() + outing.day.slice(1);
 const sources = { manual: "Manual entry", apple_health: "Apple Health", garmin_connect: "Garmin Connect" };
 const outcomes = {
@@ -19,11 +18,19 @@ const outcomes = {
   completed_unusually_hard: "Completed and felt unusually hard",
 };
 
-function pendingReport(outing: FiveDayOutingEvidence) {
+function pendingReport(outing: FiveDayOutingEvidence, allowsWeekReport: boolean) {
   if (outing.needsReview) return "Review the previous match";
   if (outing.status === "skipped") return null;
   if (outing.status === "unreported") {
     return outing.candidates.some(run => run.eligible) ? "Match or skip this outing" : "Outcome pending";
+  }
+  if (allowsWeekReport && outing.recovery === "still_recovering") return "Still recovering";
+  if (allowsWeekReport && outing.effort !== "unusually_hard") {
+    const credited = outing.candidates.find(run => run.runId === outing.creditedRunId);
+    if (!outing.effort && (credited?.recordedEffort === "harder_than_expected" || credited?.recordedEffort === "much_harder_than_expected")) {
+      return "Check how this harder run felt";
+    }
+    return null;
   }
   if (!outing.effort && !outing.recovery) return "Effort and recovery pending";
   if (!outing.effort) return "Effort pending";
@@ -38,29 +45,35 @@ function RunDescription({ run, id }: { run: Snapshot["optionalRuns"][number]; id
     {run.recordedEffort !== null && <> · Logged effort {formatPerceivedEffort(run.recordedEffort)}</>}</span>;
 }
 
-type OutingProps = { outing: FiveDayOutingEvidence; weekStart: DateOnly; save: Save; busy: boolean };
+type FeedbackDraft = Pick<FiveDayOutingEvidence, "effort" | "recovery">;
+type DraftProps = { draft: FeedbackDraft | null; setDraft: (draft: FeedbackDraft | null) => void };
+type OutingProps = DraftProps & { outing: FiveDayOutingEvidence; weekStart: DateOnly; save: Save; busy: boolean };
 
-function Feedback({ outing, weekStart, runId, save, busy }: OutingProps & { runId: string }) {
-  const [effort, setEffort] = useState(outing.effort);
-  const [recovery, setRecovery] = useState(outing.recovery);
+function Feedback({ outing, weekStart, runId, save, busy, draft, setDraft }: OutingProps & { runId: string }) {
+  const { effort, recovery } = draft ?? outing;
+  function edit(patch: Partial<FeedbackDraft>) {
+    const edited = { effort, recovery, ...patch };
+    setDraft(edited.effort === outing.effort && edited.recovery === outing.recovery ? null : edited);
+  }
   return <fieldset disabled={busy}>
     <legend>Your check-in</legend>
     <label>How did {weekday(outing)} feel?
-      <select value={effort ?? ""} onChange={e => setEffort(e.target.value === "manageable" ? "manageable"
-        : e.target.value === "unusually_hard" ? "unusually_hard" : null)}>
+      <select value={effort ?? ""} onChange={e => edit({ effort: e.target.value === "manageable" ? "manageable"
+        : e.target.value === "unusually_hard" ? "unusually_hard" : null })}>
         <option value="">Not reported</option><option value="manageable">Manageable</option>
         <option value="unusually_hard">Unusually hard</option>
       </select>
     </label>
     <label>How is your recovery?
-      <select value={recovery ?? ""} onChange={e => setRecovery(e.target.value === "recovered" ? "recovered"
-        : e.target.value === "still_recovering" ? "still_recovering" : null)}>
+      <select value={recovery ?? ""} onChange={e => edit({ recovery: e.target.value === "recovered" ? "recovered"
+        : e.target.value === "still_recovering" ? "still_recovering" : null })}>
         <option value="">Not reported</option><option value="recovered">Recovered</option>
         <option value="still_recovering">Still recovering</option>
       </select>
     </label>
-    <button type="button" disabled={effort === outing.effort && recovery === outing.recovery}
+    <button type="button" disabled={!draft}
       onClick={() => save({ kind: "feedback", weekStart, date: outing.date, runId, effort, recovery })}>Save check-in</button>
+    {draft && <button type="button" onClick={() => setDraft(null)}>Discard check-in changes</button>}
   </fieldset>;
 }
 
@@ -75,7 +88,7 @@ function ReviewOuting(props: OutingProps) {
     {candidates.length === 0 && <p>No {name} run has been recorded. If you logged one in Track, refresh to check again.</p>}
     {eligible.length > 1 && !creditedRunId && <p>More than one {name} run could fit. Choose the one you meant to count, or leave the match open.</p>}
     {eligible.length === 1 && !creditedRunId && <p>Confirm the recorded run if it was your planned {name} outing.</p>}
-    <fieldset disabled={busy}>
+    <fieldset disabled={busy || Boolean(props.draft)}>
       <legend>{name} runs</legend>
       {candidates.length > 0 && <ul>{candidates.map(run => <li key={run.runId}>
         <RunDescription run={run} id={`week-run-${run.runId}`} />{" "}
@@ -93,30 +106,30 @@ function ReviewOuting(props: OutingProps) {
   </section>;
 }
 
-function EvidenceDetails({ evidence, save, busy, selectedDate, selectDate }: {
-  evidence: Snapshot; save: Save; busy: boolean; selectedDate: DateOnly | null; selectDate: (date: DateOnly | null) => void;
+function EvidenceDetails({ evidence, save, busy, selectedDate, selectDate, allowsWeekReport, draft, setDraft }: DraftProps & {
+  evidence: Snapshot; save: Save; busy: boolean; allowsWeekReport: boolean; selectedDate: DateOnly | null; selectDate: (date: DateOnly | null) => void;
 }) {
   return <>
     <p><strong>{evidence.requiredCompleted}/{evidence.days.length} prescribed runs completed</strong></p>
     <p>{miles.format(evidence.actualMiles)} recorded miles, including {miles.format(evidence.optionalMiles)} optional miles.</p>
-    <p>Choose an outing to review its recorded runs and report how it felt.</p>
+    <p>{allowsWeekReport ? "Confirm the prescribed outings. You can report how the week felt once below and open any outing to record an exception." : "Choose an outing to review its recorded runs and report how it felt."}</p>
     <table aria-label="Required outings" className="five-day-review-table">
       <thead><tr><th scope="col">Outing</th><th scope="col">Planned</th><th scope="col">Recorded</th><th scope="col">Check-in</th></tr></thead>
       <tbody>{evidence.days.map(outing => {
-        const pending = pendingReport(outing);
+        const pending = pendingReport(outing, allowsWeekReport);
         const selected = outing.date === selectedDate;
         const editorId = "weekly-outing-" + outing.date;
         return <Fragment key={outing.date}><tr>
           <th scope="row">
             <button type="button" aria-label={"Review " + weekday(outing)} aria-expanded={selected} aria-controls={selected ? editorId : undefined}
-              disabled={busy} onClick={() => selectDate(selected ? null : outing.date)}>{weekday(outing)}</button>
+              disabled={busy || Boolean(draft)} onClick={() => selectDate(selected ? null : outing.date)}>{weekday(outing)}</button>
             <time dateTime={outing.date}>{dateText(outing.date)}</time>
           </th>
           <td>{miles.format(outing.plannedMiles)} mi</td><td>{miles.format(outing.recordedMiles)} mi</td>
           <td>{outcomes[outing.status]}{pending && <small>{pending}</small>}</td>
         </tr>
           {selected && <tr><td colSpan={4} id={editorId}>
-            <ReviewOuting outing={outing} weekStart={evidence.weekStart} save={save} busy={busy} />
+            <ReviewOuting outing={outing} weekStart={evidence.weekStart} save={save} busy={busy} draft={draft} setDraft={setDraft} />
           </td></tr>}
         </Fragment>;
       })}</tbody>
@@ -127,13 +140,18 @@ function EvidenceDetails({ evidence, save, busy, selectedDate, selectDate }: {
   </>;
 }
 
-export default function InternalFiveDayWeekCheck({ client, weekStart }: { client: FiveDayWeekEvidenceClient; weekStart: DateOnly }) {
+export default function InternalFiveDayWeekCheck({ client, weekStart, renderDecision }: {
+  client: FiveDayWeekEvidenceClient; weekStart: DateOnly;
+  renderDecision?: (evidence: Snapshot, busy: boolean) => ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<DateOnly | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [draft, setDraft] = useState<FeedbackDraft | null>(null);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
+  const editing = busy || draft !== null;
   useEffect(() => {
     if (!open) return;
     let current = true;
@@ -147,6 +165,7 @@ export default function InternalFiveDayWeekCheck({ client, weekStart }: { client
     return () => { current = false; };
   }, [open, attempt, client, weekStart]);
   function refresh() {
+    setDraft(null);
     setState({status: "loading"});
     setAttempt(value => value + 1);
   }
@@ -157,6 +176,7 @@ export default function InternalFiveDayWeekCheck({ client, weekStart }: { client
     try {
       const evidence = await client.save(state.evidence.revision, mutation, crypto.randomUUID());
       if (evidence.weekStart !== weekStart) throw new Error("The saved week changed");
+      setDraft(null);
       setState({status: "ready", evidence, saved: true});
     } catch (error) {
       let message = "Could not confirm that change. Refresh recorded activity to see your saved report.";
@@ -169,6 +189,7 @@ export default function InternalFiveDayWeekCheck({ client, weekStart }: { client
           return;
         }
       }
+      setDraft(null);
       setState({ status: "error", message });
     } finally {
       saving.current = false;
@@ -176,7 +197,7 @@ export default function InternalFiveDayWeekCheck({ client, weekStart }: { client
     }
   }
   return <>
-    <button type="button" aria-expanded={open} disabled={busy} onClick={() => {
+    <button type="button" aria-expanded={open} disabled={editing} onClick={() => {
       setOpen(previous => !previous);
       setState({status: "loading"});
     }}>{open ? "Close weekly Training Check" : "Review week in Training Check"}</button>
@@ -186,10 +207,12 @@ export default function InternalFiveDayWeekCheck({ client, weekStart }: { client
       {state.status === "error" && <p role="alert">{state.message}</p>}
       {state.status === "ready" && state.errorMessage && <p role="alert">{state.errorMessage}</p>}
       {state.status === "ready" && <EvidenceDetails evidence={state.evidence} busy={busy} save={save}
-        selectedDate={selectedDate} selectDate={setSelectedDate} />}
+        selectedDate={selectedDate} selectDate={setSelectedDate} allowsWeekReport={Boolean(renderDecision)} draft={draft} setDraft={setDraft} />}
       {busy ? <p role="status">Saving outing report…</p>
         : state.status === "ready" && state.saved && <p role="status">Outing report saved.</p>}
-      <button type="button" disabled={busy || state.status === "loading"} onClick={refresh}>Refresh recorded activity</button>
+      <button type="button" disabled={editing || state.status === "loading"} onClick={refresh}>Refresh recorded activity</button>
+      {draft && renderDecision && <p role="status">Save or discard the outing check-in before choosing next week.</p>}
+      {state.status === "ready" && renderDecision?.(state.evidence, editing)}
     </section>}
   </>;
 }

@@ -664,3 +664,26 @@ record a skip. On a confirmed run, save an unusually hard effort and leave
 recovery open. Reopen the review to see which answer is still pending.
 A runner who already checked in on Wednesday can see the same report
 in this table. Return to Plan to see the approved nine-mile Sunday.
+
+### Choose the following five-day week
+
+In **Decide next week**, report how the week felt and whether five days
+felt repeatable. Use the two accounts above to compare these outcomes.
+
+- After five comfortable runs and an optional two-mile Monday, choose
+  Wednesday and confirm there is time to recover. Compare a four-mile
+  Wednesday (40 minutes) with five miles (50 minutes). The next week totals
+  25 or 26 miles. Both options keep Sunday at nine. Try a 45-minute
+  Wednesday limit to see why only the repeat fits.
+- After missing Wednesday for a trip, record whether travel affects the
+  coming week. If it was a one-off and the schedule feels repeatable,
+  preview another 25-mile week. The two optional outings still count in
+  the activity history, alongside four prescribed runs completed.
+- Record an unusually hard outing with recovery pending. Check that the
+  runner receives a recovery question before they can approve a schedule.
+
+Cancel a preview and reopen Plan to confirm the current week. After
+approval, reopen Home or Plan to see the next dated week. Expand
+**Previous week’s Training Check** to see the activity and answers that
+informed that decision. If an outing changes while the preview is open,
+reload and review the change before approving.
