@@ -21,7 +21,8 @@ test("a canceled Wednesday stays at three miles on reload and an approved Wednes
   await expect(total).toContainText("24 mi");
   await expect(saved.getByRole("row", { name: /Wednesday/ })).toContainText("3 mi");
   await page.getByText("Opening week’s practice activity", { exact: true }).click();
-  const previousLog = await page.locator("details").innerText();
+  const activityLog = page.locator("details").filter({ has: page.getByText("Opening week’s practice activity", { exact: true }) });
+  const previousLog = await activityLog.innerText();
   await preview();
   await page.getByRole("button", { name: "Accept the 25-mile week" }).click();
   await expect(total).toContainText("25 mi");
@@ -34,7 +35,7 @@ test("a canceled Wednesday stays at three miles on reload and an approved Wednes
     await expect(saved).toHaveText(chosenWeek, { useInnerText: true });
     await expect(page.getByText(/Weekly goal 30 mi.*No race selected/)).toBeVisible();
     await page.getByText("Opening week’s practice activity", { exact: true }).click();
-    await expect(page.locator("details")).toHaveText(previousLog, { useInnerText: true });
+    await expect(activityLog).toHaveText(previousLog, { useInnerText: true });
     await expect(page.getByRole("button", { name: "Accept the 25-mile week" })).toHaveCount(0);
   }
 });
