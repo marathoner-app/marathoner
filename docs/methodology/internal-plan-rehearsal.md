@@ -198,11 +198,21 @@ three dates have passed and they did none of the outings, they can confirm
 walking comfort and symptoms again, then approve the same workout on fresh
 dates. This starts a new history of completed weeks.
 
-Two recent, comfortable full weeks open the option of a separate base
-readiness check. The starter's elapsed time includes its walking warm-up
-and cool-down. The base check asks which training the runner could repeat
-with their usual intervals. It requires fresh answers before the runner can
-approve a longer day.
+After two comfortable full weeks, choose **Explore a first base week** from
+the starter check-in. A runner who started on Friday, November 27 and
+completed both prescribed weeks sees November 27–December 3 and
+December 4–10 credited. One full week earns one credit. A missed outing for
+travel between two comfortable weeks preserves the earlier credit.
+For older saved check-ins that lack dates, the review shows the known
+outcomes and identifies which dates were unrecorded.
+
+The runner's days, usual interval time and run/walk rhythm are filled in.
+They can correct their routine, choose a longer day and answer the current
+readiness questions before accepting. For the suggested 22-minute outing,
+12 minutes are run/walk and ten are walking to warm up and cool down.
+Choosing Sunday for the increase gives 12, 12 and 14 minutes of run/walk,
+or 22, 22 and 24 minutes door to door. The accepted base workouts appear
+in the same training calendar as the starter workouts.
 
 ## Two familiar easy runs
 
@@ -276,7 +286,9 @@ as the longer day. The preview shows 20, 22 and 20 easy minutes, 62 in total.
 Walk breaks are included in those minutes.
 
 The first version adds two minutes to the chosen outing. This is a provisional
-choice for this block. Its history uses three completed Monday–Sunday weeks.
+choice for this block. When a runner reports training for the first time,
+they see the dates of the three completed Monday–Sunday weeks they are
+reporting. A runner arriving from Learn to Run sees their prescribed weeks.
 The preview starts on the upcoming Monday, including today when reviewed on a
 Monday. Those conventions apply to this base week. Marathon plan calendars
 are tracked separately in [#872](https://github.com/marathoner-app/marathoner/issues/872).

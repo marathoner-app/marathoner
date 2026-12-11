@@ -1,3 +1,4 @@
+import { formatTrainingMinutes } from "./elapsedDuration";
 import { useState } from "react";
 import type { BaseBlockState } from "../domain/training/baseBlock";
 import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
@@ -35,7 +36,7 @@ export default function ThreeDayOpeningReadiness({ block, today, savedRevision, 
             <li key={week.date}>
               <time dateTime={week.date}>{showDate.format(new Date(week.date))}</time>
               {" · "}{week.comfortableCount} of 3 outings comfortable.
-              {" "}The {week.minutes}-minute outing on your longer day was {week.outcome ? longOutcome[week.outcome] : "unconfirmed"}.
+              {" "}The {formatTrainingMinutes(week.minutes)}-minute outing on your longer day was {week.outcome ? longOutcome[week.outcome] : "unconfirmed"}.
             </li>
           ))}
         </ul>

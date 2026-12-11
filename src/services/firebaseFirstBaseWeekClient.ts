@@ -22,9 +22,9 @@ function getCallable() {
   return callable;
 }
 
-export function createFirebaseFirstBaseWeekClient(ownerId: string, deviceTimeZone: IanaTimeZone) {
+export function createFirebaseFirstBaseWeekClient(ownerId: string, deviceTimeZone: IanaTimeZone, trainingWeek = false) {
   return createFirstBaseWeekClient(ownerId, {
     currentOwner: () => getFirebaseAuth().currentUser?.uid ?? null,
     call: async (request) => (await getCallable()(request)).data,
-  }, deviceTimeZone);
+  }, deviceTimeZone, trainingWeek);
 }

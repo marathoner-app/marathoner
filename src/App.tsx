@@ -554,6 +554,8 @@ function TrainingScreens({
     () => training.plans.find((plan) => plan.status === "active") ?? null,
     [training.plans],
   );
+  const baseWeekActive = RunnerPathwayEntry !== null && synchronizedActivePlan !== null &&
+    training.workouts.some(workout => workout.planId === synchronizedActivePlan.id && workout.phase === "base_building");
   const planSurfaceData = useMemo(
     () =>
       resolvePlanSurfaceData({
@@ -745,6 +747,7 @@ function TrainingScreens({
                   entryPoint="setup"
                   profile={training.profile}
                   activePlanId={synchronizedActivePlan?.id ?? null}
+                  baseWeekActive={baseWeekActive}
                   timeZone={training.profile?.timeZone}
                 />
               </Suspense>
@@ -850,6 +853,7 @@ function TrainingScreens({
                 entryPoint={onboardingComplete && !synchronizedActivePlan ? "first-week" : "training-check"}
                 profile={training.profile}
                 activePlanId={synchronizedActivePlan?.id ?? null}
+                baseWeekActive={baseWeekActive}
                 timeZone={training.profile?.timeZone}
               />
             </Suspense>

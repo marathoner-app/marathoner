@@ -228,7 +228,39 @@ describe("learning to run from an honest starting point", () => {
       "12 min per outing, plus 10 min",
     );
     await user.click(button("Explore a first base week"));
-    expect(onOpenBaseWeek).toHaveBeenCalledOnce();
+    expect(onOpenBaseWeek).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      starterRevision: 2,
+      pendingCheck: repeat,
+      routine: expect.objectContaining({
+        revision: 3,
+        weeks: [
+          { start, end: "2026-12-08", outcome: "comfortable_full" },
+          { start: "2026-12-09", end: "2026-12-15", outcome: "comfortable_full" },
+        ],
+      }),
+    }));
+    expect(client.save).not.toHaveBeenCalled();
+  });
+
+  it("asks for a current check-in when the credited weeks are old", async () => {
+    const starter = accepted(accepted(accepted(null, first), repeat, monday), repeat, createDateOnly("2026-12-14"));
+    const client = account(starter);
+    render(<LearnToRunRehearsal today={createDateOnly("2027-02-01")} client={client} onOpenBaseWeek={vi.fn()} />);
+    expect(await screen.findByText(/Check in on your current run\/walk week/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Explore a first base week" })).toBeNull();
+    expect(button("Check in on this week")).toBeVisible();
+  });
+
+  it("keeps the previous starter schedule read-only once base building is active", async () => {
+    const user = userEvent.setup();
+    const client = account(accepted(null, first));
+    const onOpenBaseWeek = vi.fn();
+    render(<LearnToRunRehearsal today={monday} client={client} baseWeekActive onOpenBaseWeek={onOpenBaseWeek} />);
+    await user.click(await screen.findByText("Previous run/walk schedule"));
+    expect(screen.getByRole("list", { name: "Planned outings" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Check in on this week" })).toBeNull();
+    await user.click(button("Open base building"));
+    expect(onOpenBaseWeek).toHaveBeenCalledExactlyOnceWith();
     expect(client.save).not.toHaveBeenCalled();
   });
 

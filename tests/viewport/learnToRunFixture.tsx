@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import LearnToRunRehearsal from "../../src/components/LearnToRunRehearsal";
+import FirstBaseWeekRehearsal, { type FirstBaseWeekEntry } from "../../src/components/FirstBaseWeekRehearsal";
 import { createDateOnly } from "../../src/domain/training/dates";
 import "../../src/index.css";
 
 export function LearnToRunExample() {
   const [today, setToday] = useState(createDateOnly("2026-12-07"));
+  const [base, setBase] = useState<{ entry?: FirstBaseWeekEntry } | null>(null);
 
   function advanceWeek() {
     const date = new Date(today + "T00:00:00Z");
@@ -25,12 +27,13 @@ export function LearnToRunExample() {
           </button>
         </div>
       </aside>
-      <LearnToRunRehearsal
-        today={today}
-        onOpenBaseWeek={() => {
-          window.location.assign("./firstBaseWeek.html?entry=training-check&blank");
-        }}
-      />
+      <div hidden={base !== null}>
+        <LearnToRunRehearsal today={today} onOpenBaseWeek={entry => setBase({ entry })} />
+      </div>
+      {base && (
+        <FirstBaseWeekRehearsal entryPoint="training-check" today={today} starterEntry={base.entry}
+          onOpenStarter={() => setBase(null)} />
+      )}
     </>
   );
 }

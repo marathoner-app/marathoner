@@ -1,3 +1,4 @@
+import { formatTrainingMinutes } from "./elapsedDuration";
 import { useId, useState } from "react";
 import { COMPLETION_LONG_MINUTES, SECOND_DAY_TARGET_MINUTES, type BaseBlockState } from "../domain/training/baseBlock";
 import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
@@ -58,13 +59,13 @@ export default function ThreeDayOpeningComparison({ block, today, savedRevision,
               <tr key={run.day}>
                 <th scope="row">{run.day[0].toUpperCase() + run.day.slice(1)}</th>
                 <td>
-                  {run.minutes} min scheduled
-                  <small>{lastComfortable == null ? "Comfort unconfirmed" : `${lastComfortable} min reported comfortable`}</small>
+                  {formatTrainingMinutes(run.minutes)} min scheduled
+                  <small>{lastComfortable == null ? "Comfort unconfirmed" : `${formatTrainingMinutes(lastComfortable)} min reported comfortable`}</small>
                 </td>
                 <td>
                   {target} min
-                  {cycle && <small>{comparisonMinutes} min on your last comfortable longer outing</small>}
-                  {gap !== null && <small>{gap ? `${gap} min to build` : "Duration covered"}</small>}
+                  {cycle && comparisonMinutes != null && <small>{formatTrainingMinutes(comparisonMinutes)} min on your last comfortable longer outing</small>}
+                  {gap !== null && <small>{gap ? `${formatTrainingMinutes(gap)} min to build` : "Duration covered"}</small>}
                 </td>
                 <td>{run.longer ? validShorter ? `${shorter} min` : "Your shorter outing" : `${SECOND_DAY_TARGET_MINUTES} min`}</td>
               </tr>
@@ -74,14 +75,14 @@ export default function ThreeDayOpeningComparison({ block, today, savedRevision,
         <tfoot>
           <tr>
             <th scope="row">Total</th>
-            <td>{block.week.totalMinutes} min scheduled</td>
+            <td>{formatTrainingMinutes(block.week.totalMinutes)} min scheduled</td>
             <td>{twoEasy + COMPLETION_LONG_MINUTES} min</td>
             <td>{validShorter ? `${twoEasy + shorter} min` : `${twoEasy} min + your shorter outing`}</td>
           </tr>
         </tfoot>
       </table>
       {familiarMinutes ? (
-        <small>Your alternating schedule uses {familiarMinutes} easy minutes on the lighter {longDay}.</small>
+        <small>Your alternating schedule uses {formatTrainingMinutes(familiarMinutes)} easy minutes on the lighter {longDay}.</small>
       ) : (
         <>
           <label>
@@ -95,8 +96,8 @@ export default function ThreeDayOpeningComparison({ block, today, savedRevision,
             : "Optional. Use a duration you already do on easier weeks to compare the draft marathon opening."}</small>
           {validShorter && shorter !== scheduledLong.minutes && scheduledLong.minutes < COMPLETION_LONG_MINUTES && (
             <p>
-              The draft comparison uses {shorter} minutes. If you choose to build from a comfortable {scheduledLong.minutes}-minute {longDay},
-              your following base week returns to {scheduledLong.minutes} minutes.
+              The draft comparison uses {shorter} minutes. If you choose to build from a comfortable {formatTrainingMinutes(scheduledLong.minutes)}-minute {longDay},
+              your following base week returns to {formatTrainingMinutes(scheduledLong.minutes)} minutes.
             </p>
           )}
         </>

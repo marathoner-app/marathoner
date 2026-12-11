@@ -1,10 +1,12 @@
 import { isDateOnly, type DateOnly } from "./dates.js";
-import { qualifyingFirstBaseWeekIndices, type FirstBaseWeekHistory } from "./firstBaseWeek.js";
+import { qualifyingFirstBaseWeekIndices, type FirstBaseWeekHistory, type FirstBaseWeekInput } from "./firstBaseWeek.js";
 import { addDays, isWeekday, scheduleWeekdays, weekdays } from "./rehearsalWeekCalendar.js";
 import type { Weekday } from "./types.js";
 
 export const LEARN_TO_RUN_VERSION = "learn-to-run@1";
-const walkingBookendsSeconds = 2 * 5 * 60;
+const datedHistoryVersion = "learn-to-run@2";
+export const learnToRunBookendMinutes = 5;
+const walkingBookendsSeconds = 2 * learnToRunBookendMinutes * 60;
 const suggestedRhythm = { runSeconds: 60, walkSeconds: 120 };
 
 interface Rhythm {
@@ -51,7 +53,7 @@ interface OutingDose extends Rhythm {
 type History = "comfortable" | "travel_miss" | "other";
 
 export interface SavedLearnToRun {
-  readonly version: typeof LEARN_TO_RUN_VERSION;
+  readonly version: typeof LEARN_TO_RUN_VERSION | typeof datedHistoryVersion;
   readonly revision: number;
   readonly week: OutingDose & {
     readonly start: DateOnly;
@@ -59,6 +61,8 @@ export interface SavedLearnToRun {
   };
   /** Outcomes for at most three adjacent prescribed weeks in this routine, oldest first. */
   readonly history: readonly History[];
+  /** Only older saves lack starts. A null entry keeps that earlier credit without assigning it a date. */
+  readonly historyWeekStarts?: readonly (DateOnly | null)[];
   readonly baseCheckAvailable: boolean;
 }
 
@@ -176,10 +180,56 @@ const baseEvidence: Record<History, FirstBaseWeekHistory> = {
   travel_miss: "travel_miss",
   other: "unknown",
 };
+
+export interface LearnToRunBaseHandoff {
+  readonly revision: number;
+  readonly outings: FirstBaseWeekInput["outings"];
+  readonly mode: Extract<FirstBaseWeekInput["mode"], { kind: "run_walk" }>;
+  readonly weeks: readonly {
+    readonly start: DateOnly | null;
+    readonly end: DateOnly | null;
+    readonly outcome: FirstBaseWeekHistory;
+  }[];
+}
+
+export function learnToRunBaseHandoff(saved: SavedLearnToRun): LearnToRunBaseHandoff {
+  const { week } = saved;
+  // The base timer measures the alternating intervals. Both walks sit outside that timer.
+  const minutes = (week.totalSeconds - walkingBookendsSeconds) / 60;
+  return {
+    revision: saved.revision,
+    outings: week.workouts.map(({ day }) => ({ day, minutes })),
+    mode: { kind: "run_walk", runSeconds: week.runSeconds, walkSeconds: week.walkSeconds },
+    weeks: saved.history.map((item, index) => {
+      const start = saved.historyWeekStarts?.[index] ?? null;
+      return { start, end: start === null ? null : addDays(start, 6), outcome: baseEvidence[item] };
+    }),
+  };
+}
+
+/** A check-in is usable as soon as the prior week's final outing has happened, through the end of this prescription. */
+export function learnToRunHandoffIsCurrent(starter: SavedLearnToRun, reviewDate: DateOnly): boolean {
+  const { week } = starter;
+  if (!isDateOnly(reviewDate) || reviewDate > addDays(week.start, 6)) return false;
+  return reviewDate >= week.start || addDays(reviewDate, 7) >= week.workouts[2].date;
+}
+
+export function isLearnToRunBaseHandoffWeeks(value: unknown): value is LearnToRunBaseHandoff["weeks"] {
+  if (!Array.isArray(value) || value.length > 3) return false;
+  let previousEnd: DateOnly | null = null;
+  for (const item of value) {
+    if (!fields(item, ["start", "end", "outcome"]) ||
+        !Object.values(baseEvidence).some(outcome => outcome === item.outcome)) return false;
+    if (item.start === null && item.end === null && previousEnd === null) continue;
+    if (!isDateOnly(item.start) || !isDateOnly(item.end) || item.start > "9999-12-25" || item.end !== addDays(item.start, 6) ||
+        (previousEnd !== null && item.start <= previousEnd)) return false;
+    previousEnd = item.end;
+  }
+  return true;
+}
+
 function canReviewBase(history: readonly History[]) {
-  return (
-    qualifyingFirstBaseWeekIndices(history.map((outcome) => baseEvidence[outcome])).length >= 2
-  );
+  return qualifyingFirstBaseWeekIndices(history.map(outcome => baseEvidence[outcome])).length >= 2;
 }
 
 function hold(reason: string): Decision {
@@ -238,10 +288,11 @@ export function evaluateLearnToRun(
     return {
       kind: "preview",
       plan: {
-        version: LEARN_TO_RUN_VERSION,
+        version: datedHistoryVersion,
         revision: 1,
         week,
         history: [],
+        historyWeekStarts: [],
         baseCheckAvailable: false,
       },
     };
@@ -323,16 +374,19 @@ function upcomingWeek(
   const workouts = scheduleWeekdays(nextStart, days);
   // A late review may omit scheduled outings. An old streak cannot establish recent readiness.
   const missedNextOuting = workouts[0].date !== scheduleWeekdays(following, days)[0].date;
-  const history =
-    outcome === null || missedNextOuting ? [] : [...current.history, outcome].slice(-3);
+  const keepHistory = outcome !== null && !missedNextOuting;
+  const history = keepHistory ? [...current.history, outcome].slice(-3) : [];
+  const previousStarts = current.historyWeekStarts ?? current.history.map(() => null);
+  const historyWeekStarts = keepHistory ? [...previousStarts, week.start].slice(-3) : [];
   const nextDose = dose(week, repetitions);
   return {
     kind: "preview",
     plan: {
-      version: LEARN_TO_RUN_VERSION,
+      version: datedHistoryVersion,
       revision: current.revision + 1,
       week: { start: nextStart, workouts, ...nextDose },
       history,
+      historyWeekStarts,
       baseCheckAvailable: canReviewBase(history),
     },
   };
@@ -340,9 +394,10 @@ function upcomingWeek(
 
 export function decodeSavedLearnToRun(value: unknown): SavedLearnToRun {
   const invalid = () => new Error("The saved learn-to-run week or its version needs review.");
+  const common = ["version", "revision", "week", "history", "baseCheckAvailable"];
+  const dated = fields(value, [...common, "historyWeekStarts"]) && value.version === datedHistoryVersion;
   if (
-    !fields(value, ["version", "revision", "week", "history", "baseCheckAvailable"]) ||
-    value.version !== LEARN_TO_RUN_VERSION ||
+    !(dated || (fields(value, common) && value.version === LEARN_TO_RUN_VERSION)) ||
     !positive(value.revision) ||
     !Array.isArray(value.history) ||
     value.history.length > Math.min(3, value.revision - 1)
@@ -403,11 +458,27 @@ export function decodeSavedLearnToRun(value: unknown): SavedLearnToRun {
     )
   )
     throw invalid();
+  let historyWeekStarts: (DateOnly | null)[] | undefined;
+  if (dated) {
+    if (!Array.isArray(value.historyWeekStarts) || value.historyWeekStarts.length !== history.length) throw invalid();
+    const starts = Array.from<unknown>(value.historyWeekStarts);
+    const currentStart = week.start;
+    if (!starts.every((start): start is DateOnly | null => start === null || (isDateOnly(start) && start < currentStart))) throw invalid();
+    for (let index = 0; index < starts.length; index++) {
+      const start = starts[index];
+      if (start === null) continue;
+      const following = addDays(start, 7);
+      const next = index + 1 < starts.length ? starts[index + 1] : currentStart;
+      if (next === null || next < following || scheduleWeekdays(following, days)[0].date !== scheduleWeekdays(next, days)[0].date) throw invalid();
+    }
+    historyWeekStarts = starts;
+  }
   return {
-    version: LEARN_TO_RUN_VERSION,
+    version: dated ? datedHistoryVersion : LEARN_TO_RUN_VERSION,
     revision: value.revision,
     week: { start: week.start, ...prescribed, workouts },
     history,
+    ...(historyWeekStarts ? { historyWeekStarts } : {}),
     baseCheckAvailable: canReviewBase(history),
   };
 }

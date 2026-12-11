@@ -89,18 +89,18 @@ describe("repeatable early base building", () => {
     expect(replayBaseBlock(block().opening, block().followUp, at30.reviews)).toEqual(at30);
   });
 
-  it.each([[20, 20, 20], [25, 34, 35]])("reviews weekly balance after adding ten minutes to the chosen day's baseline", (...minutes) => {
+  it.each([[20, 20, 20], [25, 34, 35], [80 / 60, 80 / 60, 80 / 60]])("reviews weekly balance after adding ten minutes to the chosen day's baseline", (...minutes) => {
     const { start, accept, options } = block(minutes, "build", { kind: "continuous" });
     const atSixExtra = accept(start, "build");
     const held = accept(atSixExtra, "repeat");
     const atEightExtra = accept(held, "build");
     expect(atEightExtra.reviewOtherDays).toBe(false);
     const atTenExtra = accept(atEightExtra, "build");
-    expect(longerTime(atTenExtra)).toBe(minutes[2] + 10);
+    expect(Math.round(longerTime(atTenExtra) * 60)).toBe(Math.round(minutes[2] * 60) + 600);
     expect(atTenExtra.reviewOtherDays).toBe(true);
     expect(atTenExtra.week.mode.kind).toBe("continuous");
     expect(options(atTenExtra)).toEqual(["repeat", "ease"]);
-    expect(longerTime(accept(atTenExtra, "repeat"))).toBe(minutes[2] + 10);
+    expect(longerTime(accept(atTenExtra, "repeat"))).toBe(longerTime(atTenExtra));
     expect(options(atTenExtra, ["comfortable", "difficult", "comfortable"])).toEqual(["ease"]);
   });
 

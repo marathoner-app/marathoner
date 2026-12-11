@@ -37,7 +37,15 @@ export interface RehearsalPlanCall {
   now?: () => Date
 }
 
-type RehearsalDocument = 'trainingFiveDayWeek' | 'fiveDayWeek' | 'fourDay' | 'firstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'returnWeek' | 'threeDayCalendar'
+export function trainingWeekScope(call: RehearsalPlanCall) {
+  const value = call.data
+  if (!value || typeof value !== 'object' || !('trainingWeek' in value)) return { training: false, request: call }
+  const { trainingWeek, ...data } = value
+  if (trainingWeek !== true) throw new HttpsError('invalid-argument', 'Invalid training week selector.')
+  return { training: true, request: { ...call, data } }
+}
+
+type RehearsalDocument = 'trainingFiveDayWeek' | 'fiveDayWeek' | 'fourDay' | 'firstBaseWeek' | 'trainingFirstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'returnWeek' | 'threeDayCalendar'
 type ReadSource = <P extends { revision: number }>(document: RehearsalDocument, decode: (value: unknown) => P) => Promise<P | null>
 
 type Save<Mutation> = {

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
 import { reviewBaseProgress, savedBaseBlock } from "../domain/training/baseWeekProgress";
-import { acceptedFirstBaseWeekCheck } from "../domain/training/firstBaseWeekAccount";
+import { acceptedFirstBaseWeekCheck, type FirstBaseWeekSource } from "../domain/training/firstBaseWeekAccount";
+import { learnToRunBookendMinutes, type LearnToRunBaseHandoff } from "../domain/training/learnToRun";
 import type { DateOnly } from "../domain/training/dates";
 import {
   evaluateFirstBaseWeek,
@@ -19,6 +20,7 @@ import type { FirstBaseWeekClient, SavedFirstBaseWeek } from "../services/firstB
 import MinutesAndMiles from "./MinutesAndMiles";
 import { BaseWeekCheckForm, BaseWeekFollowUpSchedule } from "./BaseWeekCheck";
 import { ReviewedWeekSession } from "./ReviewedWeekRehearsal";
+import { formatTrainingMinutes } from "./elapsedDuration";
 import "./FirstBaseWeekRehearsal.css";
 
 const weekdays: readonly Weekday[] = [
@@ -82,11 +84,30 @@ function draftFrom(input?: FirstBaseWeekInput, useHistory = false): Draft {
   };
 }
 
+export type FirstBaseWeekEntry = Omit<FirstBaseWeekSource, "weeks"> & { routine: LearnToRunBaseHandoff };
+
+function readMinutes(value: string) {
+  const match = /^(\d+):([0-5]\d)$/.exec(value);
+  return match ? (Number(match[1]) * 60 + Number(match[2])) / 60 : Number(value);
+}
+
+function draftFromStarter({ routine }: FirstBaseWeekEntry): Draft {
+  return {
+    ...draftFrom(),
+    minutes: Object.fromEntries(routine.outings.map(({ day, minutes }) => [day, formatTrainingMinutes(minutes)])),
+    mode: routine.mode.kind,
+    runSeconds: String(routine.mode.runSeconds),
+    walkSeconds: String(routine.mode.walkSeconds),
+    weeks: routine.weeks.map(week => week.outcome),
+  };
+}
+
 interface Review {
   requestId: string;
   date: DateOnly;
   input: FirstBaseWeekInput;
   decision: FirstBaseWeekDecision;
+  source?: FirstBaseWeekSource;
 }
 
 interface Props {
@@ -94,6 +115,8 @@ interface Props {
   today: DateOnly;
   client?: FirstBaseWeekClient;
   initialInput?: FirstBaseWeekInput;
+  starterEntry?: FirstBaseWeekEntry;
+  onOpenStarter?: () => void;
   onOpenReturnWeek?: () => void;
 }
 
@@ -125,19 +148,21 @@ function DurationField({
   label,
   value,
   onChange,
+  clock = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  clock?: boolean;
 }) {
   return (
     <label>
       {label}
       <input
-        type="number"
-        min="1"
-        step="1"
-        inputMode="numeric"
+        type={clock ? "text" : "number"}
+        min={clock ? undefined : 1}
+        step={clock ? undefined : 1}
+        inputMode={clock ? "text" : "numeric"}
         value={value}
         onChange={({ target }) => onChange(target.value)}
       />
@@ -145,13 +170,15 @@ function DurationField({
   );
 }
 
-function WeekSchedule({ week }: { week: FirstBaseWeek }) {
+function WeekSchedule({ week, fromStarter = false }: { week: FirstBaseWeek; fromStarter?: boolean }) {
   const { mode } = week;
   const usualTotal = week.workouts.reduce((total, run) => total + run.usualMinutes, 0);
   return (
     <>
       <p>
-        <strong>{week.totalMinutes} minutes</strong> across three outings, up from {usualTotal}.
+        {fromStarter
+          ? <><strong>{intervalTime(Math.round(week.totalMinutes * 60))} of easy training</strong> across three outings, plus a {learnToRunBookendMinutes}-minute warm-up walk and a {learnToRunBookendMinutes}-minute cool-down walk each time.</>
+          : <><strong>{week.totalMinutes} minutes</strong> across three outings, up from {usualTotal}.</>}
       </p>
       <ul className="first-base-schedule">
         {week.workouts.map((run) => (
@@ -161,15 +188,16 @@ function WeekSchedule({ week }: { week: FirstBaseWeek }) {
               <small>{showDate(run.date)}</small>
             </span>
             <span>
-              <strong>{run.minutes} min</strong>
-              <small>{run.longer ? `Up from ${run.usualMinutes} min` : "Usual duration"}</small>
+              <strong>{intervalTime(Math.round(run.minutes * 60))}</strong>
+              <small>{run.longer ? `Up from ${intervalTime(Math.round(run.usualMinutes * 60))}` : "Usual duration"}</small>
+              {fromStarter && <small>{intervalTime(Math.round((run.minutes + 2 * learnToRunBookendMinutes) * 60))} total outing</small>}
             </span>
           </li>
         ))}
       </ul>
       <p>
         {mode.kind === "run_walk"
-          ? `Run ${intervalTime(mode.runSeconds)}, walk ${intervalTime(mode.walkSeconds)}. Repeat at an easy effort until each outing’s timer ends. Walk breaks count toward the total.`
+          ? `Run ${intervalTime(mode.runSeconds)}, walk ${intervalTime(mode.walkSeconds)}. ${fromStarter ? "Use these intervals between the warm-up and cool-down walks." : "Repeat at an easy effort until each outing’s timer ends. Walk breaks count toward the total."}`
           : "Run at an easy effort until each outing’s timer ends."}
       </p>
       <MinutesAndMiles />
@@ -183,8 +211,22 @@ function intervalTime(seconds: number) {
   return [minutes ? `${minutes} min` : "", remaining ? `${remaining} sec` : ""].filter(Boolean).join(" ");
 }
 
-export default function FirstBaseWeekRehearsal({ entryPoint, today, client, initialInput, onOpenReturnWeek }: Props) {
-  const [draft, setDraft] = useState(() => draftFrom(initialInput, true));
+function WeekHistory({ weeks }: { weeks: LearnToRunBaseHandoff["weeks"] }) {
+  const qualifying = qualifyingFirstBaseWeekIndices(weeks.map(week => week.outcome));
+  return <ul className="first-base-history">
+    {weeks.map(({ start, end, outcome }, i) => (
+      <li key={start ?? i}>
+        <strong>{start && end
+          ? <><time dateTime={start}>{showDate(start)}</time>–<time dateTime={end}>{showDate(end)}</time></>
+          : `Earlier check-in ${i + 1} (dates unrecorded)`}</strong>
+        {" · "}{historyLabels[outcome]}{qualifying.includes(i) ? " · Counts" : outcome === "comfortable_full" ? " · Before the recent interruption" : ""}
+      </li>
+    ))}
+  </ul>;
+}
+
+export default function FirstBaseWeekRehearsal({ entryPoint, today, client, initialInput, starterEntry: entry, onOpenStarter, onOpenReturnWeek }: Props) {
+  const [draft, setDraft] = useState(() => entry ? draftFromStarter(entry) : draftFrom(initialInput, true));
   const [reviewDate, setReviewDate] = useState(today);
   const [saved, setSaved] = useState<SavedFirstBaseWeek | null>(null);
   const [review, setReview] = useState<Review | null>(null);
@@ -192,6 +234,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
   const [load, setLoad] = useState(0);
   const [busy, setBusy] = useState<"load" | "save" | null>(client ? "load" : null);
   const [storageError, setStorageError] = useState("");
+  const [needsStarterReview, setNeedsStarterReview] = useState(false);
   const [inputError, setInputError] = useState("");
   const [routineChanged, setRoutineChanged] = useState(false);
   const [sessionOnly, setSessionOnly] = useState(false);
@@ -241,7 +284,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
     }
     edit({
       ...change,
-      weeks: ["unknown", "unknown", "unknown"],
+      weeks: entry ? draft.weeks : ["unknown", "unknown", "unknown"],
       ready: null,
       repeatable: null,
       safety: draft.safety === "concern" ? "concern" : "unknown",
@@ -250,7 +293,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
 
   function beginReview() {
     const input = {
-      outings: selectedDays.map((day) => ({ day, minutes: Number(draft.minutes[day]) })),
+      outings: selectedDays.map((day) => ({ day, minutes: readMinutes(draft.minutes[day] ?? "") })),
       longerDay: draft.longerDay,
       mode:
         draft.mode === "run_walk"
@@ -263,7 +306,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
     };
     if (!isFirstBaseWeekInput(input)) {
       setInputError(
-        "Choose three usual days and a longer day. Enter whole positive minutes for each outing and, for run/walk, seconds for both intervals.",
+        "Choose three usual days and a longer day. Enter a positive duration for each outing and, for run/walk, whole seconds for both intervals.",
       );
       return;
     }
@@ -273,11 +316,19 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
       date: reviewDate,
       input,
       decision: evaluateFirstBaseWeek(input, firstBaseWeekStart(reviewDate)),
+      ...(entry ? { source: { starterRevision: entry.starterRevision, weeks: entry.routine.weeks,
+        ...(entry.pendingCheck ? { pendingCheck: entry.pendingCheck } : {}) } } : {}),
     });
   }
 
   async function accept() {
     if (!review || review.decision.kind !== "preview" || saving.current || storageError) return;
+    if (review.source && review.date !== today) {
+      setReview(null);
+      setNeedsStarterReview(true);
+      setStorageError("The date changed. Reopen your run/walk check-in to review the current dates.");
+      return;
+    }
     saving.current = true;
     setBusy("save");
     const { week } = review.decision;
@@ -285,7 +336,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
     try {
       const record =
         client && !sessionOnly
-          ? await client.save(revision, review.input, review.date, week.weekStart, review.requestId)
+          ? await client.save(revision, review.input, review.date, week.weekStart, review.requestId, review.source)
           : {
               version: week.version,
               revision: revision + 1,
@@ -293,16 +344,21 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
               reviewDate: review.date,
               weekStart: week.weekStart,
               week,
+              ...(review.source ? { source: review.source } : {}),
             };
       setSaved(record);
       setReview(null);
       setEditing(false);
     } catch (error) {
-      setStorageError(
-        error instanceof Error && error.message.includes("check-in date")
+      if (review.source && error instanceof Error && "code" in error &&
+        (error.code === "functions/aborted" || error.code === "functions/failed-precondition" || error.code === "functions/invalid-argument")) {
+        setNeedsStarterReview(true);
+        setStorageError(error.message);
+      } else {
+        setStorageError(error instanceof Error && error.message.includes("check-in date")
           ? "The date changed while you were reviewing. Close and reopen this check-in to review the new dates."
-          : "The save could not be confirmed. Reload the saved week before reviewing another change.",
-      );
+          : "The save could not be confirmed. Reload the saved week before reviewing another change.");
+      }
     } finally {
       saving.current = false;
       setBusy(null);
@@ -315,7 +371,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
     } else if (today !== reviewDate) {
       setDraft((current) => ({
         ...current,
-        weeks: ["unknown", "unknown", "unknown"],
+        weeks: entry ? current.weeks : ["unknown", "unknown", "unknown"],
         ready: null,
         repeatable: null,
         safety: "unknown",
@@ -330,7 +386,6 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
 
   const heading =
     entryPoint === "setup" ? "Choose your first base week" : "Check readiness for base building";
-  const qualifyingIndices = review ? qualifyingFirstBaseWeekIndices(review.input.weeks) : [];
   const safetyHold = review?.decision.kind === "hold" && review.decision.reason === "safety";
   if (saved && !editing && busy !== "load" && !storageError) {
     return (
@@ -342,25 +397,30 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
         savedTitle={(record) => record.followUp ? "Your next base week" : "Accepted first base week"}
         previewLabel="Next base week preview"
         previewTitle={() => "Your next base week"}
-        form={({ saved: record, review, cancel }) => record && (
+        form={({ saved: record, review, cancel }) => record && (<>
+          {record.source && <p>Check in on the easy training between your two walking periods.</p>}
           <BaseWeekCheckForm
             today={today}
             opening={record.week}
             block={savedBaseBlock(record.week, record)}
             review={review}
             cancel={cancel}
-            onReviewRoutine={record.followUp ? undefined : restart}
+            onReviewRoutine={record.followUp || record.source ? undefined : restart}
           />
-        )}
+        </>)}
         summary={(record, preview) => {
           const block = savedBaseBlock(record.week, record);
           return (
             <>
-              {block ? <BaseWeekFollowUpSchedule block={block} today={today} savedRevision={preview || sessionOnly ? undefined : record.revision} /> : <WeekSchedule week={record.week} />}
+              {block ? <>
+                <BaseWeekFollowUpSchedule block={block} today={today} savedRevision={preview || sessionOnly ? undefined : record.revision} />
+                {record.source && <p>Add your usual {learnToRunBookendMinutes}-minute warm-up walk and {learnToRunBookendMinutes}-minute cool-down walk to each outing.</p>}
+              </> : <WeekSchedule week={record.week} fromStarter={!!record.source} />}
+              {record.source && !preview && <details><summary>Your run/walk check-ins</summary><WeekHistory weeks={record.source.weeks} /></details>}
               {!preview && (
-                <p>{client && !sessionOnly ? "Saved to your rehearsal account." : "Accepted for this preview session."}</p>
+                <p>{client && !sessionOnly ? record.source ? "Your week is active on Home, Plan and Track." : "Saved to your rehearsal account." : "Accepted for this preview session."}</p>
               )}
-              {!block && !preview && (
+              {!block && !preview && !record.source && (
                 <button type="button" onClick={restart}>Review another week</button>
               )}
             </>
@@ -399,18 +459,19 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
       {storageError && (
         <div role="alert">
           <p>{storageError}</p>
-          <button
+          {needsStarterReview && onOpenStarter ? <button type="button" onClick={onOpenStarter}>Reopen run/walk check-in</button> : <button
             type="button"
             onClick={() => {
               setBusy("load");
               setStorageError("");
+              setNeedsStarterReview(false);
               setReview(null);
               setLoad((attempt) => attempt + 1);
             }}
           >
             Reload saved week
-          </button>
-          {!saved && !review && (
+          </button>}
+          {!saved && !review && !needsStarterReview && (
             <button
               type="button"
               onClick={() => {
@@ -450,7 +511,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
               {review.decision.qualifyingWeeks} of your recent weeks count toward the two-week checkpoint.
             </p>
             {review.decision.kind === "preview" ? (
-              <WeekSchedule week={review.decision.week} />
+              <WeekSchedule week={review.decision.week} fromStarter={!!review.source} />
             ) : (
               <p>{holdCopy[review.decision.reason]}</p>
             )}
@@ -462,22 +523,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
             )}
             <details>
               <summary>How your weeks counted</summary>
-              <ul className="first-base-history">
-                {review.input.weeks.map((answer, i) => (
-                  <li key={historyRanges[i].start}>
-                    <strong>
-                      {showDate(historyRanges[i].start)}–{showDate(historyRanges[i].end)}
-                    </strong>
-                    {" · "}
-                    {historyLabels[answer]}
-                    {qualifyingIndices.includes(i)
-                      ? " · Counts"
-                      : answer === "comfortable_full"
-                        ? " · Before the recent interruption"
-                        : ""}
-                  </li>
-                ))}
-              </ul>
+              <WeekHistory weeks={review.source?.weeks ?? historyRanges.map((range, i) => ({ ...range, outcome: review.input.weeks[i] }))} />
             </details>
             {review.decision.kind === "preview" && (
               <button
@@ -509,9 +555,15 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
           </section>
         ) : (
           <div className="first-base-form">
+            {entry && <fieldset>
+              <legend>Your run/walk check-ins</legend>
+              <WeekHistory weeks={entry.routine.weeks} />
+            </fieldset>}
             <fieldset>
               <legend>Your usual three outings</legend>
-              <p>Choose the days you usually run and the time you feel comfortable repeating on each.</p>
+              {entry
+                ? <p>These days and intervals come from your run/walk week. Choose which outing to extend and correct anything that differs from your usual routine. The times below cover the easy training between your two {learnToRunBookendMinutes}-minute walks. For minutes and seconds, enter a time like 12:30.</p>
+                : <p>Choose the days you usually run and the time you feel comfortable repeating on each.</p>}
               <div className="first-base-days">
                 {weekdays.map((day) => (
                   <label key={day}>
@@ -537,6 +589,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
                 {selectedDays.map((day) => (
                   <DurationField
                     key={day}
+                    clock={!!entry}
                     label={`${dayName(day)} minutes`}
                     value={draft.minutes[day] ?? ""}
                     onChange={(value) => editRoutine({ minutes: { ...draft.minutes, [day]: value } })}
@@ -584,7 +637,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
               )}
             </fieldset>
 
-            <fieldset>
+            {!entry && <fieldset>
               <legend>Your last three completed weeks</legend>
               <p>
                 Include weeks from before you joined Marathoner. Compare each outing with the usual duration
@@ -617,10 +670,11 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
                   </select>
                 </label>
               ))}
-            </fieldset>
+            </fieldset>}
 
             <fieldset>
               <legend>How you feel now</legend>
+              {entry && routineChanged && <p role="status">Your check-ins describe your previous routine. Confirm that the corrected routine is comfortable to repeat.</p>}
               <CheckInQuestion
                 label="Could you comfortably repeat your usual week?"
                 value={draft.repeatable}

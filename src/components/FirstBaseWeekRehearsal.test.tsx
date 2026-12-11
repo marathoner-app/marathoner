@@ -5,7 +5,7 @@ import { createDateOnly } from "../domain/training/dates";
 import { FIRST_BASE_WEEK_VERSION, type FirstBaseWeekInput } from "../domain/training/firstBaseWeek";
 import { acceptedFirstBaseWeek } from "../domain/training/firstBaseWeekAccount";
 import type { FirstBaseWeekClient } from "../services/firstBaseWeekClient";
-import FirstBaseWeekRehearsal from "./FirstBaseWeekRehearsal";
+import FirstBaseWeekRehearsal, { type FirstBaseWeekEntry } from "./FirstBaseWeekRehearsal";
 
 const today = createDateOnly("2026-12-02");
 const example: FirstBaseWeekInput = {
@@ -23,8 +23,103 @@ const example: FirstBaseWeekInput = {
 };
 const previewRegion = () => screen.getByRole("region", { name: "First base week preview" });
 const acceptedRegion = () => screen.getByRole("region", { name: "Accepted first base week" });
+const handoff: FirstBaseWeekEntry = {
+  starterRevision: 3,
+  routine: {
+    revision: 3,
+    outings: [{ day: "friday", minutes: 12 }, { day: "sunday", minutes: 12 }, { day: "tuesday", minutes: 12 }],
+    mode: { kind: "run_walk", runSeconds: 60, walkSeconds: 120 },
+    weeks: [
+      { start: createDateOnly("2026-11-27"), end: createDateOnly("2026-12-03"), outcome: "comfortable_full" },
+      { start: createDateOnly("2026-12-04"), end: createDateOnly("2026-12-10"), outcome: "comfortable_full" },
+    ],
+  },
+};
 
 describe("first base week at signup and Training Check", () => {
+  it("uses both Friday-start check-ins and the existing routine through preview, approval and reopening", async () => {
+    const user = userEvent.setup();
+    const date = createDateOnly("2026-12-11");
+    let record: Awaited<ReturnType<FirstBaseWeekClient["load"]>> = null;
+    const client: FirstBaseWeekClient = {
+      load: async () => record, saveCheck: vi.fn(),
+      save: vi.fn(async (revision, input, reviewDate, weekStart, _id, source) => {
+        record = acceptedFirstBaseWeek({ version: FIRST_BASE_WEEK_VERSION, input, reviewDate, weekStart, source }, revision + 1);
+        return record;
+      }),
+    };
+    const mounted = render(<FirstBaseWeekRehearsal entryPoint="training-check" today={date} starterEntry={handoff} client={client} />);
+    const history = await screen.findByRole("group", { name: "Your run/walk check-ins" });
+    expect(history).toHaveTextContent("Nov 27–Dec 3");
+    expect(history).toHaveTextContent("Dec 4–Dec 10");
+    expect(within(history).queryByRole("combobox")).toBeNull();
+    for (const day of ["Tuesday", "Friday", "Sunday"]) {
+      expect(screen.getByRole("checkbox", { name: day })).toBeChecked();
+      expect(screen.getByLabelText(day + " minutes")).toHaveValue("12");
+    }
+    expect(screen.getByLabelText("Run interval (seconds)")).toHaveValue(60);
+    expect(screen.getByLabelText("Walk interval (seconds)")).toHaveValue(120);
+    expect(screen.getByLabelText("Longer outing day")).toHaveValue("");
+    await user.selectOptions(screen.getByLabelText("Longer outing day"), "sunday");
+    await user.selectOptions(screen.getByLabelText("Could you comfortably repeat your usual week?"), "true");
+    await user.selectOptions(screen.getByLabelText("Do you feel ready to build?"), "true");
+    await user.selectOptions(screen.getByLabelText(/Any unusual pain/), "clear");
+    await user.click(screen.getByRole("button", {name: "Review first base week"}));
+    expect(previewRegion()).toHaveTextContent("2 of your recent weeks count");
+    expect(previewRegion()).toHaveTextContent("38 min of easy training");
+    expect(within(previewRegion()).getByText("Sunday").closest("li")).toHaveTextContent("24 min total outing");
+    expect(client.save).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", {name: "Accept this week"}));
+    await screen.findByRole("region", { name: "Accepted first base week" });
+    mounted.unmount();
+    render(<FirstBaseWeekRehearsal entryPoint="training-check" today={date} client={client} />);
+    await screen.findByRole("region", { name: "Accepted first base week" });
+    expect(acceptedRegion()).toHaveTextContent("24 min total outing");
+    await user.click(within(acceptedRegion()).getByText("Your run/walk check-ins"));
+    expect(within(acceptedRegion()).getByText("Nov 27")).toBeVisible();
+  });
+
+  it("keeps an exact seconds-based routine editable and preserves earlier credit with no recorded date", async () => {
+    const user = userEvent.setup();
+    const entry: FirstBaseWeekEntry = { ...handoff, routine: { ...handoff.routine,
+      outings: handoff.routine.outings.map(outing => ({ ...outing, minutes: 290 / 60 })),
+      weeks: [ { start: null, end: null, outcome: "comfortable_full" }, handoff.routine.weeks[1] ],
+    } };
+    render(<FirstBaseWeekRehearsal entryPoint="training-check" today={createDateOnly("2026-12-11")} starterEntry={entry} />);
+    const day = screen.getByLabelText("Friday minutes");
+    expect(day).toHaveValue("4:50");
+    await user.clear(day);
+    await user.type(day, "4:55");
+    expect(screen.getByRole("group", {name:"Your run/walk check-ins"})).toHaveTextContent("dates unrecorded");
+    await user.selectOptions(screen.getByLabelText("Longer outing day"), "friday");
+    await user.selectOptions(screen.getByLabelText("Could you comfortably repeat your usual week?"), "true");
+    await user.selectOptions(screen.getByLabelText("Do you feel ready to build?"), "true");
+    await user.selectOptions(screen.getByLabelText(/Any unusual pain/), "clear");
+    await user.click(screen.getByRole("button", {name:"Review first base week"}));
+    expect(previewRegion()).toHaveTextContent("2 of your recent weeks count");
+    expect(within(previewRegion()).getByText("Friday").closest("li")).toHaveTextContent("16 min 55 sec total outing");
+  });
+
+  it("sends the runner back to the current check-in if the reviewed starter changed on another device", async () => {
+    const user = userEvent.setup();
+    const onOpenStarter = vi.fn();
+    const client: FirstBaseWeekClient = {
+      load: vi.fn(async () => null),
+      saveCheck: vi.fn(),
+      save: vi.fn().mockRejectedValue(Object.assign(new Error("Your run/walk week changed."), { code: "functions/aborted" })),
+    };
+    render(<FirstBaseWeekRehearsal entryPoint="training-check" today={today} starterEntry={handoff} client={client} onOpenStarter={onOpenStarter} />);
+    await user.selectOptions(await screen.findByLabelText("Longer outing day"), "sunday");
+    await user.selectOptions(screen.getByLabelText("Could you comfortably repeat your usual week?"), "true");
+    await user.selectOptions(screen.getByLabelText("Do you feel ready to build?"), "true");
+    await user.selectOptions(screen.getByLabelText(/Any unusual pain/), "clear");
+    await user.click(screen.getByRole("button", { name: "Review first base week" }));
+    await user.click(screen.getByRole("button", { name: "Accept this week" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your run/walk week changed.");
+    await user.click(screen.getByRole("button", { name: "Reopen run/walk check-in" }));
+    expect(onOpenStarter).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Reload saved week" })).toBeNull();
+  });
   it("offers the travel-return check when a break interrupts a three-by-20 routine", async () => {
     const user = userEvent.setup();
     const onOpenReturnWeek = vi.fn();

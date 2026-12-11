@@ -97,6 +97,26 @@ function comfortableSecondDayHistory(continued: BaseWeekCheckAction["choice"][] 
 }
 
 describe("Training Check after the first base week", () => {
+  it("shows exact interval minutes and seconds in a check-in and its follow-up week", async () => {
+    const user = userEvent.setup();
+    const saved = acceptedFirstBaseWeek({
+      version: FIRST_BASE_WEEK_VERSION, reviewDate: firstDate, weekStart: firstDate,
+      input: {
+        ...opening.input,
+        outings: opening.input.outings.map(outing => ({ ...outing, minutes: 352 / 60 })),
+        mode: { kind: "run_walk", runSeconds: 47, walkSeconds: 41 },
+      },
+    }, 1);
+    render(<FirstBaseWeekRehearsal entryPoint="training-check" today={friday} client={directAccount(saved)} />);
+    await report(user, "comfortable");
+    expect(select(/^Monday, Dec 7 · 5:52 min/)).toBeVisible();
+    expect(screen.getByRole("option", { name: /Wednesday · 9:52 min/ })).toBeVisible();
+    await preview(user, "build");
+    const proposal = screen.getByRole("region", { name: "Next base week preview" });
+    expect(proposal).toHaveTextContent(/Wednesday, Dec 16.*9:52 min.*Previously 7:52 min/);
+    expect(proposal).toHaveTextContent("21:36 minutes this week");
+  });
+
   it("offers repeat and growth after a comfortable week, dating only the chosen day at 24 minutes; acceptance reopens from Setup", async () => {
     const user = userEvent.setup(),
       client = directAccount();
