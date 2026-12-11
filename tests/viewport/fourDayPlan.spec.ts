@@ -24,9 +24,12 @@ test("reviews both compatible priorities and applies a change to just the select
   await preview.getByRole("button", { name: "Accept plan for this rehearsal" }).click();
 
   const accepted = page.getByRole("region", { name: "Accepted four-day plan" });
-  const weekSelector = accepted.getByLabel("Week to check");
+  const entry = accepted.getByRole("button", {name: "Review a schedule conflict"});
+  await entry.click();
+  const dialog = page.getByRole("dialog", {name: "Training Check"});
+  const weekSelector = dialog.getByLabel("Week to check");
   await weekSelector.selectOption("6");
-  const check = accepted.getByRole("region", { name: "One-week Training Check" });
+  const check = dialog.getByRole("region", { name: "One-week Training Check" });
   await check.getByLabel("Thursday time limit (minutes)").fill("60");
   await check.getByLabel("Tuesday time limit (minutes)").fill("70");
   await check.getByLabel("Tuesday comfortable easy distance (miles)").fill("7");
@@ -45,6 +48,8 @@ test("reviews both compatible priorities and applies a change to just the select
   await check.getByRole("button", { name: "Apply this week in rehearsal" }).click();
   await expect(weekSelector.getByRole("option", { name: /Week 6 ·/ })).toContainText("32 training miles");
   await expect(weekSelector.getByRole("option", { name: /Week 7 ·/ })).toContainText("34 training miles");
+  await dialog.getByRole("button", {name: "Back to Plan"}).click();
+  await expect(entry).toBeFocused();
   const surface = page.getByRole("region", { name: "Four-day marathon plan rehearsal" });
   const bounds = await surface.boundingBox();
   expect(bounds).not.toBeNull();

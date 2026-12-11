@@ -140,7 +140,7 @@ export default function InternalFourDayPlanRehearsal({
         timeZone={account.timeZone ?? createIanaTimeZone("UTC")}
       />
     );
-  return <FourDayWorkspace />;
+  return <FourDayWorkspace fromPlan={fromPlan} />;
 }
 
 function AccountWorkspace({
