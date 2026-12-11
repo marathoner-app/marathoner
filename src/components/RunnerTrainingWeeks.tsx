@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { createFirebaseFiveDayAccountWeekClient } from "../services/firebaseFiveDayAccountWeekClient";
 import { createFirebaseFiveDayWeekEvidenceClient } from "../services/firebaseFiveDayWeekEvidenceClient";
 import { createFirebaseFiveDayNextWeekClient } from "../services/firebaseFiveDayNextWeekClient";
+import { isTwoDayTestFlightAccount } from "../domain/training/testFlightRunnerAccounts";
 import { useTrainingData } from "../training/useTrainingData";
 import { restoreFiveDayAccountWeek } from "../domain/training/fiveDayAccountWeek";
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
@@ -60,9 +61,10 @@ export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
   const evidenceClient = useMemo(() => createFirebaseFiveDayWeekEvidenceClient(ownerId), [ownerId]);
 
   return <PublishWeekContext.Provider value={publish}>
+    {import.meta.env.MODE === "ios-beta" && isTwoDayTestFlightAccount(ownerId) ? children(null, updating) :
     <InternalFiveDayAccountWeek ownerId={ownerId} client={client} evidenceClient={evidenceClient}
       nextWeekClient={nextWeekClient} surface={surface} trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
       {panel => children(panel, updating)}
-    </InternalFiveDayAccountWeek>
+    </InternalFiveDayAccountWeek>}
   </PublishWeekContext.Provider>;
 }

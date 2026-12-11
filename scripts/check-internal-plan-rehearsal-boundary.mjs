@@ -82,7 +82,7 @@ const forbiddenBuildText = [
 const pairedRunnerMarkers = new Set([
   'five-day-training-check@1', 'five-day-controlled-stretches@1', 'five-day-account-week@1',
   'Review week in Training Check', 'first-base-week@1', 'base-week-check@1', 'base-block@1',
-  'base-block@2', 'base-block@3', 'learn-to-run@1',
+  'base-block@2', 'base-block@3', 'learn-to-run@1', 'two-day-foundation@1',
 ])
 const textExtensions = new Set(['.css', '.html', '.js', '.json', '.map', '.txt'])
 

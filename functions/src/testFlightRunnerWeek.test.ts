@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Firestore } from 'firebase-admin/firestore'
 import { betaIosRegistration, executeTestFlightRunnerWeek } from './testFlightRunnerWeek.js'
+import { executeTwoDayFoundation } from './twoDayFoundation.js'
 import { executeLearnToRun } from './learnToRun.js'
 import { executeFirstBaseWeek } from './firstBaseWeek.js'
 import { executeFiveDayAccountWeek } from './fiveDayAccountWeek.js'
 import { executeFiveDayWeekEvidence } from './fiveDayWeekEvidence.js'
 import { executeFiveDayNextWeek } from './fiveDayNextWeek.js'
 
+vi.mock('./twoDayFoundation.js', () => ({ executeTwoDayFoundation: vi.fn() }))
 vi.mock('./learnToRun.js', () => ({ executeLearnToRun: vi.fn() }))
 vi.mock('./firstBaseWeek.js', () => ({ executeFirstBaseWeek: vi.fn() }))
 vi.mock('./fiveDayAccountWeek.js', () => ({ executeFiveDayAccountWeek: vi.fn() }))
@@ -33,6 +35,27 @@ describe('paired TestFlight access', () => {
     await expect(executeTestFlightRunnerWeek(call, project, betaIosRegistration, true, async () => false)).rejects.toMatchObject({ code: 'permission-denied' })
     await expect(executeTestFlightRunnerWeek({ ...call, ownerId: 'beta-959-established' }, project, betaIosRegistration, true, eligible)).rejects.toMatchObject({ code: 'invalid-argument' })
     expect(executeLearnToRun).not.toHaveBeenCalled()
+  })
+  it('opens the personal two-day calendar only for the dedicated tester', async () => {
+    const uid = 'beta-967-two-day'
+    const envelope = { action: 'load', expectedOwnerId: uid }
+    const twoDay = { ...call, ownerId: uid, data: { operation: 'twoDay', request: envelope } }
+    await executeTestFlightRunnerWeek(twoDay, project, betaIosRegistration, true, eligible)
+    expect(eligible).toHaveBeenCalledWith('plan')
+    expect(executeTwoDayFoundation).toHaveBeenCalledWith({ ...twoDay, data: { ...envelope, trainingWeek: true } })
+    await expect(executeTestFlightRunnerWeek({ ...twoDay, data: { operation: 'fiveDay', request: envelope } }, project, betaIosRegistration, true, eligible)).rejects.toMatchObject({ code: 'permission-denied' })
+    for (const id of [ownerId, 'beta-959-established', 'other-approved-runner']) {
+      await expect(executeTestFlightRunnerWeek({ ...call, ownerId: id, data: { operation: 'twoDay', request: { ...envelope, expectedOwnerId: id } } }, project, betaIosRegistration, true, eligible)).rejects.toMatchObject({ code: 'permission-denied' })
+    }
+    expect(executeTwoDayFoundation).toHaveBeenCalledTimes(1)
+  })
+  it('requires adaptation access to accept a two-day check-in', async () => {
+    const uid = 'beta-967-two-day'
+    const denied = vi.fn(async () => false)
+    const envelope = { action: 'save', expectedOwnerId: uid, mutation: { action: { kind: 'check' } } }
+    await expect(executeTestFlightRunnerWeek({ ...call, ownerId: uid, data: { operation: 'twoDay', request: envelope } }, project, betaIosRegistration, true, denied)).rejects.toMatchObject({ code: 'permission-denied' })
+    expect(denied).toHaveBeenCalledWith('adaptation')
+    expect(executeTwoDayFoundation).not.toHaveBeenCalled()
   })
   it.each([
     ['firstRuns', executeLearnToRun], ['base', executeFirstBaseWeek], ['fiveDay', executeFiveDayAccountWeek],
