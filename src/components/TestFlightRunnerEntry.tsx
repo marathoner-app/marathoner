@@ -1,0 +1,45 @@
+import { useEffect, useMemo, useState } from "react";
+import { createIanaTimeZone, dateOnlyInTimeZone, isIanaTimeZone } from "../domain/training/dates";
+import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
+import { createFirstBaseWeekClient, type FirstBaseWeekRequest } from "../services/firstBaseWeekClient";
+import { createLearnToRunClient, type LearnToRunRequest } from "../services/learnToRunClient";
+import { testFlightWeekTransport } from "../services/firebaseWeekTransport";
+import FirstBaseWeekRehearsal, { type FirstBaseWeekEntry } from "./FirstBaseWeekRehearsal";
+import LearnToRunRehearsal from "./LearnToRunRehearsal";
+import type { RunnerPathwayEntryProps } from "./RunnerPathwayEntry";
+
+const starterTransport = testFlightWeekTransport<LearnToRunRequest>("firstRuns");
+const baseTransport = testFlightWeekTransport<FirstBaseWeekRequest>("base");
+
+export default function TestFlightRunnerEntry({ ownerId, entryPoint, profile, activePlanId, baseWeekActive, timeZone }: RunnerPathwayEntryProps) {
+  const zone = useMemo(() => {
+    const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return timeZone ?? (isIanaTimeZone(local) ? local : createIanaTimeZone("UTC"));
+  }, [timeZone]);
+  const starter = useMemo(() => createLearnToRunClient(ownerId, starterTransport, zone), [ownerId, zone]);
+  const base = useMemo(() => createFirstBaseWeekClient(ownerId, baseTransport, zone, true), [ownerId, zone]);
+  const [open, setOpen] = useState<"starter" | "base" | null>(null);
+  const [entry, setEntry] = useState<FirstBaseWeekEntry>();
+  const [today, setToday] = useState(() => dateOnlyInTimeZone(new Date(), zone));
+  useEffect(() => {
+    const refresh = () => setToday(dateOnlyInTimeZone(new Date(), zone));
+    refresh();
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener("focus", refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [zone]);
+  if (activePlanId && activePlanId !== developmentWeekPlanIds.learnToRun) return null;
+  const activeBase = baseWeekActive && activePlanId === developmentWeekPlanIds.learnToRun;
+  return <section className="first-base-week-entry">
+    <button type="button" aria-expanded={open !== null} onClick={() => {
+      setEntry(undefined);
+      setOpen(open ? null : activeBase ? "base" : "starter");
+    }}>{activeBase ? "Training Check for base building" : activePlanId ? "Training Check for first runs" : "Start with run/walk"}</button>
+    {open === "starter" && <LearnToRunRehearsal today={today} client={starter} profile={profile}
+      activePlanId={activePlanId} baseWeekActive={activeBase} requireCreditedBaseHandoff onOpenBaseWeek={handoff => {
+        setEntry(handoff); setOpen("base");
+      }} />}
+    {open === "base" && <FirstBaseWeekRehearsal entryPoint={entryPoint === "first-week" ? "setup" : entryPoint}
+      today={today} client={base} starterEntry={entry} onOpenStarter={() => setOpen("starter")} />}
+  </section>;
+}

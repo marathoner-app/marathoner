@@ -136,3 +136,11 @@ describe('methodology artifact build boundary', () => {
     ).rejects.toThrow('cannot allow both')
   })
 })
+
+it('admits personal training only in the paired iOS candidate and still excludes practice tools', async () => {
+  const directory = await createBuild('testFlightRunnerWeek learn-to-run@1 internalLearnToRun Save the 24-mile practice week')
+  const general = await findInternalPlanRehearsalLeaks(directory, { allowClosedBetaProvisionalMethodology: true })
+  expect(general.map(leak => leak.forbiddenText)).toEqual(expect.arrayContaining(['testFlightRunnerWeek', 'learn-to-run@1']))
+  const paired = await findInternalPlanRehearsalLeaks(directory, { pairedRunnerIos: true, allowClosedBetaProvisionalMethodology: true })
+  expect(paired.map(leak => leak.forbiddenText)).toEqual(['internalLearnToRun', 'Save the 24-mile practice week'])
+})

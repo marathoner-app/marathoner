@@ -1,3 +1,4 @@
+import { isTestFlightRunnerAccount } from "./domain/training/testFlightRunnerAccounts";
 import {
   lazy,
   Suspense,
@@ -78,14 +79,15 @@ const InternalPlanProposalRehearsal =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/InternalPlanProposalRehearsalLive"))
     : null;
+const pairedTestFlight = import.meta.env.MODE === "ios-beta" && import.meta.env.VITE_PAIRED_RUNNER_TESTFLIGHT === "true";
 const InternalFiveDayAccountWeek =
-  isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
+  pairedTestFlight || isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/InternalFiveDayAccountWeekLive"))
     : null;
 const RunnerPathwayEntry =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/RunnerPathwayEntry"))
-    : null;
+    : pairedTestFlight ? lazy(() => import("./components/TestFlightRunnerEntry")) : null;
 const InternalSessionPlanNotice =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/InternalSessionPlanNotice"))
@@ -515,7 +517,7 @@ type AuthenticatedExperienceProps = {
 };
 
 function AuthenticatedExperience(props: AuthenticatedExperienceProps) {
-  if (!InternalFiveDayAccountWeek) return <TrainingScreens {...props} />;
+  if (!InternalFiveDayAccountWeek || (pairedTestFlight && !isTestFlightRunnerAccount(props.ownerId))) return <TrainingScreens {...props} />;
   return <Suspense fallback={<SignedInStartupScreen />}>
     <InternalFiveDayAccountWeek ownerId={props.ownerId} surface={props.activeSection === "plan" ? "plan" : "home"}>
       {panel => <TrainingScreens {...props} fiveDayWeek={panel} />}
@@ -549,12 +551,13 @@ function TrainingScreens({
   const runnerProfileOpeningTriggerRef = useRef<HTMLElement | null>(null);
   const runnerProfileTriggerRef = useRef<HTMLButtonElement>(null);
   const restoreRunnerProfileFocus = useRef(false);
-  const onboardingComplete = isRunnerProfileOnboardingComplete(training.profile, RunnerPathwayEntry !== null);
+  const pathwayEnabled = RunnerPathwayEntry !== null && (!pairedTestFlight || isTestFlightRunnerAccount(ownerId));
+  const onboardingComplete = isRunnerProfileOnboardingComplete(training.profile, pathwayEnabled);
   const synchronizedActivePlan = useMemo(
     () => training.plans.find((plan) => plan.status === "active") ?? null,
     [training.plans],
   );
-  const baseWeekActive = RunnerPathwayEntry !== null && synchronizedActivePlan !== null &&
+  const baseWeekActive = pathwayEnabled && synchronizedActivePlan !== null &&
     training.workouts.some(workout => workout.planId === synchronizedActivePlan.id && workout.phase === "base_building");
   const planSurfaceData = useMemo(
     () =>
@@ -734,12 +737,12 @@ function TrainingScreens({
 
         {showOnboarding && (
           <RunnerOnboarding
-            allowTrainingFirst={RunnerPathwayEntry !== null}
+            allowTrainingFirst={pathwayEnabled}
             profile={training.profile}
             onSave={training.saveProfile}
             onClose={closeOnboarding}
           >
-            {RunnerPathwayEntry && (
+            {pathwayEnabled && RunnerPathwayEntry && (
               <Suspense fallback={null}>
                 <RunnerPathwayEntry
                   key={ownerId}
@@ -845,7 +848,7 @@ function TrainingScreens({
 
         {!activeSection && hasReadableTraining && showExistingHomeBehindOnboarding && (
           <div className="home-training-support">
-          {RunnerPathwayEntry && !showOnboarding && (
+          {pathwayEnabled && RunnerPathwayEntry && !showOnboarding && (
             <Suspense fallback={null}>
               <RunnerPathwayEntry
                 key={ownerId}

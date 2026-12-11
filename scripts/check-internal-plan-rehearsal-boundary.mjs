@@ -78,6 +78,12 @@ const forbiddenBuildText = [
   'Frozen completed-run evidence',
   'marathoner:internal-plan-rehearsal:frozen-activation:v1',
 ]
+// The signed pair uses these shared decoders and the weekly review control.
+const pairedRunnerMarkers = new Set([
+  'five-day-training-check@1', 'five-day-controlled-stretches@1', 'five-day-account-week@1',
+  'Review week in Training Check', 'first-base-week@1', 'base-week-check@1', 'base-block@1',
+  'base-block@2', 'base-block@3', 'learn-to-run@1',
+])
 const textExtensions = new Set(['.css', '.html', '.js', '.json', '.map', '.txt'])
 
 async function collectTextFiles(directory) {
@@ -99,6 +105,7 @@ async function collectTextFiles(directory) {
 export async function findInternalPlanRehearsalLeaks(
   directory,
   {
+    pairedRunnerIos = false,
     allowProvisionalPlanDogfood = false,
     allowClosedBetaProvisionalMethodology = false,
   } = {},
@@ -112,7 +119,8 @@ export async function findInternalPlanRehearsalLeaks(
   const leaks = []
   const files = await collectTextFiles(directory)
   const forbiddenValues = [
-    ...forbiddenBuildText,
+    ...forbiddenBuildText.filter(marker => !(pairedRunnerIos && pairedRunnerMarkers.has(marker))),
+    ...(pairedRunnerIos ? ['Save the 24-mile practice week'] : ['testFlightRunnerWeek']),
     ...(allowProvisionalPlanDogfood ||
     allowClosedBetaProvisionalMethodology
       ? []
@@ -126,6 +134,8 @@ export async function findInternalPlanRehearsalLeaks(
   for (const file of files) {
     const contents = await readFile(file, 'utf8')
     for (const forbiddenText of forbiddenValues) {
+      // Shared stylesheet selectors do not expose the internal page or its entry points.
+      if (pairedRunnerIos && forbiddenText === 'internal-plan-rehearsal' && path.extname(file) === '.css') continue
       if (contents.includes(forbiddenText)) {
         leaks.push({ file, forbiddenText })
       }
@@ -159,7 +169,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const allowClosedBetaProvisionalMethodology = flags.includes(
     '--allow-closed-beta-provisional-methodology',
   )
+  const pairedRunnerIos = process.env.VITE_PAIRED_RUNNER_TESTFLIGHT === 'true' &&
+    path.basename(resolvedOutputDirectory) === 'dist-ios' && allowClosedBetaProvisionalMethodology
   const leaks = await findInternalPlanRehearsalLeaks(resolvedOutputDirectory, {
+    pairedRunnerIos,
     allowProvisionalPlanDogfood,
     allowClosedBetaProvisionalMethodology,
   })

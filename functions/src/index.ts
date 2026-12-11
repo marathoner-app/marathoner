@@ -68,6 +68,7 @@ import {
   INTERNAL_ADAPTATION_RECOMMENDATIONS_ENABLED_PARAM,
   shouldEnableInternalAdaptationRecommendations,
 } from './internalAdaptationRecommendationActivation.js'
+import { executeTestFlightRunnerWeek } from './testFlightRunnerWeek.js'
 import { accountPlanStorageEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 import { executeTwoDayFoundation } from './twoDayFoundation.js'
 import { executeReturnWeek } from './returnWeek.js'
@@ -421,6 +422,20 @@ function rehearsalPlanCallable<Plan>(
     }),
   )
 }
+
+export const testFlightRunnerWeek = onCall({ enforceAppCheck: true, invoker: 'public' }, async request => {
+  const ownerId = request.auth?.uid ?? null
+  const projectId = gcloudProject.value()
+  return executeTestFlightRunnerWeek({
+    database, ownerId, data: request.data, appVerified: request.app !== undefined, enabled: true,
+  }, projectId, request.app?.appId, request.auth?.token.email_verified === true, async capability => {
+    const serverArtifactVersion = closedBetaMethodologyManifest.artifacts.find(artifact => artifact.kind === capability)?.version ?? ''
+    const decision = await closedBetaMethodologyEligibilityStore.evaluate({
+      ownerId, projectId, capability, serverArtifactVersion, inputDisposition: 'supported',
+    })
+    return decision.status === 'allowed'
+  })
+})
 
 export const internalThreeDayCalendar = rehearsalPlanCallable(threeDayCalendarEnabled, executeThreeDayCalendar)
 export const internalFiveDayAccountWeek = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayAccountWeek)
