@@ -7,6 +7,8 @@ import { scheduleWeekdays, weekdays } from "../domain/training/rehearsalWeekCale
 import type { FiveDayCheckPreview } from "../domain/training/fiveDayTrainingCheck";
 import type { FiveDayAccountWeekClient } from "../services/fiveDayAccountWeekClient";
 import type { FiveDayWeekEvidenceClient } from "../services/fiveDayWeekEvidenceClient";
+import type { FiveDayNextWeekClient, SavedFiveDayNextWeek } from "../services/fiveDayNextWeekClient";
+import InternalFiveDayNextWeek, { ActiveFiveDayNextWeek } from "./InternalFiveDayNextWeek";
 import InternalFiveDayWeekCheck from "./InternalFiveDayWeekCheck";
 import "./InternalPlanProposalRehearsal.css";
 import "./InternalFiveDayAccountWeek.css";
@@ -15,11 +17,12 @@ interface Props {
   ownerId: string;
   client: FiveDayAccountWeekClient;
   evidenceClient?: FiveDayWeekEvidenceClient;
+  nextWeekClient?: FiveDayNextWeekClient;
   surface: "home" | "plan";
   children?: (panel: ReactNode) => ReactNode;
 }
 
-type Loaded = { status: "loading" } | { status: "ready"; week: SavedFiveDayAccountWeek | null }
+type Loaded = { status: "loading" } | { status: "ready"; week: SavedFiveDayAccountWeek | null; nextWeek: SavedFiveDayNextWeek | null }
   | { status: "error"; message: string };
 
 const dateLabel = new Intl.DateTimeFormat("en-US", {
@@ -83,27 +86,32 @@ function Review({ week, busy, onSave }: {
   </fieldset>;
 }
 
-function AccountWeek({ client, evidenceClient, surface, children }: Omit<Props, "ownerId">) {
+function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children }: Omit<Props, "ownerId">) {
   const [state, setState] = useState<Loaded>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let current = true;
-    void client.load().then(week => {
-      if (current) setState({ status: "ready", week });
+    void client.load().then(async week => {
+      const nextWeek = week?.accepted && nextWeekClient ? await nextWeekClient.load() : null;
+      if (current) setState({ status: "ready", week, nextWeek });
     }).catch(() => {
       if (current) setState({ status: "error", message: "Could not read the saved practice week for this account. Check access to the development rehearsal and try again." });
     });
     return () => { current = false; };
-  }, [client, attempt]);
+  }, [client, nextWeekClient, attempt]);
+  function reload() {
+    setState({ status: "loading" });
+    setAttempt(a => a + 1);
+  }
   async function save(mutation: FiveDayAccountMutation) {
     if (state.status !== "ready" || saving.current) return;
     saving.current = true;
     setBusy(true);
     try {
       const week = await client.save(state.week?.revision ?? 0, mutation, crypto.randomUUID());
-      setState({ status: "ready", week });
+      setState({ status: "ready", week, nextWeek: null });
     } catch (error) {
       const stale = error instanceof Error && "code" in error && error.code === "functions/aborted";
       setState({ status: "error", message: stale
@@ -117,13 +125,23 @@ function AccountWeek({ client, evidenceClient, surface, children }: Omit<Props, 
   const saved = state.status === "ready" ? state.week : null;
   const week = saved ? restoreFiveDayAccountWeek(saved) : null;
   const credit = saved ? evaluateFiveDayAccountWednesday(saved, initialFeedback).credit : null;
+  const openingActivity = saved && week && credit && <details><summary>Opening week’s practice activity</summary>
+    <p>Week of {dateText(saved.openingStartDate)}. The example runner completed {credit.requiredCompleted}/{credit.requiredTotal} required runs
+      and logged {credit.actualMiles} actual miles, including {credit.optionalMiles} optional miles.</p>
+    <ul>{scheduleWeekdays(saved.openingStartDate, weekdays).map(({ day, date }) => {
+      const report = saved.reports[day];
+      if (!report || report.outcome === "skipped") return null;
+      const optional = week.days.some(outing => outing.day === day && outing.kind === "off");
+      return <li key={date}><time dateTime={date}>{dateText(date)}</time> · {report.actualMiles} mi · {optional ? "Optional" : "Required"} · {report.outcome}</li>;
+    })}</ul>
+  </details>;
   const panel = <section className="internal-plan-rehearsal five-day-account-week" aria-label="Saved five-day rehearsal">
     <header><p className="internal-plan-rehearsal-eyebrow">Development account rehearsal · {surface === "home" ? "Home" : "Plan"}</p>
       <h2>Saved five-day rehearsal</h2></header>
     {state.status === "loading" && <p role="status">Loading your saved practice week…</p>}
     {state.status === "error" && <>
       <p role="alert">{state.message}</p>
-      <button type="button" onClick={() => { setState({ status: "loading" }); setAttempt(a => a + 1); }}>Reload saved week</button>
+      <button type="button" onClick={reload}>Reload saved week</button>
     </>}
     {state.status === "ready" && !saved && <>
       <p>This example starts with five familiar runs totaling 24 miles, including a nine-mile Sunday. The weekly goal is 30 miles. No race is selected.</p>
@@ -131,25 +149,23 @@ function AccountWeek({ client, evidenceClient, surface, children }: Omit<Props, 
       {surface === "home" ? <button type="button" disabled={busy} onClick={() => void save({ kind: "start" })}>Save the 24-mile practice week</button>
         : <p>Start the practice week from Home when you’re ready.</p>}
     </>}
-    {saved && week && credit && <>
+    {state.status === "ready" && state.nextWeek && <>
+      <ActiveFiveDayNextWeek saved={state.nextWeek} />
+      {openingActivity}
+    </>}
+    {state.status === "ready" && !state.nextWeek && saved && week && credit && <>
       <h3>Practice week of {dateText(week.startDate)}</h3>
       <p>This worked example runs through {dateText(week.days[6].date)}.</p>
       <p>Weekly goal {saved.goalWeeklyMiles} mi · No race selected · Sunday long run</p>
       <WeekTable title="Saved practice week" week={week} />
-      <details><summary>Opening week’s practice activity</summary>
-        <p>Week of {dateText(saved.openingStartDate)}. The example runner completed {credit.requiredCompleted}/{credit.requiredTotal} required runs
-          and logged {credit.actualMiles} actual miles, including {credit.optionalMiles} optional miles.</p>
-        <ul>{scheduleWeekdays(saved.openingStartDate, weekdays).map(({ day, date }) => {
-          const report = saved.reports[day];
-          if (!report || report.outcome === "skipped") return null;
-          const optional = week.days.some(outing => outing.day === day && outing.kind === "off");
-          return <li key={date}><time dateTime={date}>{dateText(date)}</time> · {report.actualMiles} mi · {optional ? "Optional" : "Required"} · {report.outcome}</li>;
-        })}</ul>
-      </details>
+      {openingActivity}
       {saved.accepted ? <>
-        <p>The extra mile on Wednesday is saved. Check how the outing and recovery felt before considering any further change.</p>
+        <p>The extra mile on Wednesday is saved. Review the five outings to decide what comes next.</p>
         {surface === "home" && evidenceClient && <InternalFiveDayWeekCheck
-          key={week.startDate} weekStart={week.startDate} client={evidenceClient} />}
+          key={week.startDate} weekStart={week.startDate} client={evidenceClient}
+          renderDecision={nextWeekClient && ((evidence, editingOuting) => <InternalFiveDayNextWeek
+            client={nextWeekClient} evidence={evidence} editingOuting={editingOuting}
+            reload={reload} onAccepted={nextWeek => setState({ status: "ready", week: saved, nextWeek })} />)} />}
       </>
         : surface === "home" ? <Review key={saved.revision} week={saved} busy={busy} onSave={save} />
         : <p>You can compare a change to Wednesday from Home.</p>}

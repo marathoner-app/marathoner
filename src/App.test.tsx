@@ -844,6 +844,9 @@ describe('App five-day development rehearsal', () => {
     const evidenceLoad = vi.fn(async () => ({
       ...summarizeFiveDayWeekEvidence(accepted, [], {}), revision: 0
     }))
+    vi.doMock('./services/firebaseFiveDayNextWeekClient', () => ({
+      createFirebaseFiveDayNextWeekClient: () => ({ load: vi.fn(async () => null), save: vi.fn() })
+    }))
     vi.doMock('./services/firebaseFiveDayWeekEvidenceClient', () => ({
       createFirebaseFiveDayWeekEvidenceClient: () => ({ load: evidenceLoad, save: vi.fn() })
     }))
@@ -871,6 +874,7 @@ describe('App five-day development rehearsal', () => {
       expect(load).toHaveBeenCalledOnce()
     } finally {
       vi.doUnmock('./services/firebaseFiveDayAccountWeekClient')
+      vi.doUnmock('./services/firebaseFiveDayNextWeekClient')
       vi.doUnmock('./services/firebaseFiveDayWeekEvidenceClient')
       vi.doUnmock('./components/InternalPlanProposalRehearsalLive')
       vi.doUnmock('./components/RunnerPathwayEntry')

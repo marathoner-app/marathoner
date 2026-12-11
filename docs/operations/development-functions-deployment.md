@@ -112,6 +112,13 @@ document. Opening a Wednesday-only report displays it in the weekly review.
 The first edit saves the dated reports in the new format. Both callables
 check the same revision so a stale edit from an older client prompts a reload.
 
+`internalFiveDayNextWeek` uses the same development flag and membership
+check. It rereads the approved week, outing reports and dated Track runs
+in a transaction. Approval must match the evidence and calendar in the
+runner’s preview. It saves that decision once at
+`users/{uid}/internalRehearsals/fiveDayNextWeek`. Home and Plan can reopen
+the approved week and its historical check-in after later activity edits.
+
 `MARATHONER_INTERNAL_FIRST_BASE_WEEK_ENABLED` enables account storage for the
 first learn-to-run to base-building preview in the development project. The
 `internalFirstBaseWeek` callable defaults to disabled outside the emulator,

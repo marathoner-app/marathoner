@@ -1,8 +1,9 @@
 import type { Firestore } from 'firebase-admin/firestore'
 import { describe, expect, it, vi } from 'vitest'
+import { executeFiveDayNextWeek } from './fiveDayNextWeek.js'
 import { decodeSavedFiveDayFeedback, executeFiveDayWednesdayEvidence, executeFiveDayWeekEvidence } from './fiveDayWeekEvidence.js'
 
-describe.each([executeFiveDayWeekEvidence, executeFiveDayWednesdayEvidence])('five-day account evidence gate', execute => {
+describe.each([executeFiveDayWeekEvidence, executeFiveDayWednesdayEvidence, executeFiveDayNextWeek])('five-day account evidence gate', execute => {
   it.each([
     { ownerId: null, appVerified: true, enabled: true, code: 'unauthenticated' },
     { ownerId: 'owner', appVerified: false, enabled: true, code: 'permission-denied' },

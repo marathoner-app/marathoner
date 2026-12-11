@@ -28,6 +28,7 @@ const forbiddenBuildText = [
   'five-day-account-week@1',
   'internalFiveDayWednesdayEvidence', 'Review Wednesday in Training Check',
   'internalFiveDayWeekEvidence', 'Review week in Training Check',
+  'internalFiveDayNextWeek',
   'internalFourDayAccountPlan',
   'internalFirstBaseWeek',
   'internalThreeDayCalendar',

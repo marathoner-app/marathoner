@@ -11,9 +11,11 @@ import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
 import { evaluateFiveDayAccountWednesday, restoreFiveDayAccountWeek, type FiveDayAccountMutation } from '../../src/domain/training/fiveDayAccountWeek.js'
 import { createFiveDayAccountWeekClient, type FiveDayAccountWeekRequest } from '../../src/services/fiveDayAccountWeekClient.js'
 
+import { evaluateFiveDayNextWeek, type FiveDayNextWeekAnswers } from '../../src/domain/training/fiveDayNextWeek.js'
+import { createFiveDayNextWeekClient, type FiveDayNextWeekRequest } from '../../src/services/fiveDayNextWeekClient.js'
 import { createFiveDayWeekEvidenceClient, type FiveDayWeekEvidenceRequest } from '../../src/services/fiveDayWeekEvidenceClient.js'
 import { createFiveDayWednesdayEvidenceClient, type FiveDayWednesdayEvidenceRequest } from '../../src/services/fiveDayWednesdayEvidenceClient.js'
-import { isMaterialCommandResult } from '../../src/domain/materialCommands/contract.js'
+import { createRunUpdateCommand, isMaterialCommandResult } from '../../src/domain/materialCommands/contract.js'
 import { fiveDayTrackCommand } from '../../tests/support/fiveDayTrackCommand.js'
 
 const projectId = 'demo-marathoner'
@@ -42,8 +44,13 @@ function device(name: string) {
     currentOwner: () => auth.currentUser?.uid ?? null,
     call: async request => (await reviewWeek(request)).data,
   })
-  const record = httpsCallable<ReturnType<typeof fiveDayTrackCommand>, unknown>(functions, 'submitMaterialCommand')
-  return { app, auth, send, client, review, evidence, reviewWeek, weekEvidence, record }
+  const chooseNextWeek = httpsCallable<FiveDayNextWeekRequest, unknown>(functions, 'internalFiveDayNextWeek')
+  const nextWeek = (uid: string) => createFiveDayNextWeekClient(uid, {
+    currentOwner: () => auth.currentUser?.uid ?? null,
+    call: async request => (await chooseNextWeek(request)).data,
+  })
+  const record = httpsCallable<ReturnType<typeof fiveDayTrackCommand | typeof createRunUpdateCommand>, unknown>(functions, 'submitMaterialCommand')
+  return { app, auth, send, client, review, evidence, reviewWeek, weekEvidence, chooseNextWeek, nextWeek, record }
 }
 let first: ReturnType<typeof device>, fresh: ReturnType<typeof device>, other: ReturnType<typeof device>
 beforeAll(() => {
@@ -289,4 +296,99 @@ it.each([
   await expect(other.reviewWeek({ action: 'load', expectedOwnerId: runner.uid })).rejects.toMatchObject({ code: 'functions/permission-denied' })
   await expect(other.reviewWeek({ action: 'save', expectedOwnerId: runner.uid, expectedRevision: revision,
     mutation: { kind: 'clear', weekStart, date: wednesday }, requestId: randomUUID() })).rejects.toMatchObject({ code: 'functions/permission-denied' })
+}, 90_000)
+
+it.each(['increase', 'repeat'] as const)('accepts the next dated week once for the runner choosing %s', async choice => {
+  await prepareFiveDayTrackEmulator(store)
+  const runner = await enroll(first)
+  const stranger = await enroll(other)
+  const opening = await runner.client.save(0, { kind: 'start' }, randomUUID())
+  const weekStart = restoreFiveDayAccountWeek(opening).startDate
+  const source = await runner.client.save(1, { kind: 'acceptWednesday', reviewedWeekStart: weekStart,
+    feel: 'manageable', wouldRepeat: true, wednesdayAvailable: true, wednesdayLimitMinutes: 45 }, randomUUID())
+
+  // Enter through Track and confirm individual matches. A comfortable week only needs one overall report.
+  const full = first.weekEvidence(runner.uid)
+  let check = await full.load()
+  if (!check) throw new Error('Expected the reviewed schedule')
+  const skipped = choice === 'repeat'
+  for (const day of restoreFiveDayAccountWeek(source).days) {
+    if (!skipped && day.day === 'friday') continue
+    if (skipped && day.day === 'wednesday') {
+      check = await full.save(check.revision, { kind: 'skip', weekStart, date: day.date }, randomUUID())
+      continue
+    }
+    const run = (await first.record(fiveDayTrackCommand(day.date, day.kind === 'off' ? 2 : day.miles, randomUUID()))).data
+    if (!isMaterialCommandResult(run) || run.status !== 'run_completed') throw new Error('Track could not record ' + day.date)
+    if (day.kind !== 'off') {
+      check = await full.save(check.revision, { kind: 'confirm', weekStart, date: day.date, runId: run.completedRunId }, randomUUID())
+    }
+  }
+  check = await full.load()
+  if (!check) throw new Error('Expected a full week of activity')
+  expect(check.requiredCompleted).toBe(skipped ? 4 : 5)
+  expect(check.actualMiles).toBeCloseTo(skipped ? 25 : 27, 2)
+  expect(check.optionalMiles).toBeCloseTo(skipped ? 4 : 2, 2)
+  const answers: FiveDayNextWeekAnswers = {
+    weekFeel: 'comfortable', wouldRepeat: true, growDay: 'tuesday', timeLimitMinutes: 50, spacingWorks: true,
+    skips: skipped ? { [addDays(weekStart, 2)]: { reason: 'travel', affectsNextWeek: false } } : {},
+  }
+  const preview = evaluateFiveDayNextWeek(check, answers)
+  expect(preview[choice]?.startDate).toBe(addDays(weekStart, 7))
+  expect(preview[choice]?.totalMiles).toBe(skipped ? 25 : 26)
+  if (skipped) expect(preview.increase).toBeNull()
+  const next = first.nextWeek(runner.uid)
+  expect(await next.load()).toBeNull() // A preview can be cancelled without any write.
+
+  // A new Track entry leaves the report revision intact but requires another preview.
+  const lateRun = fiveDayTrackCommand(weekStart, 1, randomUUID())
+  const logged = (await first.record(lateRun)).data
+  if (!isMaterialCommandResult(logged) || logged.status !== 'run_completed') throw new Error('Expected the late Track entry')
+  await expect(next.save(check, answers, choice, randomUUID())).rejects.toMatchObject({ code: 'functions/aborted' })
+  expect(await next.load()).toBeNull()
+  let refreshed = await full.load()
+  if (!refreshed) throw new Error('Missing refreshed review')
+  if (choice === 'increase') {
+    // Edit an existing optional run through Track. Both the report revision and mileage stay the same.
+    const editPain = (expectedCompletedRunUpdatedAt: typeof logged.completedRunUpdatedAt, unusualPain: boolean) =>
+      createRunUpdateCommand(randomUUID(), { completedRunId: logged.completedRunId, expectedCompletedRunUpdatedAt,
+        input: { ...lateRun.command.input, unusualPain } })
+    const edit = (await first.record(editPain(logged.completedRunUpdatedAt, true))).data
+    if (!isMaterialCommandResult(edit) || edit.status !== 'run_updated') throw new Error('Expected a Track pain report')
+    await expect(next.save(refreshed, answers, choice, randomUUID())).rejects.toMatchObject({ code: 'functions/aborted' })
+    const withPain = await full.load()
+    if (!withPain) throw new Error('Missing dated week with the pain report')
+    expect(withPain).toMatchObject({ revision: refreshed.revision, actualMiles: refreshed.actualMiles, requiredCompleted: 5 })
+    expect(evaluateFiveDayNextWeek(withPain, answers)).toMatchObject({ repeat: null, increase: null, reasons: [expect.stringMatching(/pain/)] })
+    expect(await next.load()).toBeNull()
+    expect((await first.record(editPain(edit.completedRunUpdatedAt, false))).data).toMatchObject({ status: 'run_updated' })
+    refreshed = await full.load()
+    if (!refreshed) throw new Error('Expected the corrected Track evidence')
+  }
+  expect(refreshed.revision).toBe(check.revision)
+  expect(refreshed.actualMiles).toBeCloseTo(check.actualMiles + 1, 2)
+  const requestId = randomUUID()
+  await signInWithEmailAndPassword(fresh.auth, runner.email, password)
+  const secondDevice = fresh.nextWeek(runner.uid)
+  const [saved, same] = await Promise.all([
+    next.save(refreshed, answers, choice, requestId), secondDevice.save(refreshed, answers, choice, requestId),
+  ])
+  expect(same).toEqual(saved)
+  expect(saved).toMatchObject({ revision: 1, evidence: refreshed, answers, choice,
+    week: { startDate: addDays(weekStart, 7), totalMiles: skipped ? 25 : 26, goalWeeklyMiles: 30 } })
+  await expect(next.save(refreshed, answers, choice, randomUUID())).rejects.toMatchObject({ code: 'functions/aborted' })
+  const otherAnswers = { ...answers, timeLimitMinutes: 65 }
+  await expect(next.save(refreshed, otherAnswers, choice, requestId)).rejects.toMatchObject({ code: 'functions/already-exists' })
+  expect(await runner.client.load()).toEqual(source)
+  expect(await full.load()).toEqual(refreshed)
+  // Further Track changes cannot rewrite the accepted week or its original check-in.
+  expect((await first.record(fiveDayTrackCommand(weekStart, 1, randomUUID()))).data).toMatchObject({ status: 'run_completed' })
+  expect(await secondDevice.load()).toEqual(saved)
+  expect(await secondDevice.save(refreshed, answers, choice, requestId)).toEqual(saved)
+  expect(await other.nextWeek(stranger.uid).load()).toBeNull()
+  await expect(other.chooseNextWeek({ action: 'load', expectedOwnerId: runner.uid }))
+    .rejects.toMatchObject({ code: 'functions/permission-denied' })
+  await expect(other.chooseNextWeek({ action: 'save', expectedOwnerId: runner.uid, expectedRevision: 0,
+    requestId: randomUUID(), mutation: { reviewedDigest: '0'.repeat(64), answers, choice } }))
+    .rejects.toMatchObject({ code: 'functions/permission-denied' })
 }, 90_000)

@@ -1,0 +1,156 @@
+import { useRef, useState } from "react";
+import {
+  evaluateFiveDayNextWeek, initialFiveDayNextWeekAnswers, type FiveDayNextWeekAnswers,
+  type FiveDayNextWeekChoice, type FiveDayNextWeekPreview,
+} from "../domain/training/fiveDayNextWeek";
+import type { FiveDayNextWeekClient, SavedFiveDayNextWeek } from "../services/fiveDayNextWeekClient";
+import type { FiveDayWeekEvidenceSnapshot } from "../services/fiveDayWeekEvidenceClient";
+
+const dateLabel = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const dateText = (date: string) => dateLabel.format(new Date(date + "T12:00:00Z"));
+const titleCase = (day: string) => day.charAt(0).toUpperCase() + day.slice(1);
+const miles = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const skipReasons = { travel: "Travel", schedule: "Schedule conflict", felt_hard: "Training felt hard", other: "Other" } as const;
+type SkipReason = keyof typeof skipReasons;
+const growDays = ["tuesday", "wednesday", "thursday"] as const;
+
+function Schedule({ repeat, increase, active = false }: {
+  repeat: FiveDayNextWeekPreview; increase?: FiveDayNextWeekPreview | null; active?: boolean;
+}) {
+  return <table aria-label={active ? "Active practice week" : "Next week comparison"}>
+    <thead><tr><th scope="col">Date</th>
+      <th scope="col">{active ? "Approved run" : "Repeat this week’s distances"}</th>
+      {increase && <th scope="col">Add one easy mile</th>}
+    </tr></thead>
+    <tbody>{repeat.days.map((day, i) => day.miles > 0 && <tr key={day.date}>
+      <th scope="row"><time dateTime={day.date}>{dateText(day.date)}</time></th>
+      <td>{day.miles} mi · {day.estimatedMinutes} min</td>
+      {increase && <td>{increase.days[i].miles} mi · {increase.days[i].estimatedMinutes} min</td>}
+    </tr>)}</tbody>
+    <tfoot><tr><th scope="row">Weekly total</th><td>{repeat.totalMiles} mi</td>{increase && <td>{increase.totalMiles} mi</td>}</tr></tfoot>
+  </table>;
+}
+
+export function ActiveFiveDayNextWeek({ saved }: { saved: SavedFiveDayNextWeek }) {
+  const { evidence, answers, week } = saved;
+  return <>
+    <h3>Active practice week of {dateText(week.startDate)}</h3>
+    <p>Weekly goal {week.goalWeeklyMiles} mi · Sunday long run · Estimated at 10 min/mi</p>
+    <Schedule repeat={week} active />
+    <details><summary>Previous week’s Training Check</summary>
+      <p>Week of {dateText(evidence.weekStart)}. {evidence.requiredCompleted}/{evidence.days.length} prescribed runs completed.
+        {" "}{miles.format(evidence.actualMiles)} recorded miles, including {miles.format(evidence.optionalMiles)} optional miles.</p>
+      <p>{answers.weekFeel && `The week felt ${answers.weekFeel === "comfortable" ? "comfortable" : "unusually hard"}. `}
+        {answers.wouldRepeat && "You said you could repeat these five days."}</p>
+      <table aria-label="Previous week’s outings">
+        <thead><tr><th scope="col">Outing</th><th scope="col">Planned</th><th scope="col">Recorded</th><th scope="col">Check-in</th></tr></thead>
+        <tbody>{evidence.days.map(day => {
+          const skip = answers.skips[day.date];
+          const outcome = day.status === "skipped" ? "Skipped" : day.creditedRunId ? "Completed" : "Unreported";
+          return <tr key={day.date}><th scope="row"><time dateTime={day.date}>{dateText(day.date)}</time></th>
+            <td>{day.plannedMiles} mi</td><td>{miles.format(day.recordedMiles)} mi</td>
+            <td>{outcome}{skip && ` · ${skipReasons[skip.reason]} · ${skip.affectsNextWeek ? "Continues next week" : "This week only"}`}
+              {day.effort && (day.effort === "unusually_hard" ? " · Unusually hard" : " · Manageable")}
+              {day.recovery && (day.recovery === "recovered" ? " · Recovered" : " · Still recovering")}
+            </td></tr>;
+        })}</tbody>
+      </table>
+    </details>
+  </>;
+}
+
+type SkipDraft = { reason?: SkipReason; affectsNextWeek?: boolean };
+
+export default function InternalFiveDayNextWeek({ client, evidence, onAccepted, reload, editingOuting }: {
+  client: FiveDayNextWeekClient; evidence: FiveDayWeekEvidenceSnapshot;
+  onAccepted: (saved: SavedFiveDayNextWeek) => void; reload: () => void; editingOuting: boolean;
+}) {
+  const [weeklyAnswers, setAnswers] = useState<FiveDayNextWeekAnswers>(initialFiveDayNextWeekAnswers);
+  const [skipDrafts, setSkipDrafts] = useState<Record<string, SkipDraft>>({});
+  const [previewEvidence, setPreviewEvidence] = useState<FiveDayWeekEvidenceSnapshot | null>(null);
+  const preview = previewEvidence === evidence;
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  const missed = evidence.days.filter(day => day.status === "skipped");
+  // A corrected run match can remove a skip. Include answers only for currently skipped outings.
+  const skips: Record<string, FiveDayNextWeekAnswers["skips"][string]> = {};
+  for (const day of missed) {
+    const draft = skipDrafts[day.date];
+    if (draft?.reason && draft.affectsNextWeek !== undefined) {
+      skips[day.date] = { reason: draft.reason, affectsNextWeek: draft.affectsNextWeek };
+    }
+  }
+  const answers = { ...weeklyAnswers, skips };
+  const check = evaluateFiveDayNextWeek(evidence, answers);
+  function answer(patch: Partial<FiveDayNextWeekAnswers>) {
+    setAnswers(previous => ({ ...previous, ...patch }));
+    setPreviewEvidence(null);
+  }
+  function describeSkip(date: string, patch: SkipDraft) {
+    setSkipDrafts(previous => ({ ...previous, [date]: { ...previous[date], ...patch } }));
+    setPreviewEvidence(null);
+  }
+  async function accept(choice: FiveDayNextWeekChoice) {
+    if (!preview || editingOuting || saving.current || (choice === "repeat" ? !check.repeat : !check.increase)) return;
+    saving.current = true;
+    setBusy(true);
+    try {
+      onAccepted(await client.save(evidence, answers, choice, crypto.randomUUID()));
+    } catch (err) {
+      const stale = err instanceof Error && "code" in err && err.code === "functions/aborted";
+      setError(stale ? "The week changed while you were comparing it. Reload to review the latest activity and decision."
+        : "The decision could not be confirmed. Reload to check which week was saved.");
+      setPreviewEvidence(null);
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+  if (error) return <div><p role="alert">{error}</p><button type="button" onClick={reload}>Reload week decision</button></div>;
+  return <fieldset disabled={busy || editingOuting}>
+    <legend>Decide next week</legend>
+    <label>How did the week feel?
+      <select value={answers.weekFeel ?? ""} onChange={e => answer({ weekFeel: e.target.value === "comfortable" ? "comfortable" : e.target.value === "hard" ? "hard" : null })}>
+        <option value="">Choose an answer</option><option value="comfortable">Comfortable</option><option value="hard">Unusually hard</option>
+      </select></label>
+    <label>Could you repeat these five days?
+      <select value={answers.wouldRepeat === null ? "" : String(answers.wouldRepeat)} onChange={e => answer({ wouldRepeat: e.target.value === "" ? null : e.target.value === "true" })}>
+        <option value="">Choose an answer</option><option value="true">Yes</option><option value="false">No</option>
+      </select></label>
+    {missed.map(day => {
+      const draft = skipDrafts[day.date];
+      const name = titleCase(day.day);
+      return <div key={day.date}><label>Why did you skip {name}?
+        <select value={draft?.reason ?? ""} onChange={e => describeSkip(day.date, { reason: Object.keys(skipReasons).find((k): k is SkipReason => k === e.target.value) })}>
+          <option value="">Choose a reason</option>{Object.entries(skipReasons).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+        </select></label>
+        <label>Does this affect next {name}?
+          <select value={draft?.affectsNextWeek?.toString() ?? ""} onChange={e => describeSkip(day.date, { affectsNextWeek: e.target.value === "" ? undefined : e.target.value === "true" })}>
+            <option value="">Choose an answer</option><option value="true">Yes</option><option value="false">No</option>
+          </select></label>
+      </div>;
+    })}
+    <label>{missed.length ? "Which weekday has a time limit next week?" : "Which weekday has room for another easy mile?"}
+        <select value={answers.growDay ?? ""} onChange={e => answer({ growDay: growDays.find(day => day === e.target.value) ?? null, timeLimitMinutes: null, spacingWorks: null })}>
+          <option value="">{missed.length ? "No weekday limit" : "Compare a repeat only"}</option>{growDays.map(day => <option key={day} value={day}>{titleCase(day)}</option>)}
+        </select></label>
+      {answers.growDay && <>
+        <label>{titleCase(answers.growDay)} time limit next week in minutes (optional)
+          <input type="number" min="0" step="1" value={answers.timeLimitMinutes ?? ""} onChange={e => answer({ timeLimitMinutes: e.target.value === "" ? null : Number(e.target.value) })} />
+        </label>
+        {!missed.length && <label><input type="checkbox" checked={answers.spacingWorks === true} onChange={e => answer({ spacingWorks: e.target.checked })} /> An extra mile on this day leaves me enough recovery time</label>}
+      </>}
+    {check.reasons.length > 0 && <ul>{check.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
+    {!preview && <button type="button" disabled={!check.repeat} onClick={() => setPreviewEvidence(evidence)}>Preview next week</button>}
+    {preview && check.repeat && <section aria-label="Next week preview">
+      <h4>Week of {dateText(check.repeat.startDate)}</h4>
+      <p>Current schedule {check.repeat.previousTotalMiles} mi · Estimated at 10 min/mi</p>
+      <Schedule repeat={check.repeat} increase={check.increase} />
+      <button type="button" onClick={() => setPreviewEvidence(null)}>Cancel next week preview</button>
+      <button type="button" onClick={() => void accept("repeat")}>Repeat the {check.repeat.totalMiles}-mile week</button>
+      {check.increase && <button type="button" onClick={() => void accept("increase")}>Accept the {check.increase.totalMiles}-mile week</button>}
+    </section>}
+    {busy && <p role="status">Saving the next week…</p>}
+  </fieldset>;
+}

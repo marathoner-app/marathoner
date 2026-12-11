@@ -6,6 +6,9 @@ import { addDays } from "./rehearsalWeekCalendar.js";
 import type { CompletedRun, PerceivedEffort, Weekday } from "./types.js";
 import { METERS_PER_MILE } from "./units.js";
 
+// Keep credited activity distances and target comparisons at the precision shown in Training Check.
+export const fiveDayReviewMiles = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
 type Effort = "manageable" | "unusually_hard" | null;
 type Recovery = "recovered" | "still_recovering" | null;
 type Feedback = { readonly effort: Effort; readonly recovery: Recovery };
@@ -31,6 +34,7 @@ interface RecordedOuting {
   readonly durationSeconds: number;
   readonly source: "manual" | NonNullable<CompletedRun["importProvider"]>;
   readonly recordedEffort: PerceivedEffort | null;
+  readonly unusualPain?: boolean;
 }
 
 export type FiveDayWeekMutation = FiveDayOutingMutation & { readonly date: DateOnly };
@@ -102,7 +106,8 @@ export function decodeFiveDayOutingReport(value: unknown): FiveDayOutingReport |
 function describeRun(run: CompletedRun, date: DateOnly): RecordedOuting {
   return { runId: run.id, date, miles: run.distance / METERS_PER_MILE,
     startedAt: run.startedAt, timeZone: run.timeZone, durationSeconds: run.duration,
-    source: run.importProvider ?? "manual", recordedEffort: run.perceivedEffort ?? null };
+    source: run.importProvider ?? "manual", recordedEffort: run.perceivedEffort ?? null,
+    ...(run.unusualPain === undefined ? {} : { unusualPain: run.unusualPain }) };
 }
 
 export function isFiveDayWeekMutation(value: unknown): value is FiveDayWeekMutation {
@@ -253,6 +258,7 @@ export function isRecordedOuting(value: unknown): value is RecordedOuting {
   return object(value) && isCompletedRunIdValue(value.runId) && isDateOnly(value.date) && finiteMiles(value.miles)
     && isUtcDateTime(value.startedAt) && isIanaTimeZone(value.timeZone) && typeof value.durationSeconds === "number"
     && Number.isSafeInteger(value.durationSeconds) && value.durationSeconds >= 0
+    && (value.unusualPain === undefined || typeof value.unusualPain === "boolean")
     && (value.source === "manual" || value.source === "garmin_connect" || value.source === "apple_health")
     && (value.recordedEffort === null || ["much_easier_than_expected", "easier_than_expected", "about_right",
       "harder_than_expected", "much_harder_than_expected"].some(effort => effort === value.recordedEffort));

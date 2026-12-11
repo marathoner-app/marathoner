@@ -117,6 +117,7 @@ describe('methodology artifact build boundary', () => {
         'internalFiveDayAccountWeek', 'five-day-account-week@1',
         'internalFiveDayWednesdayEvidence', 'Review Wednesday in Training Check',
         'internalFiveDayWeekEvidence', 'Review week in Training Check',
+        'internalFiveDayNextWeek',
       ]
       const directory = await createBuild(markers.join(' '))
       const leaks = await findInternalPlanRehearsalLeaks(directory, flags)

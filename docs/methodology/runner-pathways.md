@@ -545,8 +545,8 @@ Extra outings count toward what the runner actually did. For example, 24
 required miles and six optional miles make 30 actual miles. The runner's
 chosen next week still starts at 24. Previewing a change leaves it there.
 Acceptance affects only the upcoming practice week. Keep the race choice,
-the opening-week log and the longer-term goal intact. The rehearsal does
-not decide a second increase or make up for an outing that was missed.
+the opening-week log and the longer-term goal intact. Use the next dated
+check-in to decide whether the runner can repeat or build on that week.
 
 In the saved 25-mile example, Wednesday is four miles and Sunday remains
 nine. Training Check uses dated runs from the approved week. An unlinked
@@ -564,6 +564,19 @@ gives 5/5 and 27 actual miles. Skipping the four-mile Wednesday and running
 two optional miles on each of Monday and Friday gives 4/5 and 25 actual
 miles. Each row shows its target, distance recorded on that date, and
 the runner’s outstanding check-in information.
+
+For the following week, five comfortable completions and a repeatable
+schedule support a choice between 25 miles and 26. The extra easy mile
+goes on a Tuesday, Wednesday or Thursday the runner chooses after
+checking time and recovery spacing. Sunday stays at nine. The time
+estimate uses this example runner’s ten-minute elapsed mile. A one-off
+travel miss supports repeating the same schedule when the runner can
+resume it. A confirmed shorter outing still earns completion credit.
+If it fell short at the precision shown in Training Check, ask what distance was
+repeatable before offering either schedule. An extra outing cannot fill
+that gap. A pain report, unresolved recovery or continuing scheduling
+conflict also calls for review. These options apply to this worked
+five-day example.
 
 ### Five-day 20-week rehearsal
 
