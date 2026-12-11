@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { createFirebaseFiveDayAccountWeekClient } from "../services/firebaseFiveDayAccountWeekClient";
-import { createFirebaseFiveDayWednesdayEvidenceClient } from "../services/firebaseFiveDayWednesdayEvidenceClient";
+import { createFirebaseFiveDayWeekEvidenceClient } from "../services/firebaseFiveDayWeekEvidenceClient";
 import InternalFiveDayAccountWeek from "./InternalFiveDayAccountWeek";
 
 export default function InternalFiveDayAccountWeekLive({ ownerId, surface, children }: {
@@ -9,7 +9,7 @@ export default function InternalFiveDayAccountWeekLive({ ownerId, surface, child
   children: (panel: ReactNode) => ReactNode;
 }) {
   const client = useMemo(() => createFirebaseFiveDayAccountWeekClient(ownerId), [ownerId]);
-  const evidenceClient = useMemo(() => createFirebaseFiveDayWednesdayEvidenceClient(ownerId), [ownerId]);
+  const evidenceClient = useMemo(() => createFirebaseFiveDayWeekEvidenceClient(ownerId), [ownerId]);
   return <InternalFiveDayAccountWeek ownerId={ownerId} client={client} evidenceClient={evidenceClient} surface={surface}>
     {children}
   </InternalFiveDayAccountWeek>;

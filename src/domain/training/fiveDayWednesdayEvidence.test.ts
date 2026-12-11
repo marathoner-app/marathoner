@@ -8,10 +8,11 @@ import { createCompletedRunId, createPlannedWorkoutId, createTrainingPlanId, cre
 import type { CompletedRun } from "./types";
 import { createDurationSeconds, milesToMeters } from "./units";
 
+const today = createDateOnly("2027-01-18");
 const weekStart = createDateOnly("2027-01-11");
-const opened = nextFiveDayAccountWeek(null, { kind: "start" }, weekStart);
+const opened = nextFiveDayAccountWeek(null, { kind: "start" }, today);
 const accepted = nextFiveDayAccountWeek(opened, { kind: "acceptWednesday", reviewedWeekStart: weekStart,
-  feel: "manageable", wouldRepeat: true, wednesdayAvailable: true, wednesdayLimitMinutes: null }, weekStart);
+  feel: "manageable", wouldRepeat: true, wednesdayAvailable: true, wednesdayLimitMinutes: null }, today);
 const recordedAt = createUtcDateTime("2027-01-20T12:00:00Z");
 function activity(id: string, start: string, miles: number, changes: Partial<CompletedRun> = {}): CompletedRun {
   return { userId: createUserId("runner"), id: createCompletedRunId(id),

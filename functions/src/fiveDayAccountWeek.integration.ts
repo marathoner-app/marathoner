@@ -11,6 +11,7 @@ import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
 import { evaluateFiveDayAccountWednesday, restoreFiveDayAccountWeek, type FiveDayAccountMutation } from '../../src/domain/training/fiveDayAccountWeek.js'
 import { createFiveDayAccountWeekClient, type FiveDayAccountWeekRequest } from '../../src/services/fiveDayAccountWeekClient.js'
 
+import { createFiveDayWeekEvidenceClient, type FiveDayWeekEvidenceRequest } from '../../src/services/fiveDayWeekEvidenceClient.js'
 import { createFiveDayWednesdayEvidenceClient, type FiveDayWednesdayEvidenceRequest } from '../../src/services/fiveDayWednesdayEvidenceClient.js'
 import { isMaterialCommandResult } from '../../src/domain/materialCommands/contract.js'
 import { fiveDayTrackCommand } from '../../tests/support/fiveDayTrackCommand.js'
@@ -36,8 +37,13 @@ function device(name: string) {
     currentOwner: () => auth.currentUser?.uid ?? null,
     call: async request => (await review(request)).data,
   })
+  const reviewWeek = httpsCallable<FiveDayWeekEvidenceRequest, unknown>(functions, 'internalFiveDayWeekEvidence')
+  const weekEvidence = (uid: string) => createFiveDayWeekEvidenceClient(uid, {
+    currentOwner: () => auth.currentUser?.uid ?? null,
+    call: async request => (await reviewWeek(request)).data,
+  })
   const record = httpsCallable<ReturnType<typeof fiveDayTrackCommand>, unknown>(functions, 'submitMaterialCommand')
-  return { app, auth, send, client, review, evidence, record }
+  return { app, auth, send, client, review, evidence, reviewWeek, weekEvidence, record }
 }
 let first: ReturnType<typeof device>, fresh: ReturnType<typeof device>, other: ReturnType<typeof device>
 beforeAll(() => {
@@ -201,3 +207,86 @@ it('uses actual Track receipts, preserves the approved week and restores private
   await expect(other.review({ action: 'save', expectedOwnerId: a.uid, expectedRevision: 4, requestId: randomUUID(),
     mutation: { kind: 'clear', weekStart } })).rejects.toMatchObject({ code: 'functions/permission-denied' })
 }, 60_000)
+
+it.each([
+  { wednesday: 'hard', completions: 5, actual: 27, optional: 2 },
+  { wednesday: 'skipped', completions: 4, actual: 25, optional: 4 },
+] as const)('restores the full week from Track when Wednesday was $wednesday', async scenario => {
+  await prepareFiveDayTrackEmulator(store)
+  const runner = await enroll(first)
+  const stranger = await enroll(other)
+  const opening = await runner.client.save(0, { kind: 'start' }, randomUUID())
+  const weekStart = restoreFiveDayAccountWeek(opening).startDate
+  const accepted = await runner.client.save(1, { kind: 'acceptWednesday', reviewedWeekStart: weekStart,
+    feel: 'manageable', wouldRepeat: true, wednesdayAvailable: true, wednesdayLimitMinutes: 45 }, randomUUID())
+  const planRef = store.doc('users/' + runner.uid + '/internalRehearsals/fiveDayWeek')
+  const planBefore = await planRef.get()
+  const rows = restoreFiveDayAccountWeek(accepted).days
+  const full = first.weekEvidence(runner.uid)
+  const old = first.evidence(runner.uid)
+  const ids = new Map<string, string>()
+  for (const day of rows) {
+    if (day.day === 'friday' && scenario.wednesday === 'hard') continue
+    if (day.day === 'wednesday' && scenario.wednesday === 'skipped') continue
+    const command = fiveDayTrackCommand(day.date, day.kind === 'off' ? 2 : day.miles, randomUUID())
+    const receipt = (await first.record(command)).data
+    if (!isMaterialCommandResult(receipt) || receipt.status !== 'run_completed') throw new Error('Expected a recorded Track run')
+    ids.set(day.date, receipt.completedRunId)
+    if (day.day === 'sunday') expect((await first.record(command)).data).toEqual(receipt)
+  }
+
+  // Use the original client and exercise the document shape that existed before the weekly review.
+  const wednesday = addDays(weekStart, 2)
+  const wednesdayId = ids.get(wednesday)
+  if (wednesdayId) {
+    await old.save(0, { kind: 'confirm', weekStart, runId: wednesdayId }, randomUUID())
+    await old.save(1, { kind: 'feedback', weekStart, runId: wednesdayId, effort: 'unusually_hard', recovery: null }, randomUUID())
+  } else {
+    await old.save(0, { kind: 'skip', weekStart }, randomUUID())
+  }
+  const startingRevision = wednesdayId ? 2 : 1
+  const reportsRef = store.doc('users/' + runner.uid + '/internalRehearsals/fiveDayWednesdayEvidence')
+  await reportsRef.update({ feedback: { version: 'five-day-wednesday-feedback@1', revision: startingRevision,
+    weekStart, report: { weekStart, resolution: wednesdayId ? { kind: 'confirmed', runId: wednesdayId } : { kind: 'skipped' },
+      effort: wednesdayId ? 'unusually_hard' : null, recovery: null } } })
+  const beforeReview = await reportsRef.get()
+
+  const review = await full.load()
+  if (!review) throw new Error('The accepted week needs a review')
+  expect(review.revision).toBe(startingRevision)
+  expect(review.days).toHaveLength(5)
+  expect(review.days.find(day => day.date === wednesday)).toMatchObject({ status: wednesdayId ? 'completed_unusually_hard' : 'skipped',
+    creditedRunId: wednesdayId ?? null, recovery: null })
+  expect((await reportsRef.get()).updateTime).toEqual(beforeReview.updateTime)
+  let revision = review.revision
+  for (const day of review.days.filter(day => day.date !== wednesday)) {
+    const runId = ids.get(day.date)
+    if (!runId) throw new Error('Expected a recorded outing on ' + day.date)
+    const mutation = { kind: 'confirm', weekStart, date: day.date, runId } as const
+    const requestId = randomUUID()
+    const saved = await full.save(revision, mutation, requestId)
+    expect(await full.save(revision, mutation, requestId)).toEqual(saved)
+    revision = saved.revision
+  }
+  await expect(old.save(startingRevision, { kind: 'clear', weekStart }, randomUUID())).rejects.toMatchObject({ code: 'functions/aborted' })
+  await signInWithEmailAndPassword(fresh.auth, runner.email, password)
+  const restored = await fresh.weekEvidence(runner.uid).load()
+  expect(restored).toMatchObject({ requiredCompleted: scenario.completions, revision, plannedWeekMiles: 25, goalWeeklyMiles: 30 })
+  expect(restored!.actualMiles).toBeCloseTo(scenario.actual, 2)
+  expect(restored!.optionalMiles).toBeCloseTo(scenario.optional, 2)
+  expect(restored!.days.find(day => day.day === 'sunday')).toMatchObject({ plannedMiles: 9, status: 'completed' })
+
+  // A separate Tuesday entry adds actual distance without changing credit or the saved review.
+  const tuesday = addDays(weekStart, 1)
+  expect((await first.record(fiveDayTrackCommand(tuesday, 1, randomUUID()))).data).toMatchObject({ status: 'run_completed' })
+  const late = await full.load()
+  expect(late!.days.find(day => day.date === tuesday)).toMatchObject({ creditedRunId: ids.get(tuesday) })
+  expect(late!.actualMiles).toBeCloseTo(scenario.actual + 1, 2)
+  expect(late).toMatchObject({ requiredCompleted: scenario.completions, revision })
+  expect((await planRef.get()).updateTime).toEqual(planBefore.updateTime)
+  expect(await runner.client.load()).toEqual(accepted)
+  expect(await other.weekEvidence(stranger.uid).load()).toBeNull()
+  await expect(other.reviewWeek({ action: 'load', expectedOwnerId: runner.uid })).rejects.toMatchObject({ code: 'functions/permission-denied' })
+  await expect(other.reviewWeek({ action: 'save', expectedOwnerId: runner.uid, expectedRevision: revision,
+    mutation: { kind: 'clear', weekStart, date: wednesday }, requestId: randomUUID() })).rejects.toMatchObject({ code: 'functions/permission-denied' })
+}, 90_000)

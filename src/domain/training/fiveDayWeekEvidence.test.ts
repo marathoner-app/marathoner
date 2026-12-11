@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import { createDateOnly, createIanaTimeZone, createUtcDateTime, type DateOnly } from "./dates";
+import { decodeFiveDayWednesdayEvidence, summarizeFiveDayWednesdayEvidence } from "./fiveDayWednesdayEvidence";
+import { nextFiveDayAccountWeek } from "./fiveDayAccountWeek";
+import {
+  applyFiveDayWeekEvidence as apply, decodeFiveDayWeekEvidence, decodeFiveDayWeekReports,
+  isFiveDayWeekMutation, summarizeFiveDayWeekEvidence as summarize, type FiveDayWeekReports,
+} from "./fiveDayWeekEvidence";
+import { createCompletedRunId, createTrainingPlanId, createUserId } from "./identifiers";
+import { addDays } from "./rehearsalWeekCalendar";
+import type { CompletedRun } from "./types";
+import { createDurationSeconds, milesToMeters } from "./units";
+
+const today = createDateOnly("2027-01-18");
+const weekStart = createDateOnly("2027-01-11");
+const opening = nextFiveDayAccountWeek(null, { kind: "start" }, today);
+const plan = nextFiveDayAccountWeek(opening, {
+  kind: "acceptWednesday", reviewedWeekStart: weekStart, feel: "manageable",
+  wouldRepeat: true, wednesdayAvailable: true, wednesdayLimitMinutes: null,
+}, today);
+
+function trackRun(date: DateOnly, miles: number, id: string = date): CompletedRun {
+  const instant = createUtcDateTime(date + "T12:00:00Z");
+  return {
+    userId: createUserId("runner"), id: createCompletedRunId(id), startedAt: instant,
+    timeZone: createIanaTimeZone("UTC"), distance: milesToMeters(miles), duration: createDurationSeconds(miles * 600),
+    createdAt: instant, updatedAt: instant,
+  };
+}
+
+const required = [1, 2, 3, 5, 6].map(offset => {
+  const date = addDays(weekStart, offset);
+  return { date, run: trackRun(date, offset === 6 ? 9 : 4) };
+});
+const wednesday = required[1];
+const thursday = required[2];
+function confirmAll(records: readonly CompletedRun[]) {
+  let reports: FiveDayWeekReports = {};
+  for (const { date, run } of required) {
+    if (records.some(activity => activity.id === run.id)) {
+      reports = apply(plan, records, reports, { weekStart, date, kind: "confirm", runId: run.id });
+    }
+  }
+  return reports;
+}
+
+describe("Training Check for the full approved five-day week", () => {
+  it("shows five confirmed outings and 27 actual miles including two optional miles", () => {
+    const runs = [trackRun(weekStart, 2), ...required.map(day => day.run)];
+    const result = summarize(plan, runs, confirmAll(runs));
+    expect(result.days.map(day => [day.day, day.date, day.plannedMiles])).toEqual([
+      ["tuesday", "2027-01-12", 4], ["wednesday", "2027-01-13", 4], ["thursday", "2027-01-14", 4],
+      ["saturday", "2027-01-16", 4], ["sunday", "2027-01-17", 9],
+    ]);
+    expect(result.days.every(day => day.status === "completed")).toBe(true);
+    expect(result).toMatchObject({ plannedWeekMiles: 25, goalWeeklyMiles: 30, requiredCompleted: 5 });
+    expect(result.actualMiles).toBeCloseTo(27);
+    expect(result.optionalMiles).toBeCloseTo(2);
+    expect(decodeFiveDayWeekEvidence(JSON.parse(JSON.stringify(result)))).toEqual(result);
+  });
+
+  it("keeps optional-only totals identical across both views for runs on different days", () => {
+    const runs = [trackRun(weekStart, 2), trackRun(addDays(weekStart, 4), 3)];
+    const week = summarize(plan, runs, {});
+    const legacy = summarizeFiveDayWednesdayEvidence(plan, runs, null);
+    expect(week.optionalMiles).toBe(week.actualMiles);
+    expect(decodeFiveDayWeekEvidence(week).requiredCompleted).toBe(0);
+    expect(decodeFiveDayWednesdayEvidence(legacy).optionalMiles).toBe(week.optionalMiles);
+  });
+
+  it("keeps four of five credits when the skipped Wednesday is offset by four optional miles", () => {
+    const runs = [trackRun(weekStart, 2), trackRun(addDays(weekStart, 4), 2),
+      ...required.filter(day => day !== wednesday).map(day => day.run)];
+    const before = confirmAll(runs);
+    expect(summarize(plan, runs, before).days[1].status).toBe("unreported");
+    const skipped = apply(plan, runs, before, { weekStart, date: wednesday.date, kind: "skip" });
+    const result = summarize(plan, runs, skipped);
+    expect(result.requiredCompleted).toBe(4);
+    expect(result.actualMiles).toBeCloseTo(25);
+    expect(result.optionalMiles).toBeCloseTo(4);
+    expect(result.optionalRuns).toHaveLength(2);
+    expect(result.days[1]).toMatchObject({ status: "skipped", recordedMiles: 0, creditedRunId: null });
+  });
+
+  it("carries forward Wednesday's saved feedback and keeps an extra Thursday activity separate from credit", () => {
+    const runs = [wednesday.run, thursday.run, trackRun(thursday.date, 1, "extra"), thursday.run];
+    const existing = { weekStart, resolution: { kind: "confirmed", runId: wednesday.run.id },
+      effort: "unusually_hard", recovery: null } as const;
+    const start = { [wednesday.date]: existing };
+    const initial = summarize(plan, runs, start);
+    expect(initial.days[1]).toMatchObject({ creditedRunId: wednesday.run.id, status: "completed_unusually_hard", recovery: null });
+    expect(initial.days[2]).toMatchObject({ creditedRunId: null, status: "unreported" });
+    expect(initial.days[2].recordedMiles).toBeCloseTo(5);
+    expect(initial.actualMiles).toBeCloseTo(9);
+    const chosen = apply(plan, runs, start, { weekStart, date: thursday.date, kind: "confirm", runId: thursday.run.id });
+    expect(chosen[wednesday.date]).toEqual(existing);
+    expect(summarize(plan, runs, chosen).requiredCompleted).toBe(2);
+    expect(summarize(plan, [...runs, trackRun(thursday.date, 2, "late")], chosen).days[2].creditedRunId).toBe(thursday.run.id);
+    const cleared = apply(plan, runs, chosen, { weekStart, date: thursday.date, kind: "clear" });
+    expect(cleared).toEqual(start);
+    expect(decodeFiveDayWeekReports(JSON.parse(JSON.stringify(chosen)), weekStart)).toEqual(chosen);
+  });
+
+  it("requires a fresh decision when a previously confirmed activity moves to another required date", () => {
+    const runs = [wednesday.run];
+    const previous = confirmAll(runs);
+    const corrected = { ...wednesday.run, startedAt: thursday.run.startedAt, updatedAt: thursday.run.updatedAt };
+    const updatedRuns = [corrected, wednesday.run];
+    const result = summarize(plan, updatedRuns, previous);
+    expect(result.requiredCompleted).toBe(0);
+    expect(result.days[1]).toMatchObject({ needsReview: true, creditedRunId: null, recordedMiles: 0 });
+    expect(result.days[2].candidates).toHaveLength(1);
+    const newMatch = { weekStart, date: thursday.date, kind: "confirm", runId: wednesday.run.id } as const;
+    expect(() => apply(plan, updatedRuns, previous, newMatch)).toThrow(/Clear/);
+    const cleared = apply(plan, updatedRuns, previous, { weekStart, date: wednesday.date, kind: "clear" });
+    expect(summarize(plan, updatedRuns, apply(plan, updatedRuns, cleared, newMatch)).requiredCompleted).toBe(1);
+  });
+
+  it("validates dated requests and rejects borrowed, wrong-day and fabricated evidence", () => {
+    const match = { kind: "confirm", weekStart, date: thursday.date, runId: thursday.run.id } as const;
+    expect(isFiveDayWeekMutation(match)).toBe(true);
+    expect(isFiveDayWeekMutation({ ...match, status: "completed" })).toBe(false);
+    expect(isFiveDayWeekMutation({ ...match, date: "not a date" })).toBe(false);
+    const linked = { ...thursday.run, plannedWorkoutPlanId: createTrainingPlanId("another-plan") };
+    expect(() => apply(plan, [linked], {}, match)).toThrow(/Choose/);
+    expect(() => apply(plan, [thursday.run], {}, { ...match, date: weekStart })).toThrow(/required outing/);
+    expect(() => apply(plan, [thursday.run], {}, { ...match, date: wednesday.date })).toThrow(/Wednesday/);
+    const report = { weekStart, resolution: { kind: "confirmed", runId: thursday.run.id }, effort: null, recovery: null };
+    expect(() => decodeFiveDayWeekReports({ [weekStart]: report }, weekStart)).toThrow();
+    expect(() => decodeFiveDayWeekReports({ [wednesday.date]: report, [thursday.date]: report }, weekStart)).toThrow();
+    const evidence = summarize(plan, [thursday.run], {});
+    for (const bad of [{ ...evidence, requiredCompleted: 1 }, { ...evidence, actualMiles: 0 },
+      { ...evidence, days: [...evidence.days].reverse() }, { ...evidence, days: evidence.days.slice(1) }]) {
+      expect(() => decodeFiveDayWeekEvidence(bad)).toThrow();
+    }
+  });
+});

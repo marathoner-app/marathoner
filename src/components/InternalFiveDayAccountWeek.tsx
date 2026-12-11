@@ -6,15 +6,15 @@ import {
 import { scheduleWeekdays, weekdays } from "../domain/training/rehearsalWeekCalendar";
 import type { FiveDayCheckPreview } from "../domain/training/fiveDayTrainingCheck";
 import type { FiveDayAccountWeekClient } from "../services/fiveDayAccountWeekClient";
-import type { FiveDayWednesdayEvidenceClient } from "../services/fiveDayWednesdayEvidenceClient";
-import InternalFiveDayWednesdayCheck from "./InternalFiveDayWednesdayCheck";
+import type { FiveDayWeekEvidenceClient } from "../services/fiveDayWeekEvidenceClient";
+import InternalFiveDayWeekCheck from "./InternalFiveDayWeekCheck";
 import "./InternalPlanProposalRehearsal.css";
 import "./InternalFiveDayAccountWeek.css";
 
 interface Props {
   ownerId: string;
   client: FiveDayAccountWeekClient;
-  evidenceClient?: FiveDayWednesdayEvidenceClient;
+  evidenceClient?: FiveDayWeekEvidenceClient;
   surface: "home" | "plan";
   children?: (panel: ReactNode) => ReactNode;
 }
@@ -148,7 +148,7 @@ function AccountWeek({ client, evidenceClient, surface, children }: Omit<Props, 
       </details>
       {saved.accepted ? <>
         <p>The extra mile on Wednesday is saved. Check how the outing and recovery felt before considering any further change.</p>
-        {surface === "home" && evidenceClient && <InternalFiveDayWednesdayCheck
+        {surface === "home" && evidenceClient && <InternalFiveDayWeekCheck
           key={week.startDate} weekStart={week.startDate} client={evidenceClient} />}
       </>
         : surface === "home" ? <Review key={saved.revision} week={saved} busy={busy} onSave={save} />

@@ -6,20 +6,37 @@ import {
   nextFiveDayAccountWeek, restoreFiveDayAccountWeek, type FiveDayAccountFeedback, type FiveDayAccountMutation,
 } from "./fiveDayAccountWeek";
 
+const today = createDateOnly("2027-01-18");
 const monday = createDateOnly("2027-01-11");
 const start: FiveDayAccountMutation = { kind: "start" };
 const feedback: FiveDayAccountFeedback = {
   feel: "manageable", wouldRepeat: true, wednesdayAvailable: true, wednesdayLimitMinutes: 40,
 };
 const accept = { ...feedback, kind: "acceptWednesday", reviewedWeekStart: monday } satisfies FiveDayAccountMutation;
-const familiar = nextFiveDayAccountWeek(null, start, monday);
+const familiar = nextFiveDayAccountWeek(null, start, today);
 
 describe("the development account's five-day practice week", () => {
   it.each([
-    ["2027-01-11", "2027-01-04"], ["2027-01-17", "2027-01-04"], ["2027-01-18", "2027-01-11"],
-    ["2027-01-01", "2026-12-21"], ["2028-03-01", "2028-02-21"],
-  ])("anchors the opening from the completed week before local date %s", (today, expectedOpening) => {
-    expect(nextFiveDayAccountWeek(null, start, createDateOnly(today)).openingStartDate).toBe(expectedOpening);
+    ["2027-01-11", "2026-12-28", "2027-01-04", "2027-01-10"],
+    ["2027-01-17", "2026-12-28", "2027-01-04", "2027-01-10"],
+    ["2027-01-18", "2027-01-04", "2027-01-11", "2027-01-17"],
+    ["2027-01-01", "2026-12-14", "2026-12-21", "2026-12-27"],
+    ["2028-03-06", "2028-02-21", "2028-02-28", "2028-03-05"],
+  ])("uses the last complete local week for every Track outing when first saved on %s", (localDate, opening, reviewStart, sunday) => {
+    const account = nextFiveDayAccountWeek(null, start, createDateOnly(localDate));
+    const week = restoreFiveDayAccountWeek(account);
+    expect(account.openingStartDate).toBe(opening);
+    expect(week.startDate).toBe(reviewStart);
+    expect(week.days[6].date).toBe(sunday);
+    expect(week.days.every(day => day.date < localDate)).toBe(true);
+  });
+
+  it("restores the original dates of a previously saved week when reviewed much later", () => {
+    const existing = decodeSavedFiveDayAccountWeek({ ...familiar, openingStartDate: "2027-03-22" });
+    const reviewedWeekStart = createDateOnly("2027-03-29");
+    const saved = nextFiveDayAccountWeek(existing, { ...accept, reviewedWeekStart }, createDateOnly("2027-07-21"));
+    expect(decodeSavedFiveDayAccountWeek(saved).openingStartDate).toBe("2027-03-22");
+    expect(restoreFiveDayAccountWeek(saved).days[6].date).toBe("2027-04-04");
   });
 
   it("separates the sample opening's optional load from its held targets and goal", () => {
@@ -33,7 +50,7 @@ describe("the development account's five-day practice week", () => {
   });
 
   it("replays every dated outing in the original 24-mile and approved 25-mile snapshots", () => {
-    const approved = nextFiveDayAccountWeek(familiar, accept, monday);
+    const approved = nextFiveDayAccountWeek(familiar, accept, today);
     function targets(saved: typeof familiar) {
       return restoreFiveDayAccountWeek(decodeSavedFiveDayAccountWeek(JSON.parse(JSON.stringify(saved))))
         .days.map(row => [row.date, row.day, row.kind, row.effort, row.miles]);
@@ -53,7 +70,7 @@ describe("the development account's five-day practice week", () => {
   });
 
   it("rejects a newer rule that silently moves a mile to Tuesday while keeping the weekly total", () => {
-    const saved = nextFiveDayAccountWeek(familiar, accept, monday);
+    const saved = nextFiveDayAccountWeek(familiar, accept, today);
     const evaluate = checks.evaluateFiveDayTrainingCheck;
     const drift = vi.spyOn(checks, "evaluateFiveDayTrainingCheck").mockImplementation(input => {
       const result = evaluate(input);
@@ -66,7 +83,7 @@ describe("the development account's five-day practice week", () => {
     });
     try {
       expect(() => decodeSavedFiveDayAccountWeek(saved)).toThrow(/original version/);
-      expect(() => nextFiveDayAccountWeek(familiar, accept, monday)).toThrow(/original version/);
+      expect(() => nextFiveDayAccountWeek(familiar, accept, today)).toThrow(/original version/);
     } finally {
       drift.mockRestore();
     }
@@ -76,7 +93,7 @@ describe("the development account's five-day practice week", () => {
     const before = JSON.stringify(familiar);
     const preview = evaluateFiveDayAccountWednesday(familiar, feedback).change;
     expect(preview?.conflicts).toEqual([]);
-    const saved = nextFiveDayAccountWeek(familiar, accept, monday);
+    const saved = nextFiveDayAccountWeek(familiar, accept, today);
     const restored = decodeSavedFiveDayAccountWeek(JSON.parse(JSON.stringify(saved)));
     expect(restored).toEqual(saved);
     expect(restored.revision).toBe(2);
@@ -87,8 +104,8 @@ describe("the development account's five-day practice week", () => {
     expect(restoreFiveDayAccountWeek(restored).days[6]).toMatchObject({ date: "2027-01-17", miles: 9, kind: "long" });
     expect(restored.reports).toEqual(familiar.reports);
     expect(JSON.stringify(familiar)).toBe(before);
-    expect(() => nextFiveDayAccountWeek(restored, accept, monday)).toThrow();
-    expect(() => nextFiveDayAccountWeek(restored, start, monday)).toThrow();
+    expect(() => nextFiveDayAccountWeek(restored, accept, today)).toThrow();
+    expect(() => nextFiveDayAccountWeek(restored, start, today)).toThrow();
   });
 
   it.each([
@@ -100,12 +117,12 @@ describe("the development account's five-day practice week", () => {
     [{ wednesdayLimitMinutes: 39 }, /40 minutes.*39 minutes/],
     [{ reviewedWeekStart: createDateOnly("2027-01-18") }, /another week/],
   ] as const)("rejects an unsupported change even when submitted directly (%j)", (fields, message) => {
-    expect(() => nextFiveDayAccountWeek(familiar, { ...accept, ...fields }, monday)).toThrow(message);
+    expect(() => nextFiveDayAccountWeek(familiar, { ...accept, ...fields }, today)).toThrow(message);
   });
 
   it("rejects replacement, early acceptance and client-authored histories or workouts", () => {
-    expect(() => nextFiveDayAccountWeek(null, accept, monday)).toThrow();
-    expect(() => nextFiveDayAccountWeek(familiar, start, monday)).toThrow();
+    expect(() => nextFiveDayAccountWeek(null, accept, today)).toThrow();
+    expect(() => nextFiveDayAccountWeek(familiar, start, today)).toThrow();
     for (const bad of [
       { ...start, reports: familiar.reports }, { ...accept, raceDate: "2027-05-23" }, { ...accept, previousTotalMiles: 24, totalMiles: 29 },
       { ...accept, reviewedWeekStart: "January" }, { ...accept, wednesdayLimitMinutes: -1 }, { ...accept, wednesdayLimitMinutes: Infinity },

@@ -4,10 +4,11 @@ import { nextFiveDayAccountWeek } from "../domain/training/fiveDayAccountWeek";
 import { summarizeFiveDayWednesdayEvidence } from "../domain/training/fiveDayWednesdayEvidence";
 import { createFiveDayWednesdayEvidenceClient, type FiveDayWednesdayEvidenceRequest } from "./fiveDayWednesdayEvidenceClient";
 
+const today = createDateOnly("2027-01-18");
 const weekStart = createDateOnly("2027-01-11");
-const opening = nextFiveDayAccountWeek(null, { kind: "start" }, weekStart);
+const opening = nextFiveDayAccountWeek(null, { kind: "start" }, today);
 const accepted = nextFiveDayAccountWeek(opening, { kind: "acceptWednesday", feel: "manageable",
-  wouldRepeat: true, wednesdayAvailable: true, wednesdayLimitMinutes: null, reviewedWeekStart: weekStart }, weekStart);
+  wouldRepeat: true, wednesdayAvailable: true, wednesdayLimitMinutes: null, reviewedWeekStart: weekStart }, today);
 const report = { weekStart, resolution: { kind: "skipped" }, effort: null, recovery: null } as const;
 const skipped = { ...summarizeFiveDayWednesdayEvidence(accepted, [], report), revision: 1 };
 

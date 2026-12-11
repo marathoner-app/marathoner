@@ -556,7 +556,14 @@ entry cannot silently replace it. An off-day run contributes actual miles.
 A blank log leaves Wednesday unreported until the runner confirms an outing
 or explicitly marks it skipped. A hard completed outing still earns its
 completion credit. Effort and recovery can be reported separately. This
-check gathers evidence for a later decision and leaves the schedule alone.
+check gathers evidence for a later decision.
+
+The full-week review applies those rules to Tuesday, Wednesday, Thursday,
+Saturday and Sunday. Completing all five plus an optional two-mile Monday
+gives 5/5 and 27 actual miles. Skipping the four-mile Wednesday and running
+two optional miles on each of Monday and Friday gives 4/5 and 25 actual
+miles. Each row shows its target, distance recorded on that date, and
+the runner’s outstanding check-in information.
 
 ### Five-day 20-week rehearsal
 
