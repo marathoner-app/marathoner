@@ -45,7 +45,7 @@ export function trainingWeekScope(call: RehearsalPlanCall) {
   return { training: true, request: { ...call, data } }
 }
 
-type RehearsalDocument = 'trainingFiveDayWeek' | 'fiveDayWeek' | 'fourDay' | 'firstBaseWeek' | 'trainingFirstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'returnWeek' | 'threeDayCalendar'
+type RehearsalDocument = 'trainingFiveDayWeek' | 'fiveDayWeek' | 'fourDay' | 'firstBaseWeek' | 'trainingFirstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'trainingTwoDayWeek' | 'returnWeek' | 'threeDayCalendar'
 type ReadSource = <P extends { revision: number }>(document: RehearsalDocument, decode: (value: unknown) => P) => Promise<P | null>
 
 type Save<Mutation> = {
@@ -164,7 +164,7 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
     document: RehearsalDocument
     decode(value: unknown): Plan
     isMutation(value: unknown): value is Mutation
-    publish?(tx: Transaction, owner: DocumentReference, next: Plan, now: Date): Promise<void>
+    publish?(tx: Transaction, owner: DocumentReference, next: Plan, now: Date, mutation: Mutation): Promise<void>
     fallbackTimeZone?(mutation: Mutation): IanaTimeZone
     next(current: Plan | null, mutation: Mutation, today: DateOnly, readSource: ReadSource, profile: DocumentData | undefined): Plan | Promise<Plan>
   },
@@ -196,7 +196,7 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
         error instanceof Error ? error.message : 'The requested rehearsal plan change does not fit.',
       )
     }
-    await rules.publish?.(tx, owner, next, now)
+    await rules.publish?.(tx, owner, next, now, request.mutation)
     tx.set(planRef, {
       ownerId: owner.id,
       plan: next,

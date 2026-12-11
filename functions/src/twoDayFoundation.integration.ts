@@ -124,3 +124,25 @@ it('recomputes a check from the stored dates in the runner’s timezone and keep
     ...repeat, mutation: { ...repeat.mutation, action: { ...check, repeatable: false } },
   })).rejects.toMatchObject({ code: 'already-exists' })
 })
+
+it.each(['continuous', 'walk_as_needed'] as const)('publishes the %s routine once and keeps practice separate', async kind => {
+  const ownerId = 'two-day-calendar-' + randomUUID()
+  await approve(ownerId)
+  const owner = database.doc('users/' + ownerId)
+  const execute = (data: unknown) => executeTwoDayFoundation({
+    database, ownerId, appVerified: true, enabled: true, data, now: () => new Date('2026-12-01T18:00:00Z'),
+  })
+  const opening = save(ownerId, 0, { ...start, rhythm: { kind } }, '2026-12-01')
+  await execute(opening)
+  expect((await owner.collection('plans').get()).empty).toBe(true)
+  expect((await execute({ ...load(ownerId), trainingWeek: true })).plan).toBeNull()
+
+  const real = { ...opening, trainingWeek: true }
+  const [accepted, retry] = await Promise.all([execute(real), execute(real)])
+  expect(retry.plan).toEqual(accepted.plan)
+  const state = owner.collection('planState').doc('active')
+  expect((await state.get()).data()).toMatchObject({ activePlanId: 'development-two-day', activePlanRevision: 1 })
+  const workouts = await owner.collection('plans/development-two-day/workouts').get()
+  expect(workouts.docs.map(doc => doc.get('targetDurationSeconds'))).toEqual([1200, 1800])
+  expect(workouts.docs.map(doc => doc.get('kind'))).toEqual(Array(2).fill(kind === 'continuous' ? 'run' : 'walk_run'))
+})

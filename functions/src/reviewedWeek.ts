@@ -10,10 +10,10 @@ interface ReviewedAction<Action> {
 }
 
 export function reviewedWeekHandler<Action, Plan extends { revision: number }>(rules: {
-  document: 'learnToRun' | 'twoDayFoundation' | 'returnWeek'
+  document: 'learnToRun' | 'twoDayFoundation' | 'trainingTwoDayWeek' | 'returnWeek'
   version: string
   isAction(value: unknown): value is Action
-  publish?(tx: Transaction, owner: DocumentReference, next: Plan, now: Date): Promise<void>
+  publish?(tx: Transaction, owner: DocumentReference, next: Plan, now: Date, action: Action): Promise<void>
   decode(value: unknown): Plan
   evaluate(current: Plan | null, action: Action, today: DateOnly):
     | { kind: 'preview'; plan: Plan }
@@ -32,7 +32,9 @@ export function reviewedWeekHandler<Action, Plan extends { revision: number }>(r
   return (call: RehearsalPlanCall) => executeRehearsalPlan(call, {
     document: rules.document,
     decode: rules.decode,
-    publish: rules.publish,
+    async publish(tx, owner, plan, now, mutation) {
+      await rules.publish?.(tx, owner, plan, now, mutation.action)
+    },
     isMutation: isReviewedAction,
     fallbackTimeZone: (mutation) => mutation.deviceTimeZone,
     next(current, mutation, today) {

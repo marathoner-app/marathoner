@@ -11,7 +11,10 @@ const fixture = fileURLToPath(new URL('./trainingFirstFirebaseClient.ts', import
 const server = await createServer({
   mode: 'internal-plan-rehearsal',
   cacheDir: 'node_modules/.vite-training-first-test',
-  define: { __TRAINING_TEST_FIRESTORE_PORT__: JSON.stringify(Number(firestoreHost.split(':')[1])) },
+  define: {
+    __TRAINING_TEST_FIRESTORE_PORT__: JSON.stringify(Number(firestoreHost.split(':')[1])),
+    __TRAINING_TEST_FUNCTIONS_PORT__: JSON.stringify(Number(process.env.TRAINING_TEST_FUNCTIONS_PORT ?? 5001)),
+  },
   plugins: [{
     name: 'local-training-test-client',
     enforce: 'pre',

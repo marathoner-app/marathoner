@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   createIanaTimeZone,
   dateOnlyInTimeZone,
@@ -14,6 +14,8 @@ import { createFirebaseReturnWeekClient } from "../services/firebaseReturnWeekCl
 import { createFirebaseTwoDayFoundationClient } from "../services/firebaseTwoDayFoundationClient";
 import { createThreeDayCalendarClient, ThreeDayCalendarAccountContext, type ThreeDayCalendarRequest } from "../services/threeDayCalendarClient";
 import { firebaseWeekTransport } from "../services/firebaseWeekTransport";
+import { PublishWeekContext } from "../training/usePublishedWeek";
+import type { TwoDayFoundationClient } from "../services/twoDayFoundationClient";
 import ThreeDayCalendarTrainingEntry from "./ThreeDayCalendarTrainingEntry";
 import FirstBaseWeekRehearsal, { type FirstBaseWeekEntry } from "./FirstBaseWeekRehearsal";
 import LearnToRunRehearsal from "./LearnToRunRehearsal";
@@ -57,10 +59,21 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
     () => createFirebaseLearnToRunClient(ownerId, zone),
     [ownerId, zone],
   );
-  const twoDayClient = useMemo(
-    () => createFirebaseTwoDayFoundationClient(ownerId, deviceZone),
-    [ownerId, deviceZone],
-  );
+  const personalTwoDay = activePlanId == null || activePlanId === developmentWeekPlanIds.twoDay;
+  const publish = useContext(PublishWeekContext);
+  const twoDayClient = useMemo<TwoDayFoundationClient>(() => {
+    const client = createFirebaseTwoDayFoundationClient(ownerId, zone, personalTwoDay);
+    if (!personalTwoDay) return client;
+    return {
+      load: client.load,
+      save: (...args) => publish(() => client.save(...args), ({ week }) => ({
+        planId: developmentWeekPlanIds.twoDay, phase: "base_building",
+        outings: week.workouts.map(({ date, minutes }) => ({
+          date, seconds: minutes * 60, kind: week.rhythm.kind === "continuous" ? "run" : "walk_run",
+        })),
+      })),
+    };
+  }, [ownerId, zone, personalTwoDay, publish]);
   const returnClient = useMemo(
     () => createFirebaseReturnWeekClient(ownerId, deviceZone),
     [ownerId, deviceZone],
@@ -134,7 +147,7 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
           aria-controls={id + "-two-days"}
           onClick={() => open(active === "two-days" ? null : "two-days")}
         >
-          {entryPoint === "training-check" ? "Training Check for my two-day week" : "Keep my two usual runs"}
+          {!personalTwoDay ? "Explore a two-day practice week" : entryPoint === "training-check" ? "Training Check for my two-day week" : "Keep my two usual runs"}
         </button>
         <div id={id + "-two-days"} hidden={active !== "two-days"}>
           {active === "two-days" && (

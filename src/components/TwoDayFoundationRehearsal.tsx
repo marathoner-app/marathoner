@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { DateOnly } from "../domain/training/dates";
 import {
+  describeTwoDayRhythm,
   evaluateTwoDayFoundation,
   type SavedTwoDayFoundation,
   type TwoDayFoundationAction,
@@ -84,10 +85,6 @@ function selected<K extends string>(data: FormData, key: string, choices: Record
 
 function Schedule({ plan }: { plan: SavedTwoDayFoundation }) {
   const { rhythm, workouts } = plan.week;
-  let style = "Run at your usual easy effort.";
-  if (rhythm.kind === "walk_as_needed") style = "Take walk breaks whenever you need them.";
-  if (rhythm.kind === "intervals")
-    style = `Use your usual intervals of ${rhythm.runSeconds} seconds running and ${rhythm.walkSeconds} seconds walking.`;
   return (
     <>
       <ul className="first-base-schedule" aria-label="Planned outings">
@@ -101,7 +98,7 @@ function Schedule({ plan }: { plan: SavedTwoDayFoundation }) {
       <p>
         <strong>{workouts.reduce((total, outing) => total + outing.minutes, 0)} minutes this week</strong>
       </p>
-      <p>{style}</p>
+      <p>{describeTwoDayRhythm(rhythm)}</p>
     </>
   );
 }

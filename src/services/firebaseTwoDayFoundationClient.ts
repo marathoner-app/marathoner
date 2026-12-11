@@ -3,15 +3,18 @@ import {
   createTwoDayFoundationClient,
   type TwoDayFoundationRequest,
 } from "./twoDayFoundationClient";
-import { firebaseWeekTransport } from "./firebaseWeekTransport";
+import { firebaseWeekTransport, firebaseTrainingWeekTransport } from "./firebaseWeekTransport";
 
 const transport = firebaseWeekTransport<TwoDayFoundationRequest>(
   "internalTwoDayFoundation",
 );
 
+const trainingTransport = firebaseTrainingWeekTransport<TwoDayFoundationRequest>("internalTwoDayFoundation");
+
 export function createFirebaseTwoDayFoundationClient(
   ownerId: string,
   deviceTimeZone: IanaTimeZone,
+  trainingWeek: boolean,
 ) {
-  return createTwoDayFoundationClient(ownerId, transport, deviceTimeZone);
+  return createTwoDayFoundationClient(ownerId, trainingWeek ? trainingTransport : transport, deviceTimeZone);
 }

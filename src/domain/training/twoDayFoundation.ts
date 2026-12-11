@@ -12,6 +12,13 @@ export type TwoDayRhythm =
       readonly runSeconds: number;
       readonly walkSeconds: number;
     };
+export function describeTwoDayRhythm(rhythm: TwoDayRhythm): string {
+  if (rhythm.kind === "intervals") {
+    return `Use your usual intervals of ${rhythm.runSeconds} seconds running and ${rhythm.walkSeconds} seconds walking.`;
+  }
+  return rhythm.kind === "walk_as_needed" ? "Take walk breaks whenever you need them." : "Run at your usual easy effort.";
+}
+
 export type TwoDaySafety = "clear" | "concern" | "unknown";
 export interface TwoDayOuting {
   readonly day: Weekday;

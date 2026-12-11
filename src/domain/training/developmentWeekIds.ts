@@ -3,6 +3,7 @@ import { createPlannedWorkoutId, createTrainingPlanId } from "./identifiers.js";
 
 export const developmentWeekPlanIds = {
   learnToRun: createTrainingPlanId("development-learn-to-run"),
+  twoDay: createTrainingPlanId("development-two-day"),
   fiveDay: createTrainingPlanId("development-five-day"),
 };
 
