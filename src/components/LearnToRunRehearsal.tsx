@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { PublishWeekContext } from "../training/usePublishedWeek";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { DateOnly } from "../domain/training/dates";
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { qualifyingFirstBaseWeekIndices } from "../domain/training/firstBaseWeek";
@@ -413,6 +414,7 @@ interface Props {
 type Preview = { action: LearnToRunAction; plan: SavedLearnToRun; date: DateOnly; id: string };
 
 export default function LearnToRunRehearsal({ today, client, profile, activePlanId, baseWeekActive, onOpenBaseWeek, onOpenTwoDayWeek, requireCreditedBaseHandoff = false }: Props) {
+  const publishWeek = useContext(PublishWeekContext);
   const [saved, setSaved] = useState<SavedLearnToRun | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(Boolean(client));
@@ -479,7 +481,10 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
     setSaving(true);
     try {
       const accepted = client
-        ? await client.save(saved?.revision ?? 0, preview.action, preview.date, preview.id)
+        ? await publishWeek(() => client.save(saved?.revision ?? 0, preview.action, preview.date, preview.id), plan => ({
+            planId: developmentWeekPlanIds.learnToRun, phase: "learn_to_run",
+            outings: plan.week.workouts.map(({ date }) => ({ date, kind: "walk_run", seconds: plan.week.totalSeconds })),
+          }))
         : preview.plan;
       setSaved(accepted);
       if (client && activePlanId === null) setJustActivated(true);

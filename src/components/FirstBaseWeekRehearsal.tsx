@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
 import { reviewBaseProgress, savedBaseBlock } from "../domain/training/baseWeekProgress";
 import { acceptedFirstBaseWeekCheck, type FirstBaseWeekSource } from "../domain/training/firstBaseWeekAccount";
-import { learnToRunBookendMinutes, type LearnToRunBaseHandoff } from "../domain/training/learnToRun";
+import { baseOutingDurationSeconds, learnToRunBookendMinutes, type LearnToRunBaseHandoff } from "../domain/training/learnToRun";
+import { PublishWeekContext, type PublishedWeek } from "../training/usePublishedWeek";
+import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import type { DateOnly } from "../domain/training/dates";
 import {
   evaluateFirstBaseWeek,
@@ -185,7 +187,7 @@ function WeekSchedule({ week, fromStarter = false }: { week: FirstBaseWeek; from
             <span>
               <strong>{intervalTime(Math.round(run.minutes * 60))}</strong>
               <small>{run.longer ? `Up from ${intervalTime(Math.round(run.usualMinutes * 60))}` : "Usual duration"}</small>
-              {fromStarter && <small>{intervalTime(Math.round((run.minutes + 2 * learnToRunBookendMinutes) * 60))} total outing</small>}
+              {fromStarter && <small>{intervalTime(baseOutingDurationSeconds(run.minutes))} total outing</small>}
             </span>
           </li>
         ))}
@@ -220,7 +222,19 @@ function WeekHistory({ weeks }: { weeks: LearnToRunBaseHandoff["weeks"] }) {
   </ul>;
 }
 
+function acceptedBaseCalendar(saved: SavedFirstBaseWeek): PublishedWeek {
+  const week = savedBaseBlock(saved.week, saved)?.week ?? saved.week;
+  const kind = week.mode.kind === "run_walk" ? "walk_run" : "run";
+  return {
+    planId: developmentWeekPlanIds.learnToRun, phase: "base_building",
+    outings: week.workouts.map(({ date, minutes }) => ({
+      date, kind, seconds: baseOutingDurationSeconds(minutes),
+    })),
+  };
+}
+
 export default function FirstBaseWeekRehearsal({ entryPoint, today, client, initialInput, starterEntry: entry, onOpenStarter, onOpenReturnWeek }: Props) {
+  const publishWeek = useContext(PublishWeekContext);
   const [draft, setDraft] = useState(() => entry ? draftFromStarter(entry) : draftFrom(initialInput, true));
   const [reviewDate, setReviewDate] = useState(today);
   const [saved, setSaved] = useState<SavedFirstBaseWeek | null>(null);
@@ -316,6 +330,10 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
     });
   }
 
+  function saveCalendarWeek(save: () => Promise<SavedFirstBaseWeek>, source?: FirstBaseWeekSource) {
+    return source ? publishWeek(save, acceptedBaseCalendar) : save();
+  }
+
   async function accept() {
     if (!review || review.decision.kind !== "preview" || saving.current || storageError) return;
     if (review.source && review.date !== today) {
@@ -331,7 +349,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
     try {
       const record =
         client && !sessionOnly
-          ? await client.save(revision, review.input, review.date, week.weekStart, review.requestId, review.source)
+          ? await saveCalendarWeek(() => client.save(revision, review.input, review.date, week.weekStart, review.requestId, review.source), review.source)
           : {
               version: week.version,
               revision: revision + 1,
@@ -434,7 +452,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
         }}
         save={async (revision, action, date, id) => {
           const record = client && !sessionOnly
-            ? await client.saveCheck(revision, action, date, id)
+            ? await saveCalendarWeek(() => client.saveCheck(revision, action, date, id), saved.source)
             : acceptedFirstBaseWeekCheck(saved, action, date);
           setSaved(record);
           return record;

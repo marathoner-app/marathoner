@@ -3,7 +3,7 @@ import { HttpsError } from 'firebase-functions/v2/https'
 import { createUtcDateTime, type DateOnly } from '../../src/domain/training/dates.js'
 import { developmentWeekPlanIds, developmentWeekWorkoutId } from '../../src/domain/training/developmentWeekIds.js'
 import { createUserId, type TrainingPlanId } from '../../src/domain/training/identifiers.js'
-import { learnToRunBookendMinutes, type SavedLearnToRun } from '../../src/domain/training/learnToRun.js'
+import { baseOutingDurationSeconds, learnToRunBookendMinutes, type SavedLearnToRun } from '../../src/domain/training/learnToRun.js'
 import type { SavedFirstBaseWeek } from '../../src/domain/training/firstBaseWeekAccount.js'
 import { savedBaseBlock } from '../../src/domain/training/baseWeekProgress.js'
 import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
@@ -47,7 +47,7 @@ export function baseWeekCalendar(plan: SavedFirstBaseWeek): Week {
     planId: developmentWeekPlanIds.learnToRun, name: 'Base building', phase: 'base_building', start,
     outings: week.workouts.map(({ date, minutes, longer }) => {
       const blockSeconds = Math.round(minutes * 60)
-      const targetDuration = createDurationSeconds(blockSeconds + 2 * learnToRunBookendMinutes * 60)
+      const targetDuration = createDurationSeconds(baseOutingDurationSeconds(minutes))
       const duration = blockSeconds % 60 === 0 ? `${blockSeconds / 60} min` : `${Math.floor(blockSeconds / 60)} min ${blockSeconds % 60} sec`
       const rhythm = week.mode.kind === 'run_walk'
         ? `Alternate ${week.mode.runSeconds} seconds running and ${week.mode.walkSeconds} seconds walking for ${duration}.`

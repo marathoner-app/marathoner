@@ -1,0 +1,68 @@
+import { useMemo, type ReactNode } from "react";
+import { createFirebaseFiveDayAccountWeekClient } from "../services/firebaseFiveDayAccountWeekClient";
+import { createFirebaseFiveDayWeekEvidenceClient } from "../services/firebaseFiveDayWeekEvidenceClient";
+import { createFirebaseFiveDayNextWeekClient } from "../services/firebaseFiveDayNextWeekClient";
+import { useTrainingData } from "../training/useTrainingData";
+import { restoreFiveDayAccountWeek } from "../domain/training/fiveDayAccountWeek";
+import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
+import { milesToMeters } from "../domain/training/units";
+import { PublishWeekContext, usePublishedWeek, type PublishedWeek } from "../training/usePublishedWeek";
+import type { DateOnly } from "../domain/training/dates";
+import type { FiveDayAccountWeekClient } from "../services/fiveDayAccountWeekClient";
+import type { FiveDayNextWeekClient } from "../services/fiveDayNextWeekClient";
+import InternalFiveDayAccountWeek from "./InternalFiveDayAccountWeek";
+
+type CalendarDays = readonly { readonly date: DateOnly; readonly miles: number }[];
+
+function fiveDayCalendar(days: CalendarDays): PublishedWeek {
+  return {
+    planId: developmentWeekPlanIds.fiveDay,
+    phase: "base_building",
+    outings: days.filter(day => day.miles > 0).map(day => ({
+      date: day.date, kind: "run", meters: milesToMeters(day.miles),
+    })),
+  };
+}
+
+export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
+  ownerId: string;
+  surface: "home" | "plan";
+  children: (panel: ReactNode, updatingNextWorkout: boolean) => ReactNode;
+}) {
+  const training = useTrainingData();
+  const activePlan = training.plans.find(plan => plan.status === "active");
+  const { publish, updating } = usePublishedWeek(training);
+  const { reload } = training;
+  const { client, nextWeekClient } = useMemo(() => {
+    const opening = createFirebaseFiveDayAccountWeekClient(ownerId);
+    const followUp = createFirebaseFiveDayNextWeekClient(ownerId);
+
+    function publishAndReload<T>(save: () => Promise<T>, days: (saved: T) => CalendarDays) {
+      return publish(save, saved => {
+        void reload();
+        return fiveDayCalendar(days(saved));
+      });
+    }
+
+    const client: FiveDayAccountWeekClient = {
+      load: opening.load,
+      save: (revision, mutation, requestId) => {
+        const save = () => opening.save(revision, mutation, requestId);
+        return mutation.kind === "startTraining" ? publishAndReload(save, saved => restoreFiveDayAccountWeek(saved).days) : save();
+      },
+    };
+    const nextWeekClient: FiveDayNextWeekClient = {
+      load: followUp.load,
+      save: (...args) => publishAndReload(() => followUp.save(...args), saved => saved.week.days),
+    };
+    return { client, nextWeekClient };
+  }, [ownerId, publish, reload]);
+  const evidenceClient = useMemo(() => createFirebaseFiveDayWeekEvidenceClient(ownerId), [ownerId]);
+
+  return <PublishWeekContext.Provider value={publish}>
+    <InternalFiveDayAccountWeek ownerId={ownerId} client={client} evidenceClient={evidenceClient}
+      nextWeekClient={nextWeekClient} surface={surface} trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
+      {panel => children(panel, updating)}
+    </InternalFiveDayAccountWeek>
+  </PublishWeekContext.Provider>;
+}

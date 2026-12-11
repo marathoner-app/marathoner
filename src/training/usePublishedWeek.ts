@@ -1,0 +1,43 @@
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import type { DateOnly } from "../domain/training/dates";
+import type { TrainingPlanId } from "../domain/training/identifiers";
+import { developmentWeekWorkoutId } from "../domain/training/developmentWeekIds";
+import type { TrainingDataContextValue } from "./TrainingDataContext";
+
+export interface PublishedWeek {
+  planId: TrainingPlanId;
+  phase: "base_building" | "learn_to_run";
+  outings: readonly { date: DateOnly; kind: "run" | "walk_run"; meters?: number; seconds?: number }[];
+}
+
+type PublishWeek = <T>(save: () => Promise<T>, calendar: (saved: T) => PublishedWeek) => Promise<T>;
+export const PublishWeekContext = createContext<PublishWeek>(save => save());
+
+export function usePublishedWeek(training: TrainingDataContextValue) {
+  const [pending, setPending] = useState<"saving" | PublishedWeek | null>(null);
+  const latest = useRef(0);
+  const publish = useCallback<PublishWeek>(async (save, calendar) => {
+    const attempt = ++latest.current;
+    setPending("saving");
+    try {
+      const saved = await save();
+      if (attempt === latest.current) setPending(calendar(saved));
+      return saved;
+    } catch (error) {
+      if (attempt === latest.current) setPending(null);
+      throw error;
+    }
+  }, []);
+
+  // The plan ID can stay the same across weeks. Wait for the accepted dates and targets.
+  const ready = pending !== null && pending !== "saving" && training.profile !== null
+    && training.plans.some(plan => plan.status === "active" && plan.id === pending.planId)
+    && pending.outings.every(outing => training.workouts.some(workout =>
+      workout.planId === pending.planId && workout.id === developmentWeekWorkoutId(outing.date)
+      && workout.scheduledDate === outing.date && workout.phase === pending.phase && workout.kind === outing.kind
+      && workout.targetDistance === outing.meters && workout.targetDuration === outing.seconds));
+  useEffect(() => {
+    if (ready) setPending(null);
+  }, [ready]);
+  return { publish, updating: pending !== null && !ready };
+}

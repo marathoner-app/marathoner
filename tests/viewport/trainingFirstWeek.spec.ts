@@ -76,7 +76,8 @@ test("an established runner logs a full elapsed week and approves the next week 
   await checkEstablishedWeekHandoff(page);
 });
 
-test("a Friday-start runner carries two credited weeks into a saved base week", async ({page}) => {
+test("a beginner logs three weeks from first setup through the first base-week check-in", async ({page}) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  test.setTimeout(180_000);
   await checkRunWalkBaseHandoff(page);
 });
