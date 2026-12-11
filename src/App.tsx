@@ -80,9 +80,9 @@ const InternalPlanProposalRehearsal =
     ? lazy(() => import("./components/InternalPlanProposalRehearsalLive"))
     : null;
 const pairedTestFlight = import.meta.env.MODE === "ios-beta" && import.meta.env.VITE_PAIRED_RUNNER_TESTFLIGHT === "true";
-const InternalFiveDayAccountWeek =
+const RunnerTrainingWeeks =
   pairedTestFlight || isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
-    ? lazy(() => import("./components/InternalFiveDayAccountWeekLive"))
+    ? lazy(() => import("./components/RunnerTrainingWeeks"))
     : null;
 const RunnerPathwayEntry =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
@@ -517,11 +517,11 @@ type AuthenticatedExperienceProps = {
 };
 
 function AuthenticatedExperience(props: AuthenticatedExperienceProps) {
-  if (!InternalFiveDayAccountWeek || (pairedTestFlight && !isTestFlightRunnerAccount(props.ownerId))) return <TrainingScreens {...props} />;
+  if (!RunnerTrainingWeeks || (pairedTestFlight && !isTestFlightRunnerAccount(props.ownerId))) return <TrainingScreens {...props} />;
   return <Suspense fallback={<SignedInStartupScreen />}>
-    <InternalFiveDayAccountWeek ownerId={props.ownerId} surface={props.activeSection === "plan" ? "plan" : "home"}>
+    <RunnerTrainingWeeks ownerId={props.ownerId} surface={props.activeSection === "plan" ? "plan" : "home"}>
       {(panel, updatingNextWorkout) => <TrainingScreens {...props} fiveDayWeek={panel} updatingNextWorkout={updatingNextWorkout} />}
-    </InternalFiveDayAccountWeek>
+    </RunnerTrainingWeeks>
   </Suspense>;
 }
 

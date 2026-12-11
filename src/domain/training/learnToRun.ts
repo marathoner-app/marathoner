@@ -7,6 +7,10 @@ export const LEARN_TO_RUN_VERSION = "learn-to-run@1";
 const datedHistoryVersion = "learn-to-run@2";
 export const learnToRunBookendMinutes = 5;
 const walkingBookendsSeconds = 2 * learnToRunBookendMinutes * 60;
+export function baseOutingDurationSeconds(easyMinutes: number) {
+  return Math.round(easyMinutes * 60) + walkingBookendsSeconds;
+}
+
 const suggestedRhythm = { runSeconds: 60, walkSeconds: 120 };
 
 interface Rhythm {

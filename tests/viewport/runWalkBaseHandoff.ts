@@ -1,3 +1,4 @@
+import { acceptWeekWithDelayedCalendar } from "./acceptWeekWithDelayedCalendar";
 import { randomUUID } from "node:crypto";
 import { expect, type Page, type Route } from "@playwright/test";
 import { deleteApp, initializeApp } from "firebase-admin/app";
@@ -6,7 +7,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { executeLearnToRun } from "../../functions/src/learnToRun";
 import { executeFirstBaseWeek } from "../../functions/src/firstBaseWeek";
 
-// Only these two local saves need a historical clock. Reads and the ordinary app use the
+// Saves to these two local endpoints need the training clock. Reads and the ordinary app use the
 // Firebase emulators. Saves invoke the same transaction handlers with the signed-in user.
 async function installTrainingClock(page: Page) {
   if (process.env.FIREBASE_AUTH_EMULATOR_HOST !== "127.0.0.1:9099" ||
@@ -48,6 +49,24 @@ export async function checkRunWalkBaseHandoff(page: Page) {
   const starter = page.getByRole("region", { name: "Learn to run" });
   const preview = starter.getByRole("region", { name: "Run/walk week preview" });
   const days = ["Friday", "Sunday", "Tuesday"];
+  const track = page.getByRole("form", { name: "Log a completed run" });
+  async function logOuting(date: string, minutes: number, first = false) {
+    await clock.set(date);
+    await button("Track").click();
+    if (first) {
+      await page.getByLabel("Shoe name", { exact: true }).fill("Starter shoes");
+      await button("Add shoe").click();
+    }
+    await track.getByLabel("Run date").fill(date);
+    await track.getByLabel("Planned workout").selectOption("development-learn-to-run/outing-" + date);
+    await track.getByLabel("Distance (miles)", { exact: true }).fill("1");
+    await track.getByLabel("Elapsed time minutes").fill(String(minutes));
+    await see(track.getByLabel("Running shoes").getByRole("option", { name: /Starter shoes/ })).toBeAttached();
+    await track.getByLabel("Running shoes").selectOption({ index: 1 });
+    await track.getByLabel("Did pain or unusual symptoms affect this run?").selectOption("no");
+    await track.getByRole("button", { name: "Log Run", exact: true }).click();
+    await see(page.getByText("Run logged for " + date + ".", { exact: true }).first()).toBeVisible();
+  }
   async function checkWeek(date: string) {
     await clock.set(date);
     await button("Training Check for first runs").click();
@@ -60,11 +79,11 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     await see(preview).toBeVisible();
   }
   try {
-    await clock.set("2026-11-27");
-    await page.getByRole("radio", { name: "My running has been inconsistent" }).check();
-    await page.getByRole("spinbutton", { name: /current week/ }).fill("3");
-    await page.getByRole("spinbutton", { name: /days per week/ }).fill("2");
-    await page.getByRole("spinbutton", { name: /longest recent continuous/ }).fill("1");
+    await clock.set("2026-10-30");
+    await page.getByRole("radio", { name: "I am not currently running" }).check();
+    await page.getByRole("spinbutton", { name: /current week/ }).fill("0");
+    await page.getByRole("spinbutton", { name: /days per week/ }).fill("0");
+    await page.getByRole("spinbutton", { name: /longest recent continuous/ }).fill("0");
     for (const day of days) await page.getByRole("checkbox", { name: day.slice(0, 3), exact: true }).check();
     await page.getByRole("combobox", { name: "Preferred long-run day" }).selectOption("sunday");
     await button("Complete setup").click();
@@ -74,18 +93,24 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     await starter.getByLabel(/Can you comfortably walk/).selectOption("yes");
     await starter.getByLabel(/Do you have unusual pain/).selectOption("clear");
     await button("Preview my first week").click();
-    await preview.getByRole("button", { name: "Accept this week" }).click();
+    await acceptWeekWithDelayedCalendar(page, preview.getByRole("button", { name: "Accept this week" }), "internalLearnToRun", "2026-10-30");
     await see(starter.getByRole("heading", { name: "Your saved run/walk week" })).toBeVisible();
 
-    await checkWeek("2026-12-04");
+    await logOuting("2026-10-30", 22, true);
+    await logOuting("2026-11-01", 22);
+    await logOuting("2026-11-03", 22);
+    await checkWeek("2026-11-06");
     await see(preview.getByRole("button", { name: "Explore a first base week" })).toHaveCount(0);
-    await preview.getByRole("button", { name: "Accept this week" }).click();
+    await acceptWeekWithDelayedCalendar(page, preview.getByRole("button", { name: "Accept this week" }), "internalLearnToRun", "2026-11-06");
     await see(starter.getByRole("heading", { name: "Your saved run/walk week" })).toBeVisible();
 
-    await checkWeek("2026-12-11");
+    await logOuting("2026-11-06", 22);
+    await logOuting("2026-11-08", 22);
+    await logOuting("2026-11-10", 22);
+    await checkWeek("2026-11-13");
     await preview.getByRole("button", { name: "Explore a first base week" }).click();
     const history = page.getByRole("group", { name: "Your run/walk check-ins" });
-    for (const date of ["Nov 27", "Dec 3", "Dec 4", "Dec 10"]) await see(history).toContainText(date);
+    for (const date of ["Oct 30", "Nov 5", "Nov 6", "Nov 12"]) await see(history).toContainText(date);
     for (const day of days) await see(page.getByLabel(`${day} minutes`, { exact: true })).toHaveValue("12");
     await see(page.getByLabel("Run interval (seconds)", { exact: true })).toHaveValue("60");
     await see(page.getByLabel("Walk interval (seconds)", { exact: true })).toHaveValue("120");
@@ -100,7 +125,7 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     await see(sunday).toContainText("14 min");
     await see(sunday).toContainText("24 min total outing");
     await see(base.getByText("22 min total outing", { exact: true })).toHaveCount(2);
-    await base.getByRole("button", { name: "Accept this week" }).click();
+    await acceptWeekWithDelayedCalendar(page, base.getByRole("button", { name: "Accept this week" }), "internalFirstBaseWeek", "2026-11-17");
     await see(page.getByRole("heading", { name: "Accepted first base week" })).toBeVisible();
     await page.reload();
     await button("Training Check for base building").click();
@@ -109,6 +134,38 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     await see(page.locator(".plan-container")).toContainText("Base building");
     await button("Track").click();
     const options = page.getByRole("combobox", { name: "Planned workout", exact: true });
-    await see(options.locator('option[value="development-learn-to-run/outing-2026-12-20"]')).toBeAttached();
+    await see(options.locator('option[value="development-learn-to-run/outing-2026-11-22"]')).toBeAttached();
+    await logOuting("2026-11-17", 22);
+    await logOuting("2026-11-20", 22);
+    await logOuting("2026-11-22", 24);
+    await clock.set("2026-11-23");
+    await button("Training Check for base building").click();
+    await button("Check in on this week").click();
+    const check = page.getByRole("region", { name: "First base week check-in" });
+    for (const day of days) await check.getByRole("combobox", { name: new RegExp("^" + day + ",") }).selectOption("comfortable");
+    await check.getByLabel(/Any unusual pain/).selectOption("clear");
+    await check.getByLabel("Longer outing next week").selectOption("build");
+    await check.getByLabel(/Could you comfortably repeat/).selectOption("yes");
+    await check.getByRole("button", { name: "Preview next week" }).click();
+    await acceptWeekWithDelayedCalendar(page, button("Accept this week"), "internalFirstBaseWeek", "2026-11-24");
+    await see(page.getByRole("heading", { name: "Your next base week" })).toBeVisible();
+    await page.reload();
+    await see(page.locator(".next-workout-summary time")).toHaveAttribute("datetime", "2026-11-24");
+    await button("Plan").click();
+    const plan = page.locator(".plan-container");
+    await see(plan).toContainText("Base building");
+    for (const [week, date, minutes] of [["4", "2026-11-24", "22"], ["5", "2026-11-27", "22"], ["5", "2026-11-29", "26"]]) {
+      await plan.getByLabel("Training week", { exact: true }).selectOption(week);
+      const workout = plan.getByRole("button").filter({ has: page.locator('time[datetime="' + date + '"]') });
+      await see(workout).toContainText(minutes + " min");
+    }
+    await button("Track").click();
+    for (const date of ["2026-11-24", "2026-11-27", "2026-11-29"]) {
+      await see(track.getByLabel("Planned workout").locator('option[value="development-learn-to-run/outing-' + date + '"]')).toBeAttached();
+    }
+    await page.getByLabel("Find by date").fill("2026-10-30");
+    await button("Edit run from 2026-10-30").click();
+    const originalRun = page.getByRole("form", { name: "Edit run from 2026-10-30" });
+    await see(originalRun.getByLabel("Planned workout")).toHaveValue("development-learn-to-run/outing-2026-10-30");
   } finally { await clock.close(); }
 }
