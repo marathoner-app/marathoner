@@ -1,0 +1,29 @@
+body { margin: 0; }
+.design-preview { min-height: 100dvh; background: var(--app-canvas); color: var(--app-ink); }
+.design-preview aside { padding: .65rem max(1rem, calc((100% - 44rem) / 2)); background: var(--app-banner); border-bottom: 1px solid var(--app-border); }
+.design-preview aside label { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; font-size: .85rem; }
+.design-preview select { flex: 1; min-width: 0; padding: .45rem; border-radius: .5rem; background: var(--app-subtle-surface); border: 1px solid var(--app-border-strong); color: inherit; font: inherit; font-size: 1rem; }
+.design-preview small, .runner .evidence, .runner > p { color: var(--app-muted); }
+.runner { max-width: 44rem; margin: auto; padding: clamp(1rem, 4vw, 2rem) 1rem 3rem; display: grid; gap: 1rem; text-align: left; align-content: start; }
+.runner :is(p,h1,h2) { margin: 0; }
+.runner h1 { font-size: clamp(1.8rem, 5vw, 2.5rem); letter-spacing: -.035em; line-height: 1.08; }
+.runner h1:focus { outline: 0; }
+.runner h2 { font-size: 1.35rem; line-height: 1.25; letter-spacing: -.02em; }
+.runner .kicker { color: var(--app-accent); font-size: .81rem; font-weight: 650; }
+.runner .next, .runner .check-card { display: grid; gap: .7rem; background: var(--app-surface); border: 1px solid var(--app-border); padding: 1.25rem; border-radius: var(--app-radius-large); }
+.runner .next { color: #fff; background: var(--app-workout-surface); }
+.runner .next .kicker { color: inherit; }
+.runner .target { font-size: clamp(2.4rem,7vw,3.4rem); letter-spacing: -.04em; line-height: 1.1; }
+.runner button, .runner summary { cursor: pointer; min-height: 2.75rem; font: inherit; font-weight: 650; }
+.runner button { color: var(--app-ink); background: var(--app-surface); border: 1px solid var(--app-border-strong); padding: .65rem 1rem; border-radius: var(--app-radius-small); }
+.runner .next button { justify-self: start; color: inherit; background: transparent; border-color: currentColor; }
+.runner .primary { background: var(--app-ink); color: var(--app-canvas); border: 0; justify-self: start; }
+.runner .back, .runner .quiet { justify-self: start; padding-inline: .1rem; background: transparent; color: var(--app-accent); border: 0; }
+.runner .back { color: var(--app-muted); }
+.runner .answers { display: grid; gap: .5rem; }
+.runner .answers button { display: flex; justify-content: space-between; gap: 1rem; text-align: start; }
+.runner .week { margin: 0; padding: 0; list-style: none; }
+.runner .week li, .runner .readout { display: flex; gap: 1rem; justify-content: space-between; padding: .8rem .1rem; border-bottom: 1px solid var(--app-border); }
+.runner .readout strong { color: var(--app-accent); }
+.runner summary { color: var(--app-accent); }
+.runner .receipt { color: var(--app-success); }
