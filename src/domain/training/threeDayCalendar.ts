@@ -1,3 +1,4 @@
+import { formatTrainingMinutes } from "./trainingMinutes.js";
 import { isDateOnly, type DateOnly } from "./dates.js";
 import { addDays, isWeekday, scheduleWeekdays, weekdays } from "./rehearsalWeekCalendar.js";
 import type { Weekday } from "./types.js";
@@ -64,6 +65,13 @@ const schedule: readonly (readonly [number, number | "familiar" | "race"])[] = [
   [55, 210], [40, "familiar"], [30, "familiar"], [20, "race"],
 ];
 
+export function isFamiliarLongMinutes(value: unknown): value is number {
+  if (typeof value !== "number" || value < 1 || value >= 60) return false;
+  const seconds = value * 60;
+  // A whole-second base dose can accumulate floating-point noise as easy minutes are added.
+  return Math.abs(seconds - Math.round(seconds)) <= Number.EPSILON * seconds * 4 && Math.round(seconds) < 3600;
+}
+
 const measuredWeeks = new Set([5, 9, 13, 17]);
 const oneDayMs = 86_400_000;
 
@@ -93,7 +101,7 @@ export function isThreeDayCalendarInput(value: unknown): value is ThreeDayCalend
       (value.raceDate !== null && !isDateOnly(value.raceDate)) ||
       !isWeekday(value.fixedDay) || !isWeekday(value.growingDay) || !isWeekday(value.longDay) ||
       new Set([value.fixedDay, value.growingDay, value.longDay]).size !== 3 ||
-      !isMinutes(value.familiarLongMinutes, 1, 59) ||
+      !isFamiliarLongMinutes(value.familiarLongMinutes) ||
       (value.cutoffMinutes !== null && !isMinutes(value.cutoffMinutes, 1, 1440)) ||
       !isRecord(value.dayLimitsMinutes)) return false;
   return Object.entries(value.dayLimitsMinutes).every(([day, limit]) =>
@@ -141,7 +149,7 @@ function makeWeek(input: ThreeDayCalendarInput, start: DateOnly, index: number):
       if (day === growingDay) return { week, date, day, role: "growing", minutes: growingMinutes, measured: false };
       if (long === "race") return { week, date, day, role: "race", minutes: null, measured: false };
       return { week, date, day, role: "long",
-        minutes: long === "familiar" ? input.familiarLongMinutes : long,
+        minutes: long === "familiar" ? Math.round(input.familiarLongMinutes * 60) / 60 : long,
         measured: input.cutoffMinutes !== null && measuredWeeks.has(week) };
     });
   const phase = raceWeek ? "race" : week >= 18 ? "taper" : long === "familiar" ? "lighter" : "building";
@@ -175,7 +183,7 @@ export function evaluateThreeDayCalendar(input: ThreeDayCalendarInput): ThreeDay
     const limit = input.dayLimitsMinutes[run.day];
     if (run.minutes !== null && limit !== undefined && run.minutes > limit) {
       conflicts.push({ kind: "limit", week: run.week, day: run.day,
-        message: `Week ${run.week} on ${run.day} (${run.date}) needs ${run.minutes} minutes. Your limit is ${limit} minutes.` });
+        message: `Week ${run.week} on ${run.day} (${run.date}) needs ${formatTrainingMinutes(run.minutes)} minutes. Your limit is ${limit} minutes.` });
     }
   });
   return { status: conflicts.length ? "conflict" : input.raceDate ? "fits" : "undated",

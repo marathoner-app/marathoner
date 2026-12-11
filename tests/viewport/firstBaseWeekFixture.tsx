@@ -10,6 +10,7 @@ import { addDays } from "../../src/domain/training/rehearsalWeekCalendar";
 import { acceptThreeDayCalendar, applyThreeDayCalendarCheck, type SavedThreeDayCalendar } from "../../src/domain/training/threeDayCalendarAccount";
 import { ThreeDayCalendarAccountContext, type ThreeDayCalendarAccount } from "../../src/services/threeDayCalendarClient";
 import { readyThreeDayBase } from "../../src/test/threeDayCalendarBase";
+import { formatTrainingMinutes } from "../../src/domain/training/trainingMinutes";
 import ExampleCalendar from "./ExampleCalendar";
 import "../../src/index.css";
 
@@ -32,7 +33,7 @@ const intakeDate = createDateOnly("2026-12-02");
 const checkInDate = createDateOnly("2026-12-13");
 
 function baseMilestoneExample(stage: "second-day" | "three-day-opening" | "marathon-calendar") {
-  let record = stage === "marathon-calendar" ? readyThreeDayBase(createDateOnly("2025-09-03")) : acceptedFirstBaseWeek({
+  let record = stage === "marathon-calendar" ? readyThreeDayBase(createDateOnly("2025-09-03"), params.has("exactSeconds") ? 1552 / 60 : 20) : acceptedFirstBaseWeek({
     version: FIRST_BASE_WEEK_VERSION, reviewDate: intakeDate, weekStart: firstBaseWeekStart(intakeDate), input: example,
   }, 1);
   const block = () => savedBaseBlock(record.week, record)!;
@@ -97,7 +98,7 @@ createRoot(root).render(
   >
     {(today) => (
       <ThreeDayCalendarAccountContext.Provider value={milestone?.calendarClient(today) ?? null}>
-        {milestone && <p>Practice account. Reload to return to the {milestone.totalMinutes}-minute week.</p>}
+        {milestone && <p>Practice account. Reload to return to the {formatTrainingMinutes(milestone.totalMinutes)}-minute week.</p>}
         <FirstBaseWeekRehearsal
           entryPoint={params.get("entry") === "training-check" ? "training-check" : "setup"}
           today={today}

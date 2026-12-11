@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-async function openCalendar(page: Page) {
+async function openCalendar(page: Page, exactSeconds = false) {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("tests/viewport/firstBaseWeek.html?entry=training-check&stage=marathon-calendar");
+  await page.goto("tests/viewport/firstBaseWeek.html?entry=training-check&stage=marathon-calendar" + (exactSeconds ? "&exactSeconds" : ""));
   await page.getByText("Compare with the three-day opening", { exact: true }).click();
   await page.getByText("Recent training and race timing", { exact: true }).click();
   await page.getByRole("button", { name: "Explore full three-day calendar" }).click();
@@ -44,6 +44,25 @@ test("keeps base intact through undated, short and conflicting races, then accep
   await expect(calendar.getByLabel("Week-specific changes")).toContainText(/Week 17/);
   await expect(page.getByRole("list", { name: "Your next three outings" })).toContainText("60 min");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("carries a 35:52 lighter Sunday into the accepted calendar and weekly check-in", async ({ page }) => {
+  const calendar = await openCalendar(page, true);
+  await expect(page.getByText(/Your opening rhythm looks familiar/)).toBeVisible();
+  const today = await page.locator("aside time").getAttribute("datetime");
+  const raceDate = new Date(today + "T00:00:00Z");
+  raceDate.setUTCDate(raceDate.getUTCDate() + 140);
+  await calendar.getByLabel("Compare a race date (optional)").fill(raceDate.toISOString().slice(0, 10));
+  await calendar.getByText(/^Week 2 · Lighter week/).click();
+  await expect(calendar.getByLabel("Week 2 outings")).toContainText("35:52 min");
+  await calendar.getByRole("button", { name: "Accept this full schedule" }).click();
+  await expect(calendar.getByRole("heading", { name: "Your accepted three-day calendar" })).toBeVisible();
+  const advance = page.getByRole("button", { name: "Move to the end of the base week" });
+  await advance.click();
+  await advance.click();
+  await calendar.getByLabel("Training week").selectOption("2");
+  await expect(calendar.getByRole("group", { name: "Week 2 outings" })).toContainText("35:52 min");
+  await expect(calendar.getByRole("region", { name: "Marathon Training Check" })).toContainText("180 seconds running and 60 seconds walking");
 });
 
 test("a six-hour course cutoff uses measured elapsed time and distinguishes easy from comparable outings", async ({ page }) => {

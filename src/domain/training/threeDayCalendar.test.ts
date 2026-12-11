@@ -40,6 +40,18 @@ describe("original three-day marathon block", () => {
     ]);
   });
 
+  it("keeps whole-second precision for lighter outings, including taper and day-limit conflicts", () => {
+    const familiarLongMinutes = 2152 / 60;
+    const result = check({ familiarLongMinutes, dayLimitsMinutes: { sunday: 35 } });
+    for (const week of [2, 4, 6, 8, 10, 12, 14, 16, 18, 19]) {
+      expect(result.weeks[week - 1].workouts[2].minutes).toBe(familiarLongMinutes);
+      expect(result.conflicts.find(conflict => conflict.week === week)?.message).toContain("35:52 minutes");
+    }
+    expect(result.peakLongRun?.minutes).toBe(210);
+    expect(check({ familiarLongMinutes: 3599 / 60 }).status).toBe("fits");
+    expect(check({ familiarLongMinutes: 35.001 }).status).toBe("invalid");
+  });
+
   it("uses only existing longer outings as measured sessions when there is a course cutoff", () => {
     const noCutoff = check().weeks.flatMap(({ workouts }) => workouts);
     expect(noCutoff.some(({ measured }) => measured)).toBe(false);

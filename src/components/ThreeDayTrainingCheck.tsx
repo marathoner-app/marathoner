@@ -1,3 +1,4 @@
+import { formatTrainingMinutes } from "../domain/training/trainingMinutes";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { DateOnly } from "../domain/training/dates";
 import type { ThreeDayCalendarWeek } from "../domain/training/threeDayCalendar";
@@ -7,7 +8,7 @@ import {
   type ThreeDayTrainingAction, type ThreeDayTrainingOutcome, type ThreeDayTrainingReport,
 } from "../domain/training/threeDayTrainingCheck";
 import type { ThreeDayCalendarAccount } from "../services/threeDayCalendarClient";
-import { displayCalendarDate } from "./threeDayCalendarLabels";
+import { displayOutingDuration, displayCalendarDate } from "./threeDayCalendarLabels";
 
 const outcomes: Record<ThreeDayTrainingOutcome, string> = {
   unknown: "Not reported", comfortable: "Completed as planned, comfortable",
@@ -49,7 +50,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
       {week.workouts.map(run => {
         const date = displayCalendarDate(run.date);
         return <label key={run.date}>
-          <span>{date} · <span id={id + run.date + "-minutes"}>{run.minutes} min</span></span>
+          <span>{date} · <span id={id + run.date + "-minutes"}>{displayOutingDuration(run.minutes)}</span></span>
           <small id={id + run.date + "-role"}>{run.role === "long" ? week.phase === "lighter" ? "Familiar outing on your longer day" : "Longer-day outing" : "Easy outing"}</small>
           <select aria-label={`Outcome for ${date}`} aria-describedby={`${id}${run.date}-minutes ${id}${run.date}-role`} disabled={run.date > today}
             value={report.results.find(row => row.date === run.date)?.outcome ?? "unknown"}
@@ -83,7 +84,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
       <h5 ref={resultHeading} tabIndex={-1}>{matchesSaved ? "Saved weekly report" : "Weekly report preview"}</h5>
       <p><strong>{preview.completed} of 3 required outings completed as planned.</strong> {preview.unknown} unreported.</p>
       <p>{preview.reason.replace(/\b\d{4}-\d{2}-\d{2}\b/g, displayCalendarDate)}</p>
-      {preview.familiar && <p>The familiar outing on {displayCalendarDate(preview.familiar.date)} stays at {preview.familiar.minutes} minutes.</p>}
+      {preview.familiar?.minutes != null && <p>The familiar outing on {displayCalendarDate(preview.familiar.date)} stays at {formatTrainingMinutes(preview.familiar.minutes)} minutes.</p>}
       {proposal && target && <div>
         <p>The last comfortable longer outing was {proposal.minutes} minutes on {displayCalendarDate(proposal.priorDate)}.</p>
         <p><strong>Week {proposal.week} · {displayCalendarDate(proposal.date)}</strong>

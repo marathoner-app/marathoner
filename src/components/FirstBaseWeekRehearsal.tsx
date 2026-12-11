@@ -20,7 +20,7 @@ import type { FirstBaseWeekClient, SavedFirstBaseWeek } from "../services/firstB
 import MinutesAndMiles from "./MinutesAndMiles";
 import { BaseWeekCheckForm, BaseWeekFollowUpSchedule } from "./BaseWeekCheck";
 import { ReviewedWeekSession } from "./ReviewedWeekRehearsal";
-import { formatTrainingMinutes } from "./elapsedDuration";
+import { formatTrainingMinutes, readTrainingMinutes } from "./elapsedDuration";
 import "./FirstBaseWeekRehearsal.css";
 
 const weekdays: readonly Weekday[] = [
@@ -85,11 +85,6 @@ function draftFrom(input?: FirstBaseWeekInput, useHistory = false): Draft {
 }
 
 export type FirstBaseWeekEntry = Omit<FirstBaseWeekSource, "weeks"> & { routine: LearnToRunBaseHandoff };
-
-function readMinutes(value: string) {
-  const match = /^(\d+):([0-5]\d)$/.exec(value);
-  return match ? (Number(match[1]) * 60 + Number(match[2])) / 60 : Number(value);
-}
 
 function draftFromStarter({ routine }: FirstBaseWeekEntry): Draft {
   return {
@@ -293,7 +288,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
 
   function beginReview() {
     const input = {
-      outings: selectedDays.map((day) => ({ day, minutes: readMinutes(draft.minutes[day] ?? "") })),
+      outings: selectedDays.map((day) => ({ day, minutes: readTrainingMinutes(draft.minutes[day] ?? "") })),
       longerDay: draft.longerDay,
       mode:
         draft.mode === "run_walk"

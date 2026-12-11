@@ -104,7 +104,7 @@ export function acceptThreeDayCalendar(
   const bridge = block.completionBridge;
   if (!bridge || bridge.longerDay !== input.longDay ||
       ![input.fixedDay, input.growingDay].every(day => block.week.workouts.some(run => !run.longer && run.day === day)) ||
-      (bridge.longCycle && input.familiarLongMinutes !== bridge.longCycle.familiarMinutes)) {
+      (bridge.longCycle && Math.round(input.familiarLongMinutes * 60) !== Math.round(bridge.longCycle.familiarMinutes * 60))) {
     throw new Error("Review the calendar with your saved three weekdays and familiar lighter outing.");
   }
   if (input.earliestStartDate !== earliestThreeDayCalendarStart(block, today)) {
