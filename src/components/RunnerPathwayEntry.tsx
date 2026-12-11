@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   createIanaTimeZone,
   dateOnlyInTimeZone,
@@ -14,8 +14,7 @@ import { createFirebaseReturnWeekClient } from "../services/firebaseReturnWeekCl
 import { createFirebaseTwoDayFoundationClient } from "../services/firebaseTwoDayFoundationClient";
 import { createThreeDayCalendarClient, ThreeDayCalendarAccountContext, type ThreeDayCalendarRequest } from "../services/threeDayCalendarClient";
 import { firebaseWeekTransport } from "../services/firebaseWeekTransport";
-import { PublishWeekContext } from "../training/usePublishedWeek";
-import type { TwoDayFoundationClient } from "../services/twoDayFoundationClient";
+import { useTwoDayCalendarClient } from "../training/useTwoDayCalendarClient";
 import ThreeDayCalendarTrainingEntry from "./ThreeDayCalendarTrainingEntry";
 import FirstBaseWeekRehearsal, { type FirstBaseWeekEntry } from "./FirstBaseWeekRehearsal";
 import LearnToRunRehearsal from "./LearnToRunRehearsal";
@@ -60,20 +59,8 @@ export default function RunnerPathwayEntry({ entryPoint, ownerId, timeZone, prof
     [ownerId, zone],
   );
   const personalTwoDay = activePlanId == null || activePlanId === developmentWeekPlanIds.twoDay;
-  const publish = useContext(PublishWeekContext);
-  const twoDayClient = useMemo<TwoDayFoundationClient>(() => {
-    const client = createFirebaseTwoDayFoundationClient(ownerId, zone, personalTwoDay);
-    if (!personalTwoDay) return client;
-    return {
-      load: client.load,
-      save: (...args) => publish(() => client.save(...args), ({ week }) => ({
-        planId: developmentWeekPlanIds.twoDay, phase: "base_building",
-        outings: week.workouts.map(({ date, minutes }) => ({
-          date, seconds: minutes * 60, kind: week.rhythm.kind === "continuous" ? "run" : "walk_run",
-        })),
-      })),
-    };
-  }, [ownerId, zone, personalTwoDay, publish]);
+  const twoDayStorage = useMemo(() => createFirebaseTwoDayFoundationClient(ownerId, zone, personalTwoDay), [ownerId, zone, personalTwoDay]);
+  const twoDayClient = useTwoDayCalendarClient(twoDayStorage, personalTwoDay);
   const returnClient = useMemo(
     () => createFirebaseReturnWeekClient(ownerId, deviceZone),
     [ownerId, deviceZone],

@@ -6,8 +6,13 @@ import { createLearnToRunClient, type LearnToRunRequest } from "../services/lear
 import { testFlightWeekTransport } from "../services/firebaseWeekTransport";
 import FirstBaseWeekRehearsal, { type FirstBaseWeekEntry } from "./FirstBaseWeekRehearsal";
 import LearnToRunRehearsal from "./LearnToRunRehearsal";
+import { isTwoDayTestFlightAccount } from "../domain/training/testFlightRunnerAccounts";
+import { createTwoDayFoundationClient, type TwoDayFoundationRequest } from "../services/twoDayFoundationClient";
+import { useTwoDayCalendarClient } from "../training/useTwoDayCalendarClient";
+import TwoDayFoundationRehearsal from "./TwoDayFoundationRehearsal";
 import type { RunnerPathwayEntryProps } from "./RunnerPathwayEntry";
 
+const twoDayTransport = testFlightWeekTransport<TwoDayFoundationRequest>("twoDay");
 const starterTransport = testFlightWeekTransport<LearnToRunRequest>("firstRuns");
 const baseTransport = testFlightWeekTransport<FirstBaseWeekRequest>("base");
 
@@ -18,7 +23,9 @@ export default function TestFlightRunnerEntry({ ownerId, entryPoint, profile, ac
   }, [timeZone]);
   const starter = useMemo(() => createLearnToRunClient(ownerId, starterTransport, zone), [ownerId, zone]);
   const base = useMemo(() => createFirstBaseWeekClient(ownerId, baseTransport, zone, true), [ownerId, zone]);
-  const [open, setOpen] = useState<"starter" | "base" | null>(null);
+  const storage = useMemo(() => createTwoDayFoundationClient(ownerId, twoDayTransport, zone), [ownerId, zone]);
+  const twoDay = useTwoDayCalendarClient(storage, true);
+  const [open, setOpen] = useState<"starter" | "base" | "two-day" | null>(null);
   const [entry, setEntry] = useState<FirstBaseWeekEntry>();
   const [today, setToday] = useState(() => dateOnlyInTimeZone(new Date(), zone));
   useEffect(() => {
@@ -28,6 +35,15 @@ export default function TestFlightRunnerEntry({ ownerId, entryPoint, profile, ac
     window.addEventListener("focus", refresh);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, [zone]);
+  if (isTwoDayTestFlightAccount(ownerId)) {
+    if (activePlanId && activePlanId !== developmentWeekPlanIds.twoDay) return null;
+    return <section className="first-base-week-entry">
+      <button type="button" aria-expanded={open === "two-day"} onClick={() => setOpen(open ? null : "two-day")}>
+        {activePlanId ? "Training Check for my two-day week" : "Keep my two usual runs"}
+      </button>
+      {open === "two-day" && <TwoDayFoundationRehearsal today={today} client={twoDay} />}
+    </section>;
+  }
   if (activePlanId && activePlanId !== developmentWeekPlanIds.learnToRun) return null;
   const activeBase = baseWeekActive && activePlanId === developmentWeekPlanIds.learnToRun;
   return <section className="first-base-week-entry">
