@@ -16,6 +16,7 @@ import type { FiveDayNextWeekClient, SavedFiveDayNextWeek } from "../services/fi
 import InternalFiveDayNextWeek, { ActiveFiveDayNextWeek } from "./InternalFiveDayNextWeek";
 import InternalFiveDayWeekCheck from "./InternalFiveDayWeekCheck";
 import "./InternalPlanProposalRehearsal.css";
+import "./FirstBaseWeekRehearsal.css";
 import "./InternalFiveDayAccountWeek.css";
 
 interface Props {
@@ -93,10 +94,15 @@ function Review({ week, busy, onSave }: {
   </fieldset>;
 }
 
+const openingDate = new Intl.DateTimeFormat("en-US", {
+  weekday: "long", month: "short", day: "numeric", timeZone: "UTC",
+});
+
 function FiveDayStart({ profile, busy, save }: {
   profile: UserProfile; busy: boolean; save: (mutation: FiveDayTrainingStart) => void;
 }) {
-  const [open, setOpen] = useState(Boolean(useTrainingCheck()));
+  const direct = useTrainingCheck();
+  const [open, setOpen] = useState(Boolean(direct));
   const [weeklyMiles, setWeeklyMiles] = useState<24 | 25>(24);
   const [usualMinutes, setUsualMinutes] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -108,23 +114,32 @@ function FiveDayStart({ profile, busy, save }: {
     setStart(firstFiveDayWeekStart(dateOnlyInTimeZone(new Date(), profile.timeZone)));
     setOpen(true);
   }}>Compare a five-day starting week</button>;
-  return <fieldset disabled={busy}>
+  const week = fiveDayTrainingStartPreview(choice);
+  return <fieldset disabled={busy} className="five-day-start">
     <legend>Your five-day starting week</legend>
-    <p>Work toward 30 miles a week with five easy outings, including your Sunday long run. Choose the Wednesday distance you already feel comfortable repeating.</p>
+    <p>Build toward 30 miles a week with five easy runs on your available days. Sunday’s 9 miles fit your recent range.</p>
     <label>Wednesday distance
       <select value={weeklyMiles} onChange={e => { setWeeklyMiles(e.target.value === "25" ? 25 : 24); setConfirmed(false); }}>
         <option value={24}>3 miles · 24-mile week</option>
         {fitsFiveDayTrainingStart(profile, 25) && <option value={25}>4 miles · 25-mile week</option>}
       </select>
     </label>
-    <WeekTable week={fiveDayTrainingStartPreview(choice)} title="Your five-day starting schedule" />
+    <table aria-label="Your five-day starting schedule">
+      <tbody>{week.days.filter(day => day.kind !== "off").map(day => (
+        <tr key={day.date}>
+          <th scope="row"><time dateTime={day.date}>{openingDate.format(new Date(day.date + "T12:00:00Z"))}</time></th>
+          <td>{day.kind === "long" && "Long run · "}{day.miles} mi</td>
+        </tr>
+      ))}</tbody>
+      <tfoot><tr><th scope="row">Weekly total</th><td>{week.totalMiles} mi</td></tr></tfoot>
+    </table>
     <label>Usual elapsed minutes for four easy miles (optional)
       <input type="number" min="0" step="any" value={usualMinutes} onChange={e => setUsualMinutes(e.target.value)} />
     </label>
     <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
       These five days, distances and recovery time fit my usual running.</label>
-    <button type="button" onClick={() => { setOpen(false); setConfirmed(false); }}>Cancel</button>
-    <button type="button" disabled={!confirmed || (minutes !== null && (!Number.isFinite(minutes) || minutes <= 0))}
+    {!direct && <button type="button" onClick={() => { setOpen(false); setConfirmed(false); }}>Cancel</button>}
+    <button type="button" className="first-base-primary" disabled={!confirmed || (minutes !== null && (!Number.isFinite(minutes) || minutes <= 0))}
       onClick={() => save(choice)}>Accept my {weeklyMiles}-mile week</button>
   </fieldset>;
 }
@@ -182,6 +197,15 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
   </details>;
   const personal = import.meta.env.MODE === "ios-beta" || trainingProfile !== undefined;
   const showPersonalStart = trainingProfile && !activePlanId && fitsFiveDayTrainingStart(trainingProfile, 24);
+  const startingWeek = state.status === "ready" && !saved && showPersonalStart && (
+    <FiveDayStart profile={trainingProfile} busy={busy} save={mutation => void save(mutation)} />
+  );
+  if (children && surface === "home" && startingWeek) {
+    return children(<section className="first-base-week five-day-account-week" aria-label="Five-day training">
+      {startingWeek}
+      {busy && <p role="status">Saving your week…</p>}
+    </section>, true);
+  }
   const liveWeek = saved?.version === "five-day-training-start@1";
   const fiveDayActive = activePlanId === developmentWeekPlanIds.fiveDay;
   const hidePanel = personal && ((activePlanId && !fiveDayActive) || (!saved && !showPersonalStart && !fiveDayActive)
@@ -194,7 +218,7 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
       <p role="alert">{state.message}</p>
       <button type="button" onClick={reload}>Reload saved week</button>
     </>}
-    {state.status === "ready" && !saved && showPersonalStart && <FiveDayStart profile={trainingProfile} busy={busy} save={mutation => void save(mutation)} />}
+    {startingWeek}
     {state.status === "ready" && !saved && !personal && <>
       <p>This example starts with five familiar runs totaling 24 miles, including a nine-mile Sunday. The weekly goal is 30 miles. No race is selected.</p>
       <p>Starting the rehearsal saves a practice week and an example log on your development account. Your real plan and logged runs stay unchanged.</p>

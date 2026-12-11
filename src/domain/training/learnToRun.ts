@@ -170,7 +170,7 @@ export function learnToRunOpeningDose(rhythm: Rhythm | null): OutingDose | null 
   return repetitions >= 1 ? dose(chosen, repetitions) : null;
 }
 
-function spaced(days: readonly Weekday[]): boolean {
+export function hasSpacedRunningDays(days: readonly Weekday[]): boolean {
   const selected = new Set(days);
   return (
     days.length === 3 &&
@@ -279,7 +279,7 @@ export function evaluateLearnToRun(
         "Answer the questions about recent running, walking comfort and symptoms to preview a starting week.",
       );
     }
-    if (!spaced(input.days))
+    if (!hasSpacedRunningDays(input.days))
       return hold(
         "Choose three days with at least one rest day between each outing, including across weekends.",
       );
@@ -454,7 +454,7 @@ export function decodeSavedLearnToRun(value: unknown): SavedLearnToRun {
   )
     throw invalid();
   const days = stored.map(({ day }) => day);
-  if (!spaced(days)) throw invalid();
+  if (!hasSpacedRunningDays(days)) throw invalid();
   const workouts = scheduleWeekdays(week.start, days);
   if (
     workouts.some(

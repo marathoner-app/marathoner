@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { TrainingCheckContext, type TrainingCheckEvidence } from "./trainingCheckContext";
 import TrainingCheckEntry from "./TrainingCheckEntry";
 import "./ClosedBetaAdaptationSurface.css";
 
-export default function PathwayTrainingCheck({ title, copy, action, available, evidence, children, onDismiss, reviewKey = "", backLabel = "Back to Home" }: {
+export default function PathwayTrainingCheck({ title, copy, action, available, evidence, children, onDismiss, startAfterSetup, reviewKey = "", backLabel = "Back to Home" }: {
   onDismiss?(): void;
+  startAfterSetup?(): void;
   reviewKey?: string;
   backLabel?: string;
   title: string;
@@ -19,6 +20,13 @@ export default function PathwayTrainingCheck({ title, copy, action, available, e
   const [uncertain, setUncertain] = useState(false);
   const [opened, setOpened] = useState(false);
   const [visit, setVisit] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    if (!startAfterSetup || !available) return;
+    setVisit(reviewKey);
+    setOpened(true);
+    startAfterSetup();
+  }, [available, reviewKey, startAfterSetup]);
 
   useEffect(() => {
     // A published calendar has arrived. Resume Home with its confirmed next workout.

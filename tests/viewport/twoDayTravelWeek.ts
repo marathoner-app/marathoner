@@ -13,12 +13,13 @@ export async function checkTwoDayTravelWeek(page: Page) {
     await page.getByRole("spinbutton", { name: /current week/ }).fill("4");
     await page.getByRole("spinbutton", { name: /days per week/ }).fill("2");
     await page.getByRole("spinbutton", { name: /longest recent continuous/ }).fill("1");
-    for (const day of ["Tue", "Fri"]) await page.getByRole("checkbox", { name: day, exact: true }).check();
+    for (const day of ["Fri", "Sat"]) await page.getByRole("checkbox", { name: day, exact: true }).check();
     await page.getByLabel("Preferred long-run day").selectOption("friday");
     await button("Complete setup").click();
-    await see(page.getByRole("dialog")).toHaveCount(0);
-    await button("Review my starting week").click();
+    await see(page.getByRole("dialog", { name: "Training Check" })).toBeVisible();
     const routine = page.getByRole("region", { name: "Two-day running routine" });
+    await see(routine.getByLabel("First outing day")).toHaveValue("friday");
+    await see(routine.getByLabel("Second outing day")).toHaveValue("saturday");
     await routine.getByLabel("First outing day").selectOption("tuesday");
     await routine.getByLabel("First outing minutes").fill("25");
     await routine.getByLabel("Second outing day").selectOption("friday");
@@ -30,6 +31,12 @@ export async function checkTwoDayTravelWeek(page: Page) {
     await routine.getByLabel(/Could you comfortably repeat/).selectOption("yes");
     await routine.getByLabel(/Any unusual pain/).selectOption("clear");
     await button("Preview my week").click();
+    const preview = routine.getByRole("region", { name: "Two-run week preview" });
+    await see(preview).toContainText("50 minutes this week");
+    await button("Back to Home").click();
+    await see(homeDate).toHaveCount(0);
+    await button("Review my starting week").click();
+    await see(preview).toContainText("50 minutes this week");
     const accept = button("Accept this week");
     await acceptWeekWithDelayedCalendar(page, accept, "internalTwoDayFoundation", "2026-11-03");
     await see(page.getByRole("dialog", {name: "Training Check"})).toHaveCount(0);
@@ -70,7 +77,6 @@ export async function checkTwoDayTravelWeek(page: Page) {
     await button("Review my week").click();
     await see(routine.getByLabel(/Friday, Nov 6/)).toHaveValue("skipped");
     await button("Preview next week").click();
-    const preview = routine.getByRole("region", { name: "Two-run week preview" });
     await see(preview.getByText("Same days and minutes next week.")).toBeVisible();
     await preview.getByText("See next week’s schedule").click();
     await see(preview).toContainText("1 of 2 outings completed as planned");

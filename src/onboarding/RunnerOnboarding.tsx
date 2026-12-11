@@ -4,7 +4,6 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
-  type ReactNode,
 } from "react";
 import type {
   DistanceUnit,
@@ -24,7 +23,7 @@ import {
 } from "./runnerProfileDraft";
 
 interface RunnerOnboardingProps {
-  readonly children?: ReactNode;
+  readonly onSetupComplete?: () => void;
   readonly allowTrainingFirst?: boolean;
   readonly profile: UserProfile | null;
   readonly onSave: (input: SaveUserProfileInput) => Promise<UserProfile>;
@@ -75,7 +74,7 @@ function distanceLabel(unit: DistanceUnit): string {
 }
 
 export default function RunnerOnboarding({
-  children,
+  onSetupComplete,
   allowTrainingFirst = false,
   profile,
   onSave,
@@ -145,6 +144,7 @@ export default function RunnerOnboarding({
     setIsSaving(true);
     try {
       await onSave(runnerProfileDraftToInput(draft, currentTimeZone(profile)));
+      if (requireComplete && !wasComplete) onSetupComplete?.();
       onClose();
     } catch (error) {
       setSubmitError(
@@ -251,7 +251,6 @@ export default function RunnerOnboarding({
           </div>
         )}
 
-        {children}
         <form onSubmit={handleSubmit} noValidate aria-busy={isSaving}>
           <div className="onboarding-grid">
             <div className="onboarding-question">

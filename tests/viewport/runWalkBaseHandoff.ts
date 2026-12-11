@@ -46,9 +46,9 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     for (const day of days) await page.getByRole("checkbox", { name: day.slice(0, 3), exact: true }).check();
     await page.getByRole("combobox", { name: "Preferred long-run day" }).selectOption("sunday");
     await button("Complete setup").click();
-    await see(page.getByRole("dialog")).toHaveCount(0);
-    await button("Review my starting week").click();
-    for (const day of days) await starter.getByRole("checkbox", { name: day, exact: true }).check();
+    await see(page.getByRole("dialog", { name: "Training Check" })).toBeVisible();
+    const summary = starter.getByText(/Edit starting point/);
+    for (const day of days) await see(summary).toContainText(day);
     await starter.getByLabel(/Can you comfortably walk/).selectOption("yes");
     await starter.getByLabel(/Do you have unusual pain/).selectOption("clear");
     await button("Preview my first week").click();
