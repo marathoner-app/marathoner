@@ -1,3 +1,4 @@
+import { acceptWeekWithDelayedCalendar } from "./acceptWeekWithDelayedCalendar";
 import { expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { deleteApp, initializeApp } from "firebase-admin/app";
@@ -77,9 +78,9 @@ export async function checkEstablishedWeekHandoff(page: Page) {
   await button("Preview next week").click();
   const comparison = page.getByRole("region", {name:"Next week preview"});
   await see(comparison.getByRole("row", {name:/Tuesday/})).toContainText("5 mi");
-  await comparison.getByRole("button", {name:"Accept the 26-mile week"}).click();
   const nextDates = required.map(outing => addDays(outing.date, 7));
   const next = nextDates.find(date => date >= today)!;
+  await acceptWeekWithDelayedCalendar(page, comparison.getByRole("button", {name:"Accept the 26-mile week"}), "internalFiveDayNextWeek", next);
   const home = page.locator(".next-workout-summary");
   await see(home.locator("time")).toHaveAttribute("datetime", next);
   await page.reload();

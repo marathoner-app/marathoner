@@ -1,3 +1,4 @@
+import { acceptWeekWithDelayedCalendar } from "./acceptWeekWithDelayedCalendar";
 import { checkRunWalkBaseHandoff } from "./runWalkBaseHandoff";
 import { checkEstablishedWeekHandoff } from "./establishedWeekHandoff";
 import { expect, test, type Page } from "@playwright/test";
@@ -55,7 +56,7 @@ test("an established runner chooses a dated five-day week from ordinary setup an
   await minutes.fill("44");
   expect(await minutes.evaluate(input => parseFloat(getComputedStyle(input).fontSize))).toBeGreaterThanOrEqual(16);
   await page.getByLabel(/These five days/).check();
-  await button("Accept my 25-mile week").click();
+  await acceptWeekWithDelayedCalendar(page, button("Accept my 25-mile week"), "internalFiveDayAccountWeek", dates[0]);
   const home = page.locator(".next-workout-summary");
   await expect(home.locator("time")).toHaveAttribute("datetime", dates[0]);
   await expect(home).toContainText("4 mi");

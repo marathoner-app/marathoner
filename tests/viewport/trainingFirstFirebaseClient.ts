@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { connectAuthEmulator, getAuth } from "firebase/auth";
-import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { connectFirestoreEmulator, disableNetwork, enableNetwork, getFirestore } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions } from "firebase/functions";
 
 declare const __TRAINING_TEST_FIRESTORE_PORT__: number;
@@ -15,3 +15,8 @@ export const initializeFirebaseClient = async () => ({ app, auth, firestore });
 export const getFirebaseApp = () => app;
 export const getFirebaseAuth = () => auth;
 export const getFirebaseFirestore = () => firestore;
+
+// Pause only Firestore delivery. The approval callable still reaches the Functions emulator.
+export async function setCalendarDelivery(enabled: boolean) {
+  await (enabled ? enableNetwork(firestore) : disableNetwork(firestore));
+}
