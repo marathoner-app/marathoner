@@ -8,7 +8,7 @@ import { executeFirstBaseWeek } from "../../functions/src/firstBaseWeek";
 
 // Only these two local saves need a historical clock. Reads and the ordinary app use the
 // Firebase emulators. Saves invoke the same transaction handlers with the signed-in user.
-async function useTrainingClock(page: Page) {
+async function installTrainingClock(page: Page) {
   if (process.env.FIREBASE_AUTH_EMULATOR_HOST !== "127.0.0.1:9099" ||
       !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? "")) {
     throw new Error("This walkthrough requires the local Firebase emulators.");
@@ -42,7 +42,7 @@ async function useTrainingClock(page: Page) {
 }
 
 export async function checkRunWalkBaseHandoff(page: Page) {
-  const clock = await useTrainingClock(page);
+  const clock = await installTrainingClock(page);
   const see = expect.configure({ timeout: 15_000 });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const starter = page.getByRole("region", { name: "Learn to run" });
