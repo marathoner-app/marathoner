@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
-async function setCalendarDelivery(page: Page, enabled: boolean) {
+export async function setCalendarDelivery(page: Page, enabled: boolean) {
   await page.evaluate(async (resume) => {
     const fixturePath = "/tests/viewport/trainingFirstFirebaseClient.ts";
     const fixture = await import(fixturePath);
