@@ -55,7 +55,6 @@
   border-inline-start: 3px solid var(--app-accent);
   border-radius: 2px;
 }
-}
 
 .methodology-consent-gate > p:not(:first-child) {
   margin-top: 1rem;
