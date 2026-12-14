@@ -532,7 +532,7 @@ describe("Training Check after the first base week", () => {
     expect(screen.getByRole("region", { name: "Return week preview" })).toHaveTextContent(
       /missed Wednesday for travel/i,
     );
-    await user.click(button("Accept this week"));
+    await user.click(button("Save practice week"));
     await screen.findByRole("region", { name: "Saved return week" });
     expect(client.save).toHaveBeenCalledWith(
       4,
@@ -549,7 +549,7 @@ describe("Training Check after the first base week", () => {
     reopened.rerender(<ReturnWeekRehearsal today={secondFriday} client={client} />);
     await report(user, "comfortable", [14, 16, 18]);
     await preview(user, "build");
-    await user.click(button("Accept this week"));
+    await user.click(button("Save practice week"));
     const continued = await screen.findByRole("region", { name: "Saved return week" });
     expect(continued).toHaveTextContent(/Wednesday, Dec 23.*22 min.*Previously 20 min/);
     expect(continued).toHaveTextContent("120 seconds running and 45 seconds walking");

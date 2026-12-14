@@ -15,6 +15,7 @@ interface Props<Action, Plan> {
   client: ReviewedWeekClient<Action, Plan>;
   today: DateOnly;
   label: string;
+  practiceOnly?: boolean;
   savedLabel: string;
   previewLabel: string;
   savedTitle(plan: Plan): string;
@@ -117,6 +118,7 @@ export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
           <h2 tabIndex={-1} ref={previewHeading}>
             {props.previewTitle(preview.plan, saved)}
           </h2>
+          {props.practiceOnly && <p>Saving this practice week won’t change your training calendar.</p>}
           {direct && saved && props.changes ? <>
             {props.changes(saved, preview.plan)}
             <details><summary>See next week’s schedule</summary>{props.summary(preview.plan, true)}</details>
@@ -128,7 +130,7 @@ export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
               disabled={saving}
               onClick={() => void accept()}
             >
-              {saving ? "Saving…" : "Accept this week"}
+              {saving ? "Saving…" : props.practiceOnly ? "Save practice week" : "Accept this week"}
             </button>
             <button type="button" disabled={saving} onClick={() => setPreview(null)}>
               Edit my answers
@@ -144,6 +146,7 @@ export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
       {saved && !checking && (
         <section aria-label={props.savedLabel}>
           <h2>{props.savedTitle(saved)}</h2>
+          {props.practiceOnly && <p>Practice week saved. Your training calendar is unchanged.</p>}
           {props.summary(saved, false)}
           {check &&
             (today >= check.date ? (
