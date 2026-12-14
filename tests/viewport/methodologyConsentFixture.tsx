@@ -16,6 +16,9 @@ const client: ClosedBetaMethodologyConsentClient = {
     };
   },
   async accept() {
+    if (new URLSearchParams(location.search).has("failSave")) {
+      throw new Error("Simulated offline save");
+    }
     return {
       status: "consent_required",
       consentVersion: CLOSED_BETA_METHODOLOGY_CONSENT_VERSION,

@@ -42,9 +42,18 @@
 }
 
 .methodology-consent-gate h2:focus {
-  outline: 3px solid var(--app-accent);
-  outline-offset: 0.25rem;
-  box-shadow: 0 0 0 5px var(--app-focus-ring);
+  position: relative;
+  outline: none;
+}
+
+/* Keep a visible focus cue beside the heading without boxing in every line. */
+.methodology-consent-gate h2:focus::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -0.75rem;
+  inset-block: 0.12em;
+  border-inline-start: 3px solid var(--app-accent);
+  border-radius: 2px;
 }
 
 .methodology-consent-gate > p:not(:first-child) {
