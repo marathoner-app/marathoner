@@ -10,6 +10,8 @@ export interface PublishedWeek {
   outings: readonly { date: DateOnly; kind: "run" | "walk_run"; meters?: number; seconds?: number }[];
 }
 
+export type WeekUpdate = "saving" | "saved" | null;
+
 type PublishWeek = <T>(save: () => Promise<T>, calendar: (saved: T) => PublishedWeek) => Promise<T>;
 export const PublishWeekContext = createContext<PublishWeek>(save => save());
 
@@ -39,5 +41,6 @@ export function usePublishedWeek(training: TrainingDataContextValue) {
   useEffect(() => {
     if (ready) setPending(null);
   }, [ready]);
-  return { publish, updating: pending !== null && !ready };
+  const weekUpdate: WeekUpdate = !pending || ready ? null : pending === "saving" ? "saving" : "saved";
+  return { publish, weekUpdate };
 }

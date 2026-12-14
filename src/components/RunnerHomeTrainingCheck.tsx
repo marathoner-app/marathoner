@@ -55,7 +55,8 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
           copy={practice ? "Practice calendar · " + cues[path] : plan ? cues[path] : "Review a week built around your starting point and the days you can run."}
           action={reviewing ? "Review my week" : "Review my starting week"} available={due && !updating && (path !== "five-days" || fiveDayReviewAvailable)} reviewKey={path + "/" + (practice?.due ?? lastDate ?? "start")}
           evidence={{ days: profile.availableTrainingDays ?? [], linkedMinutes: practice ? new Map() : linkedMinutes }}>
-          {!ready && <div role="status">{updating ? "Updating your next workout…" : "Waiting for your current training week…"}
+          {/* The five-day forms already announce their own saving status. */}
+          {!ready && !(updating && path === "five-days") && <div role="status">{updating ? "Saving your week…" : "Waiting for your current training week…"}
             {!updating && <button type="button" onClick={() => void training.reload()}>Retry loading training</button>}</div>}
           <fieldset className="pathway-check-content" disabled={!ready}>
           {path === "five-days" ? fiveDayWeek : <Entry ownerId={ownerId} directPath={path}

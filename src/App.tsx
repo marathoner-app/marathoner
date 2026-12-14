@@ -17,6 +17,7 @@ import type { ShoeTrackerInitialFocusTarget } from "./components/ShoeTracker";
 import Analyze from "./components/Analyze";
 import { useAuth } from "./auth/useAuth";
 import TrainingDataProvider from "./training/TrainingDataProvider";
+import type { WeekUpdate } from "./training/usePublishedWeek";
 import { useTrainingData } from "./training/useTrainingData";
 import useDelayedStaleNotice from "./training/useDelayedStaleNotice";
 import useDelayedTrainingStartupNotice from "./training/useDelayedTrainingStartupNotice";
@@ -521,7 +522,7 @@ function AuthenticatedExperience(props: AuthenticatedExperienceProps) {
   if (!RunnerTrainingWeeks || (pairedTestFlight && !isTestFlightRunnerAccount(props.ownerId))) return <TrainingScreens {...props} />;
   return <Suspense fallback={<SignedInStartupScreen />}>
     <RunnerTrainingWeeks ownerId={props.ownerId} surface={props.activeSection === "plan" ? "plan" : "home"}>
-      {(panel, updatingNextWorkout, fiveDayReviewAvailable) => <TrainingScreens fiveDayReviewAvailable={fiveDayReviewAvailable} {...props} fiveDayWeek={panel} updatingNextWorkout={updatingNextWorkout} />}
+      {(panel, weekUpdate, fiveDayReviewAvailable) => <TrainingScreens fiveDayReviewAvailable={fiveDayReviewAvailable} {...props} fiveDayWeek={panel} weekUpdate={weekUpdate} />}
     </RunnerTrainingWeeks>
   </Suspense>;
 }
@@ -529,7 +530,7 @@ function AuthenticatedExperience(props: AuthenticatedExperienceProps) {
 function TrainingScreens({
   fiveDayWeek,
   fiveDayReviewAvailable,
-  updatingNextWorkout = false,
+  weekUpdate = null,
   ownerId,
   activeSection,
   activeSectionDetails,
@@ -539,7 +540,7 @@ function TrainingScreens({
   onOpenSection,
   onSelectHome,
   onRegisterHomeTrigger,
-}: AuthenticatedExperienceProps & { fiveDayWeek?: ReactNode; fiveDayReviewAvailable?: boolean; updatingNextWorkout?: boolean }) {
+}: AuthenticatedExperienceProps & { fiveDayWeek?: ReactNode; fiveDayReviewAvailable?: boolean; weekUpdate?: WeekUpdate }) {
   const training = useTrainingData();
   const closedBetaMethodologyManifest =
     getClosedBetaProvisionalMethodologyManifest();
@@ -624,6 +625,10 @@ function TrainingScreens({
   const startupDelayElapsed = useDelayedTrainingStartupNotice(
     training.pendingSources.length > 0,
     pendingSourceKey,
+  );
+  const calendarDelayed = useDelayedTrainingStartupNotice(
+    weekUpdate === "saved" && hasReadableTraining && !hasSynchronizationError,
+    ownerId,
   );
   const runsReady = !training.pendingSources.includes("runs");
   const shoesReady = !training.pendingSources.includes("shoes");
@@ -822,7 +827,7 @@ function TrainingScreens({
 
         {!onboardingComplete && runnerProfileEntry}
 
-        {!activeSection && (updatingNextWorkout || (hasReadableTraining && showExistingHomeBehindOnboarding)) && (
+        {!activeSection && (weekUpdate || (hasReadableTraining && showExistingHomeBehindOnboarding)) && (
           <div className="home-training-overview">
           {InternalSessionPlanNotice && sessionPlanProjection && (
             <Suspense fallback={null}>
@@ -833,7 +838,8 @@ function TrainingScreens({
             </Suspense>
           )}
           <NextWorkoutSummary
-            updating={updatingNextWorkout}
+            weekUpdate={weekUpdate}
+            onRefreshCalendar={calendarDelayed ? () => void training.reload() : undefined}
             plan={planSurfaceData.activePlan}
             workout={nextWorkout}
             distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
@@ -894,10 +900,10 @@ function TrainingScreens({
                 />
               </Suspense>
             )}
-          {runsReady && (pathwayEnabled && RunnerHomeTrainingCheck && onboardingComplete && !showOnboarding ? (
+          {runsReady && weekUpdate !== "saved" && (pathwayEnabled && RunnerHomeTrainingCheck && onboardingComplete && !showOnboarding ? (
             <Suspense fallback={null}>
               <RunnerHomeTrainingCheck key={ownerId} ownerId={ownerId} Entry={RunnerPathwayEntry}
-                fiveDayWeek={fiveDayWeek} fiveDayReviewAvailable={Boolean(fiveDayReviewAvailable)} updating={Boolean(updatingNextWorkout)} manifest={closedBetaMethodologyManifest}
+                fiveDayWeek={fiveDayWeek} fiveDayReviewAvailable={Boolean(fiveDayReviewAvailable)} updating={weekUpdate === "saving"} manifest={closedBetaMethodologyManifest}
                 startAfterSetup={firstWeekRequested ? () => setFirstWeekRequested(false) : undefined}
                 fallback={normalTrainingCheck} />
             </Suspense>

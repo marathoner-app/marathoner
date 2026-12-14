@@ -1,5 +1,5 @@
 import { checkTwoDayTravelWeek } from "./twoDayTravelWeek";
-import { acceptWeekWithDelayedCalendar } from "./acceptWeekWithDelayedCalendar";
+import { acceptWeekWithDelayedCalendar, setCalendarDelivery } from "./acceptWeekWithDelayedCalendar";
 import { checkRunWalkBaseHandoff } from "./runWalkBaseHandoff";
 import { checkEstablishedWeekHandoff } from "./establishedWeekHandoff";
 import { expect, test, type Page } from "@playwright/test";
@@ -21,7 +21,8 @@ test.beforeEach(async ({ page }) => {
   await page.getByLabel("Email", { exact: true }).fill(`five-day-${runner}@example.test`);
   await page.getByLabel("Password", { exact: true }).fill("local-five-day-practice");
   await page.getByLabel("Password", { exact: true }).press("Enter");
-  await expect(page.getByRole("heading", { name: "Tell us where you are starting" })).toBeVisible();
+  // The first local sign-in can also start the Functions emulator.
+  await expect(page.getByRole("heading", { name: "Tell us where you are starting" })).toBeVisible({ timeout: 30_000 });
 });
 
 test("a new runner can accept an undated run/walk week and log its workout", async ({ page }) => {
@@ -87,4 +88,64 @@ test("a beginner logs three weeks from first setup through the first base-week c
 test("a two-day runner logs one outing, misses one for travel and keeps their usual week", async ({page}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await checkTwoDayTravelWeek(page);
+});
+
+test("a failed approval stays unconfirmed until the runner can reload their week", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await completeEstablishedProfile(page);
+  const dialog = page.getByRole("dialog", { name: "Training Check" });
+  const confirm = dialog.getByLabel(/These five days/);
+  await confirm.check();
+  let attempts = 0;
+  await page.route("**/internalFiveDayAccountWeek", async route => {
+    const request = route.request();
+    if (request.method() === "POST" && request.postDataJSON().data.action === "save") {
+      attempts++;
+      await route.abort("internetdisconnected");
+      return;
+    }
+    await route.fallback();
+  });
+  await dialog.getByRole("button", { name: "Accept my 24-mile week" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("could not be confirmed");
+  await expect(page.locator(".next-workout-summary")).not.toContainText("Week saved");
+  await dialog.getByRole("button", { name: "Reload saved week" }).click();
+  await expect(confirm).toBeVisible();
+  await expect(confirm).not.toBeChecked();
+  expect(attempts).toBe(1);
+});
+
+test("losing a successful approval reply recovers the saved calendar without a second approval", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await completeEstablishedProfile(page);
+  const dialog = page.getByRole("dialog", { name: "Training Check" });
+  await dialog.getByLabel(/These five days/).check();
+  const firstDate = await dialog.locator("tbody time").first().getAttribute("datetime");
+  let attempts = 0;
+  await page.route("**/internalFiveDayAccountWeek", async route => {
+    const request = route.request();
+    if (request.method() !== "POST" || request.postDataJSON().data.action !== "save") {
+      await route.fallback();
+      return;
+    }
+    attempts++;
+    // Hold the calendar so the runner sees the uncertain outcome before the saved dates arrive.
+    await setCalendarDelivery(page, false);
+    await expect(dialog.getByRole("status").filter({ hasText: /Saving/ })).toHaveCount(1);
+    const reply = await route.fetch();
+    expect(reply.ok()).toBe(true);
+    await route.abort("connectionreset");
+  });
+  const home = page.locator(".next-workout-summary");
+  try {
+    await dialog.getByRole("button", { name: "Accept my 24-mile week" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("could not be confirmed", { timeout: 15_000 });
+    await expect(home).not.toContainText("Week saved");
+  } finally {
+    await setCalendarDelivery(page, true);
+  }
+  await page.reload();
+  await expect(home.locator("time")).toHaveAttribute("datetime", firstDate!, { timeout: 15_000 });
+  await expect(dialog).toHaveCount(0);
+  expect(attempts).toBe(1);
 });
