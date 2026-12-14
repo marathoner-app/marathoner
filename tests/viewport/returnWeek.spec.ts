@@ -18,8 +18,10 @@ test("a runner can review their return all the way through the first base week a
   const saved = page.getByRole("region", { name: "Saved return week" });
   await expect(preview.getByRole("listitem").first()).toContainText(/Already completed/);
   await expect(preview).toContainText("56 minutes this week");
-  await preview.getByRole("button", { name: "Accept this week" }).click();
+  await expect(preview).toContainText("Saving this practice week won’t change your training calendar.");
+  await preview.getByRole("button", { name: "Save practice week" }).click();
 
+  await expect(saved).toContainText("Practice week saved. Your training calendar is unchanged.");
   for (const choice of ["build", "repeat", "base"]) {
     await page.getByRole("button", { name: "Move ahead one week" }).click();
     await saved.getByRole("button", { name: "Check in on this week" }).click();
@@ -40,7 +42,7 @@ test("a runner can review their return all the way through the first base week a
     await page.getByLabel(/Any unusual pain/).selectOption("clear");
     await page.getByRole("button", { name: "Preview next week" }).click();
     await expect(preview).toContainText(choice === "base" ? "62 minutes this week" : "60 minutes this week");
-    await preview.getByRole("button", { name: "Accept this week" }).click();
+    await preview.getByRole("button", { name: "Save practice week" }).click();
   }
 
   await expect(saved.getByRole("heading")).toHaveText("Your saved base week");
@@ -57,7 +59,7 @@ test("a runner can review their return all the way through the first base week a
   await choices.selectOption("ease");
   await check.getByLabel(/Could you comfortably repeat/).selectOption("yes");
   await check.getByRole("button", { name: "Preview next week" }).click();
-  await page.getByRole("button", { name: "Accept this week" }).click();
+  await page.getByRole("button", { name: "Save practice week" }).click();
   await expect(page.getByRole("heading", { name: "Your next base week" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Friday" })).toContainText("20 min");
   await expect(page.getByText(/missed Friday for travel/i).first()).toBeVisible();

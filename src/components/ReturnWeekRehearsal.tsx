@@ -109,6 +109,8 @@ function Opening({
   review,
   onEdit,
 }: { today: DateOnly } & Pick<Editor, "review" | "onEdit">) {
+  const availableDays = useTrainingCheck()?.days;
+  const suggestedDays = availableDays?.length === 3 ? availableDays : null;
   const [mode, setMode] = useState("");
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -162,10 +164,16 @@ function Opening({
       </fieldset>
       <fieldset>
         <legend>Your three usual running days</legend>
+        {suggestedDays && <p>We selected the three days from your setup. Change them here if needed.</p>}
         <div className="first-base-days">
           {Object.entries(days).map(([value, label]) => (
             <label key={value}>
-              <input type="checkbox" name="days" value={value} />
+              <input
+                type="checkbox"
+                name="days"
+                value={value}
+                defaultChecked={suggestedDays?.includes(value as Weekday) ?? false}
+              />
               {label}
             </label>
           ))}
@@ -459,6 +467,7 @@ export default function ReturnWeekRehearsal({
       today={today}
       client={client}
       evaluate={evaluateReturnWeek}
+      practiceOnly
       label="Return to running"
       previewLabel="Return week preview"
       savedLabel="Saved return week"

@@ -8,6 +8,7 @@ import {
   type SavedReturnWeek,
 } from "../domain/training/returnWeek";
 import type { ReturnWeekClient } from "../services/returnWeekClient";
+import { TrainingCheckContext } from "./trainingCheckContext";
 import ReturnWeekRehearsal from "./ReturnWeekRehearsal";
 
 const firstDate = createDateOnly("2026-12-07");
@@ -75,6 +76,38 @@ async function completeOutings(user: User, saved: SavedReturnWeek) {
 }
 
 describe("returning from three weeks away", () => {
+  it("offers the three setup days without assuming an outing or confirming the scenario", async () => {
+    const user = userEvent.setup();
+    const client = account();
+    render(
+      <TrainingCheckContext.Provider value={{ days: opening.days, linkedMinutes: new Map() }}>
+        <ReturnWeekRehearsal client={client} today={firstDate} />
+      </TrainingCheckContext.Provider>,
+    );
+    const group = within(await screen.findByRole("group", { name: "Your three usual running days" }));
+    expect(group.getAllByRole("checkbox", { checked: true })).toHaveLength(3);
+    for (const name of ["Monday", "Wednesday", "Friday"])
+      expect(group.getByRole("checkbox", { name })).toBeChecked();
+    expect(screen.getByLabelText(/Date of the 20-minute/)).toHaveValue("");
+    expect(screen.getByLabelText("This matches my return to running")).not.toBeChecked();
+    await user.click(group.getByRole("checkbox", { name: "Friday" }));
+    await user.click(group.getByRole("checkbox", { name: "Saturday" }));
+    await user.selectOptions(combo("How do you usually run?"), "continuous");
+    expect(group.getByRole("checkbox", { name: "Saturday" })).toBeChecked();
+    expect(group.getByRole("checkbox", { name: "Friday" })).not.toBeChecked();
+    expect(client.save).not.toHaveBeenCalled();
+  });
+
+  it("does not choose three days from a wider availability window", async () => {
+    render(
+      <TrainingCheckContext.Provider value={{ days: [...opening.days, "sunday"], linkedMinutes: new Map() }}>
+        <ReturnWeekRehearsal client={account()} today={firstDate} />
+      </TrainingCheckContext.Provider>,
+    );
+    const group = await screen.findByRole("group", { name: "Your three usual running days" });
+    expect(within(group).queryAllByRole("checkbox", { checked: true })).toHaveLength(0);
+  });
+
   it("credits the hard first run on its actual date and saves only after review", async () => {
     const user = userEvent.setup();
     const client = account();
@@ -103,7 +136,7 @@ describe("returning from three weeks away", () => {
     expect(preview).toHaveTextContent("56 minutes this week");
     expect(preview).toHaveTextContent("90 seconds running and 30 seconds walking");
     expect(client.save).not.toHaveBeenCalled();
-    await user.click(button("Accept this week"));
+    await user.click(button("Save practice week"));
     expect(await screen.findByRole("region", { name: "Saved return week" })).toHaveTextContent(
       "Already completed",
     );
@@ -141,7 +174,7 @@ describe("returning from three weeks away", () => {
     await user.selectOptions(combo(/comfortably repeat/), "yes");
     await user.click(button("Preview next week"));
     expect(region("Return week preview")).toHaveTextContent("45 minutes this week");
-    await user.click(button("Accept this week"));
+    await user.click(button("Save practice week"));
     await screen.findByRole("region", { name: "Saved return week" });
     expect(client.save).toHaveBeenCalledWith(
       1,
@@ -178,7 +211,7 @@ describe("returning from three weeks away", () => {
     await user.click(within(preview).getByText("Minutes and miles"));
     expect(within(preview).getByText(/A time target ends/)).toBeVisible();
     expect(client.save).not.toHaveBeenCalled();
-    await user.click(button("Accept this week"));
+    await user.click(button("Save practice week"));
     expect(await screen.findByRole("heading", { name: "Your saved base week" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Check in on this week" })).toBeNull();
   });
