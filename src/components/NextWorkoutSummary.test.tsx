@@ -116,6 +116,29 @@ describe("NextWorkoutSummary", () => {
     expect(onOpenPlan).toHaveBeenCalledOnce();
   });
 
+  it("offers a calendar refresh only after a confirmed save and a delay", async () => {
+    const user = userEvent.setup();
+    const onOpenPlan = vi.fn();
+    const refresh = vi.fn();
+    const props = { plan: null, workout: null, distanceUnit: "mile", onOpenPlan } as const;
+    const { rerender } = render(
+      <NextWorkoutSummary {...props} weekUpdate="saving" onRefreshCalendar={refresh} />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Saving your week");
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(<NextWorkoutSummary {...props} weekUpdate="saved" />);
+    expect(screen.getByRole("status")).toHaveTextContent("Week saved");
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(<NextWorkoutSummary {...props} weekUpdate="saved" onRefreshCalendar={refresh} />);
+    await user.click(screen.getByRole("button", { name: "Refresh calendar" }));
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(onOpenPlan).not.toHaveBeenCalled();
+    rerender(<NextWorkoutSummary {...props} plan={plan} workout={run} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Refresh calendar" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Easy run" })).toBeVisible();
+  });
+
   it("distinguishes no active plan from no upcoming workout", () => {
     const { rerender } = render(
       <NextWorkoutSummary

@@ -1,3 +1,4 @@
+import type { WeekUpdate } from "../training/usePublishedWeek";
 import { useId } from "react";
 import {
   metersToKilometers,
@@ -8,7 +9,8 @@ import {
 } from "../domain/training";
 
 type NextWorkoutSummaryProps = {
-  readonly updating?: boolean;
+  readonly weekUpdate?: WeekUpdate;
+  readonly onRefreshCalendar?: () => void;
   readonly plan: TrainingPlan | null;
   readonly workout: PlannedWorkout | null;
   readonly distanceUnit: DistanceUnit;
@@ -73,7 +75,8 @@ function workoutTarget(
 }
 
 export default function NextWorkoutSummary({
-  updating = false,
+  weekUpdate,
+  onRefreshCalendar,
   plan,
   workout,
   distanceUnit,
@@ -81,9 +84,14 @@ export default function NextWorkoutSummary({
 }: NextWorkoutSummaryProps) {
   const titleId = `${useId()}-title`;
 
-  if (updating) {
+  if (weekUpdate) {
     return <section className="next-workout-summary" aria-label="Next workout">
-      <p role="status">Updating your next workout…</p>
+      <p role="status">
+        {weekUpdate === "saving" ? "Saving your week…" : "Week saved. Updating your next workout…"}
+      </p>
+      {weekUpdate === "saved" && onRefreshCalendar && (
+        <button type="button" onClick={onRefreshCalendar}>Refresh calendar</button>
+      )}
     </section>;
   }
 

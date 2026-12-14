@@ -38,7 +38,7 @@ export async function checkTwoDayTravelWeek(page: Page) {
     await button("Review my starting week").click();
     await see(preview).toContainText("50 minutes this week");
     const accept = button("Accept this week");
-    await acceptWeekWithDelayedCalendar(page, accept, "internalTwoDayFoundation", "2026-11-03");
+    await acceptWeekWithDelayedCalendar(page, accept, "internalTwoDayFoundation", "2026-11-03", true);
     await see(page.getByRole("dialog", {name: "Training Check"})).toHaveCount(0);
     await button("Track").click();
     await page.getByLabel("Shoe name", { exact: true }).fill("Everyday shoes");

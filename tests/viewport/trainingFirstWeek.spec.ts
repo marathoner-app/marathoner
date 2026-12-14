@@ -88,3 +88,28 @@ test("a two-day runner logs one outing, misses one for travel and keeps their us
   await page.setViewportSize({ width: 390, height: 844 });
   await checkTwoDayTravelWeek(page);
 });
+
+test("a failed approval stays unconfirmed until the runner can reload their week", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await completeEstablishedProfile(page);
+  const dialog = page.getByRole("dialog", { name: "Training Check" });
+  const confirm = dialog.getByLabel(/These five days/);
+  await confirm.check();
+  let attempts = 0;
+  await page.route("**/internalFiveDayAccountWeek", async route => {
+    const request = route.request();
+    if (request.method() === "POST" && request.postDataJSON().data.action === "save") {
+      attempts++;
+      await route.abort("internetdisconnected");
+      return;
+    }
+    await route.fallback();
+  });
+  await dialog.getByRole("button", { name: "Accept my 24-mile week" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("could not be confirmed");
+  await expect(page.locator(".next-workout-summary")).not.toContainText("Week saved");
+  await dialog.getByRole("button", { name: "Reload saved week" }).click();
+  await expect(confirm).toBeVisible();
+  await expect(confirm).not.toBeChecked();
+  expect(attempts).toBe(1);
+});

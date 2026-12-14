@@ -7,7 +7,7 @@ import { useTrainingData } from "../training/useTrainingData";
 import { restoreFiveDayAccountWeek } from "../domain/training/fiveDayAccountWeek";
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { milesToMeters } from "../domain/training/units";
-import { PublishWeekContext, usePublishedWeek, type PublishedWeek } from "../training/usePublishedWeek";
+import { PublishWeekContext, usePublishedWeek, type PublishedWeek, type WeekUpdate } from "../training/usePublishedWeek";
 import type { DateOnly } from "../domain/training/dates";
 import type { FiveDayAccountWeekClient } from "../services/fiveDayAccountWeekClient";
 import type { FiveDayNextWeekClient } from "../services/fiveDayNextWeekClient";
@@ -28,11 +28,11 @@ function fiveDayCalendar(days: CalendarDays): PublishedWeek {
 export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
   ownerId: string;
   surface: "home" | "plan";
-  children: (panel: ReactNode, updatingNextWorkout: boolean, fiveDayReviewAvailable: boolean) => ReactNode;
+  children: (panel: ReactNode, weekUpdate: WeekUpdate, fiveDayReviewAvailable: boolean) => ReactNode;
 }) {
   const training = useTrainingData();
   const activePlan = training.plans.find(plan => plan.status === "active");
-  const { publish, updating } = usePublishedWeek(training);
+  const { publish, weekUpdate } = usePublishedWeek(training);
   const { reload } = training;
   const { client, nextWeekClient } = useMemo(() => {
     const opening = createFirebaseFiveDayAccountWeekClient(ownerId);
@@ -61,10 +61,10 @@ export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
   const evidenceClient = useMemo(() => createFirebaseFiveDayWeekEvidenceClient(ownerId), [ownerId]);
 
   return <PublishWeekContext.Provider value={publish}>
-    {import.meta.env.MODE === "ios-beta" && isTwoDayTestFlightAccount(ownerId) ? children(null, updating, false) :
+    {import.meta.env.MODE === "ios-beta" && isTwoDayTestFlightAccount(ownerId) ? children(null, weekUpdate, false) :
     <InternalFiveDayAccountWeek ownerId={ownerId} client={client} evidenceClient={evidenceClient}
       nextWeekClient={nextWeekClient} surface={surface} trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
-      {(panel, reviewAvailable) => children(panel, updating, reviewAvailable)}
+      {(panel, reviewAvailable) => children(panel, weekUpdate, reviewAvailable)}
     </InternalFiveDayAccountWeek>}
   </PublishWeekContext.Provider>;
 }
