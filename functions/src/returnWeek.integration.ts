@@ -258,3 +258,69 @@ it('links the reviewed Track record and publishes exactly once, independently of
   expect((await owner.collection('runs').get()).size).toBe(1)
   await expect(execute({ ...personal, requestId: randomUUID() })).rejects.toMatchObject({ code: 'aborted' })
 })
+
+it('rechecks Track at base approval and retries without duplicating the follow-up', async () => {
+  const ownerId = 'return-base-' + randomUUID()
+  await approve(ownerId)
+  const owner = db.collection('users').doc(ownerId)
+  const workouts = owner.collection('plans').doc(developmentWeekPlanIds.returning).collection('workouts')
+  const submit = (data: ReturnType<typeof save>) => executeReturnWeek({
+    database: db, ownerId, appVerified: true, enabled: true, data: { ...data, trainingWeek: true },
+    now: () => new Date(data.mutation.reviewDate + 'T20:00:00Z'),
+  })
+  const start = createDateOnly('2026-11-09')
+  const updatedAt = createUtcDateTime(start + 'T18:00:00.000Z')
+  const timestamp = Timestamp.fromDate(new Date(updatedAt))
+  const id = createCompletedRunId('return')
+  const document = {
+    userId: ownerId, schemaVersion: 1, startedAt: timestamp, timeZone: zone, durationSeconds: 1200,
+    distanceMeters: 3200, createdAt: timestamp, updatedAt: timestamp,
+  }
+  await owner.collection('runs').doc(id).set(document)
+  let plan = (await submit(save(ownerId, 0, {
+    ...startOn(start), shorterMinutes: 18, recordedRun: { id, updatedAt },
+  }, start))).plan!
+  for (const choice of [{ kind: 'build' }, { kind: 'repeat' }, { kind: 'base', ready: true, longerDay: 'wednesday' }] as const) {
+    const results = plan.week.workouts.filter(w => !w.credited).map(({ date }) => ({ date, status: 'completed' as const }))
+    plan = (await submit(save(ownerId, plan.revision, {
+      kind: 'check', results, choice, safety: 'clear', repeatable: true, feeling: 'comfortable',
+    }, plan.week.workouts[2].date))).plan!
+  }
+
+  // Model a linked run on Monday and a travel miss on the longer Wednesday.
+  const [monday, wednesday, friday] = plan.week.workouts
+  const workout = workouts.doc(developmentWeekWorkoutId(monday.date))
+  const runId = createCompletedRunId('base')
+  const run = owner.collection('runs').doc(runId)
+  const logged = createUtcDateTime(monday.date + 'T18:00:00.000Z')
+  const time = Timestamp.fromDate(new Date(logged))
+  const first = workouts.doc(developmentWeekWorkoutId(start))
+  const guard = (await first.collection('completionState').doc('current').get()).data()
+  await workout.collection('completionState').doc('current').set({ ...guard, plannedWorkoutId: workout.id, completedRunId: runId })
+  await workout.update({ status: 'completed' })
+  await run.set({ ...document, startedAt: time, createdAt: time, updatedAt: time,
+    plannedWorkoutPlanId: developmentWeekPlanIds.returning, plannedWorkoutId: workout.id })
+  const check = {
+    results: plan.week.workouts.map(({ date }) => ({ date, outcome: date === wednesday.date ? 'travel_miss' as const : 'comfortable' as const })),
+    safety: 'clear', repeatable: true, choice: 'ease',
+  } as const
+  const approveBase = (version: typeof logged) => save(ownerId, plan.revision, {
+    kind: 'base_check', check, recordedRuns: { [monday.date]: { id: runId, updatedAt: version } },
+  }, friday.date)
+  const missed = workouts.doc(developmentWeekWorkoutId(wednesday.date))
+  await expect(submit(approveBase(updatedAt))).rejects.toMatchObject({ code: 'failed-precondition' })
+  await expect(submit(save(ownerId, plan.revision, { kind: 'base_check', check }, friday.date)))
+    .rejects.toMatchObject({ code: 'failed-precondition' })
+  await run.update({ unusualPain: true })
+  await expect(submit(approveBase(logged))).rejects.toMatchObject({ code: 'failed-precondition' })
+  expect((await missed.get()).get('status')).toBe('planned')
+  expect((await workouts.get()).size).toBe(12)
+
+  await run.update({ unusualPain: false })
+  const request = approveBase(logged)
+  const approved = await submit(request)
+  expect(await submit(request)).toEqual(approved)
+  expect((await missed.get()).get('status')).toBe('skipped')
+  expect((await workout.get()).get('status')).toBe('completed')
+  expect((await workouts.get()).size).toBe(15)
+})

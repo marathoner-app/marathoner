@@ -151,7 +151,8 @@ test("losing a successful approval reply recovers the saved calendar without a s
   expect(attempts).toBe(1);
 });
 
-test("a returning runner credits one Track run and publishes the next two weeks after review", async ({ page }) => {
+test("a returning runner builds from one Track run through the first base check-in", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await checkReturnCalendar(page);
 });

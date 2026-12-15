@@ -48,17 +48,20 @@ export async function publishReturnWeek(
         commandId: requestId, createdAt: createUtcDateTime(now.toISOString()),
       }))
     })
-  } else if (previous && action.kind === 'check') {
-    for (const outing of previous.week.workouts) {
+  } else if (previous) {
+    for (const outing of currentReturnWeek(previous).workouts) {
       const workoutRef = workouts.doc(developmentWeekWorkoutId(outing.date))
       const workout = plannedWorkoutFromAdminDocument(workoutRef.id, (await tx.get(workoutRef)).data())
       if (!workout || workout.userId !== userId || workout.planId !== planId || workout.scheduledDate !== outing.date ||
           workout.kind === 'rest' || workout.targetDuration !== outing.minutes * 60) stale()
-      const result = action.results.find(item => item.date === outing.date)
-      const evidence = result?.recordedRun
-      const missed = result?.status === 'travel_miss' || result?.status === 'missed'
-      if (outing.credited || evidence || workout.status === 'completed') {
-        if (workout.status !== 'completed' || missed || (!outing.credited && !evidence)) stale()
+      const credited = 'credited' in outing && outing.credited
+      const result = action.kind === 'check' ? action.results.find(item => item.date === outing.date) : undefined
+      const evidence = action.kind === 'base_check' ? action.recordedRuns?.[outing.date] : result?.recordedRun
+      const status = action.kind === 'base_check'
+        ? action.check.results.find(item => item.date === outing.date)?.outcome : result?.status
+      const missed = status === 'travel_miss' || status === 'missed'
+      if (credited || evidence || workout.status === 'completed') {
+        if (workout.status !== 'completed' || missed || (!credited && !evidence)) stale()
         const guardRef = owner.firestore.doc(workoutCompletionGuardDocumentPath(userId, planId, workout.id))
         const guard = completionGuardFromAdminDocument((await tx.get(guardRef)).data())
         if (!guard || guard.userId !== userId || guard.planId !== planId || guard.plannedWorkoutId !== workout.id) stale()
@@ -66,7 +69,7 @@ export async function publishReturnWeek(
         if (evidence && evidence.id !== id) stale()
         const run = completedRunFromAdminDocument(id, (await tx.get(owner.collection('runs').doc(id))).data())
         if (!run || run.userId !== userId || run.plannedWorkoutPlanId !== planId || run.plannedWorkoutId !== workout.id ||
-            (evidence && run.updatedAt !== evidence.updatedAt) || (outing.credited && run.duration !== 1200) || run.unusualPain ||
+            (evidence && run.updatedAt !== evidence.updatedAt) || (credited && run.duration !== 1200) || run.unusualPain ||
             dateOnlyInTimeZone(new Date(run.startedAt), run.timeZone) !== outing.date) stale()
       } else if (missed && workout.status === 'planned') {
         writes.push(() => tx.update(workoutRef, { status: 'skipped', updatedAt: Timestamp.fromDate(now) }))
@@ -85,7 +88,8 @@ export async function publishReturnWeek(
       : { date, kind: 'walk_run' as const, targetDuration, notes }
   })
   await publishDevelopmentWeek(tx, owner, {
-    planId, name: 'Return to running', phase: 'base_building', start, outings,
+    planId, name: plan.week.kind === 'base' ? 'Base building' : 'Return to running',
+    phase: 'base_building', start, outings,
     completedDate: action.kind === 'start' ? action.firstRunDate : undefined,
   }, now)
   for (const write of writes) write()

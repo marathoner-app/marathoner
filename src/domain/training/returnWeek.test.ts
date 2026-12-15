@@ -298,6 +298,24 @@ describe("returning from three weeks of travel", () => {
       }),
     ).toThrow();
   });
+  it("only accepts Track references for the reviewed base dates and checks their versions", () => {
+    const base = next(next(next(next(opening)), { choice: { kind: "repeat" } }), { choice: baseChoice });
+    const action = {
+      kind: "base_check",
+      check: {
+        results: base.week.workouts.map(({ date }) => ({ date, outcome: "comfortable" })),
+        safety: "clear", repeatable: true, choice: "build",
+      },
+    };
+    const day = base.week.workouts[0].date;
+    const run = { id: "tracked", updatedAt: day + "T18:00:00.000Z" };
+    expect(isReturnWeekAction(action)).toBe(true);
+    expect(isReturnWeekAction({ ...action, recordedRuns: { [day]: run } })).toBe(true);
+    for (const recordedRuns of [null, [], { [openingDate]: run }, { [day]: { id: "tracked" } }]) {
+      expect(isReturnWeekAction({ ...action, recordedRuns })).toBe(false);
+    }
+  });
+
   it("holds dates too late to form a complete next week", () => {
     expect(
       evaluateReturnWeek(null, { ...first, firstRunDate: date("9999-12-29") }, date("9999-12-29"))
