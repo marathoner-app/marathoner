@@ -16,7 +16,7 @@ const cues = {
   "two-days": "See how your two outings went and decide whether to repeat the week.",
   "first-runs": "Tell us how the run/walk intervals felt before choosing your next week.",
   base: "Review the outing you’ve been building and decide how long to go next week.",
-  return: "Review how your first outings back felt before choosing what comes next.",
+  return: "Review how your outings felt before choosing what comes next.",
   "five-days": "Check your recorded runs and compare next week’s distances.",
   marathon: "Review your longer outing and recovery before choosing the next one.",
 };

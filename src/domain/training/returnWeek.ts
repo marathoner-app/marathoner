@@ -59,7 +59,12 @@ type ReturnRoutineAction = CommonFeedback &
         readonly choice: ReturnChoice;
       }
   );
-export type ReturnWeekAction = ReturnRoutineAction | { readonly kind: "base_check"; readonly check: BaseWeekCheckAction };
+export type ReturnWeekAction = ReturnRoutineAction | {
+  readonly kind: "base_check";
+  readonly check: BaseWeekCheckAction;
+  // Pin the records shown at preview without adding Track metadata to saved base decisions.
+  readonly recordedRuns?: Readonly<Partial<Record<DateOnly, RecordedRun>>>;
+};
 
 type Outing = {
   readonly date: DateOnly;
@@ -147,7 +152,14 @@ export function isReturnWeekAction(value: unknown): value is ReturnWeekAction {
   if (!value || typeof value !== "object") return false;
   const action = value as Record<string, unknown>;
   if (action.kind === "base_check") {
-    return fields(action, ["kind", "check"]) && isBaseWeekCheckAction(action.check);
+    if (!isBaseWeekCheckAction(action.check)) return false;
+    if (!("recordedRuns" in action)) return fields(action, ["kind", "check"]);
+    const { recordedRuns } = action;
+    const { results } = action.check;
+    return fields(action, ["kind", "check", "recordedRuns"]) &&
+      !!recordedRuns && typeof recordedRuns === "object" && !Array.isArray(recordedRuns) &&
+      Object.entries(recordedRuns).every(([date, record]) =>
+        results.some(result => result.date === date) && validEvidence(record));
   }
   if (
     !answer(action.repeatable) ||

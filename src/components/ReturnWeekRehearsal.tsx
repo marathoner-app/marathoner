@@ -6,6 +6,7 @@ import { savedBaseBlock } from "../domain/training/baseWeekProgress";
 import { isDateOnly, type DateOnly } from "../domain/training/dates";
 import { qualifyingFirstBaseWeekIndices } from "../domain/training/firstBaseWeek";
 import {
+  currentReturnWeek,
   evaluateReturnWeek,
   type SavedReturnWeek,
   type ReturnWeekAction,
@@ -107,6 +108,11 @@ function minuteField(name: string, label: string, max?: number) {
   );
 }
 type TrackEvidence = { runs?: readonly CompletedRun[] };
+function linkedRun(runs: readonly CompletedRun[] | undefined, date: DateOnly) {
+  return runs?.find(run => run.plannedWorkoutPlanId === developmentWeekPlanIds.returning &&
+    run.plannedWorkoutId === developmentWeekWorkoutId(date) && getRunLocalDate(run) === date);
+}
+
 function recordedRun({ id, updatedAt }: CompletedRun) {
   return { id, updatedAt };
 }
@@ -263,11 +269,7 @@ function CheckIn({
   const [reportedSafety, setReportedSafety] = useState<Check["safety"] | "">("");
   const [repeatAnswer, setRepeatAnswer] = useState("");
   // Keep the exact evidence reviewed, even if a sync arrives while the form is open.
-  const [linked] = useState(() => new Map(remaining.map(({ date }) => {
-    const match = runs?.find(run => run.plannedWorkoutPlanId === developmentWeekPlanIds.returning &&
-      run.plannedWorkoutId === developmentWeekWorkoutId(date) && getRunLocalDate(run) === date);
-    return [date, match];
-  })));
+  const [linked] = useState(() => new Map(remaining.map(({ date }) => [date, linkedRun(runs, date)])));
   const datedResults = remaining.map(({ date }) => {
     const run = linked.get(date);
     return { date, status: results[date] || "unknown", ...(run && { recordedRun: recordedRun(run) }) };
@@ -538,7 +540,13 @@ export default function ReturnWeekRehearsal({
             block={savedBaseBlock(returnBaseOpening(saved), saved)}
             cancel={editor.cancel}
             onReviewRoutine={onReviewRoutine}
-            review={(check) => editor.review({ kind: "base_check", check })}
+            review={(check) => {
+              const recordedRuns = Object.fromEntries(check.results.flatMap(({ date }) => {
+                const run = linkedRun(runs, date);
+                return run ? [[date, recordedRun(run)]] : [];
+              }));
+              editor.review({ kind: "base_check", check, ...(runs && { recordedRuns }) });
+            }}
           />
         ) : saved ? (
           <CheckIn runs={runs} today={today} saved={saved} {...editor} />
@@ -546,8 +554,10 @@ export default function ReturnWeekRehearsal({
           <Opening runs={runs} today={today} {...editor} />
         )
       }
-      changes={(before, after) => <WeekTargetChanges before={(before.followUp && savedBaseBlock(returnBaseOpening(before), before)?.week || before.week).workouts} after={(after.followUp && savedBaseBlock(returnBaseOpening(after), after)?.week || after.week).workouts} />}
-        summary={(plan, preview) => {
+      changes={(before, after) => (
+        <WeekTargetChanges before={currentReturnWeek(before).workouts} after={currentReturnWeek(after).workouts} />
+      )}
+      summary={(plan, preview) => {
         const block = plan.followUp && savedBaseBlock(returnBaseOpening(plan), plan);
         return block ? <BaseWeekFollowUpSchedule block={block} today={today} savedRevision={preview ? undefined : plan.revision} /> : <Schedule plan={plan} />;
       }}
