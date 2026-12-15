@@ -1,14 +1,14 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { isDateOnly, type DateOnly } from "../domain/training/dates";
-import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import {
-  compareFiveDayRace, fiveDayRaceOutings, pendingPickups, pickupNotes, reviewNumber,
+  compareFiveDayRace, pendingPickups, pickupNotes, reviewNumber,
   type FiveDayRaceAction, type RaceComparison, type RaceReview, type ReviewFacts, type WeekReport,
 } from "../domain/training/fiveDayPersonalCalendar";
+import type { FiveDayMarathonCalendar } from "../domain/training/fiveDayMarathonCalendar";
 import type { FiveDayNextWeekAnswers } from "../domain/training/fiveDayNextWeek";
 import { fiveDayReviewMiles } from "../domain/training/fiveDayWeekEvidence";
 import { addDays } from "../domain/training/rehearsalWeekCalendar";
-import { loadFiveDayRace, saveFiveDayRace } from "../services/fiveDayMarathonClient";
+import { loadFiveDayRace, publishedFiveDayRace, saveFiveDayRace } from "../services/fiveDayMarathonClient";
 import { PublishWeekContext } from "../training/usePublishedWeek";
 import "./InternalFiveDayAccountWeek.css";
 
@@ -16,6 +16,32 @@ type Save = (action: FiveDayRaceAction) => void;
 const name = (day: string) => day[0].toUpperCase() + day.slice(1);
 const format = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const label = (date: DateOnly) => format.format(new Date(date + "T12:00:00Z"));
+
+export function FiveDayCalendarPreview({ calendar, targets, pace }: {
+  calendar: FiveDayMarathonCalendar;
+  targets: ReviewFacts["targets"];
+  pace: number | null;
+}) {
+  const time = (miles: number) => pace ? " · about " + Math.ceil(miles * pace) + " min" : "";
+  return <>
+      <table aria-label="Opening week comparison">
+        <thead><tr><th>Day</th><th>Current</th><th>Week 1</th></tr></thead>
+        <tbody>{calendar.weeks[0].workouts.map(run => <tr key={run.date}>
+          <th scope="row">{label(run.date)}</th>
+          <td>{targets.find(t => t.day === run.day)?.miles ?? 0} mi</td><td>{run.miles} mi</td>
+        </tr>)}</tbody>
+        <tfoot><tr><th>Weekly total</th><td>{targets.reduce((sum, t) => sum + t.miles, 0)} mi</td><td>{calendar.weeks[0].trainingMiles} mi</td></tr></tfoot>
+      </table>
+      <p>Busiest week · Week {calendar.busiestWeek.week} · {calendar.busiestWeek.trainingMiles} mi</p>
+      <p>Longest weekday · {label(calendar.longestWeekday.date)} · {calendar.longestWeekday.miles} mi{time(calendar.longestWeekday.miles)}</p>
+      <p>Longest run · {label(calendar.peakLongRun.date)} · {calendar.peakLongRun.miles} mi{time(calendar.peakLongRun.miles)}</p>
+      <details><summary>See all 20 weeks</summary>
+        {calendar.weeks.map(w => <details key={w.week}><summary>Week {w.week} · {w.trainingMiles} mi{w.phase === "race" && " plus the marathon"}</summary>
+          {w.workouts.map(run => <p key={run.date}>{label(run.date)} · {run.kind === "race" ? "Marathon" : run.miles + " mi"}</p>)}
+        </details>)}
+      </details>
+  </>;
+}
 
 function RacePreview({ facts, today, save, answers }: { facts: ReviewFacts; answers?: FiveDayNextWeekAnswers; today: DateOnly; save: Save }) {
   const [race, setRace] = useState("");
@@ -35,7 +61,6 @@ function RacePreview({ facts, today, save, answers }: { facts: ReviewFacts; answ
   const result = input ? compareFiveDayRace(facts, input, today) : null;
   const calendar = result?.calendar;
   const opening = calendar?.weeks[0];
-  const time = (miles: number) => form.pace ? " · about " + Math.ceil(miles * form.pace) + " min" : "";
   const answered = form.weekly > 0 && form.long > 0 && form.easy > 0;
   const toggles = [
     ["weeklyLongRun", "I do a long run every week."],
@@ -50,22 +75,7 @@ function RacePreview({ facts, today, save, answers }: { facts: ReviewFacts; answ
     </label>
     <small>A Sunday race on {addDays(facts.start, 146)} would follow your current week without a gap.</small>
     {input && calendar && opening && <>
-      <table aria-label="Opening week comparison">
-        <thead><tr><th>Day</th><th>Current</th><th>Week 1</th></tr></thead>
-        <tbody>{opening.workouts.map(run => <tr key={run.date}>
-          <th scope="row">{label(run.date)}</th>
-          <td>{facts.targets.find(t => t.day === run.day)?.miles} mi</td><td>{run.miles} mi</td>
-        </tr>)}</tbody>
-        <tfoot><tr><th>Weekly total</th><td>{facts.targets.reduce((sum, t) => sum + t.miles, 0)} mi</td><td>{opening.trainingMiles} mi</td></tr></tfoot>
-      </table>
-      <p>Busiest week · Week {calendar.busiestWeek.week} · {calendar.busiestWeek.trainingMiles} mi</p>
-      <p>Longest weekday · {label(calendar.longestWeekday.date)} · {calendar.longestWeekday.miles} mi{time(calendar.longestWeekday.miles)}</p>
-      <p>Longest run · {label(calendar.peakLongRun.date)} · {calendar.peakLongRun.miles} mi{time(calendar.peakLongRun.miles)}</p>
-      <details><summary>See all 20 weeks</summary>
-        {calendar.weeks.map(w => <details key={w.week}><summary>Week {w.week} · {w.trainingMiles} mi{w.phase === "race" && " plus the marathon"}</summary>
-          {w.workouts.map(run => <p key={run.date}>{label(run.date)} · {run.kind === "race" ? "Marathon" : run.miles + " mi"}</p>)}
-        </details>)}
-      </details>
+      <FiveDayCalendarPreview calendar={calendar} targets={facts.targets} pace={form.pace} />
       <fieldset><legend>What can you comfortably repeat?</legend>
         <small>Use your usual distances, even if you’ve gone farther once.</small>
         {([["weekly", "Weekly miles"], ["easy", "Easy run miles"], ["long", "Sunday long run miles"]] as const).map(([key, text]) =>
@@ -116,10 +126,13 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
   const pending = plan && pendingPickups(plan, today);
   if (receipt && !pending) return <p role="status">{receipt.kind === "report"
     ? receipt.feel === "concern" ? "Report saved. Pause running and follow up on your symptoms."
-    : "Report saved. Your schedule is unchanged."
+    : receipt.feel === "hard" || !receipt.repeatable
+      ? "Report saved. Keep your runs easy. No extra miles or faster stretches were added."
+      : "Report saved. Your schedule is unchanged."
     : receipt.kind === "choice" && !receipt.pickups ? "All five runs stay easy." : "Updating your calendar…"}</p>;
   return <>
     <h3>{plan ? "Week " + reviewNumber(plan, today) : "Your base week"} · {label(facts.start)}</h3>
+    {plan?.accepted.kind === "split" && !plan.reports.length && <p>Wednesday was your new day. How did running Tuesday through Thursday feel?</p>}
     <p>{facts.completed}/5 prescribed runs · {fiveDayReviewMiles.format(facts.actualMiles)} recorded miles · {fiveDayReviewMiles.format(facts.optionalMiles)} optional miles</p>
     {plan && facts.blocked && <p role="status">{facts.blocked}</p>}
     {!plan && facts.blocked ? <p role="status">{facts.blocked}</p> : !plan ? <RacePreview answers={answers} facts={facts} today={today} save={save} /> : pending ? <>
@@ -172,10 +185,7 @@ export default function FiveDayMarathonReview({ ownerId, today, answers }: { ans
       const id = crypto.randomUUID();
       const submit = () => saveFiveDayRace(ownerId, review.plan?.revision ?? 0, action, id);
       const plan = action.kind === "accept" || (action.kind === "choice" && action.pickups)
-        ? await publish(submit, saved => ({
-          planId: developmentWeekPlanIds.fiveDayMarathon, phase: "marathon_training",
-          outings: fiveDayRaceOutings(saved).map(run => ({ date: run.date, kind: run.kind, meters: run.targetDistance, notes: run.notes })),
-        })) : await submit();
+        ? await publish(submit, publishedFiveDayRace) : await submit();
       setReview({ ...review, plan });
       setReceipt(action);
     } catch {

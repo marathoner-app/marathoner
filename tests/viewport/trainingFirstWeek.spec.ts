@@ -1,4 +1,4 @@
-import { checkFourDayBase, checkFourDayTraining } from "./fourDayTraining";
+import { checkFourDayBase, checkFourDayTraining, checkFifthDay, checkSplitCallable } from "./fourDayTraining";
 import { checkFiveDayMarathon } from "./fiveDayMarathon";
 import { checkMarathonHandoff } from "./threeDayHandoff";
 import { checkReturnCalendar } from "./returnCalendar";
@@ -79,6 +79,17 @@ test("an established runner chooses a dated five-day week from ordinary setup an
   await expect(options).toHaveCount(6);
   const ids = await options.evaluateAll(items => items.map(item => (item as HTMLOptionElement).value).filter(Boolean));
   expect(ids.sort()).toEqual(dates.map(date => `development-five-day/outing-${date}`));
+});
+
+test("a fifth day is saved by the signed-in callable without a controlled clock", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkSplitCallable(page);
+});
+
+test("a four-day runner tries a fifth day and reviews recovery before choosing pickups", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkFifthDay(page);
 });
 
 test("four-day base keeps a Saturday long day through the signed-in callable", async ({ page }) => {

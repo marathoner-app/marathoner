@@ -5,6 +5,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { executeLearnToRun } from "../../functions/src/learnToRun";
 import { executeFiveDayAccountWeek } from "../../functions/src/fiveDayAccountWeek";
+import { executeFourToFive } from "../../functions/src/fourToFive";
 import { executeFourDayTraining } from "../../functions/src/fourDayTraining";
 import { executeFiveDayMarathon } from "../../functions/src/fiveDayMarathon";
 import { executeThreeDayCalendar } from "../../functions/src/threeDayCalendar";
@@ -27,6 +28,7 @@ export async function installTrainingClock(page: Page) {
     ["internalTwoDayFoundation", executeTwoDayFoundation],
     ["internalReturnWeek", executeReturnWeek],
     ["internalFiveDayAccountWeek", executeFiveDayAccountWeek],
+    ["internalFourToFive", executeFourToFive],
     ["internalFourDayTraining", executeFourDayTraining],
     ["internalFiveDayMarathon", executeFiveDayMarathon],
     ["internalThreeDayCalendar", executeThreeDayCalendar],

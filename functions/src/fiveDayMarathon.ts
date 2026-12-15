@@ -26,7 +26,7 @@ function hold(evidence: FiveDayWeekEvidence, consistent: boolean) {
       evidence.days.some(day => day.effort === 'unusually_hard' || day.recovery === 'still_recovering')) {
     return 'Give yourself time to recover before adding a new training demand.'
   }
-  if (!consistent) return 'Check your saved routine. This version starts with at least five regular running days.'
+  if (!consistent) return 'Check your saved routine. Your current frequency needs review before changing the schedule.'
   if (evidence.days.some(day => {
     const run = day.candidates.find(r => r.runId === day.creditedRunId)
     return !run || day.needsReview || Math.round(run.miles * 100) < day.plannedMiles * 100
@@ -83,10 +83,13 @@ export async function executeFiveDayMarathon(call: RehearsalPlanCall) {
         weeklyMeters: Number(profile.currentWeeklyDistanceMeters ?? 0), longestMeters: Number(profile.longestRecentRunDistanceMeters ?? 0),
         pace: evidence.elapsedMinutesPerMile ?? null,
       }
+      // The accepted split is the evidence that a four-day runner chose a fifth day.
+      // Keep the original entry requirement for all other calendars.
+      const minimumFrequency = plan?.accepted.kind === 'split' ? 4 : 5
       const facts: ReviewFacts = {
         ...routine, start: evidence.weekStart, targets: evidence.days.map(day => ({ day: day.day, miles: day.plannedMiles })),
         completed: evidence.requiredCompleted, actualMiles: evidence.actualMiles, optionalMiles: evidence.optionalMiles,
-        blocked: hold(evidence, profile.experienceLevel === 'consistent' && profile.currentRunningFrequencyDaysPerWeek >= 5),
+        blocked: hold(evidence, profile.experienceLevel === 'consistent' && profile.currentRunningFrequencyDaysPerWeek >= minimumFrequency),
         digest: createHash('sha256').update(canonicalJson([routine, profile.experienceLevel ?? null, profile.currentRunningFrequencyDaysPerWeek ?? null, evidence])).digest('hex'),
       }
       if (request.action === 'load' || !save) return { plan, facts }

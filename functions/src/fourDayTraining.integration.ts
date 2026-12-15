@@ -9,6 +9,9 @@ import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
 import { createDurationSeconds, milesToMeters } from '../../src/domain/training/units.js'
 import { completedRunAdminDocument } from './firestoreCompletedRunDocuments.js'
 import { calendarDays, type PersonalDecision } from '../../src/domain/training/fourDayPersonal.js'
+import type { FourToFiveStart } from '../../src/domain/training/fiveDayPersonalCalendar.js'
+import { executeFiveDayMarathon } from './fiveDayMarathon.js'
+import { executeFourToFive } from './fourToFive.js'
 import { executeFourDayTraining as execute } from './fourDayTraining.js'
 
 const admin = initializeApp({ projectId: 'demo-marathoner' }, 'four-day-training')
@@ -144,4 +147,83 @@ it('leaves another active plan intact and checks later limits before accepting a
   expect((await other.get()).get('status')).toBe('active')
   expect((await race.get()).exists).toBe(false)
   expect((await workouts.get()).empty).toBe(true)
+})
+
+async function splitSetup() {
+  const runner = await setup()
+  const { owner, load, call } = runner
+  await owner.update({ currentWeeklyDistanceMeters: milesToMeters(30), longestRecentRunDistanceMeters: milesToMeters(12),
+    availableTrainingDays: [...calendarDays, 'wednesday'] })
+  const race = owner.collection('plans').doc(ids.fiveDayMarathon)
+  const workouts = race.collection('workouts')
+  async function approval(offset = 0, start = 0) {
+    const { plan, facts } = await load(offset)
+    const mutation: FourToFiveStart = {
+      kind: 'split', sourceRevision: plan?.revision ?? 0, digest: facts!.digest, history: ['usual', 'usual', 'recovery', 'usual'],
+      usualMiles: [6, 6, 6, 12], earliestStartDate: date(start),
+      comparison: { raceDate: date(start + 139), weekly: 30, easy: 6, long: 12, weeklyLongRun: true, spacing: true,
+        raceAvailable: true, pace: 10, limits: { wednesday: 40 }, unavailable: [] },
+    }
+    return call(offset, { action: 'save', expectedRevision: 0, requestId: randomUUID(), mutation })
+  }
+  return { ...runner, race, workouts, approval }
+}
+
+it('rechecks the four-day base and archives it only on approval, retaining its links and reported frequency', async () => {
+  const { owner, approval, base, save, log, workouts, race } = await splitSetup()
+  await execute(await save(0, { kind: 'base', start: date(0), days: calendarDays, miles: [6, 6, 6, 12], donor: null }))
+  await expect(executeFourToFive(await approval(1, 7))).rejects.toThrow()
+  const stale = await approval(6, 7)
+  const link = await log(ids.fourBase, 6, 12)
+  const sunday = base.collection('workouts').doc(developmentWeekWorkoutId(date(6)))
+  await sunday.update({ status: 'completed' })
+  await expect(executeFourToFive(stale)).rejects.toThrow(/changed/)
+  const before = (await link.get()).data()
+  const request = await approval(6, 7)
+  await owner.update({ availableTrainingDays: calendarDays })
+  await expect(executeFourToFive(request)).rejects.toThrow(/changed/)
+  await expect(executeFourToFive(await approval(6, 7))).rejects.toThrow()
+  expect((await base.get()).get('status')).toBe('active')
+  expect((await workouts.get()).empty).toBe(true)
+  await owner.update({ availableTrainingDays: [...calendarDays, 'wednesday'] })
+  const valid = await approval(6, 7)
+  const result = await executeFourToFive(valid)
+  expect(await executeFourToFive(valid)).toEqual(result)
+  await expect(executeFourToFive(request)).rejects.toThrow()
+  expect((await base.get()).get('status')).toBe('archived')
+  expect((await race.get()).get('status')).toBe('active')
+  expect((await workouts.get()).size).toBe(100)
+  expect((await link.get()).data()).toEqual(before)
+  expect((await sunday.get()).get('status')).toBe('completed')
+  expect((await owner.get()).get('currentRunningFrequencyDaysPerWeek')).toBe(4)
+})
+
+it.each(['hard', 'stay easy', 'pickups'])('keeps the fifth day easy after the first report and handles %s', async outcome => {
+  const { approval, call, log, workouts } = await splitSetup()
+  await executeFourToFive(await approval())
+  const snapshot = async () => (await workouts.get()).docs.map(doc => doc.data())
+  const before = await snapshot()
+  expect(before.slice(0, 5).map(doc => doc.targetDistanceMeters)).toEqual([4, 2, 6, 6, 12].map(milesToMeters))
+  expect(before.some(doc => doc.purpose === 'intervals')).toBe(false)
+  await Promise.all([1, 2, 3, 5, 6].map((offset, i) => log(ids.fiveDayMarathon, offset, [4, 2, 6, 6, 12][i])))
+  const loadRace = () => executeFiveDayMarathon(call(6, { action: 'load' }))
+  const { facts } = await loadRace()
+  expect(facts).toMatchObject({ completed: 5, blocked: null })
+  // Each Track distance is stored in whole meters.
+  expect(facts!.actualMiles).toBeCloseTo(30, 2)
+  const digest = facts!.digest
+  const save = (expectedRevision: number, mutation: object) => executeFiveDayMarathon(call(6,
+    { action: 'save', requestId: randomUUID(), expectedRevision, mutation: { ...mutation, digest } }))
+  await expect(save(1, { kind: 'choice', pickups: true })).rejects.toThrow()
+  await save(1, { kind: 'report', week: 1, feel: outcome === 'hard' ? 'hard' : 'comfortable', repeatable: true })
+  expect(await snapshot()).toEqual(before)
+  if (outcome === 'hard') await expect(save(2, { kind: 'choice', pickups: true })).rejects.toThrow()
+  else await save(2, { kind: 'choice', pickups: outcome === 'pickups' })
+  const after = await snapshot()
+  if (outcome === 'pickups') {
+    expect(after[5]).toMatchObject({ purpose: 'intervals', targetDistanceMeters: milesToMeters(4) })
+    expect(after[6]).toMatchObject({ purpose: 'easy', targetDistanceMeters: milesToMeters(2) })
+    expect(after.slice(6)).toEqual(before.slice(6))
+  } else expect(after).toEqual(before)
+  expect((await loadRace()).plan?.accepted.kind).toBe('split')
 })

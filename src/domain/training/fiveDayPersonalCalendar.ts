@@ -3,6 +3,7 @@ import { buildFiveDayMarathonCalendar } from "./fiveDayMarathonCalendar.js";
 import { evaluateFiveDayMarathonFit } from "./fiveDayMarathonFit.js";
 import { fiveDayEffortDraft } from "./fiveDayTrainingCheck.js";
 import { addDays, isWeekday } from "./rehearsalWeekCalendar.js";
+import type { FourRuns } from "./fourDayCalendar.js";
 import type { Weekday } from "./types.js";
 import { createDistanceMeters, milesToMeters } from "./units.js";
 
@@ -47,10 +48,20 @@ export type FiveDayRaceAction = WeekReport |
   { kind: "accept"; comparison: RaceComparison; comfortable: true; digest: string } |
   { kind: "choice"; pickups: boolean; digest: string };
 
+export interface FourToFiveStart {
+  kind: "split";
+  comparison: RaceComparison;
+  usualMiles: FourRuns;
+  history: string[];
+  earliestStartDate: DateOnly;
+  sourceRevision: number;
+  digest: string;
+}
+
 export interface SavedFiveDayRace {
   version: typeof fiveDayVersion;
   revision: number;
-  accepted: Extract<FiveDayRaceAction, { kind: "accept" }>;
+  accepted: Extract<FiveDayRaceAction, { kind: "accept" }> | FourToFiveStart;
   reports: WeekReport[];
   pickups: boolean | null;
 }
@@ -78,6 +89,16 @@ function isComparison(input: unknown): input is RaceComparison {
     Array.isArray(input.unavailable) && input.unavailable.length <= 140 && input.unavailable.every(isDateOnly);
 }
 
+export function isFourToFiveStart(value: unknown): value is FourToFiveStart {
+  return fields(value, ["kind", "comparison", "usualMiles", "history", "earliestStartDate", "sourceRevision", "digest"]) &&
+    value.kind === "split" && isComparison(value.comparison) && isDateOnly(value.earliestStartDate) &&
+    Array.isArray(value.usualMiles) && value.usualMiles.length === 4 && Array.from(value.usualMiles).every(positive) &&
+    Array.isArray(value.history) && value.history.length === 4 &&
+    Array.from(value.history).every(answer => ["usual", "recovery", "travel"].includes(answer)) &&
+    typeof value.sourceRevision === "number" && Number.isSafeInteger(value.sourceRevision) && value.sourceRevision >= 0 &&
+    typeof value.digest === "string" && /^[a-f0-9]{64}$/.test(value.digest);
+}
+
 export function isRaceAction(value: unknown): value is FiveDayRaceAction {
   if (!value || typeof value !== "object" || !("digest" in value) || typeof value.digest !== "string" ||
       !/^[a-f0-9]{64}$/.test(value.digest)) return false;
@@ -93,7 +114,8 @@ export function isRaceAction(value: unknown): value is FiveDayRaceAction {
 
 export function decodeRace(value: unknown): SavedFiveDayRace {
   if (!fields(value, ["version", "revision", "accepted", "reports", "pickups"]) || value.version !== fiveDayVersion ||
-      !isRaceAction(value.accepted) || value.accepted.kind !== "accept" || !buildFiveDayMarathonCalendar(value.accepted.comparison.raceDate) ||
+      !(isFourToFiveStart(value.accepted) || (isRaceAction(value.accepted) && value.accepted.kind === "accept")) ||
+      !buildFiveDayMarathonCalendar(value.accepted.comparison.raceDate) ||
       !Array.isArray(value.reports) || !value.reports.every((r, i) => isRaceAction(r) && r.kind === "report" && r.week === i + 1) ||
       !(value.pickups === null || typeof value.pickups === "boolean" && value.reports.length > 0) ||
       value.revision !== 1 + value.reports.length + Number(value.pickups !== null)) throw new Error("Invalid five-day race record.");

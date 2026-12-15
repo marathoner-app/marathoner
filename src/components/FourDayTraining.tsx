@@ -12,6 +12,9 @@ import type { FourDayPriority } from "../domain/training/fourDayWeekChange";
 import type { Weekday } from "../domain/training/types";
 import { loadFourDayTraining, saveFourDayTraining, type FourDayReview } from "../services/fourDayTrainingClient";
 import { PublishWeekContext } from "../training/usePublishedWeek";
+import type { FourToFiveStart } from "../domain/training/fiveDayPersonalCalendar";
+import { publishedFiveDayRace, saveFiveDayRace } from "../services/fiveDayMarathonClient";
+import FourToFivePreview from "./FourToFivePreview";
 import FourDayIntake, { type FourDayIntakeValues } from "./FourDayIntake";
 import FourDayCalendarReview from "./FourDayCalendarReview";
 import { FourDayOptions } from "./InternalFourDayPlanRehearsal";
@@ -19,7 +22,7 @@ import InternalFourDayWeekChange from "./InternalFourDayWeekChange";
 import "./FirstBaseWeekRehearsal.css";
 import "./InternalFourDayPlanRehearsal.css";
 
-type Save = (decision: PersonalDecision) => void;
+type Save = (decision: PersonalDecision | FourToFiveStart) => void;
 const name = (day: string) => day[0].toUpperCase() + day.slice(1);
 
 function BaseWeek({ facts, save }: { facts: FourDayFacts; save: Save }) {
@@ -56,7 +59,7 @@ function BaseWeek({ facts, save }: { facts: FourDayFacts; save: Save }) {
   </>;
 }
 
-function Compare({ facts, history, save }: { facts: FourDayFacts; history: HistoryAnswer[]; save: Save }) {
+function Compare({ facts, history, save, revision }: { revision: number; facts: FourDayFacts; history: HistoryAnswer[]; save: Save }) {
   const [inputs, setInputs] = useState<FourDayIntakeValues>();
   const [option, setOption] = useState<FourDayOption>();
   const [priority, setPriority] = useState<FourDayPriority | "">("");
@@ -84,10 +87,12 @@ function Compare({ facts, history, save }: { facts: FourDayFacts; history: Histo
     </div>
     {inputs && result && !option && <section aria-label="Four-day plan comparison">
       <button type="button" onClick={() => setInputs(undefined)}>Edit distances and dates</button>
+      {!result.inputIssues.length && <FourToFivePreview facts={facts} history={history} inputs={inputs}
+        unavailable={unavailable} sourceRevision={revision} onAccept={save} />}
       <FourDayOptions comparison={{ result, inputs }} reviewOption={choice => {
         setPriority(choice.priority ?? ""); setOption(choice);
       }} />
-      {!result.recommended.length && <p>Keep your routine in base training, or review the dates and limits above. Your calendar is unchanged.</p>}
+      {!result.recommended.length && <p>For four days, keep your base week or review the dates and limits. Your calendar is unchanged.</p>}
     </section>}
     {inputs && option && <section aria-label="Calendar preview">
       <button type="button" onClick={() => setOption(undefined)}>Back to openings</button>
@@ -108,13 +113,13 @@ function Compare({ facts, history, save }: { facts: FourDayFacts; history: Histo
   </>;
 }
 
-function Start({ facts, save }: { facts: FourDayFacts; save: Save }) {
+function Start({ facts, save, revision }: { revision: number; facts: FourDayFacts; save: Save }) {
   const [step, setStep] = useState<"history" | "base" | "compare">("history");
   const [history, setHistory] = useState<HistoryAnswer[]>([]);
   const issue = patternIssue(facts);
   if (step !== "history") return <>
     <button type="button" onClick={() => setStep("history")}>Back to my routine</button>
-    {step === "base" ? <BaseWeek facts={facts} save={save} /> : <Compare facts={facts} history={history} save={save} />}
+    {step === "base" ? <BaseWeek facts={facts} save={save} /> : <Compare revision={revision} facts={facts} history={history} save={save} />}
   </>;
   return <>
     <h3>Your four-day routine</h3>
@@ -179,11 +184,15 @@ export default function FourDayTraining({ ownerId }: { ownerId: string }) {
     return () => { active = false; };
   }, [ownerId, attempt]);
 
-  async function save(decision: PersonalDecision) {
+  async function save(decision: PersonalDecision | FourToFiveStart) {
     if (!review || saving.current) return;
     saving.current = true;
     setBusy(true);
     try {
+      if (decision.kind === "split") {
+        await publish(() => saveFiveDayRace(ownerId, 0, decision, crypto.randomUUID()), publishedFiveDayRace);
+        return;
+      }
       await publish(() => saveFourDayTraining(ownerId, review, decision), plan => {
         const outings = plan.race ? fourDayOutings(plan.race) : baseOutings(plan.base!, review.facts.longDay!);
         return { planId: plan.race ? ids.fourMarathon : ids.fourBase, phase: plan.race ? "marathon_training" : "base_building",
@@ -202,7 +211,7 @@ export default function FourDayTraining({ ownerId }: { ownerId: string }) {
       <fieldset disabled={busy} className="four-day-workspace">
         {review.facts.hold ? <p role="status">{review.facts.hold}</p> : review.plan?.race
           ? <Scheduling plan={review.plan.race} facts={review.facts} save={decision => void save(decision)} />
-          : <Start facts={review.facts} save={decision => void save(decision)} />}
+          : <Start revision={review.plan?.revision ?? 0} facts={review.facts} save={decision => void save(decision)} />}
         {busy && <p role="status">Updating your calendar…</p>}
       </fieldset>}
   </section>;

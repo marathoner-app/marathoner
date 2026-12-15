@@ -4,6 +4,7 @@ import type { FourDayFitInput } from "../domain/training/fourDayFit";
 
 export interface FourDayIntakeValues {
   raceDate: string;
+  wednesdayLimit?: number | null;
   fit: FourDayFitInput;
 }
 
@@ -14,12 +15,13 @@ export default function FourDayIntake({
   personal,
 }: {
   accountToday?: string;
-  personal?: { weekly: number; race: string | null; longest: number };
+  personal?: { available: readonly string[]; weekly: number; race: string | null; longest: number };
   onCompare: (values: FourDayIntakeValues) => void;
   onEdit: () => void;
 }) {
   const [example, setExample] = useState(false);
   const [revision, setRevision] = useState(0);
+  const compareFive = personal?.available.includes("wednesday");
   const accountMode = accountToday !== undefined;
   const today = accountToday ?? new Date().toLocaleDateString("en-CA");
 
@@ -51,6 +53,7 @@ export default function FourDayIntake({
 
     onCompare({
       raceDate: value("race"),
+      ...(compareFive && { wednesdayLimit: limit("Wednesday") }),
       fit: {
         usualMiles: [miles("Tuesday"), miles("Thursday"), miles("Saturday"), miles("Sunday")],
         repeatableWeeklyMiles: Number(value("weekly")),
@@ -143,6 +146,10 @@ export default function FourDayIntake({
               />
             </label>
           </div>
+          {compareFive && <label>Wednesday limit (minutes, optional)
+            <input type="number" name="Wednesday limit" min="0" max="1440" />
+            <small>Only used when comparing a fifth day.</small>
+          </label>}
           {!personal && <label>
             <input type="checkbox" name="rhythm" defaultChecked={example} /> I have an established
             weekly long run.
@@ -193,7 +200,7 @@ export default function FourDayIntake({
             pace.
           </p>
         </fieldset>
-        <button type="submit">Compare four-day plans</button>
+        <button type="submit">{compareFive ? "Compare four and five days" : "Compare four-day plans"}</button>
       </form>
     </>
   );
