@@ -306,8 +306,8 @@ gate triggers scope or date review before external invitations are promised.
   maintainer; the owner still performs the final diff review.
 - Define the beta-supported clients and explicitly hold Android external release
   outside the critical path.
-- Ensure CI, issue templates, and the issue-to-PR guide support small,
-  owner-readable work slices.
+- Ensure CI, issue templates, and the issue-to-PR guide support review of
+  complete, verifiable outcomes.
 
 ### Wave 01: Shared Mobile Foundation
 
@@ -456,9 +456,10 @@ weaken the evidence gate or rename unfinished work as beta-ready.
 ## Working model
 
 The technical roadmap is currently planned for one owner-developer working
-around a full-time job, marathon training, and personal commitments. Issues
-should therefore fit a focused 60-to-90-minute slice when practical, make
-dependencies visible, and leave every line understandable to the owner.
+around a full-time job, marathon training, and personal commitments. Group
+related issues by the outcome a runner can experience and the team can
+verify. A pull request may span several work sessions. Make dependencies,
+risks, and verification evidence clear for owner review.
 
 An operating partner now owns a non-engineering lane: in-person relationships,
 potential-participant discovery, recruitment-channel learning, interviews, and

@@ -31,7 +31,7 @@ body:
     id: scope
     attributes:
       label: Focused scope
-      description: Name the smallest useful behavior, client, data, and guidance boundary.
+      description: Identify the behavior, clients, data, and guidance needed for this outcome.
     validations:
       required: true
 

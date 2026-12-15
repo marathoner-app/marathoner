@@ -1,12 +1,12 @@
 ## Summary
 
-Describe what changed and why.
+Describe the outcome, key decisions, and what stays out of scope.
 
-## Linked issue
+## Linked issues
 
 Closes #
 
-Replace the line above with the existing issue number this pull request closes.
+Use a separate closing line for each issue fully resolved. Link partial work without closing it.
 
 ## Verification
 
@@ -24,7 +24,7 @@ Conditional local verification:
 
 ## Review focus
 
-What did you learn, what remains unfamiliar, or what should the reviewer inspect especially closely?
+Where should review start? Flag higher-risk changes and explain how you verified them.
 
 ## Notes
 

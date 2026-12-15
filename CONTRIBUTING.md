@@ -1,8 +1,8 @@
 # Contributing to Marathoner
 
-Marathoner uses a small, issue-led workflow so the current technical maintainer
-can understand every line that reaches `main`. The same workflow is available
-to contributors. The operating partner may also use issues to review strategy,
+Marathoner uses an issue-led workflow. Review centers on what changes for
+runners, why it changes, the risks, and how the result was verified.
+The operating partner may also use issues to review strategy,
 record privacy-safe field observations, and propose changes without writing
 code. The technical delivery plan still assumes one owner-developer.
 
@@ -64,15 +64,20 @@ Start every change from an open issue. Use the bug, product/feature, or focused
 engineering form when creating one; a blank issue remains available for early
 planning discussions.
 
-Default to one focused issue and one coherent outcome per pull request. If two
-small issues cannot be reviewed or verified independently, name both explicitly
-and explain why one pull request is the clearer unit. Split large outcomes into
-owner-sized child issues before implementation.
+Aim for one complete, verifiable outcome per pull request. For example, the
+three-day runner path can include all its agreed decisions from setup through
+Training Check, along with UI, saved state, tests, and documentation. The
+five-day path gets its own pull request.
+
+Related issues can share a PR when they support that outcome. Keep them
+together even if the work spans several sessions or files. Split unrelated
+topics, changes that need a separate rollout or rollback, and work waiting
+on an independent decision.
 
 A useful issue states:
 
 - the required outcome;
-- the smallest useful scope and explicit non-goals;
+- the scope and explicit non-goals;
 - observable acceptance criteria;
 - dependencies, assumptions, and safety boundaries; and
 - the exact evidence required before merge.
@@ -97,11 +102,10 @@ branch was created; using Codex is not required to contribute.
 
 Never commit directly to `main`.
 
-## 4. Make one understandable change
+## 4. Implement the agreed outcome
 
-Prefer a 60-to-90-minute slice when practical. Keep the diff tied to the active
-issue and preserve unrelated user work. Avoid speculative abstractions,
-unrelated refactors, and drive-by cleanup.
+Keep the diff tied to the linked issues and preserve unrelated user work.
+Avoid speculative abstractions, unrelated refactors, and drive-by cleanup.
 
 Before editing, be able to explain:
 
@@ -172,6 +176,9 @@ Closes #58
 `Fixes #58` and `Resolves #58` are also accepted. A plain `Refs #58` does not
 satisfy the linked-issue check or close the issue after merge.
 
+Use a separate closing reference for each issue fully resolved. Link partial
+progress without closing the issue and identify what remains.
+
 Complete the verification and review-focus sections honestly. Explain what
 changed, why it changed, what the reviewer should inspect closely, and any
 remaining limitation. GitHub automatically runs these required checks:
@@ -191,7 +198,8 @@ The current repository has one active maintainer, so required approving reviews
 remain at zero. That is not permission to skip review. Before merge, the owner
 must:
 
-1. read the complete diff;
+1. review the diff with particular attention to decisions and higher-risk changes,
+   including data writes, permissions and training rules, where applicable;
 2. confirm the pull request satisfies every acceptance criterion;
 3. confirm all required checks pass;
 4. resolve every review conversation;

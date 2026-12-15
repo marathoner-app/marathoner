@@ -21,9 +21,8 @@ production-ready feature implementations.
 
 The shared training domain, Firestore repositories, and connected Plan, Track,
 and Analyze state are now implemented. These prototypes remain visual
-references only. Any future visual refresh should be rebuilt through small,
-issue-linked pull requests that preserve the connected behavior and remain
-understandable and reviewable on their own.
+references only. Any future visual refresh should preserve the connected
+behavior and follow the [contribution guide](../../../CONTRIBUTING.md).
 
 ## Shared visual direction
 

@@ -14,7 +14,7 @@ targets, not production application code. Issue
 [#117](https://github.com/marathoner-app/marathoner/issues/117) supersedes the
 original platform-availability and audience assumptions.
 
-Production work will be rebuilt in the existing React and TypeScript application through small, issue-linked pull requests. The mockup should not be copied into the application as one large change.
+Production work will be rebuilt in the existing React and TypeScript application through focused, issue-linked pull requests. The mockup should not be copied into the application as one large change.
 
 The parent issue now belongs to the Trust and External-Beta Readiness milestone.
 Production copy and actions must reflect actual beta availability when each
@@ -128,9 +128,7 @@ The production page should:
 ## Implementation principles
 
 - Rebuild the design with the project's existing React, TypeScript, and CSS structure.
-- Keep each implementation issue to an understandable 60 to 90 minute working session when practical.
-- Use one focused issue branch and one reviewable pull request per slice.
-- Explain each change clearly enough to review every line.
+- Follow the [contribution guide](../../../CONTRIBUTING.md) when grouping related work for review.
 - Preserve existing authentication and application behavior while the public page is introduced.
 - Run linting and the production build for every implementation pull request.
 - Treat final copy as part of launch readiness. Do not imply that unavailable applications or services can already be used.

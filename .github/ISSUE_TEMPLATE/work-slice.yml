@@ -1,8 +1,6 @@
 name: Focused engineering work
-description: Define one small, reviewable implementation or maintenance slice.
+description: Define one verifiable implementation or maintenance outcome.
 title: "[Work]: "
-labels:
-  - "size: small"
 body:
   - type: markdown
     attributes:
@@ -20,7 +18,7 @@ body:
     id: outcome
     attributes:
       label: Required outcome
-      description: State the working result this slice must leave behind.
+      description: Describe the complete behavior or result to verify.
       placeholder: The owner can...
     validations:
       required: true
