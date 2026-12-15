@@ -1,4 +1,5 @@
 import { isDateOnly, type DateOnly } from "./dates.js";
+import { startingMiles } from "./fiveDayAccountWeek.js";
 import { evaluateFiveDayWeek } from "./fiveDayOpening.js";
 import { fiveDayReviewMiles as formatMiles, type FiveDayWeekEvidence } from "./fiveDayWeekEvidence.js";
 import { addDays, scheduleWeekdays, weekdays } from "./rehearsalWeekCalendar.js";
@@ -32,7 +33,7 @@ export interface FiveDayNextWeekPreview {
   readonly choice: FiveDayNextWeekChoice;
   readonly sourceWeekStart: DateOnly;
   readonly startDate: DateOnly;
-  readonly previousTotalMiles: 24 | 25;
+  readonly previousTotalMiles: 24 | 25 | 30;
   readonly totalMiles: number;
   readonly goalWeeklyMiles: 30;
   readonly days: readonly {
@@ -46,9 +47,6 @@ export interface FiveDayNextWeekPreview {
 
 const growthDays: readonly FiveDayGrowthDay[] = ["tuesday", "wednesday", "thursday"];
 // v1 follows the accepted, all-easy 25-mile practice week. Its worked elapsed pace is 10 min/mi.
-const approvedMiles: Readonly<Record<Weekday, number>> = {
-  monday: 0, tuesday: 4, wednesday: 4, thursday: 4, friday: 0, saturday: 4, sunday: 9,
-};
 const exampleElapsedPace = 10;
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -92,11 +90,11 @@ export function elapsedFiveDayFollowup(weekStart: DateOnly, today: DateOnly): st
 }
 
 function buildNextWeek(sourceWeekStart: DateOnly, choice: FiveDayNextWeekChoice, growDay: FiveDayGrowthDay | null,
-  previousTotalMiles: 24 | 25, elapsedPace?: number | null): FiveDayNextWeekPreview {
+  previousTotalMiles: 24 | 25 | 30, elapsedPace?: number | null): FiveDayNextWeekPreview {
   const pace = elapsedPace === undefined ? exampleElapsedPace : elapsedPace;
   const startDate = addDays(sourceWeekStart, 7);
   const days = scheduleWeekdays(startDate, weekdays).map(({ day, date }) => {
-    const previousMiles = day === "wednesday" && previousTotalMiles === 24 ? 3 : approvedMiles[day];
+    const previousMiles = startingMiles(day, previousTotalMiles);
     const miles = previousMiles + (choice === "increase" && day === growDay ? 1 : 0);
     return { day, date, previousMiles, miles, estimatedMinutes: pace === null ? null : Math.ceil(miles * pace) };
   });
@@ -114,7 +112,7 @@ export function isFiveDayNextWeekPreview(value: unknown): value is FiveDayNextWe
   if (!hasFields(value, ["version", "choice", "sourceWeekStart", "startDate", "previousTotalMiles", "totalMiles", "goalWeeklyMiles", "days", ...(live ? ["elapsedMinutesPerMile"] : [])])
     || (!live && value.version !== "five-day-next-week@1") || !isDateOnly(value.sourceWeekStart)
     || new Date(value.sourceWeekStart + "T00:00:00Z").getUTCDay() !== 1
-    || (value.choice !== "repeat" && value.choice !== "increase") || (value.previousTotalMiles !== 25 && (!live || value.previousTotalMiles !== 24))
+    || (value.choice !== "repeat" && value.choice !== "increase") || (value.previousTotalMiles !== 25 && (!live || (value.previousTotalMiles !== 24 && !(value.previousTotalMiles === 30 && value.choice === "repeat"))))
     || value.goalWeeklyMiles !== 30 || !Array.isArray(value.days) || value.days.length !== 7) return false;
   const days: unknown[] = value.days;
   const growing = days.find(day => record(day) && day.previousMiles !== day.miles);
@@ -204,7 +202,7 @@ export function evaluateFiveDayNextWeek(evidence: FiveDayWeekEvidence, answers: 
   const pace = fiveDayDecisionPace(evidence, answers);
   const reasons = missingChecks(evidence, answers);
   const total = evidence.plannedWeekMiles;
-  if (total !== 24 && total !== 25) return { repeat: null, increase: null, reasons: ["Review the distances in your approved week."] };
+  if (total !== 24 && total !== 25 && !(total === 30 && evidence.elapsedMinutesPerMile !== undefined)) return { repeat: null, increase: null, reasons: ["Review the distances in your approved week."] };
   const repeat = buildNextWeek(evidence.weekStart, "repeat", null, total, pace);
   reasons.push(...scheduleConflicts(repeat, answers));
   if (reasons.length) return { repeat: null, increase: null, reasons };
@@ -214,7 +212,7 @@ export function evaluateFiveDayNextWeek(evidence: FiveDayWeekEvidence, answers: 
   if (answers.weekFeel === "hard" || evidence.days.some(day => day.effort === "unusually_hard")) {
     reasons.push("You reported unusually hard running this week. Repeat the familiar distances and check in again.");
   }
-  if (reasons.length) return { repeat, increase: null, reasons };
+  if (reasons.length || total === 30) return { repeat, increase: null, reasons };
   if (!answers.growDay) return { repeat, increase: null, reasons: ["Choose a weekday with room for one more easy mile to compare it with repeating this week."] };
   const increase = buildNextWeek(evidence.weekStart, "increase", answers.growDay, total, pace);
   const conflicts = scheduleConflicts(increase, answers);

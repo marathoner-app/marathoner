@@ -17,6 +17,7 @@ const cues = {
   "first-runs": "Tell us how the run/walk intervals felt before choosing your next week.",
   base: "Review the outing you’ve been building and decide how long to go next week.",
   return: "Review how your outings felt before choosing what comes next.",
+  "five-marathon": "Review your five outings and decide how next week should feel.",
   "five-days": "Check your recorded runs and compare next week’s distances.",
   marathon: "Review your longer outing and recovery before choosing the next one.",
 };
@@ -43,13 +44,13 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
   const base = training.workouts.some(w => w.planId === plan?.id && w.phase === "base_building" && w.scheduledDate === lastDate);
   const personalPath = runnerReviewPath(profile, plan?.id ?? null, base, import.meta.env.MODE === "ios-beta", isTwoDayTestFlightAccount(ownerId));
   const personalMarathon = Boolean(InternalSavedTrainingCheck && !practiceOnly &&
-    (personalPath === "marathon" || personalPath === "base" || personalPath === "return") &&
+    (personalPath === "five-marathon" || personalPath === "marathon" || personalPath === "base" || personalPath === "return") &&
     getFirebaseApp().options.projectId === "demo-marathoner");
   const personalReturn = personalMarathon && personalPath === "return";
-  const activeMarathon = personalMarathon && personalPath === "marathon";
+  const activeMarathon = personalMarathon && (personalPath === "marathon" || personalPath === "five-marathon");
   const ready = training.status === "current" && !training.pendingSources.some(key => ["workouts", "runs", "plans"].includes(key)) && !updating;
   const today = dateOnlyInTimeZone(now, profile.timeZone);
-  function renderReview(review?: { path: "return" | "base" | "marathon"; due: DateOnly | undefined }, refresh?: () => void) {
+  function renderReview(review?: { path: "return" | "base" | "marathon" | "five-marathon"; due: DateOnly | undefined }, refresh?: () => void) {
     const practice = activeMarathon ? undefined : review;
     if (practiceOnly && !practice) return null;
     const path = practice?.path ?? personalPath;
@@ -83,7 +84,7 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
     // Saving feedback keeps the report open. A published change returns to Home and refreshes the next due week.
     return <InternalSavedTrainingCheck
       key={activeMarathon ? training.activePlanState?.activePlanRevision : "base"}
-      personalMarathon={activeMarathon} today={today} enabled={activeMarathon || practiceOnly || checkPractice}
+      fiveDayRace={activeMarathon && personalPath === "five-marathon"} personalMarathon={activeMarathon} today={today} enabled={activeMarathon || practiceOnly || checkPractice}
       ownerId={ownerId} zone={profile.timeZone}>{renderReview}</InternalSavedTrainingCheck>;
   }
   return renderReview();

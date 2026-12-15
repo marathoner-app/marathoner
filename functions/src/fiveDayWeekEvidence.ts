@@ -39,7 +39,7 @@ export function decodeSavedFiveDayFeedback(value: unknown): SavedFeedback {
   return { weekStart, revision, reports: decodeFiveDayWeekReports(record.reports, weekStart) }
 }
 
-async function readWeekRuns(tx: Transaction, owner: DocumentReference, weekStart: DateOnly) {
+export async function readWeekRuns(tx: Transaction, owner: DocumentReference, weekStart: DateOnly) {
   const end = addDays(weekStart, 7)
   // Track stores a UTC instant and the activity's own zone. Widen the UTC query by a day
   // on each side to include travelling runners, then use each activity's local calendar.

@@ -1,3 +1,4 @@
+import { getFirebaseApp } from "../services/firebaseClient";
 import { useMemo, type ReactNode } from "react";
 import { createFirebaseFiveDayAccountWeekClient } from "../services/firebaseFiveDayAccountWeekClient";
 import { createFirebaseFiveDayWeekEvidenceClient } from "../services/firebaseFiveDayWeekEvidenceClient";
@@ -62,7 +63,7 @@ export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
 
   return <PublishWeekContext.Provider value={publish}>
     {import.meta.env.MODE === "ios-beta" && isTwoDayTestFlightAccount(ownerId) ? children(null, weekUpdate, false) :
-    <InternalFiveDayAccountWeek ownerId={ownerId} client={client} evidenceClient={evidenceClient}
+    <InternalFiveDayAccountWeek allowMarathon={import.meta.env.MODE === "internal-plan-rehearsal" && getFirebaseApp().options.projectId === "demo-marathoner"} ownerId={ownerId} client={client} evidenceClient={evidenceClient}
       nextWeekClient={nextWeekClient} surface={surface} trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
       {(panel, reviewAvailable) => children(panel, weekUpdate, reviewAvailable)}
     </InternalFiveDayAccountWeek>}

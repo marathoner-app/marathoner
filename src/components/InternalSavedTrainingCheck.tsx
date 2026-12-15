@@ -1,5 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { DateOnly, IanaTimeZone } from "../domain/training/dates";
+import { loadFiveDayRace } from "../services/fiveDayMarathonClient";
+import { addDays } from "../domain/training/rehearsalWeekCalendar";
+import { reviewNumber } from "../domain/training/fiveDayPersonalCalendar";
 import { returnBaseOpening } from "../domain/training/baseWeekCheck";
 import { savedBaseBlock } from "../domain/training/baseWeekProgress";
 import { nextThreeDayReview, replayThreeDayTraining } from "../domain/training/threeDayTrainingCheck";
@@ -10,11 +13,11 @@ import { firebaseTrainingWeekTransport, firebaseWeekTransport } from "../service
 
 const calendarTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
 const personalTransport = firebaseTrainingWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
-type Review = { path: "marathon" | "return" | "base"; due: DateOnly | undefined };
+type Review = { path: "five-marathon" | "marathon" | "return" | "base"; due: DateOnly | undefined };
 type Result = { kind: "ready"; review?: Review } | { kind: "error" };
 
-export default function InternalSavedTrainingCheck({ personalMarathon, ownerId, zone, today, enabled, children }: {
-  personalMarathon?: boolean; today: DateOnly; enabled: boolean; ownerId: string; zone: IanaTimeZone; children: (review?: Review, refresh?: () => void) => ReactNode;
+export default function InternalSavedTrainingCheck({ fiveDayRace, personalMarathon, ownerId, zone, today, enabled, children }: {
+  fiveDayRace?: boolean; personalMarathon?: boolean; today: DateOnly; enabled: boolean; ownerId: string; zone: IanaTimeZone; children: (review?: Review, refresh?: () => void) => ReactNode;
 }) {
   const [result, setResult] = useState<Result>();
   const [attempt, setAttempt] = useState(0);
@@ -25,6 +28,11 @@ export default function InternalSavedTrainingCheck({ personalMarathon, ownerId, 
     const returning = createFirebaseReturnWeekClient(ownerId, zone);
     const calendar = createThreeDayCalendarClient(ownerId, "firstBaseWeek", zone, base, personalMarathon ? personalTransport : calendarTransport);
     async function read(): Promise<Review | undefined> {
+      if (fiveDayRace) {
+        const { plan, facts } = await loadFiveDayRace(ownerId);
+        if (!plan) throw new Error("Missing five-day race calendar.");
+        return { path: "five-marathon", due: reviewNumber(plan, today) < 20 ? addDays(facts.start, 6) : undefined };
+      }
       const race = await calendar.loadCalendar();
       if (personalMarathon && !race) throw new Error("Missing personal race calendar.");
       if (race) {
@@ -43,7 +51,7 @@ export default function InternalSavedTrainingCheck({ personalMarathon, ownerId, 
     void read().then(review => { if (current) setResult({ kind: "ready", review }); },
       () => { if (current) setResult({ kind: "error" }); });
     return () => { current = false; };
-  }, [enabled, ownerId, zone, today, attempt, personalMarathon]);
+  }, [enabled, ownerId, zone, today, attempt, personalMarathon, fiveDayRace]);
   if (!enabled) return children();
   if (result?.kind === "error") return <div role="alert">Couldn’t load your development account’s training check.
     <button type="button" onClick={() => { setResult(undefined); setAttempt(n => n + 1); }}>Try again</button>

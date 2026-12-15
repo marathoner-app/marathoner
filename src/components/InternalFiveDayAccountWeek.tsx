@@ -1,5 +1,5 @@
 import { useTrainingCheck } from "./trainingCheckContext";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   evaluateFiveDayAccountWednesday, firstFiveDayWeekStart, fitsFiveDayTrainingStart, fiveDayTrainingStartPreview, restoreFiveDayAccountWeek,
   type FiveDayTrainingStart, type FiveDayAccountFeedback, type FiveDayAccountMutation, type SavedFiveDayAccountWeek,
@@ -12,6 +12,7 @@ import { scheduleWeekdays, weekdays } from "../domain/training/rehearsalWeekCale
 import type { FiveDayCheckPreview } from "../domain/training/fiveDayTrainingCheck";
 import type { FiveDayAccountWeekClient } from "../services/fiveDayAccountWeekClient";
 import type { FiveDayWeekEvidenceClient } from "../services/fiveDayWeekEvidenceClient";
+import type { FiveDayNextWeekAnswers } from "../domain/training/fiveDayNextWeek";
 import type { FiveDayNextWeekClient, SavedFiveDayNextWeek } from "../services/fiveDayNextWeekClient";
 import InternalFiveDayNextWeek, { ActiveFiveDayNextWeek } from "./InternalFiveDayNextWeek";
 import InternalFiveDayWeekCheck from "./InternalFiveDayWeekCheck";
@@ -19,7 +20,11 @@ import "./InternalPlanProposalRehearsal.css";
 import "./FirstBaseWeekRehearsal.css";
 import "./InternalFiveDayAccountWeek.css";
 
+const FiveDayMarathonReview = import.meta.env.MODE === "internal-plan-rehearsal"
+  ? lazy(() => import("./FiveDayMarathonReview")) : null;
+
 interface Props {
+  allowMarathon?: boolean;
   ownerId: string;
   client: FiveDayAccountWeekClient;
   evidenceClient?: FiveDayWeekEvidenceClient;
@@ -98,12 +103,13 @@ const openingDate = new Intl.DateTimeFormat("en-US", {
   weekday: "long", month: "short", day: "numeric", timeZone: "UTC",
 });
 
-function FiveDayStart({ profile, busy, save }: {
+function FiveDayStart({ profile, busy, save, allowMarathon }: {
+  allowMarathon?: boolean;
   profile: UserProfile; busy: boolean; save: (mutation: FiveDayTrainingStart) => void;
 }) {
   const direct = useTrainingCheck();
   const [open, setOpen] = useState(Boolean(direct));
-  const [weeklyMiles, setWeeklyMiles] = useState<24 | 25>(24);
+  const [weeklyMiles, setWeeklyMiles] = useState<24 | 25 | 30>(24);
   const [usualMinutes, setUsualMinutes] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [start, setStart] = useState(() => firstFiveDayWeekStart(dateOnlyInTimeZone(new Date(), profile.timeZone)));
@@ -115,15 +121,26 @@ function FiveDayStart({ profile, busy, save }: {
     setOpen(true);
   }}>Compare a five-day starting week</button>;
   const week = fiveDayTrainingStartPreview(choice);
+  const canRetain = allowMarathon && fitsFiveDayTrainingStart(profile, 30);
   return <fieldset disabled={busy} className="five-day-start">
     <legend>Your five-day starting week</legend>
-    <p>Build toward 30 miles a week with five easy runs on your available days. Sunday’s 9 miles fit your recent range.</p>
+    <p>Five easy runs with a nine-mile Sunday. Monday and Friday are optional. Any miles you log count toward your total.</p>
+    {canRetain && <label>How much of your weekly mileage would you like to keep?
+      <select value={weeklyMiles === 30 ? "retain" : "usual"} onChange={e => {
+        setWeeklyMiles(e.target.value === "retain" ? 30 : 24); setConfirmed(false);
+      }}>
+        <option value="usual">Keep the shorter outings · 24 or 25 mi</option>
+        <option value="retain">Keep 30 mi across five days</option>
+      </select>
+    </label>}
+    {weeklyMiles === 30 ? <p>Compared with 24 miles, Tuesday and Thursday each gain 2 miles, Wednesday and Saturday each gain 1. Sunday stays at 9.</p> : <>
     <label>Wednesday distance
       <select value={weeklyMiles} onChange={e => { setWeeklyMiles(e.target.value === "25" ? 25 : 24); setConfirmed(false); }}>
         <option value={24}>3 miles · 24-mile week</option>
         {fitsFiveDayTrainingStart(profile, 25) && <option value={25}>4 miles · 25-mile week</option>}
       </select>
     </label>
+    </>}
     <table aria-label="Your five-day starting schedule">
       <tbody>{week.days.filter(day => day.kind !== "off").map(day => (
         <tr key={day.date}>
@@ -144,7 +161,7 @@ function FiveDayStart({ profile, busy, save }: {
   </fieldset>;
 }
 
-function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children, trainingProfile, activePlanId }: Omit<Props, "ownerId">) {
+function AccountWeek({ allowMarathon, ownerId, client, evidenceClient, nextWeekClient, surface, children, trainingProfile, activePlanId }: Props) {
   const [state, setState] = useState<Loaded>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const saving = useRef(false);
@@ -198,7 +215,7 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
   const personal = import.meta.env.MODE === "ios-beta" || trainingProfile !== undefined;
   const showPersonalStart = trainingProfile && !activePlanId && fitsFiveDayTrainingStart(trainingProfile, 24);
   const startingWeek = state.status === "ready" && !saved && showPersonalStart && (
-    <FiveDayStart profile={trainingProfile} busy={busy} save={mutation => void save(mutation)} />
+    <FiveDayStart allowMarathon={allowMarathon} profile={trainingProfile} busy={busy} save={mutation => void save(mutation)} />
   );
   if (children && surface === "home" && startingWeek) {
     return children(<section className="first-base-week five-day-account-week" aria-label="Five-day training">
@@ -208,6 +225,8 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
   }
   const liveWeek = saved?.version === "five-day-training-start@1";
   const fiveDayActive = activePlanId === developmentWeekPlanIds.fiveDay;
+  const raceReview = allowMarathon && FiveDayMarathonReview && liveWeek && fiveDayActive && trainingProfile && surface === "home"
+    ? (answers: FiveDayNextWeekAnswers) => <FiveDayMarathonReview answers={answers} ownerId={ownerId} today={dateOnlyInTimeZone(new Date(), trainingProfile.timeZone)} /> : null;
   const hidePanel = personal && ((activePlanId && !fiveDayActive) || (!saved && !showPersonalStart && !fiveDayActive)
     || (surface === "plan" && (liveWeek || fiveDayActive)));
   const panel = hidePanel ? null : <section className={import.meta.env.MODE === "ios-beta" ? "five-day-account-week" : "internal-plan-rehearsal five-day-account-week"} aria-label={(import.meta.env.MODE === "ios-beta" || (personal && (!saved || liveWeek))) ? "Five-day training" : "Saved five-day rehearsal"}>
@@ -226,7 +245,8 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
         : <p>Start the practice week from Home when you’re ready.</p>}
     </>}
     {state.status === "ready" && state.nextWeek && <>
-      <ActiveFiveDayNextWeek saved={state.nextWeek} />
+      {raceReview ? <>{raceReview(state.nextWeek.answers)}<details><summary>See the preceding base week</summary>
+        <ActiveFiveDayNextWeek saved={state.nextWeek} /></details></> : <ActiveFiveDayNextWeek saved={state.nextWeek} />}
       {openingActivity}
     </>}
     {state.status === "ready" && !state.nextWeek && saved && week && (credit || liveWeek) && <>
@@ -242,7 +262,7 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
         {surface === "home" && evidenceClient && <InternalFiveDayWeekCheck
           key={week.startDate} weekStart={week.startDate} client={evidenceClient}
           renderDecision={nextWeekClient && ((evidence, editingOuting) => <InternalFiveDayNextWeek
-            client={nextWeekClient} evidence={evidence} editingOuting={editingOuting}
+            raceReview={raceReview} client={nextWeekClient} evidence={evidence} editingOuting={editingOuting}
             today={liveWeek && trainingProfile ? dateOnlyInTimeZone(new Date(), trainingProfile.timeZone) : undefined}
             reload={reload} onAccepted={nextWeek => setState({ status: "ready", week: saved, nextWeek })} />)} />}
       </>
@@ -251,9 +271,9 @@ function AccountWeek({ client, evidenceClient, nextWeekClient, surface, children
     </>}
     {busy && <p role="status">Saving your week…</p>}
   </section>;
-  return children ? children(panel, state.status !== "ready" || !state.nextWeek) : panel;
+  return children ? children(panel, state.status !== "ready" || !state.nextWeek || Boolean(raceReview)) : panel;
 }
 
 export default function InternalFiveDayAccountWeek({ ownerId, ...props }: Props) {
-  return <AccountWeek key={ownerId} {...props} />;
+  return <AccountWeek key={ownerId} ownerId={ownerId} {...props} />;
 }

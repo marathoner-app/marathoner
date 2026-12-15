@@ -43,3 +43,14 @@
 .five-day-start tfoot :is(th, td) {
   font-weight: 700;
 }
+
+.five-day-race :is(input[type="date"], input[type="number"], select) {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  font-size: max(16px, 1rem);
+}
+.five-day-race > fieldset { margin: 0; border: 0; padding: 0; }
+.five-day-race table { table-layout: fixed; font-variant-numeric: tabular-nums; }

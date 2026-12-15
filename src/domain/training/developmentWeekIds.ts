@@ -6,6 +6,7 @@ export const developmentWeekPlanIds = {
   threeDay: createTrainingPlanId("development-three-day-marathon"),
   returning: createTrainingPlanId("development-return-week"),
   twoDay: createTrainingPlanId("development-two-day"),
+  fiveDayMarathon: createTrainingPlanId("development-five-day-marathon"),
   fiveDay: createTrainingPlanId("development-five-day"),
 };
 

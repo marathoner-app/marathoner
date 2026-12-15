@@ -54,23 +54,7 @@ export async function checkEstablishedWeekHandoff(page: Page) {
   await button("Add shoe").click();
   await page.getByRole("link", { name: "Return to logging" }).click();
   const form = page.getByRole("form", {name: "Log a completed run"});
-  const shoes = form.getByLabel("Running shoes");
-  await see(shoes.getByRole("option", {name: /Everyday shoes/})).toBeAttached();
-  for (const day of [{ date: week.startDate, miles: 2 }, ...required]) {
-    await form.getByLabel("Run date").fill(day.date);
-    const isOptional = day.date === week.startDate;
-    if (!isOptional) {
-      await form.getByLabel("Planned workout").selectOption("development-five-day/outing-" + day.date);
-    }
-    await form.getByLabel("Distance (miles)", {exact: true}).fill(String(day.miles));
-    const minutes = day.miles * 11;
-    await form.getByLabel("Elapsed time hours").fill(String(Math.floor(minutes / 60)));
-    await form.getByLabel("Elapsed time minutes").fill(String(minutes % 60));
-    await form.getByLabel("Did pain or unusual symptoms affect this run?").selectOption("no");
-    await shoes.selectOption({index: 1});
-    await form.getByRole("button", {name: "Log Run", exact: true}).click();
-    await see(page.getByText("Run logged for " + day.date + ".", {exact:true}).first()).toBeVisible();
-  }
+  await logOutings(page, "development-five-day", [{ date: week.startDate, miles: 2, optional: true }, ...required]);
   await button("Home").click();
   await button("Review my week").click();
   const review = page.getByRole("region", {name: "Weekly Training Check"});
@@ -104,4 +88,25 @@ export async function checkEstablishedWeekHandoff(page: Page) {
   await button("Edit run from " + required[4].date).click();
   const edited = page.getByRole("form", {name:"Edit run from " + required[4].date});
   await see(edited.getByLabel("Planned workout")).toHaveValue("development-five-day/outing-" + required[4].date);
+}
+
+export async function logOutings(page: Page, planId: string, days: { date: string; miles: number; optional?: boolean }[]) {
+  const see = expect.configure({ timeout: 15_000 });
+  const form = page.getByRole("form", {name: "Log a completed run"});
+  const shoes = form.getByLabel("Running shoes");
+  await see(shoes.getByRole("option", {name: /Everyday shoes/})).toBeAttached();
+  for (const day of days) {
+    await form.getByLabel("Run date").fill(day.date);
+    if (!day.optional) {
+      await form.getByLabel("Planned workout").selectOption(planId + "/outing-" + day.date);
+    }
+    await form.getByLabel("Distance (miles)", {exact: true}).fill(String(day.miles));
+    const minutes = day.miles * 11;
+    await form.getByLabel("Elapsed time hours").fill(String(Math.floor(minutes / 60)));
+    await form.getByLabel("Elapsed time minutes").fill(String(minutes % 60));
+    await form.getByLabel("Did pain or unusual symptoms affect this run?").selectOption("no");
+    await shoes.selectOption({index: 1});
+    await form.getByRole("button", {name: "Log Run", exact: true}).click();
+    await see(page.getByText("Run logged for " + day.date + ".", {exact:true}).first()).toBeVisible();
+  }
 }

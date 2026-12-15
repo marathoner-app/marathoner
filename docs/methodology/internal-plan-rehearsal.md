@@ -631,7 +631,9 @@ Home offers a starting week using the runner's saved routine.
   nine-mile Sunday long run, choose **Compare a five-day starting week**.
   The authored days are Tuesday, Wednesday, Thursday, Saturday and Sunday.
   Compare the three- and four-mile Wednesdays when both fit the runner's
-  weekly mileage. The two opening weeks total 24 and 25 miles respectively.
+  weekly mileage. Those weeks total 24 and 25 miles respectively. In the
+  demo emulator, a runner who regularly covers at least 30 miles can also
+  compare redistributing 30 over five days. Sunday stays at nine miles.
   Approval puts those dated workouts in Home, Plan and Track. The weekly
   check uses the runs the runner actually logged, including optional mileage.
 
@@ -642,6 +644,44 @@ browser journeys can be repeated with the default emulator ports:
 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 \
   npm run test:viewport -- trainingFirstWeek.spec.ts
 ```
+
+### Try the personal five-day marathon calendar
+
+In the demo emulator, use a consistent runner with all seven days available,
+30 miles a week and Sunday as the long day. Save the 30-mile starting week.
+In Track, link runs of 6, 4, 6, 5 and 9 miles on Tuesday, Wednesday,
+Thursday, Saturday and Sunday. A two-mile Monday changes the recorded total
+to 32. Five of five still counts without Monday.
+
+At the end of the week, review the five outings in Training Check. For a
+comfortable, repeatable week, choose **Preview next week** and **Compare a
+marathon date**. Use the Sunday shown under the date field to start the
+20-week calendar immediately after this week. A runner who approved a
+second base week can compare from that week once it ends.
+
+- Try nine repeatable miles on Sunday even with a single 16-mile run in
+  the profile. The opening needs three more miles. Leaving the comparison
+  keeps the base calendar active.
+- For the compatible example, use a saved long run of at least 12 miles
+  and confirm repeatable distances of 30 weekly, six easy and 12 on Sunday.
+  Check the spacing and availability against the actual week. At ten
+  elapsed minutes per mile, a 70-minute Thursday limit conflicts in week 15.
+  Setting a specific date unavailable also blocks acceptance if a run falls
+  on it. Compare a Saturday race to see the calendar limitation.
+- Accept only if the [full draft](runner-pathways.md#five-day-20-week-rehearsal)
+  fits. Check Home and all 20 weeks in Plan after reopening. In Track, log
+  4, 2, 6, 6 and 12 miles against week one. A report leaves all workouts
+  unchanged. A comfortable, repeatable week can unlock a separate choice
+  before the next Tuesday. Keep every run easy or put four controlled
+  20-second pickups inside the same four miles. Reopening restores a pending
+  choice. Once Tuesday arrives, the invitation expires.
+
+The phone-width test in `tests/viewport/fiveDayMarathon.ts` creates a local
+fictional account, sets the training clock before setup and logs all eleven
+runs through Track. It uses the real transaction handlers with a controlled
+date. Separate persistence tests generate Track records to exercise stale
+previews, duplicate submissions and completed-workout protection. Neither
+test demonstrates device behavior or independent methodology approval.
 
 ### Save a five-day practice week and return to it
 

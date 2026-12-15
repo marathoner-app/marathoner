@@ -1,0 +1,169 @@
+import { isDateOnly, type DateOnly } from "./dates.js";
+import { buildFiveDayMarathonCalendar } from "./fiveDayMarathonCalendar.js";
+import { evaluateFiveDayMarathonFit } from "./fiveDayMarathonFit.js";
+import { fiveDayEffortDraft } from "./fiveDayTrainingCheck.js";
+import { addDays, isWeekday } from "./rehearsalWeekCalendar.js";
+import type { Weekday } from "./types.js";
+import { createDistanceMeters, milesToMeters } from "./units.js";
+
+export const fiveDayVersion = "personal-five-day-marathon@1";
+export interface RaceComparison {
+  raceDate: DateOnly;
+  weekly: number;
+  easy: number;
+  long: number;
+  weeklyLongRun: boolean;
+  spacing: boolean;
+  raceAvailable: boolean;
+  pace: number | null;
+  limits: Partial<Record<Weekday, number>>;
+  unavailable: DateOnly[];
+}
+
+export interface ReviewFacts {
+  start: DateOnly;
+  targets: { day: Weekday; miles: number }[];
+  completed: number;
+  actualMiles: number;
+  optionalMiles: number;
+  blocked: string | null;
+  available: Weekday[];
+  longDay: Weekday | null;
+  weeklyMeters: number;
+  longestMeters: number;
+  pace: number | null;
+  digest: string;
+}
+
+export interface WeekReport {
+  kind: "report";
+  week: number;
+  feel: "comfortable" | "hard" | "concern";
+  repeatable: boolean;
+  digest: string;
+}
+
+export type FiveDayRaceAction = WeekReport |
+  { kind: "accept"; comparison: RaceComparison; comfortable: true; digest: string } |
+  { kind: "choice"; pickups: boolean; digest: string };
+
+export interface SavedFiveDayRace {
+  version: typeof fiveDayVersion;
+  revision: number;
+  accepted: Extract<FiveDayRaceAction, { kind: "accept" }>;
+  reports: WeekReport[];
+  pickups: boolean | null;
+}
+
+export interface RaceReview {
+  plan: SavedFiveDayRace | null;
+  facts: ReviewFacts;
+}
+
+function fields<Key extends string>(input: unknown, keys: Key[]): input is Record<Key, unknown> {
+  return !!input && typeof input === "object" && !Array.isArray(input) &&
+    Object.keys(input).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(input, key));
+}
+
+function positive(n: unknown) {
+  return typeof n === "number" && Number.isFinite(n) && n > 0;
+}
+
+function isComparison(input: unknown): input is RaceComparison {
+  return fields(input, ["raceDate", "weekly", "easy", "long", "weeklyLongRun", "spacing", "raceAvailable", "pace", "limits", "unavailable"]) &&
+    isDateOnly(input.raceDate) && positive(input.weekly) && positive(input.easy) && positive(input.long) &&
+    typeof input.weeklyLongRun === "boolean" && typeof input.spacing === "boolean" && typeof input.raceAvailable === "boolean" &&
+    (input.pace === null || positive(input.pace)) && !!input.limits && typeof input.limits === "object" && !Array.isArray(input.limits) &&
+    Object.entries(input.limits).every(([day, limit]) => isWeekday(day) && Number.isInteger(limit) && limit >= 0 && limit <= 1440) &&
+    Array.isArray(input.unavailable) && input.unavailable.length <= 140 && input.unavailable.every(isDateOnly);
+}
+
+export function isRaceAction(value: unknown): value is FiveDayRaceAction {
+  if (!value || typeof value !== "object" || !("digest" in value) || typeof value.digest !== "string" ||
+      !/^[a-f0-9]{64}$/.test(value.digest)) return false;
+  if ("kind" in value && value.kind === "accept") {
+    if (!fields(value, ["kind", "comparison", "comfortable", "digest"])) return false;
+    return value.kind === "accept" && value.comfortable === true && isComparison(value.comparison);
+  }
+  if ("kind" in value && value.kind === "choice") return fields(value, ["kind", "pickups", "digest"]) && typeof value.pickups === "boolean";
+  return fields(value, ["kind", "week", "feel", "repeatable", "digest"]) && value.kind === "report" &&
+    typeof value.week === "number" && Number.isInteger(value.week) && value.week >= 1 && value.week <= 19 &&
+    typeof value.repeatable === "boolean" && (value.feel === "comfortable" || value.feel === "hard" || value.feel === "concern");
+}
+
+export function decodeRace(value: unknown): SavedFiveDayRace {
+  if (!fields(value, ["version", "revision", "accepted", "reports", "pickups"]) || value.version !== fiveDayVersion ||
+      !isRaceAction(value.accepted) || value.accepted.kind !== "accept" || !buildFiveDayMarathonCalendar(value.accepted.comparison.raceDate) ||
+      !Array.isArray(value.reports) || !value.reports.every((r, i) => isRaceAction(r) && r.kind === "report" && r.week === i + 1) ||
+      !(value.pickups === null || typeof value.pickups === "boolean" && value.reports.length > 0) ||
+      value.revision !== 1 + value.reports.length + Number(value.pickups !== null)) throw new Error("Invalid five-day race record.");
+  return { version: value.version, revision: value.revision, accepted: value.accepted, reports: value.reports, pickups: value.pickups };
+}
+
+export function compareFiveDayRace(facts: ReviewFacts, input: RaceComparison, today: DateOnly) {
+  const calendar = buildFiveDayMarathonCalendar(input.raceDate);
+  if (!calendar) return { calendar, reasons: ["This version supports Sunday races. A different race day needs another schedule."] };
+  const start = addDays(facts.start, 7);
+  const reasons: string[] = [];
+  if (facts.blocked) reasons.push(facts.blocked);
+  if (today < addDays(facts.start, 6)) reasons.push("Finish your current week first.");
+  if (calendar.startDate > start) reasons.push("There’s time for more base training. Keep your usual week and compare again closer to the race.");
+  if (!(facts.weeklyMeters >= milesToMeters(30) && facts.longestMeters >= milesToMeters(12))) {
+    reasons.push("Your saved profile doesn’t yet cover a 30-mile week and a 12-mile long run. Keep building your base or update your profile if your routine has changed.");
+  }
+  if (!isComparison(input)) reasons.push("Enter the distances you can repeat and check your time limits.");
+  else {
+    const fit = evaluateFiveDayMarathonFit(calendar, {
+      repeatableWeeklyMiles: input.weekly, repeatableLongRunMiles: input.long, repeatableEasyMiles: input.easy,
+      regularWeeklyLongRun: input.weeklyLongRun || null, spacingConfirmed: input.spacing || null, raceDayAvailable: input.raceAvailable || null,
+      availableTrainingDays: facts.available, longRunDay: facts.longDay, earliestStartDate: today > start ? today : start,
+      elapsedMinutesPerMile: input.pace, dayLimitsMinutes: input.limits, unavailableDates: input.unavailable,
+    });
+    reasons.push(...fit.findings.map(f => f.message));
+  }
+  return { calendar, reasons };
+}
+
+export function pendingPickups(plan: SavedFiveDayRace, today: DateOnly) {
+  const first = plan.reports[0];
+  const tuesday = buildFiveDayMarathonCalendar(plan.accepted.comparison.raceDate)!.weeks[1].workouts[0].date;
+  return plan.pickups === null && plan.reports.length === 1 && first.feel === "comfortable" && first.repeatable && today < tuesday;
+}
+
+export function reviewNumber(plan: SavedFiveDayRace, today: DateOnly) {
+  return pendingPickups(plan, today) ? 1 : plan.reports.length + 1;
+}
+
+export function decideRace(review: RaceReview, action: FiveDayRaceAction, today: DateOnly): SavedFiveDayRace {
+  const { facts, plan } = review;
+  if (action.digest !== facts.digest) throw new Error("Your activity or routine changed. Reopen Training Check.");
+  if (action.kind === "accept") {
+    if (plan) throw new Error("You already have a marathon calendar.");
+    const { reasons } = compareFiveDayRace(facts, action.comparison, today);
+    if (reasons.length) throw new Error(reasons[0]);
+    return { version: fiveDayVersion, revision: 1, accepted: action, reports: [], pickups: null };
+  }
+  if (!plan || today < addDays(facts.start, 6)) throw new Error("Wait for the last outing of the week.");
+  if (action.kind === "choice") {
+    if (!pendingPickups(plan, today) || action.pickups && (facts.blocked || facts.digest !== plan.reports[0].digest)) {
+      throw new Error("The earlier workout option no longer fits. Keep the easy run.");
+    }
+    return { ...plan, revision: plan.revision + 1, pickups: action.pickups };
+  }
+  if (action.week !== plan.reports.length + 1 || pendingPickups(plan, today)) throw new Error("Review the current week.");
+  return { ...plan, revision: plan.revision + 1, reports: [...plan.reports, action] };
+}
+
+export const pickupNotes = `Inside your four miles, try ${fiveDayEffortDraft.repetitions} × ${fiveDayEffortDraft.seconds} seconds. ${fiveDayEffortDraft.cue} ${fiveDayEffortDraft.instructions}`;
+
+export function fiveDayRaceOutings(plan: SavedFiveDayRace) {
+  const calendar = buildFiveDayMarathonCalendar(plan.accepted.comparison.raceDate)!;
+  return calendar.weeks.flatMap(week => week.workouts.map(run => {
+    const faster = plan.pickups && run.week === 2 && run.day === "tuesday";
+    return {
+      date: run.date, kind: "run" as const, purpose: faster ? "intervals" as const : run.kind,
+      targetDistance: run.kind === "race" ? createDistanceMeters(42195) : milesToMeters(run.miles),
+      notes: faster ? pickupNotes : run.kind === "race" ? "Marathon." : "Run at an easy effort.",
+    };
+  }));
+}

@@ -4,6 +4,8 @@ import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { executeLearnToRun } from "../../functions/src/learnToRun";
+import { executeFiveDayAccountWeek } from "../../functions/src/fiveDayAccountWeek";
+import { executeFiveDayMarathon } from "../../functions/src/fiveDayMarathon";
 import { executeThreeDayCalendar } from "../../functions/src/threeDayCalendar";
 import { preparePersonalBase, type PersonalBase } from "../fixtures/personalThreeDayBase";
 import { executeReturnWeek } from "../../functions/src/returnWeek";
@@ -23,6 +25,8 @@ export async function installTrainingClock(page: Page) {
     ["internalFirstBaseWeek", executeFirstBaseWeek],
     ["internalTwoDayFoundation", executeTwoDayFoundation],
     ["internalReturnWeek", executeReturnWeek],
+    ["internalFiveDayAccountWeek", executeFiveDayAccountWeek],
+    ["internalFiveDayMarathon", executeFiveDayMarathon],
     ["internalThreeDayCalendar", executeThreeDayCalendar],
   ] as const;
   const origin = "http://127.0.0.1:" + (process.env.TRAINING_TEST_FUNCTIONS_PORT ?? "5001");
@@ -31,7 +35,8 @@ export async function installTrainingClock(page: Page) {
     const request = route.request();
     if (request.method() !== "POST") return route.continue();
     const { data } = request.postDataJSON();
-    if (data.action !== "save") return route.continue();
+    // The marathon review also selects the due week during a read.
+    if (data.action !== "save" && handler !== executeFiveDayMarathon) return route.continue();
     const token = (await request.headerValue("authorization"))?.replace(/^Bearer /, "");
     if (!token) throw new Error("Expected the signed-in emulator runner.");
     const { uid } = await getAuth(app).verifyIdToken(token);

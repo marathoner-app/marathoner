@@ -647,6 +647,15 @@ as a longer-term goal. Exploring this calendar leaves that choice and any
 logged optional miles intact. An optional outing never supplies evidence
 by itself that this runner can repeat a longer Sunday.
 
+The [personal emulator walkthrough](internal-plan-rehearsal.md#try-the-personal-five-day-marathon-calendar)
+checks that opening against the saved profile, the runner’s repeatable
+distances and the most recent approved five-day base week. It supports the
+Sunday calendar immediately following that week. A later race needs more
+base training. On acceptance, the original plan is archived and all earlier
+run links remain intact. Weekly reports through week 19 preserve the schedule.
+The first report can lead to an optional change to the second Tuesday only.
+The runner can stay all easy through race day.
+
 ### Four-day 20-week rehearsal
 
 This is a fictional calendar for reviewing the four-day option in

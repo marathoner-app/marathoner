@@ -75,6 +75,7 @@ import { executeReturnWeek } from './returnWeek.js'
 import { executeLearnToRun } from './learnToRun.js'
 import { executeThreeDayCalendar } from './threeDayCalendar.js'
 import { executeFirstBaseWeek } from './firstBaseWeek.js'
+import { executeFiveDayMarathon } from './fiveDayMarathon.js'
 import { executeFiveDayNextWeek } from './fiveDayNextWeek.js'
 import { executeFiveDayAccountWeek } from './fiveDayAccountWeek.js'
 import { executeFiveDayWednesdayEvidence, executeFiveDayWeekEvidence } from './fiveDayWeekEvidence.js'
@@ -439,6 +440,7 @@ export const testFlightRunnerWeek = onCall({ enforceAppCheck: true, invoker: 'pu
 
 export const internalThreeDayCalendar = rehearsalPlanCallable(threeDayCalendarEnabled, executeThreeDayCalendar)
 export const internalFiveDayAccountWeek = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayAccountWeek)
+export const internalFiveDayMarathon = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayMarathon)
 export const internalFiveDayNextWeek = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayNextWeek)
 export const internalFiveDayWeekEvidence = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayWeekEvidence)
 export const internalFiveDayWednesdayEvidence = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayWednesdayEvidence)
