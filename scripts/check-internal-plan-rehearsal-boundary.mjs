@@ -30,7 +30,7 @@ const forbiddenBuildText = [
   'internalFiveDayWeekEvidence', 'Review week in Training Check',
   'internalFiveDayNextWeek',
   'internalFourDayAccountPlan',
-  'internalFourDayTraining', 'personal-four-day@1',
+  'internalFourToFive', 'internalFourDayTraining', 'personal-four-day@1',
   'internalFirstBaseWeek',
   'internalFiveDayMarathon', 'personal-five-day-marathon@1',
   'internalThreeDayCalendar',

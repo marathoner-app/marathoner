@@ -569,6 +569,42 @@ Functions integration tests generate linked records to exercise archive,
 recovery, replay and stale-write protection. These exercises leave physical
 iPhone, TestFlight and independent methodology review outstanding.
 
+## Compare four days with a fifth day on the same mileage
+
+Use a fresh signed-in local demo account. Report four regular runs and
+select Tuesday, Wednesday, Thursday, Saturday and Sunday as available.
+Enter 30 weekly miles, a 12-mile recent long run and Sunday as the long
+day. Keep the reported frequency at four throughout.
+
+1. Confirm an established weekly long run, including any planned lighter
+   Sundays. Enter 6/6/6/12 on the four usual days. Confirm repeatable
+   weekly, easy and long distances of 30, 6 and 12 miles respectively.
+   Choose a Sunday race with 20 full weeks and an elapsed pace of 10
+   minutes per mile.
+2. Try a 30-minute Wednesday limit. The opening two miles fit, but the
+   four-mile Wednesday in week 10 needs 40 minutes. Inspect the dated
+   conflicts and check that the four-day option remains available.
+3. With 40 minutes available on Wednesday, choose **Review five days**.
+   Tuesday drops from six to four miles. Wednesday gains two. The other
+   distances, Sunday long day and 30-mile total stay the same. Review
+   the 80-minute weekday in week 15. Return to four days without saving
+   or confirm recovery spacing and race availability before accepting.
+4. Reopen Home and Plan. Log 4/2/6/6/12 easy miles through Track. In
+   Training Check, confirm how the five days felt. An unusually hard
+   week leaves the schedule easy. After a comfortable, repeatable week
+   the runner can keep every run easy or choose short pickups inside
+   the next four-mile Tuesday. Wednesday stays easy at two miles.
+
+The 390 × 844 browser cases in `tests/viewport/trainingFirstWeek.spec.ts`
+use fresh accounts without seeded runs. One saves and reloads through the
+local callable with the actual clock. Another advances calendar dates
+against the same transaction handlers to log all five outings and test
+the first effort choice. Integration cases in
+`functions/src/fourDayTraining.integration.ts` use generated runs to check
+earlier base links, stale and duplicate approvals, a hard week and both
+effort choices. This is provisional emulator coverage. Physical phone
+verification and independent methodology review remain open.
+
 ## Try a five-day opening
 
 Run `npm run dev` and open `/tests/viewport/fiveDayOpening.html`. The

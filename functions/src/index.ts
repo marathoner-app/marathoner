@@ -79,6 +79,7 @@ import { executeFiveDayMarathon } from './fiveDayMarathon.js'
 import { executeFiveDayNextWeek } from './fiveDayNextWeek.js'
 import { executeFiveDayAccountWeek } from './fiveDayAccountWeek.js'
 import { executeFiveDayWednesdayEvidence, executeFiveDayWeekEvidence } from './fiveDayWeekEvidence.js'
+import { executeFourToFive } from './fourToFive.js'
 import { executeFourDayTraining } from './fourDayTraining.js'
 import { executeFourDayAccountPlan } from './fourDayAccountPlan.js'
 import { executeInternalAdaptationRecommendation } from './internalAdaptationRecommendationHandler.js'
@@ -445,6 +446,9 @@ export const internalFiveDayMarathon = rehearsalPlanCallable(fiveDayAccountWeekE
 export const internalFiveDayNextWeek = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayNextWeek)
 export const internalFiveDayWeekEvidence = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayWeekEvidence)
 export const internalFiveDayWednesdayEvidence = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayWednesdayEvidence)
+export const internalFourToFive = rehearsalPlanCallable(fourDayAccountPlansEnabled, call =>
+  executeFourToFive({ ...call, enabled: call.enabled && functionsEmulator && gcloudProject.value() === 'demo-marathoner' }),
+)
 export const internalFourDayTraining = rehearsalPlanCallable(fourDayAccountPlansEnabled, call =>
   executeFourDayTraining({ ...call, enabled: call.enabled && functionsEmulator && gcloudProject.value() === 'demo-marathoner' }),
 )

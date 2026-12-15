@@ -4,15 +4,16 @@ import { addDays } from "../../src/domain/training/rehearsalWeekCalendar";
 import { logOutings } from "./establishedWeekHandoff";
 import { installTrainingClock } from "./trainingClock";
 
-async function completeFourDaySetup(page: Page, longDay: "saturday" | "sunday") {
+async function completeFourDaySetup(page: Page, longDay: "saturday" | "sunday", tryFive = false) {
   await page.getByRole("radio", { name: "I run consistently now" }).check();
   await page.getByRole("spinbutton", { name: /consecutive weeks/ }).fill("6");
-  await page.getByRole("spinbutton", { name: /current week/ }).fill("32");
+  await page.getByRole("spinbutton", { name: /current week/ }).fill(tryFive ? "30" : "32");
   await page.getByRole("spinbutton", { name: /days per week/ }).fill("4");
-  await page.getByRole("spinbutton", { name: /longest recent continuous/ }).fill("14");
+  await page.getByRole("spinbutton", { name: /longest recent continuous/ }).fill(tryFive ? "12" : "14");
   for (const day of ["Tue", "Thu", "Sat", "Sun"]) {
     await page.getByRole("checkbox", { name: day, exact: true }).check();
   }
+  if (tryFive) await page.getByRole("checkbox", { name: "Wed", exact: true }).check();
   await page.getByRole("combobox", { name: "Preferred long-run day" }).selectOption(longDay);
   await page.getByRole("button", { name: "Complete setup", exact: true }).click();
   return page.getByRole("region", { name: "Four-day training" });
@@ -126,5 +127,114 @@ export async function checkFourDayTraining(page: Page, priority: "longRun" | "we
     await button("Track").click();
     await button("Edit run from " + date(1)).click();
     await see(page.getByRole("form", { name: "Edit run from " + date(1) }).getByRole("combobox", { name: "Planned workout" })).toHaveValue("development-four-day-marathon/outing-" + date(1));
+  } finally { await clock.close(); }
+}
+
+async function prepareSplit(page: Page, raceDate: string) {
+  const entry = await completeFourDaySetup(page, "sunday", true);
+  const history = entry.getByRole("combobox", { name: /Sunday 20/ });
+  for (const [i, answer] of ["usual", "recovery", "usual", "usual"].entries()) {
+    await history.nth(i).selectOption(answer);
+  }
+  await entry.getByRole("button", { name: "Compare a marathon date" }).click();
+  for (const day of ["Tuesday", "Thursday", "Saturday", "Sunday"]) {
+    await entry.getByLabel(day + " miles").fill(day === "Sunday" ? "12" : "6");
+  }
+  await entry.getByLabel(/Repeatable Sunday/).fill("12");
+  await entry.getByLabel(/Repeatable easy/).fill("6");
+  await entry.getByLabel(/These four days/).check();
+  await entry.getByLabel("Sunday race date").fill(raceDate);
+  await entry.getByLabel(/Recent elapsed pace/).fill("10:00");
+  return entry;
+}
+
+// Exercise the actual callable as well as the controlled-clock walkthrough below.
+export async function checkSplitCallable(page: Page) {
+  const now = new Date();
+  const firstMonday = addDays(createDateOnly(now.toISOString().slice(0, 10)), 8 - now.getUTCDay());
+  const entry = await prepareSplit(page, addDays(firstMonday, 139));
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Compare four and five days").click();
+  await button("Review five days").click();
+  await entry.getByLabel(/Running Tuesday through/).check();
+  await entry.getByLabel(/available on race day/).check();
+  await button("Accept the five-day plan").click();
+  const home = page.locator(".next-workout-summary time");
+  await expect(home).toHaveAttribute("datetime", addDays(firstMonday, 1), { timeout: 30_000 });
+  await page.reload();
+  await expect(home).toHaveAttribute("datetime", addDays(firstMonday, 1), { timeout: 15_000 });
+}
+
+export async function checkFifthDay(page: Page) {
+  const see = expect.configure({ timeout: 15_000 });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const date = (n: number) => addDays(createDateOnly("2026-01-05"), n);
+  const home = page.locator(".next-workout-summary time");
+  const clock = await installTrainingClock(page);
+  try {
+    page.setDefaultTimeout(18000);
+    await clock.set(date(0));
+    const entry = await prepareSplit(page, date(139));
+    await entry.getByLabel(/Wednesday limit/).fill("30");
+    await button("Compare four and five days").click();
+    await entry.getByText("Why five days don’t fit").click();
+    await see(entry).toContainText("Week 10 calls for 4 miles on Wednesday");
+    await see(button("Review five days")).toHaveCount(0);
+    await see(button("Review 30 miles with a 12-mile Sunday · similar shorter runs")).toBeVisible();
+    await button("Edit distances and dates").click();
+    await entry.getByLabel(/Wednesday limit/).fill("40");
+    await button("Compare four and five days").click();
+    await button("Review five days").click();
+    const preview = page.getByRole("region", { name: "Five-day option" });
+    const table = preview.getByRole("table", { name: "Opening week comparison" });
+    await see(table.locator("tbody td")).toHaveText(["6 mi", "4 mi", "0 mi", "2 mi", "6 mi", "6 mi", "6 mi", "6 mi", "12 mi", "12 mi"]);
+    await see(table.locator("tfoot td")).toHaveText(["30 mi", "30 mi"]);
+    await see(preview).toContainText("8 mi · about 80 min");
+    await button("Keep comparing four days").click();
+    await see(button("Review 30 miles with a 12-mile Sunday · similar shorter runs")).toBeVisible();
+    await button("Review five days").click();
+    const accept = button("Accept the five-day plan");
+    await see(accept).toBeDisabled();
+    await preview.getByLabel(/Running Tuesday through/).check();
+    await preview.getByLabel(/available on race day/).check();
+    await accept.click();
+    await see(home).toHaveAttribute("datetime", date(1));
+    await page.reload();
+    await see(home).toHaveAttribute("datetime", date(1));
+    await button("Plan").click();
+    const week = page.getByLabel("Training week", { exact: true });
+    await see(week.locator("option")).toHaveCount(20);
+    await clock.set(date(6));
+    await button("Track").click();
+    await page.getByRole("link", { name: "Add shoes", exact: true }).click();
+    await page.getByLabel("Shoe name", { exact: true }).fill("Everyday shoes");
+    await button("Add shoe").click();
+    await page.getByRole("link", { name: "Return to logging" }).click();
+    await logOutings(page, "development-five-day-marathon", [1, 2, 3, 5, 6].map((n, i) =>
+      ({ date: date(n), miles: [4, 2, 6, 6, 12][i] })));
+    await button("Home").click();
+    await button("Review my week").click();
+    const check = page.getByRole("region", { name: "Five-day marathon review" });
+    await see(check).toContainText("Wednesday was your new day");
+    await see(check).toContainText("5/5 prescribed runs · 30 recorded miles");
+    await see(button("Add pickups to Tuesday")).toHaveCount(0);
+    await check.getByLabel("How did these five days feel?").selectOption("comfortable");
+    await check.getByLabel("Could you repeat this week?").selectOption("yes");
+    await button("Save weekly report").click();
+    await see(button("Keep every run easy")).toBeVisible();
+    await page.reload();
+    await button("Review my week").click();
+    await button("Add pickups to Tuesday").click();
+    await see(page.getByRole("dialog", { name: "Training Check" })).toHaveCount(0);
+    await page.reload();
+    await button("Plan").click();
+    await week.selectOption("2");
+    const plan = page.locator(".plan-container");
+    const outing = (day: number) => plan.getByRole("button").filter({ has: page.locator('time[datetime="' + date(day) + '"]') });
+    await see(outing(8)).toContainText("4 mi");
+    await see(outing(8)).toContainText(/interval/i);
+    await see(outing(9)).toContainText("2 mi");
+    await see(outing(9)).toContainText(/easy/i);
+    await see(plan).toContainText("30 mi");
   } finally { await clock.close(); }
 }

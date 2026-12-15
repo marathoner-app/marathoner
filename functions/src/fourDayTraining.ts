@@ -30,7 +30,7 @@ function miles(meters: number) {
   return Math.round(meters / METERS_PER_MILE * 100) / 100
 }
 
-async function readFacts(tx: Transaction, owner: DocumentReference, current: PersonalFourDay | null, now: Date): Promise<FourDayFacts> {
+export async function readFourDayFacts(tx: Transaction, owner: DocumentReference, current: PersonalFourDay | null, now: Date): Promise<FourDayFacts> {
   const profile = (await tx.get(owner)).data()
   if (!profile || profile.userId !== owner.id || !isIanaTimeZone(profile.timeZone) ||
       !Array.isArray(profile.availableTrainingDays) || !profile.availableTrainingDays.every(isWeekday) ||
@@ -141,7 +141,7 @@ export async function executeFourDayTraining(call: RehearsalPlanCall) {
       const check = request.action === 'save' ? checkRehearsalSave(plan?.revision ?? 0, receipt, request) : null
       if (check?.replay) return { plan }
       const now = call.now?.() ?? new Date()
-      const facts = await readFacts(tx, owner, plan, now)
+      const facts = await readFourDayFacts(tx, owner, plan, now)
       if (request.action === 'load' || !check) return { plan, facts }
       if (request.mutation.digest !== facts.digest) stop('Your runs, dates or routine changed. Reopen Training Check.')
       let next: PersonalFourDay

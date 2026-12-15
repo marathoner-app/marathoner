@@ -656,6 +656,15 @@ run links remain intact. Weekly reports through week 19 preserve the schedule.
 The first report can lead to an optional change to the second Tuesday only.
 The runner can stay all easy through race day.
 
+The [four-to-five comparison](internal-plan-rehearsal.md#compare-four-days-with-a-fifth-day-on-the-same-mileage)
+also reaches this calendar from a four-day profile or completed base week.
+It checks the specific 6/6/6/12 example against all 20 weeks, including
+Wednesday limits, consecutive days and dated exceptions. Other familiar
+splits retain the four-day comparison or a base week. Approval records
+how this runner entered the calendar and preserves their reported
+frequency. Training Check uses the actual five outings for the first
+report. The ordinary five-day entry requirements stay in place.
+
 ### Four-day 20-week rehearsal
 
 The [signed-in emulator walkthrough](internal-plan-rehearsal.md#use-a-personal-four-day-calendar-in-the-local-emulator)

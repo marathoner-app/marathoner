@@ -1,15 +1,28 @@
 import { canonicalJson } from "../domain/materialCommands/contract";
-import { decodeRace, type FiveDayRaceAction, type RaceReview } from "../domain/training/fiveDayPersonalCalendar";
+import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
+import type { PublishedWeek } from "../training/usePublishedWeek";
+import { decodeRace, fiveDayRaceOutings, type SavedFiveDayRace, type FiveDayRaceAction, type FourToFiveStart, type RaceReview } from "../domain/training/fiveDayPersonalCalendar";
 import { firebaseTrainingWeekTransport } from "./firebaseWeekTransport";
+
+export function publishedFiveDayRace(plan: SavedFiveDayRace): PublishedWeek {
+  return {
+    planId: developmentWeekPlanIds.fiveDayMarathon, phase: "marathon_training",
+    outings: fiveDayRaceOutings(plan).map(run => ({
+      date: run.date, kind: run.kind, meters: run.targetDistance, notes: run.notes,
+    })),
+  };
+}
 
 const transport = firebaseTrainingWeekTransport<object>("internalFiveDayMarathon");
 
-async function request(ownerId: string, data: object) {
+const splitTransport = firebaseTrainingWeekTransport<object>("internalFourToFive");
+
+async function request(ownerId: string, data: object, client = transport) {
   const check = () => {
-    if (!ownerId || transport.currentOwner() !== ownerId) throw new Error("Your account changed.");
+    if (!ownerId || client.currentOwner() !== ownerId) throw new Error("Your account changed.");
   };
   check();
-  const result = await transport.call({ ...data, expectedOwnerId: ownerId });
+  const result = await client.call({ ...data, expectedOwnerId: ownerId });
   check();
   if (!result || typeof result !== "object" || !("plan" in result)) throw new Error("Missing calendar response.");
   return { plan: result.plan === null ? null : decodeRace(result.plan), facts: "facts" in result ? result.facts : null };
@@ -22,10 +35,11 @@ export async function loadFiveDayRace(ownerId: string): Promise<RaceReview> {
   return { plan, facts: facts as RaceReview["facts"] };
 }
 
-export async function saveFiveDayRace(ownerId: string, expectedRevision: number, mutation: FiveDayRaceAction, requestId: string) {
-  const { plan } = await request(ownerId, { action: "save", expectedRevision, mutation, requestId });
+export async function saveFiveDayRace(ownerId: string, expectedRevision: number, mutation: FiveDayRaceAction | FourToFiveStart, requestId: string) {
+  const { plan } = await request(ownerId, { action: "save", expectedRevision, mutation, requestId },
+    mutation.kind === "split" ? splitTransport : transport);
   if (!plan || plan.revision !== expectedRevision + 1 ||
-      (mutation.kind === "accept" && canonicalJson(plan.accepted) !== canonicalJson(mutation)) ||
+      ((mutation.kind === "accept" || mutation.kind === "split") && canonicalJson(plan.accepted) !== canonicalJson(mutation)) ||
       (mutation.kind === "report" && canonicalJson(plan.reports.at(-1)) !== canonicalJson(mutation)) ||
       (mutation.kind === "choice" && plan.pickups !== mutation.pickups)) throw new Error("Could not confirm the calendar change.");
   return plan;
