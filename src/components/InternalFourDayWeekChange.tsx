@@ -18,6 +18,7 @@ interface WeekChangeProps {
   readonly asOfDate?: string;
   readonly currentDate?: () => string;
   readonly accountMode?: boolean;
+  readonly keepOriginalLimits?: boolean;
   readonly onApply: (change: Extract<FourDayMutation, { kind: "apply" }>) => void;
 }
 
@@ -48,6 +49,7 @@ export default function InternalFourDayWeekChange({
   asOfDate,
   onApply,
   accountMode = false,
+  keepOriginalLimits = false,
   currentDate = localToday,
 }: WeekChangeProps) {
   const [checked, setChecked] = useState<{
@@ -70,12 +72,13 @@ export default function InternalFourDayWeekChange({
   function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const limits: FourDayLimits = [
-      readNumber(data, "minutes0"),
-      readNumber(data, "minutes1"),
-      readNumber(data, "minutes2"),
-      readNumber(data, "minutes3"),
-    ];
+    function limit(i: number) {
+      const entered = readNumber(data, "minutes" + i);
+      const original = minuteLimits?.[i];
+      if (!keepOriginalLimits || original == null) return entered;
+      return Math.min(original, entered ?? original);
+    }
+    const limits: FourDayLimits = [limit(0), limit(1), limit(2), limit(3)];
     setDecision("");
     const evidence = {
       secondsPerMile: elapsedPace,
@@ -115,8 +118,8 @@ export default function InternalFourDayWeekChange({
       ) : (
         <form onSubmit={preview} onChange={resetPreview}>
           <p>
-            Adjust the minutes available for this week only. Leave a time limit blank when you have
-            no limit that day.
+            Adjust the minutes available for this week only.{" "}
+            {keepOriginalLimits ? "Leave a field blank to keep your original limit." : "Leave a time limit blank when you have no limit that day."}
           </p>
           <p>
             To move miles to another day, enter an easy distance you can comfortably repeat there. A
@@ -144,6 +147,7 @@ export default function InternalFourDayWeekChange({
                   type="number"
                   step="any"
                   min="0"
+                  max={keepOriginalLimits ? minuteLimits?.[i] ?? undefined : undefined}
                   defaultValue={minuteLimits?.[i] ?? ""}
                 />
               </label>

@@ -851,6 +851,10 @@ describe('App five-day development rehearsal', () => {
       createFirebaseFiveDayWeekEvidenceClient: () => ({ load: evidenceLoad, save: vi.fn() })
     }))
     vi.doMock('./components/InternalPlanProposalRehearsalLive', () => ({ default: () => null }))
+    // This internal practice account is outside the local demo's four-day Home flow.
+    vi.doMock('./services/firebaseClient', () => ({
+      getFirebaseApp: () => ({ options: { projectId: 'practice-project' } })
+    }))
     vi.doMock('./components/RunnerPathwayEntry', () => ({ default: () => null }))
     try {
       const { default: RehearsalApp } = await import('./App')
@@ -873,6 +877,7 @@ describe('App five-day development rehearsal', () => {
       vi.doUnmock('./services/firebaseFiveDayWeekEvidenceClient')
       vi.doUnmock('./components/InternalPlanProposalRehearsalLive')
       vi.doUnmock('./components/RunnerPathwayEntry')
+      vi.doUnmock('./services/firebaseClient')
       vi.unstubAllEnvs()
       vi.resetModules()
     }

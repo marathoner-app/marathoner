@@ -658,6 +658,21 @@ The runner can stay all easy through race day.
 
 ### Four-day 20-week rehearsal
 
+The [signed-in emulator walkthrough](internal-plan-rehearsal.md#use-a-personal-four-day-calendar-in-the-local-emulator)
+uses the eight draft calendars. Each needs Tuesday, Thursday, Saturday and
+Sunday availability, a Sunday long run and a Sunday race. A different
+schedule is a calendar mismatch. A runner can keep their preferred long
+day in an undated base week. The one-mile transfer is an optional preview
+that stays within the saved weekly and longest distances.
+
+Training Check shows four weeks of Track evidence alongside the runner's
+own answers, including pre-signup running. A logged distance cannot tell
+us how a run felt. The runner confirms repeatable distances and recovery.
+A planned lighter Sunday can count. One travel miss in an established
+routine can be followed by a comfortable return. An unanswered week or
+a pattern still being built leaves the base option available. These are
+provisional product rules for this rehearsal.
+
 This is a fictional calendar for reviewing the four-day option in
 [#905](https://github.com/marathoner-app/marathoner/issues/905). The runner
 already comfortably repeats 30 miles on Tuesday, Thursday, Saturday and

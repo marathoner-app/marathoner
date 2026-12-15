@@ -100,6 +100,71 @@ function OpeningChoice({
   );
 }
 
+export function FourDayOptions({ comparison, reviewOption }: {
+  comparison: Comparison; reviewOption: (option: FourDayOption) => void;
+}) {
+  function choices(options: readonly FourDayOption[]) {
+    return (
+      <div className="four-day-choices">
+        {options.map((option) => (
+          <OpeningChoice
+            key={calendarName(option.calendar)}
+            option={option}
+            comparison={comparison}
+            onReview={() => reviewOption(option)}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  return <>
+    {comparison.result.inputIssues.map((issue) => (
+      <p key={issue}>{issue}</p>
+    ))}
+    {!comparison.result.inputIssues.length && (
+      <>
+        <h3>
+          {comparison.result.recommended.length
+            ? "Closest compatible openings"
+            : "No compatible four-day opening"}
+        </h3>
+        {choices(comparison.result.recommended)}
+        {comparison.result.alternatives.length > 0 && (
+          <details>
+            <summary>Other compatible openings and weekday splits</summary>
+            {choices(comparison.result.alternatives)}
+          </details>
+        )}
+        {comparison.result.unavailable.length > 0 && (
+          <details open={!comparison.result.recommended.length}>
+            <summary>Why other calendars do not fit</summary>
+            {comparison.result.unavailable.map(({ calendar, conflicts }) => (
+              <details key={calendarName(calendar)}>
+                <summary>
+                  {calendarName(calendar)} ({conflicts.length} concerns)
+                </summary>
+                <ul>
+                  {conflicts.map((conflict, i) => (
+                    <li key={i}>
+                      {conflict.week ? `Week ${conflict.week}. ` : ""}
+                      {conflict.date && `${conflict.date}. `}
+                      {conflict.reason}
+                      {conflict.miles !== undefined && ` ${conflict.miles} mi.`}
+                      {conflict.estimatedMinutes !== undefined &&
+                        ` Estimated ${miles.format(conflict.estimatedMinutes)} min, available ${conflict.limitMinutes} min.`}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </details>
+        )}
+      </>
+    )}
+  </>;
+}
+
 type AccountLoad =
   | { kind: "loading" }
   | { kind: "session" }
@@ -355,22 +420,6 @@ function FourDayWorkspace({
     );
   }
 
-  function choices(options: readonly FourDayOption[]) {
-    if (!comparison) return null;
-    return (
-      <div className="four-day-choices">
-        {options.map((option) => (
-          <OpeningChoice
-            key={calendarName(option.calendar)}
-            option={option}
-            comparison={comparison}
-            onReview={() => reviewOption(option)}
-          />
-        ))}
-      </div>
-    );
-  }
-
   const weekReview = approved && <>
     <label>
       Week to check
@@ -420,49 +469,7 @@ function FourDayWorkspace({
         />
         {comparison && (
           <section aria-label="Four-day plan comparison">
-            {comparison.result.inputIssues.map((issue) => (
-              <p key={issue}>{issue}</p>
-            ))}
-            {!comparison.result.inputIssues.length && (
-              <>
-                <h3>
-                  {comparison.result.recommended.length
-                    ? "Closest compatible openings"
-                    : "No compatible four-day opening"}
-                </h3>
-                {choices(comparison.result.recommended)}
-                {comparison.result.alternatives.length > 0 && (
-                  <details>
-                    <summary>Other compatible openings and weekday splits</summary>
-                    {choices(comparison.result.alternatives)}
-                  </details>
-                )}
-                {comparison.result.unavailable.length > 0 && (
-                  <details open={!comparison.result.recommended.length}>
-                    <summary>Why other calendars do not fit</summary>
-                    {comparison.result.unavailable.map(({ calendar, conflicts }) => (
-                      <details key={calendarName(calendar)}>
-                        <summary>
-                          {calendarName(calendar)} ({conflicts.length} concerns)
-                        </summary>
-                        <ul>
-                          {conflicts.map((conflict, i) => (
-                            <li key={i}>
-                              {conflict.week ? `Week ${conflict.week}. ` : ""}
-                              {conflict.date && `${conflict.date}. `}
-                              {conflict.reason}
-                              {conflict.miles !== undefined && ` ${conflict.miles} mi.`}
-                              {conflict.estimatedMinutes !== undefined &&
-                                ` Estimated ${miles.format(conflict.estimatedMinutes)} min, available ${conflict.limitMinutes} min.`}
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    ))}
-                  </details>
-                )}
-              </>
-            )}
+            <FourDayOptions comparison={comparison} reviewOption={reviewOption} />
             {review && (
               <section aria-label="Calendar preview">
                 <h3>{calendarName(review.calendar)}</h3>

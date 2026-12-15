@@ -1,0 +1,209 @@
+import { useContext, useEffect, useRef, useState } from "react";
+import { isDateOnly, type DateOnly } from "../domain/training/dates";
+import { developmentWeekPlanIds as ids } from "../domain/training/developmentWeekIds";
+import { restoreFourDayCalendar, type SavedFourDayPlan } from "../domain/training/fourDayAccountPlan";
+import { trainingMiles } from "../domain/training/fourDayCalendar";
+import type { FourDayOption } from "../domain/training/fourDayFit";
+import {
+  baseIssue, baseOutings, baseStart, fourDayOutings, patternIssue, personalComparison, rhythmEstablished,
+  type BaseChoice, type FourDayFacts, type HistoryAnswer, type PersonalDecision,
+} from "../domain/training/fourDayPersonal";
+import type { FourDayPriority } from "../domain/training/fourDayWeekChange";
+import type { Weekday } from "../domain/training/types";
+import { loadFourDayTraining, saveFourDayTraining, type FourDayReview } from "../services/fourDayTrainingClient";
+import { PublishWeekContext } from "../training/usePublishedWeek";
+import FourDayIntake, { type FourDayIntakeValues } from "./FourDayIntake";
+import FourDayCalendarReview from "./FourDayCalendarReview";
+import { FourDayOptions } from "./InternalFourDayPlanRehearsal";
+import InternalFourDayWeekChange from "./InternalFourDayWeekChange";
+import "./FirstBaseWeekRehearsal.css";
+import "./InternalFourDayPlanRehearsal.css";
+
+type Save = (decision: PersonalDecision) => void;
+const name = (day: string) => day[0].toUpperCase() + day.slice(1);
+
+function BaseWeek({ facts, save }: { facts: FourDayFacts; save: Save }) {
+  const [miles, setMiles] = useState<Partial<Record<Weekday, number>>>({});
+  const [donor, setDonor] = useState<Weekday | null>(null);
+  const long = facts.longDay;
+  if (!long || !facts.available.includes(long) || facts.available.length < 4) {
+    return <p>Choose four available days, including your preferred long day, in Edit runner profile.</p>;
+  }
+  const days = facts.available.filter(day => miles[day]);
+  const base: BaseChoice = { kind: "base", start: baseStart(facts.today, days), days, miles: days.map(d => miles[d]!), donor };
+  const issue = baseIssue(facts, base);
+  const total = base.miles.reduce((sum, m) => sum + m, 0);
+  return <>
+    <h3>Keep your four days</h3>
+    <p>Enter four familiar outings from a comfortable week. If you alternate long weeks, use your shorter week.</p>
+    <div className="four-day-fields">
+      {facts.available.map(day => <label key={day}>{name(day)} miles{day === long && " · Long run"}
+        <input type="number" min="0" step="any" onChange={e => {
+          setMiles({ ...miles, [day]: Number(e.target.value) });
+          setDonor(null);
+        }} /></label>)}
+    </div>
+    {days.length === 4 && days.includes(long) && <label>Move a mile to {name(long)} from
+      <select value={donor ?? ""} onChange={e => setDonor(days.find(d => d === e.target.value) ?? null)}>
+        <option value="">Keep my usual distances</option>
+        {days.filter(day => day !== long && miles[day]! > 1).map(day => <option key={day} value={day}>{name(day)}</option>)}
+      </select></label>}
+    {issue ? <p>{issue}</p> : <>
+      <p>Week of {base.start} · {Number(total.toFixed(2))} miles before and after</p>
+      <ul>{baseOutings(base, long).map(run => <li key={run.day}>{name(run.day)} · {run.date} · {miles[run.day]} → {run.miles} mi</li>)}</ul>
+      <button type="button" onClick={() => save(base)}>Accept this base week</button>
+    </>}
+  </>;
+}
+
+function Compare({ facts, history, save }: { facts: FourDayFacts; history: HistoryAnswer[]; save: Save }) {
+  const [inputs, setInputs] = useState<FourDayIntakeValues>();
+  const [option, setOption] = useState<FourDayOption>();
+  const [priority, setPriority] = useState<FourDayPriority | "">("");
+  const [unavailable, setUnavailable] = useState<DateOnly[]>([]);
+  const [exception, setException] = useState("");
+  const result = inputs && personalComparison(facts, inputs.fit, inputs.raceDate, history, unavailable);
+  return <>
+    <div hidden={Boolean(inputs)}>
+      <h3>How does your week fit?</h3>
+      <p>Your profile shows {facts.weekly} miles a week. Your longest recent run was {facts.longest} miles. Use a distance you can repeat below.</p>
+      <details><summary>Mark dates unavailable {unavailable.length > 0 && "(" + unavailable.length + ")"}</summary>
+        <label>Unavailable date<input type="date" min={facts.today} value={exception} onChange={e => setException(e.target.value)} /></label>
+        <button type="button" disabled={!isDateOnly(exception) || exception < facts.today || unavailable.length >= 140} onClick={() => {
+          if (isDateOnly(exception)) setUnavailable([...new Set([...unavailable, exception])]);
+          setException("");
+        }}>Add date</button>
+        {unavailable.map(date => <button key={date} type="button"
+          onClick={() => setUnavailable(unavailable.filter(d => d !== date))}>Remove {date}</button>)}
+        {unavailable.length >= 140 && <p>Remove a date before adding another.</p>}
+        {exception && <p>Add or clear the date before comparing.</p>}
+      </details>
+      <fieldset disabled={Boolean(exception)} className="four-day-workspace">
+        <FourDayIntake accountToday={facts.today} personal={facts} onCompare={setInputs} onEdit={() => setInputs(undefined)} />
+      </fieldset>
+    </div>
+    {inputs && result && !option && <section aria-label="Four-day plan comparison">
+      <button type="button" onClick={() => setInputs(undefined)}>Edit distances and dates</button>
+      <FourDayOptions comparison={{ result, inputs }} reviewOption={choice => {
+        setPriority(choice.priority ?? ""); setOption(choice);
+      }} />
+      {!result.recommended.length && <p>Keep your routine in base training, or review the dates and limits above. Your calendar is unchanged.</p>}
+    </section>}
+    {inputs && option && <section aria-label="Calendar preview">
+      <button type="button" onClick={() => setOption(undefined)}>Back to openings</button>
+      <h3>20 weeks · Race on {inputs.raceDate}</h3>
+      <FourDayCalendarReview calendar={option.calendar} pace={inputs.fit.elapsedSecondsPerMile} />
+      <label>Priority when a week gets busy
+        <select value={priority} onChange={e => setPriority(e.target.value as FourDayPriority | "")}>
+          <option value="">Choose your priority</option>
+          <option value="weeklyMiles">Try to keep the weekly mileage</option>
+          <option value="longRun">Protect Sunday and favor a swap</option>
+        </select></label>
+      <p>Both choices keep your Sunday distance. You review each change before it goes on your calendar.</p>
+      <button type="button" disabled={!priority} onClick={() => {
+        if (priority) save({ kind: "race", unavailable, history, choice: { kind: "accept", raceDate: inputs.raceDate,
+          fit: inputs.fit, opening: option.calendar.opening, split: option.calendar.split, priority } });
+      }}>Accept the 20-week plan</button>
+    </section>}
+  </>;
+}
+
+function Start({ facts, save }: { facts: FourDayFacts; save: Save }) {
+  const [step, setStep] = useState<"history" | "base" | "compare">("history");
+  const [history, setHistory] = useState<HistoryAnswer[]>([]);
+  const issue = patternIssue(facts);
+  if (step !== "history") return <>
+    <button type="button" onClick={() => setStep("history")}>Back to my routine</button>
+    {step === "base" ? <BaseWeek facts={facts} save={save} /> : <Compare facts={facts} history={history} save={save} />}
+  </>;
+  return <>
+    <h3>Your four-day routine</h3>
+    <p>Keep a base week without a race date, or compare 20 weeks of training for a marathon.</p>
+    {issue ? <p>{issue}</p> : <>
+      <p>How did your last four Sundays go? Include runs before signup. A shorter recovery run counts as planned.</p>
+      {facts.history.map((week, i) => <label key={week.date}>Sunday {week.date}
+        {week.longMiles !== null && " · " + week.longMiles + " mi in Track"}
+        {week.completedLong && " · Completed as planned"}
+        <select value={history[i] ?? ""} onChange={e => {
+          const answers = [...history];
+          answers[i] = e.target.value as HistoryAnswer;
+          setHistory(answers);
+        }}>
+          <option value="">Choose an answer</option>
+          <option value="usual">Comfortable long run</option>
+          <option value="recovery">Planned shorter long run felt good</option>
+          <option value="travel">Missed for travel after a regular routine</option>
+          <option value="building">No weekly long run yet or still recovering</option>
+        </select></label>)}
+      {rhythmEstablished(history)
+        ? <button type="button" onClick={() => setStep("compare")}>Compare a marathon date</button>
+        : history.filter(Boolean).length === 4 && <p>Build a comfortable weekly long run first. Keep the same total and shift a mile to Sunday when it fits.</p>}
+    </>}
+    <button type="button" onClick={() => setStep("base")}>Preview a base week</button>
+  </>;
+}
+
+function Scheduling({ plan, facts, save }: { plan: SavedFourDayPlan; facts: FourDayFacts; save: Save }) {
+  const issue = patternIssue(facts);
+  const future = restoreFourDayCalendar(plan).weeks.filter(w => !w.race && w.dates[0] > facts.today);
+  const [number, setNumber] = useState(future[0]?.number);
+  const week = future.find(w => w.number === number);
+  if (issue) return <p>Your available days or preferred long day have changed. Review your profile before adjusting the accepted calendar.</p>;
+  if (!week) return <p>There are no full training weeks left to change. Race week stays as planned.</p>;
+  return <>
+    <h3>{plan.priority === "weeklyMiles" ? "Keep weekly mileage where possible" : "Protect Sunday and favor a swap"}</h3>
+    <details><summary>Recent training in Track</summary>
+      {facts.history.map(w => <p key={w.date}>Week ending {w.date} · {w.miles} mi{w.completedLong && " · Long run complete"}</p>)}
+    </details>
+    <label>Week to check
+      <select value={number} onChange={e => setNumber(Number(e.target.value))}>
+        {future.map(w => <option key={w.number} value={w.number}>Week {w.number} · {w.dates[0]} · {trainingMiles(w)} mi</option>)}
+      </select></label>
+    <InternalFourDayWeekChange key={week.number} week={week} priority={plan.priority} accountMode keepOriginalLimits
+      secondsPerMile={plan.elapsedSecondsPerMile} minuteLimits={plan.dayLimitsMinutes} currentDate={() => facts.today}
+      onApply={save} />
+  </>;
+}
+
+export default function FourDayTraining({ ownerId }: { ownerId: string }) {
+  const publish = useContext(PublishWeekContext);
+  const [attempt, setAttempt] = useState(0);
+  const [review, setReview] = useState<FourDayReview>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  useEffect(() => {
+    let active = true;
+    loadFourDayTraining(ownerId).then(data => { if (active) setReview(data); },
+      () => { if (active) setError("Couldn’t load your four-day routine."); });
+    return () => { active = false; };
+  }, [ownerId, attempt]);
+
+  async function save(decision: PersonalDecision) {
+    if (!review || saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    try {
+      await publish(() => saveFourDayTraining(ownerId, review, decision), plan => {
+        const outings = plan.race ? fourDayOutings(plan.race) : baseOutings(plan.base!, review.facts.longDay!);
+        return { planId: plan.race ? ids.fourMarathon : ids.fourBase, phase: plan.race ? "marathon_training" : "base_building",
+          outings: outings.map(run => ({ date: run.date, kind: run.kind, meters: run.targetDistance })) };
+      });
+    } catch {
+      setError("Your routine or calendar may have changed. Reload before reviewing the latest week.");
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+  return <section className="first-base-week four-day-rehearsal four-day-personal" aria-label="Four-day training">
+    {error ? <div role="alert">{error}<button type="button" onClick={() => {
+      setReview(undefined); setError(""); setAttempt(n => n + 1);
+    }}>Reload review</button></div> : !review ? <p role="status">Loading your routine…</p> :
+      <fieldset disabled={busy} className="four-day-workspace">
+        {review.facts.hold ? <p role="status">{review.facts.hold}</p> : review.plan?.race
+          ? <Scheduling plan={review.plan.race} facts={review.facts} save={decision => void save(decision)} />
+          : <Start facts={review.facts} save={decision => void save(decision)} />}
+        {busy && <p role="status">Updating your calendar…</p>}
+      </fieldset>}
+  </section>;
+}

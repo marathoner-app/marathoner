@@ -18,7 +18,7 @@ function stale(): never {
 }
 
 export async function openMarathonPlan(
-  tx: Transaction, owner: DocumentReference, now: Date, planId: TrainingPlanId, expectedId: TrainingPlanId,
+  tx: Transaction, owner: DocumentReference, now: Date, planId: TrainingPlanId, expectedId: TrainingPlanId | null,
 ) {
   const userId = createUserId(owner.id)
   const plans = owner.collection('plans')
@@ -28,12 +28,14 @@ export async function openMarathonPlan(
   const [stateDoc, active] = await Promise.all([tx.get(stateRef), tx.get(plans.where('status', '==', 'active'))])
   const state = parseActivePlanState(stateDoc.data(), userId)
   const current = active.docs[0]
-  if (!state || state.activePlanId !== expectedId || active.size !== 1 || current.id !== expectedId ||
+  if (expectedId === null) {
+    if (stateDoc.exists || !active.empty) stale()
+  } else if (!state || state.activePlanId !== expectedId || active.size !== 1 || current.id !== expectedId ||
       current.get('developmentWeekSource') !== expectedId) stale()
-  const stored = trainingPlanFromAdminDocument(current.id, current.data())
-  if (!stored || stored.userId !== userId || !stored.endDate) stale()
-  const priorEnd = stored.endDate
-  const priorRevision = state.activePlanRevision
+  const stored = current && trainingPlanFromAdminDocument(current.id, current.data())
+  if (current && (!stored || stored.userId !== userId || !stored.endDate)) stale()
+  const priorEnd = stored?.endDate
+  const priorRevision = state?.activePlanRevision ?? 0
   const timestamp = Timestamp.fromDate(now)
   const updatedAt = createUtcDateTime(now.toISOString())
 
@@ -48,9 +50,9 @@ export async function openMarathonPlan(
   async function start(name: string, startDate: DateOnly, outings: readonly Outing[]) {
     const endDate = outings.at(-1)!.date
     const [existing, orphan] = await Promise.all([tx.get(plan), tx.get(workouts.limit(1))])
-    if (existing.exists || !orphan.empty || priorEnd >= outings[0].date) stale()
+    if (existing.exists || !orphan.empty || (priorEnd && priorEnd >= outings[0].date)) stale()
     // Archive only the base plan header. Earlier workouts and run links keep their original IDs.
-    tx.update(current.ref, { status: 'archived', updatedAt: timestamp })
+    if (current) tx.update(current.ref, { status: 'archived', updatedAt: timestamp })
     tx.create(plan, { ...trainingPlanDocument({
       id: planId, userId, name, startDate, endDate, targetRaceDate: endDate,
       status: 'active', createdAt: updatedAt, updatedAt,

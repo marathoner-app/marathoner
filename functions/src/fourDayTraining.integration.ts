@@ -1,0 +1,147 @@
+import { randomUUID } from 'node:crypto'
+import { deleteApp, initializeApp } from 'firebase-admin/app'
+import { getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { createDateOnly, createIanaTimeZone, createUtcDateTime } from '../../src/domain/training/dates.js'
+import { developmentWeekPlanIds as ids, developmentWeekWorkoutId } from '../../src/domain/training/developmentWeekIds.js'
+import { createCompletedRunId, createUserId, type TrainingPlanId } from '../../src/domain/training/identifiers.js'
+import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
+import { createDurationSeconds, milesToMeters } from '../../src/domain/training/units.js'
+import { completedRunAdminDocument } from './firestoreCompletedRunDocuments.js'
+import { calendarDays, type PersonalDecision } from '../../src/domain/training/fourDayPersonal.js'
+import { executeFourDayTraining as execute } from './fourDayTraining.js'
+
+const admin = initializeApp({ projectId: 'demo-marathoner' }, 'four-day-training')
+const database = getFirestore(admin)
+beforeAll(() => {
+  if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) throw new Error('Use the local emulator.')
+})
+afterAll(() => deleteApp(admin))
+const date = (n: number) => addDays(createDateOnly('2026-01-05'), n)
+
+function opening(priority: 'weeklyMiles' | 'longRun', offset = 0): Extract<PersonalDecision, { kind: 'race' }> {
+  return { kind: 'race', history: ['usual', 'recovery', 'usual', 'usual'], unavailable: [],
+    choice: { kind: 'accept', raceDate: date(139 + offset), opening: '30/12', split: 'similar', priority,
+      fit: { usualMiles: [6, 6, 6, 14], repeatableWeeklyMiles: 35, repeatableEasyRunMiles: 7,
+        repeatableLongRunMiles: 14, weeklyRhythmConfirmed: true, spacingConfirmed: true,
+        earliestStartDate: date(offset), elapsedSecondsPerMile: 600, dayLimitsMinutes: [null, null, null, null] } } }
+}
+
+async function setup() {
+  const ownerId = createUserId(randomUUID())
+  const owner = database.doc('users/' + ownerId)
+  const call = (offset: number, data: object) => ({
+    database, ownerId, enabled: true, appVerified: true, now: () => new Date(date(offset) + 'T18:00:00Z'),
+    data: { expectedOwnerId: ownerId, trainingWeek: true, ...data },
+  })
+  const load = (offset: number) => execute(call(offset, { action: 'load' }))
+  const save = async (offset: number, decision: PersonalDecision) => {
+    const { plan, facts } = await load(offset)
+    return call(offset, { action: 'save', expectedRevision: plan?.revision ?? 0,
+      requestId: randomUUID(), mutation: { decision, digest: facts!.digest } })
+  }
+  await database.doc('betaMemberships/' + ownerId).set({ schemaVersion: 1, userId: ownerId, status: 'approved',
+    approvedAt: Timestamp.now(), approvedBy: 'emulator' })
+  await owner.set({ userId: ownerId, timeZone: 'UTC', experienceLevel: 'consistent',
+    currentWeeklyDistanceMeters: milesToMeters(32), currentRunningFrequencyDaysPerWeek: 4,
+    longestRecentRunDistanceMeters: milesToMeters(14), preferredLongRunDay: 'sunday', availableTrainingDays: calendarDays })
+  const plans = owner.collection('plans')
+  const base = plans.doc(ids.fourBase)
+  const race = plans.doc(ids.fourMarathon)
+  const workouts = race.collection('workouts')
+  async function log(planId: TrainingPlanId, offset: number, miles: number) {
+    const startedAt = createUtcDateTime(date(offset) + 'T12:00:00Z')
+    const plannedWorkoutId = developmentWeekWorkoutId(date(offset))
+    const id = createCompletedRunId('run-' + offset)
+    const ref = owner.collection('runs').doc(id)
+    await ref.set(completedRunAdminDocument({ id, userId: ownerId, startedAt, timeZone: createIanaTimeZone('UTC'),
+      createdAt: startedAt, updatedAt: startedAt, unusualPain: false,
+      plannedWorkoutPlanId: planId, plannedWorkoutId,
+      distance: milesToMeters(miles), duration: createDurationSeconds(miles * 600) }))
+    return ref
+  }
+
+  return { owner, call, load, save, base, race, workouts, log }
+}
+
+it('keeps the base week, its linked outing and the practice record through conflict, stale review and approval', async () => {
+  const { owner, call, load, save, base, race, workouts, log } = await setup()
+  await expect(execute(call(0, { action: 'load', trainingWeek: undefined }))).rejects.toThrow()
+  await expect(execute(call(0, { action: 'load', expectedOwnerId: randomUUID() }))).rejects.toThrow()
+  const practice = owner.collection('internalRehearsals').doc('fourDay')
+  await practice.set({ ownerId: owner.id, example: true })
+  const first = await save(0, { kind: 'base', start: date(0), days: calendarDays, miles: [7, 6, 6, 13], donor: 'tuesday' })
+  await execute(first)
+  const sunday = base.collection('workouts').doc(developmentWeekWorkoutId(date(6)))
+  expect((await sunday.get()).get('targetDistanceMeters')).toBe(milesToMeters(14))
+  const choice = opening('weeklyMiles', 7)
+  const stale = await save(6, choice)
+  const link = await log(ids.fourBase, 6, 14)
+  await sunday.update({ status: 'completed' })
+  await expect(execute(stale)).rejects.toThrow(/changed/)
+  await expect(execute(await save(6, { ...choice, unavailable: [date(43)] }))).rejects.toThrow(/no longer fits/)
+  await expect(execute(await save(6, { ...choice, history: ['usual', 'building', 'usual', 'building'] }))).rejects.toThrow()
+  expect((await load(6)).facts?.history.at(-1)?.completedLong).toBe(true)
+  expect((await race.get()).exists).toBe(false)
+  expect((await base.get()).get('status')).toBe('active')
+  const request = await save(6, choice)
+  const firstSave = await execute(request)
+  expect(await execute(request)).toEqual(firstSave)
+  expect((await base.get()).get('status')).toBe('archived')
+  expect((await link.get()).get('plannedWorkoutPlanId')).toBe(ids.fourBase)
+  expect((await sunday.get()).get('status')).toBe('completed')
+  expect((await workouts.get()).size).toBe(80)
+  expect((await workouts.doc(developmentWeekWorkoutId(date(146))).get()).get('targetDistanceMeters')).toBe(42195)
+  expect((await practice.get()).data()).toEqual({ ownerId: owner.id, example: true })
+})
+
+it.each(['weeklyMiles', 'longRun'] as const)('rechecks recovery and protects recorded work for %s', async priority => {
+  const { load, save, workouts, log } = await setup()
+  const workout = (offset: number) => workouts.doc(developmentWeekWorkoutId(date(offset)))
+  await execute(await save(0, opening(priority)))
+  // The authored recovery week deliberately drops Sunday from 13 to 11 miles.
+  await log(ids.fourMarathon, 27, 11)
+  await workout(27).update({ status: 'completed' })
+  const { facts, plan } = await load(27)
+  expect(facts?.history.at(-1)).toMatchObject({ longMiles: 11, completedLong: true })
+  expect(plan?.race?.priority).toBe(priority)
+  const move = priority === 'weeklyMiles'
+  const change: PersonalDecision = { kind: 'apply', weekNumber: 6, minuteLimits: [70, 60, 60, 140],
+    comfortableEasyMiles: [move ? 7 : 6, 6, 6], feelsRecovered: true, secondsPerMile: 600, proposedMiles: [move ? 7 : 6, 6, 6, 14] }
+  await expect(execute(await save(27, { ...change, feelsRecovered: false }))).rejects.toThrow()
+  const request = await save(27, change)
+  const outdated = await save(27, change)
+  await workout(38).update({ status: 'completed' })
+  await expect(execute(request)).rejects.toThrow(/recorded run/)
+  await workout(38).update({ status: 'planned' })
+  const link = await log(ids.fourMarathon, 36, 6)
+  await expect(execute(request)).rejects.toThrow(/recorded run/)
+  await link.delete()
+  const before = await workouts.get()
+  const result = await execute(request)
+  expect(await execute(request)).toEqual(result)
+  await expect(execute(outdated)).rejects.toThrow()
+  expect((await load(28)).plan?.race).toMatchObject({ priority, weekChanges: [{ weekNumber: 6, miles: change.proposedMiles }] })
+  const after = await workouts.get()
+  expect(after.size).toBe(80)
+  for (const [i, doc] of after.docs.entries()) {
+    if (doc.id === workout(38).id) expect(doc.get('targetDistanceMeters')).toBe(milesToMeters(6))
+    else if (move && doc.id === workout(36).id) expect(doc.get('targetDistanceMeters')).toBe(milesToMeters(7))
+    else expect(doc.data()).toEqual(before.docs[i].data())
+  }
+})
+
+it('leaves another active plan intact and checks later limits before accepting an opening', async () => {
+  const { owner, save, race, workouts } = await setup()
+  const choice = opening('weeklyMiles')
+  const conflicting = { ...choice, choice: { ...choice.choice,
+    fit: { ...choice.choice.fit, dayLimitsMinutes: [null, 60, null, null] } } }
+  await expect(execute(await save(0, conflicting))).rejects.toThrow(/no longer fits/)
+  const request = await save(0, choice)
+  const other = owner.collection('plans').doc('existing')
+  await other.set({ status: 'active' })
+  await expect(execute(request)).rejects.toThrow(/calendar changed/)
+  expect((await other.get()).get('status')).toBe('active')
+  expect((await race.get()).exists).toBe(false)
+  expect((await workouts.get()).empty).toBe(true)
+})
