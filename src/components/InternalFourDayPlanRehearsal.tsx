@@ -1,3 +1,4 @@
+import MarathonOpening from "./MarathonOpening";
 import PathwayTrainingCheck from "./PathwayTrainingCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -62,7 +63,9 @@ function OpeningChoice({
   option,
   comparison,
   onReview,
+  personal,
 }: {
+  personal?: boolean;
   option: FourDayOption;
   comparison: Comparison;
   onReview: () => void;
@@ -77,6 +80,21 @@ function OpeningChoice({
         : option.priority === "longRun"
           ? "Closer to your usual Sunday long run"
           : calendarName(calendar);
+  if (personal) {
+    const peak = (indexes: number[]) => {
+      const distance = Math.max(...calendar.weeks.filter(w => !w.race).flatMap(w => indexes.map(i => w.miles[i])));
+      const pace = comparison.inputs.fit.elapsedSecondsPerMile;
+      return distance + " mi" + (pace ? " · about " + Math.ceil(distance * pace / 60) + " min" : "");
+    };
+    const same = option.comparison.dayDeltas.every(change => change === 0);
+    const note = same ? "Keep your usual distances." : option.priority ? heading :
+      calendar.split === "similar" ? "Similar shorter runs." : "More miles on Thursdays.";
+    return <MarathonOpening title={"Four days · " + trainingMiles(opening) + " miles"} note={note}
+      runs={opening.dates.map((date, i) => ({ date, usual: comparison.inputs.fit.usualMiles[i], target: opening.miles[i] + " mi" }))}
+      weekday={peak([0, 1])} sunday={peak([3])}>
+      <button type="button" aria-label={"Review " + calendarName(calendar)} onClick={onReview}>Review four days</button>
+    </MarathonOpening>;
+  }
   return (
     <article>
       <h4>{heading}</h4>
@@ -100,7 +118,19 @@ function OpeningChoice({
   );
 }
 
-export function FourDayOptions({ comparison, reviewOption }: {
+function FirstConflict({ comparison }: { comparison: Comparison }) {
+  const closest = [...comparison.result.unavailable].sort((a, b) =>
+    Math.abs(a.comparison.weeklyDelta) - Math.abs(b.comparison.weeklyDelta) ||
+    Math.abs(a.comparison.longRunDelta) - Math.abs(b.comparison.longRunDelta))[0];
+  const conflict = closest?.conflicts[0];
+  if (!conflict) return null;
+  return <p>{conflict.week && "Week " + conflict.week + " · "}{conflict.date} {conflict.reason}
+    {conflict.estimatedMinutes !== undefined && " About " + miles.format(conflict.estimatedMinutes) +
+      " min needed, " + conflict.limitMinutes + " min available."}</p>;
+}
+
+export function FourDayOptions({ comparison, reviewOption, personal }: {
+  personal?: boolean;
   comparison: Comparison; reviewOption: (option: FourDayOption) => void;
 }) {
   function choices(options: readonly FourDayOption[]) {
@@ -110,6 +140,7 @@ export function FourDayOptions({ comparison, reviewOption }: {
           <OpeningChoice
             key={calendarName(option.calendar)}
             option={option}
+            personal={personal}
             comparison={comparison}
             onReview={() => reviewOption(option)}
           />
@@ -124,11 +155,12 @@ export function FourDayOptions({ comparison, reviewOption }: {
     ))}
     {!comparison.result.inputIssues.length && (
       <>
-        <h3>
+        {(!personal || !comparison.result.recommended.length) && <h3>
           {comparison.result.recommended.length
             ? "Closest compatible openings"
             : "No compatible four-day opening"}
-        </h3>
+        </h3>}
+        {personal && !comparison.result.recommended.length && <FirstConflict comparison={comparison} />}
         {choices(comparison.result.recommended)}
         {comparison.result.alternatives.length > 0 && (
           <details>

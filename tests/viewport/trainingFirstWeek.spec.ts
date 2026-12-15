@@ -1,6 +1,6 @@
 import { checkOptionalFiveDayWeek } from "./optionalFiveDayWeek";
 import { checkSevenDayWeek } from "./sevenDayWeek";
-import { checkFourDayBase, checkFourDayTraining, checkFifthDay, checkSplitCallable } from "./fourDayTraining";
+import { checkMarathonChoice, checkFourDayBase, checkFourDayTraining, checkFifthDay, checkSplitCallable } from "./fourDayTraining";
 import { checkFiveDayMarathon } from "./fiveDayMarathon";
 import { checkMarathonHandoff } from "./threeDayHandoff";
 import { checkReturnCalendar } from "./returnCalendar";
@@ -58,6 +58,13 @@ test("optional outings preserve five required runs through the next approval", a
   await page.setViewportSize({ width: 390, height: 844 });
   await checkOptionalFiveDayWeek(page, () => completeEstablishedProfile(page));
 });
+
+for (const days of [3, 4] as const) {
+  test("marathon choice from the same six-week routine selects " + days + " days", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkMarathonChoice(page, days);
+  });
+}
 
 for (const realClock of [true, false]) {
   test("seven-day maintenance " + (realClock ? "saves through the callable" : "repeats after a full week in Track"), async ({ page }) => {

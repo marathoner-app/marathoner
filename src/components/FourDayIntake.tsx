@@ -62,7 +62,7 @@ export default function FourDayIntake({
         weeklyRhythmConfirmed: Boolean(personal) || data.has("rhythm"),
         spacingConfirmed: data.has("spacing"),
         earliestStartDate: value("start"),
-        elapsedSecondsPerMile: pace ? minutes * 60 + seconds : undefined,
+        ...(pace && { elapsedSecondsPerMile: minutes * 60 + seconds }),
         dayLimitsMinutes: [limit("Tuesday"), limit("Thursday"), limit("Saturday"), limit("Sunday")],
       },
     });
@@ -200,7 +200,7 @@ export default function FourDayIntake({
             pace.
           </p>
         </fieldset>
-        <button type="submit">{compareFive ? "Compare four and five days" : "Compare four-day plans"}</button>
+        <button type="submit">{personal ? "Compare marathon plans" : "Compare four-day plans"}</button>
       </form>
     </>
   );

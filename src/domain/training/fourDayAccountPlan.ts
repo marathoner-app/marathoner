@@ -94,7 +94,7 @@ function isPriority(value: unknown): value is FourDayPriority {
   return value === "weeklyMiles" || value === "longRun";
 }
 
-function isFit(value: unknown): value is FourDayFitInput {
+export function isFourDayFitInput(value: unknown): value is FourDayFitInput {
   return (
     hasFields(
       value,
@@ -224,7 +224,7 @@ function isAcceptance(value: unknown): value is AcceptFourDayPlan {
     value.kind === "accept" &&
     isDateOnly(value.raceDate) &&
     isPriority(value.priority) &&
-    isFit(value.fit) &&
+    isFourDayFitInput(value.fit) &&
     (value.opening === "30/10" ||
       value.opening === "30/12" ||
       value.opening === "35/14" ||

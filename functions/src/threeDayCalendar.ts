@@ -1,3 +1,4 @@
+import { acceptFourToThree } from './fourToThree.js'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { returnBaseOpening } from '../../src/domain/training/baseWeekCheck.js'
 import { savedBaseBlock } from '../../src/domain/training/baseWeekProgress.js'
@@ -40,6 +41,11 @@ export function executeThreeDayCalendar(call: RehearsalPlanCall) {
   const { training, request } = trainingWeekScope(call)
   if (training && !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
     throw new HttpsError('permission-denied', 'Personal marathon calendars require the local emulator.')
+  }
+  const data = request.data
+  if (training && data && typeof data === 'object' && 'mutation' in data && data.mutation &&
+      typeof data.mutation === 'object' && 'kind' in data.mutation && data.mutation.kind === 'finish') {
+    return acceptFourToThree(request)
   }
   return executeRehearsalPlan(request, {
     document: training ? 'trainingThreeDayCalendar' : 'threeDayCalendar',

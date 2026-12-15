@@ -12,6 +12,8 @@ import { calendarDays, type PersonalDecision } from '../../src/domain/training/f
 import type { FourToFiveStart } from '../../src/domain/training/fiveDayPersonalCalendar.js'
 import { executeFiveDayMarathon } from './fiveDayMarathon.js'
 import { executeFourToFive } from './fourToFive.js'
+import { executeThreeDayCalendar } from './threeDayCalendar.js'
+import type { FourToThreeStart } from '../../src/domain/training/fourToThree.js'
 import { executeFourDayTraining as execute } from './fourDayTraining.js'
 
 const admin = initializeApp({ projectId: 'demo-marathoner' }, 'four-day-training')
@@ -226,4 +228,46 @@ it.each(['hard', 'stay easy', 'pickups'])('keeps the fifth day easy after the fi
     expect(after.slice(6)).toEqual(before.slice(6))
   } else expect(after).toEqual(before)
   expect((await loadRace()).plan?.accepted.kind).toBe('split')
+})
+
+it('rechecks the four-day base before accepting only the finish calendar and preserves earlier links', async () => {
+  const { owner, call, load, save, base, race, log } = await setup()
+  await owner.update({ currentWeeklyDistanceMeters: milesToMeters(30), longestRecentRunDistanceMeters: milesToMeters(12) })
+  await execute(await save(0, { kind: 'base', start: date(0), days: calendarDays, miles: [6, 6, 6, 12], donor: null }))
+  const choice = opening('weeklyMiles', 7)
+  const finish = async (): Promise<FourToThreeStart> => ({
+    kind: 'finish', sourceRevision: 1, digest: (await load(6)).facts!.digest, raceDate: date(146),
+    history: choice.history, fit: { ...choice.choice.fit, usualMiles: [6, 6, 6, 12], repeatableWeeklyMiles: 30,
+      repeatableEasyRunMiles: 6, repeatableLongRunMiles: 12 },
+    longerDate: date(-15), familiarLongMinutes: 45, growingDay: 'tuesday', unavailable: [],
+    mode: { kind: 'continuous' }, cutoffMinutes: null, confirmed: true,
+  })
+  const approve = async (mutation: FourToThreeStart, requestId = randomUUID()) =>
+    executeThreeDayCalendar(call(6, { action: 'save', requestId, expectedRevision: 0, mutation }))
+  const stale = await finish()
+  const link = await log(ids.fourBase, 6, 12)
+  const last = base.collection('workouts').doc(developmentWeekWorkoutId(date(6)))
+  await last.update({ status: 'completed' })
+  await expect(approve(stale)).rejects.toThrow(/changed/)
+  const request = await finish()
+  await expect(approve({ ...request, sourceRevision: 0 })).rejects.toThrow(/changed/)
+  await expect(approve({ ...request, confirmed: false })).rejects.toThrow()
+  await expect(approve({ ...request, unavailable: [date(146)] })).rejects.toThrow()
+  const three = owner.collection('plans').doc(ids.threeDay)
+  expect((await three.get()).exists).toBe(false)
+  expect((await base.get()).get('status')).toBe('active')
+  const requestId = randomUUID()
+  const saved = await approve(request, requestId)
+  expect(saved.plan).toMatchObject({ source: 'fourDayRoutine', sourceRevision: 1, mode: request.mode })
+  expect(await approve(request, requestId)).toEqual(saved)
+  expect(await executeThreeDayCalendar(call(6, { action: 'load' }))).toEqual(saved)
+  await expect(approve({ ...request, familiarLongMinutes: 40 }, requestId)).rejects.toMatchObject({ code: 'already-exists' })
+  await expect(approve(request)).rejects.toMatchObject({ code: 'aborted' })
+  await expect(execute(await save(6, { ...choice, choice: { ...choice.choice, fit: request.fit } }))).rejects.toThrow()
+  expect((await race.get()).exists).toBe(false)
+  expect((await three.collection('workouts').get()).size).toBe(60)
+  expect((await three.get()).get('status')).toBe('active')
+  expect((await base.get()).get('status')).toBe('archived')
+  expect((await link.get()).get('plannedWorkoutPlanId')).toBe(ids.fourBase)
+  expect((await last.get()).get('status')).toBe('completed')
 })
