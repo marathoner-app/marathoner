@@ -8,6 +8,11 @@ import { createCompletedRunId, createUserId, type TrainingPlanId } from '../../s
 import { addDays, weekdays } from '../../src/domain/training/rehearsalWeekCalendar.js'
 import { createDurationSeconds, milesToMeters } from '../../src/domain/training/units.js'
 import { completedRunAdminDocument } from './firestoreCompletedRunDocuments.js'
+import { initialFiveDayNextWeekAnswers } from '../../src/domain/training/fiveDayNextWeek.js'
+import { createFiveDayNextWeekClient } from '../../src/services/fiveDayNextWeekClient.js'
+import { createFiveDayWeekEvidenceClient } from '../../src/services/fiveDayWeekEvidenceClient.js'
+import { executeFiveDayNextWeek } from './fiveDayNextWeek.js'
+import { executeFiveDayWeekEvidence } from './fiveDayWeekEvidence.js'
 import { executeFiveDayAccountWeek } from './fiveDayAccountWeek.js'
 import { executeFiveDayMarathon } from './fiveDayMarathon.js'
 
@@ -49,7 +54,7 @@ async function setup() {
     const ref = owner.collection('runs').doc(id)
     await ref.set(completedRunAdminDocument({ id, userId: ownerId, startedAt, timeZone: createIanaTimeZone('UTC'),
       createdAt: startedAt, updatedAt: startedAt, unusualPain: false,
-      ...(miles === 2 && offset === 0 ? {} : { plannedWorkoutPlanId: planId, plannedWorkoutId }),
+      ...(offset === 0 ? {} : { plannedWorkoutPlanId: planId, plannedWorkoutId }),
       distance: milesToMeters(miles), duration: createDurationSeconds(miles * 600) }))
     return ref
   }
@@ -112,4 +117,26 @@ it('saves a report without editing workouts and only changes a still-planned Tue
   expect((await snapshot()).slice(0, 5)).toEqual(before.slice(0, 5))
   expect((await snapshot()).slice(6)).toEqual(before.slice(6))
   expect((await load(20)).facts!.start).toBe(date(14))
+})
+
+it('uses the accepted repeat week, even when an earlier base week would qualify', async () => {
+  const { owner, call, load, save, log, base, race } = await setup()
+  const currentOwner = () => owner.id
+  const feedback = createFiveDayWeekEvidenceClient(owner.id, {
+    currentOwner, call: request => executeFiveDayWeekEvidence(call(6, request)),
+  })
+  const next = createFiveDayNextWeekClient(owner.id, {
+    currentOwner, call: request => executeFiveDayNextWeek(call(6, request)),
+  })
+  const evidence = await feedback.load()
+  const answers = { ...initialFiveDayNextWeekAnswers, weekFeel: 'comfortable' as const, wouldRepeat: true }
+  await next.save(evidence!, answers, 'repeat', randomUUID())
+  expect((await next.load())?.week.totalMiles).toBe(30)
+  const compare = async () => save(13, 0, { kind: 'accept', comfortable: true, comparison: { ...comparison, raceDate: date(153) },
+    digest: (await load(13)).facts!.digest })
+  await expect(executeFiveDayMarathon(await compare())).rejects.toThrow(/five prescribed/)
+  await Promise.all([8, 9, 10, 12, 13].map((d, i) => log(ids.fiveDay, d, [6, 4, 6, 5, 9][i])))
+  await executeFiveDayMarathon(await compare())
+  expect((await race.get()).get('startDate')).toBe(date(14))
+  expect((await base.collection('workouts').get()).size).toBe(10)
 })

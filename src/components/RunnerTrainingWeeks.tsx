@@ -5,7 +5,7 @@ import { createFirebaseFiveDayWeekEvidenceClient } from "../services/firebaseFiv
 import { createFirebaseFiveDayNextWeekClient } from "../services/firebaseFiveDayNextWeekClient";
 import { isTwoDayTestFlightAccount } from "../domain/training/testFlightRunnerAccounts";
 import { useTrainingData } from "../training/useTrainingData";
-import { restoreFiveDayAccountWeek } from "../domain/training/fiveDayAccountWeek";
+import { fitsFiveDayTrainingStart, restoreFiveDayAccountWeek } from "../domain/training/fiveDayAccountWeek";
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { milesToMeters } from "../domain/training/units";
 import { PublishWeekContext, usePublishedWeek, type PublishedWeek, type WeekUpdate } from "../training/usePublishedWeek";
@@ -61,9 +61,13 @@ export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
   }, [ownerId, publish, reload]);
   const evidenceClient = useMemo(() => createFirebaseFiveDayWeekEvidenceClient(ownerId), [ownerId]);
 
+  const allowMarathon = import.meta.env.MODE === "internal-plan-rehearsal" && surface === "home"
+    && (activePlan ? activePlan.id === developmentWeekPlanIds.fiveDay : fitsFiveDayTrainingStart(training.profile, 30))
+    && getFirebaseApp().options.projectId === "demo-marathoner";
+
   return <PublishWeekContext.Provider value={publish}>
     {import.meta.env.MODE === "ios-beta" && isTwoDayTestFlightAccount(ownerId) ? children(null, weekUpdate, false) :
-    <InternalFiveDayAccountWeek allowMarathon={import.meta.env.MODE === "internal-plan-rehearsal" && getFirebaseApp().options.projectId === "demo-marathoner"} ownerId={ownerId} client={client} evidenceClient={evidenceClient}
+    <InternalFiveDayAccountWeek allowMarathon={allowMarathon} ownerId={ownerId} client={client} evidenceClient={evidenceClient}
       nextWeekClient={nextWeekClient} surface={surface} trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
       {(panel, reviewAvailable) => children(panel, weekUpdate, reviewAvailable)}
     </InternalFiveDayAccountWeek>}
