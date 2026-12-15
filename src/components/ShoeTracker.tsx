@@ -692,14 +692,12 @@ export default function ShoeTracker({
         <button type="button" aria-pressed={view === "runs"} onClick={() => setView("runs")}>Runs</button>
         <button type="button" aria-pressed={view === "shoes"} onClick={() => setView("shoes")}>Shoes</button>
       </div>
-      {view !== feedbackView && error && (
-        <p className="track-other-feedback training-error" role="alert">
-          {feedbackView === "runs" ? "Runs" : "Shoes"}: {error}
-        </p>
-      )}
-      {view === "shoes" && hasPendingRunSave && (
-        <p className="track-other-feedback" role="status">Open Runs to confirm your last save.</p>
-      )}
+      <div className="track-other-feedback" aria-live="polite">
+        {view !== feedbackView && error && (
+          <p className="training-error">Check {feedbackView === "runs" ? "Runs" : "Shoes"} for a save error.</p>
+        )}
+        {view === "shoes" && hasPendingRunSave && <p>Open Runs to confirm your last save.</p>}
+      </div>
       <div className="tracker" data-view={view}>
       <div className="entry training-primary-surface">
         <div className="track-log-heading">

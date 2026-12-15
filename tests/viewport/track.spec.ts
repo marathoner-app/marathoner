@@ -57,6 +57,10 @@ test("keeps setup navigation, draft values, and operation feedback visible", asy
   const shoeForm = page.getByRole("form", { name: "Add new shoes" });
   await shoeForm.getByRole("button", { name: "Add shoe", exact: true }).click();
   await expect(shoeForm.getByRole("alert")).toBeInViewport();
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await expect(page.getByText("Check Shoes for a save error.")).toBeVisible();
+  await page.getByRole("button", { name: "Shoes", exact: true }).click();
+  await expect(shoeForm.getByRole("alert")).toHaveText("Enter a name for the shoe.");
   await name.fill("Daily Trainer");
   await shoeForm.getByRole("button", { name: "Add shoe", exact: true }).click();
   await expect(shoeForm.getByRole("status")).toBeInViewport();
