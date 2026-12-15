@@ -42,13 +42,13 @@ describe("a five-day start chosen from the runner’s own routine", () => {
     expect(firstFiveDayWeekStart(createDateOnly(date))).toBe(expected);
   });
 
-  it.each([24, 25] as const)("restores all %i miles with an empty history and the runner’s pace", weeklyMiles => {
+  it.each([24, 25, 30] as const)("restores all %i miles with an empty history and the runner’s pace", weeklyMiles => {
     const choice: FiveDayTrainingStart = { kind: "startTraining", reviewedWeekStart: monday, weeklyMiles, elapsedMinutesPerMile: 11 };
     const saved = nextFiveDayAccountWeek(null, choice, monday);
     const reopened = decodeSavedFiveDayAccountWeek(JSON.parse(JSON.stringify(saved)));
     expect(reopened).toEqual({ ...saved, reports: {}, accepted: choice });
     const week = restoreFiveDayAccountWeek(reopened);
-    expect(week.days.map(day => day.miles)).toEqual([0, 4, weeklyMiles - 21, 4, 0, 4, 9]);
+    expect(week.days.map(day => day.miles)).toEqual(weeklyMiles === 30 ? [0, 6, 4, 6, 0, 5, 9] : [0, 4, weeklyMiles - 21, 4, 0, 4, 9]);
     expect(week.totalMiles).toBe(weeklyMiles);
     expect(() => nextFiveDayAccountWeek(null, choice, today)).toThrow(/dates/);
     expect(() => decodeSavedFiveDayAccountWeek({ ...saved, reports: familiar.reports })).toThrow();

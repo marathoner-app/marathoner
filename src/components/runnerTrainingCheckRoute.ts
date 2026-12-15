@@ -3,11 +3,12 @@ import { fitsFiveDayTrainingStart } from "../domain/training/fiveDayAccountWeek"
 import type { UserProfile, PlannedWorkout, CompletedRun } from "../domain/training/types";
 import { dateOnlyInTimeZone, type DateOnly } from "../domain/training/dates";
 
-export type RunnerReviewPath = "first-runs" | "two-days" | "return" | "base" | "marathon" | "five-days";
+export type RunnerReviewPath = "first-runs" | "two-days" | "return" | "base" | "marathon" | "five-days" | "five-marathon";
 
 export function runnerReviewPath(profile: UserProfile, planId: string | null, base: boolean, paired: boolean, twoDayAccount: boolean): RunnerReviewPath | null {
   if (paired && twoDayAccount) return !planId || planId === developmentWeekPlanIds.twoDay ? "two-days" : null;
   if (!paired && planId === developmentWeekPlanIds.threeDay) return "marathon";
+  if (!paired && planId === developmentWeekPlanIds.fiveDayMarathon) return "five-marathon";
   if (planId === developmentWeekPlanIds.fiveDay) return "five-days";
   if (planId === developmentWeekPlanIds.learnToRun) return base ? "base" : "first-runs";
   if (planId === developmentWeekPlanIds.twoDay && !paired) return "two-days";

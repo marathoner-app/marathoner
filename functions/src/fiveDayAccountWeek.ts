@@ -19,6 +19,10 @@ export function executeFiveDayAccountWeek(call: RehearsalPlanCall) {
       if ((mutation.kind === 'startTraining') !== scope.training) {
         throw new HttpsError('invalid-argument', 'Choose the training week shown in this calendar.')
       }
+      if (mutation.kind === 'startTraining' && mutation.weeklyMiles === 30 &&
+          !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
+        throw new HttpsError('permission-denied', 'The retained-mileage option requires the local emulator.')
+      }
       if (mutation.kind === 'startTraining' && (!profile || profile.userId !== call.ownerId ||
         !fitsFiveDayTrainingStart({
           experienceLevel: profile.experienceLevel, currentWeeklyDistance: profile.currentWeeklyDistanceMeters,

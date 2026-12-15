@@ -1,3 +1,4 @@
+import { checkFiveDayMarathon } from "./fiveDayMarathon";
 import { checkMarathonHandoff } from "./threeDayHandoff";
 import { checkReturnCalendar } from "./returnCalendar";
 import { checkTwoDayTravelWeek } from "./twoDayTravelWeek";
@@ -35,12 +36,12 @@ test("a new runner can accept an undated run/walk week and log its workout", asy
   await checkBeginnerJourney(page);
 });
 
-async function completeEstablishedProfile(page: Page) {
+async function completeEstablishedProfile(page: Page, longest = "9") {
   await page.getByRole("radio", { name: "I run consistently now" }).check();
   await page.getByRole("spinbutton", { name: /consecutive weeks/ }).fill("6");
   await page.getByRole("spinbutton", { name: /current week/ }).fill("30");
   await page.getByRole("spinbutton", { name: /days per week/ }).fill("7");
-  await page.getByRole("spinbutton", { name: /longest recent continuous/ }).fill("9");
+  await page.getByRole("spinbutton", { name: /longest recent continuous/ }).fill(longest);
   for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) {
     await page.getByRole("checkbox", { name: day, exact: true }).check();
   }
@@ -77,6 +78,12 @@ test("an established runner chooses a dated five-day week from ordinary setup an
   await expect(options).toHaveCount(6);
   const ids = await options.evaluateAll(items => items.map(item => (item as HTMLOptionElement).value).filter(Boolean));
   expect(ids.sort()).toEqual(dates.map(date => `development-five-day/outing-${date}`));
+});
+
+test("five-day marathon from personal setup through the first Training Check", async ({ page }) => {
+  test.setTimeout(210_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkFiveDayMarathon(page, () => completeEstablishedProfile(page, "12"));
 });
 
 test("an established runner logs a full elapsed week and approves the next week in the everyday app", async ({page}) => {

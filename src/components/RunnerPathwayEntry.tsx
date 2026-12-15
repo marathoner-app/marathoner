@@ -19,6 +19,7 @@ import { personalThreeDayOutings } from "../domain/training/threeDayPersonalCale
 import type { SavedThreeDayCalendar } from "../domain/training/threeDayCalendarAccount";
 import { firebaseTrainingWeekTransport, firebaseWeekTransport } from "../services/firebaseWeekTransport";
 import { useTwoDayCalendarClient } from "../training/useTwoDayCalendarClient";
+import FiveDayMarathonReview from "./FiveDayMarathonReview";
 import ThreeDayCalendarTrainingEntry from "./ThreeDayCalendarTrainingEntry";
 import FirstBaseWeekRehearsal, { type FirstBaseWeekEntry } from "./FirstBaseWeekRehearsal";
 import LearnToRunRehearsal from "./LearnToRunRehearsal";
@@ -38,7 +39,7 @@ function marathonTargets(plan: SavedThreeDayCalendar): PublishedWeek {
   };
 }
 
-type Pathway = "first-runs" | "two-days" | "return" | "base" | "marathon";
+type Pathway = "first-runs" | "two-days" | "return" | "base" | "marathon" | "five-marathon";
 export interface RunnerPathwayEntryProps {
   readonly personalMarathon?: boolean;
   readonly returnRuns?: readonly CompletedRun[];
@@ -126,6 +127,9 @@ export default function RunnerPathwayEntry({ personalMarathon, returnRuns, direc
     setBaseEntry(entry);
     baseButton.current?.focus();
   }
+
+  if (active === "five-marathon") return personalMarathon
+    ? <FiveDayMarathonReview ownerId={ownerId} today={today} /> : null;
 
   return (
     <ThreeDayCalendarAccountContext.Provider value={raceClient}>

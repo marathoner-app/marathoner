@@ -7,7 +7,13 @@ import { milesToMeters } from "./units.js";
 import { addDays, scheduleWeekdays, weekdays } from "./rehearsalWeekCalendar.js";
 
 const version = "five-day-account-week@1";
-const familiar = buildFiveDayOpening("seven-day").options.find(option => option.id === "retain")!;
+const openings = buildFiveDayOpening("seven-day").options;
+const familiar = openings.find(option => option.id === "retain")!;
+const redistributed = openings.find(option => option.id === "redistribute")!;
+export function startingMiles(day: Weekday, total: FiveDayTrainingStart["weeklyMiles"]) {
+  if (total === 25 && day === "wednesday") return 4;
+  return (total === 30 ? redistributed : familiar).days.find(row => row.day === day)!.miles;
+}
 
 export interface FiveDayAccountFeedback {
   readonly feel: "manageable" | "hard" | null;
@@ -24,7 +30,7 @@ interface AcceptWednesday extends FiveDayAccountFeedback {
 export interface FiveDayTrainingStart {
   readonly kind: "startTraining";
   readonly reviewedWeekStart: DateOnly;
-  readonly weeklyMiles: 24 | 25;
+  readonly weeklyMiles: 24 | 25 | 30;
   readonly elapsedMinutesPerMile: number | null;
 }
 
@@ -58,7 +64,7 @@ const retainedDays = familiar.days.filter(day => day.miles > 0).map(day => day.d
 export function fitsFiveDayTrainingStart(profile: {
   experienceLevel?: unknown; currentWeeklyDistance?: unknown; currentRunningFrequencyDaysPerWeek?: unknown;
   longestRecentRunDistance?: unknown; preferredLongRunDay?: unknown; availableTrainingDays?: unknown;
-} | null, weeklyMiles: 24 | 25): boolean {
+} | null, weeklyMiles: 24 | 25 | 30): boolean {
   if (!profile || profile.experienceLevel !== "consistent") return false;
   const days = profile.availableTrainingDays;
   return typeof profile.currentWeeklyDistance === "number" && profile.currentWeeklyDistance >= milesToMeters(weeklyMiles)
@@ -77,7 +83,7 @@ export function firstFiveDayWeekStart(today: DateOnly): DateOnly {
 export function fiveDayTrainingStartPreview(start: FiveDayTrainingStart): FiveDayCheckPreview {
   const days = scheduleWeekdays(start.reviewedWeekStart, weekdays).map(({ day, date }) => {
     const familiarRun = familiar.days.find(row => row.day === day)!;
-    const miles = day === "wednesday" && start.weeklyMiles === 25 ? 4 : familiarRun.miles;
+    const miles = startingMiles(day, start.weeklyMiles);
     return { day, date, kind: familiarRun.kind, previousMiles: miles, miles, deltaMiles: 0, effort: familiarRun.effort };
   });
   return { version: "five-day-training-check@1", kind: "hold", startDate: start.reviewedWeekStart, raceDate: null,
@@ -114,7 +120,7 @@ function isAcceptance(value: unknown): value is AcceptWednesday {
 function isTrainingStart(value: unknown): value is FiveDayTrainingStart {
   return hasFields(value, ["kind", "reviewedWeekStart", "weeklyMiles", "elapsedMinutesPerMile"]) && value.kind === "startTraining"
     && isDateOnly(value.reviewedWeekStart) && dayOfWeek(value.reviewedWeekStart) === 1
-    && (value.weeklyMiles === 24 || value.weeklyMiles === 25)
+    && (value.weeklyMiles === 24 || value.weeklyMiles === 25 || value.weeklyMiles === 30)
     && (value.elapsedMinutesPerMile === null || (typeof value.elapsedMinutesPerMile === "number"
       && Number.isFinite(value.elapsedMinutesPerMile) && value.elapsedMinutesPerMile > 0));
 }

@@ -1,7 +1,7 @@
 import { dateOnlyInTimeZone, isDateOnly, isIanaTimeZone, isUtcDateTime,
   type DateOnly, type IanaTimeZone, type UtcDateTime } from "./dates.js";
 import { developmentWeekPlanIds, developmentWeekWorkoutId } from "./developmentWeekIds.js";
-import { restoreFiveDayAccountWeek, type SavedFiveDayAccountWeek } from "./fiveDayAccountWeek.js";
+import { startingMiles, restoreFiveDayAccountWeek, type SavedFiveDayAccountWeek } from "./fiveDayAccountWeek.js";
 import { isCompletedRunIdValue } from "./identifiers.js";
 import { addDays } from "./rehearsalWeekCalendar.js";
 import type { CompletedRun, PerceivedEffort, Weekday } from "./types.js";
@@ -123,11 +123,11 @@ export function isFiveDayWeekMutation(value: unknown): value is FiveDayWeekMutat
 
 // These dates and distances identify the accepted v1 schedule used by this rehearsal.
 const requiredDays = [
-  { offset: 1, day: "tuesday", miles: 4 },
-  { offset: 2, day: "wednesday", miles: 4 },
-  { offset: 3, day: "thursday", miles: 4 },
-  { offset: 5, day: "saturday", miles: 4 },
-  { offset: 6, day: "sunday", miles: 9 },
+  { offset: 1, day: "tuesday" },
+  { offset: 2, day: "wednesday" },
+  { offset: 3, day: "thursday" },
+  { offset: 5, day: "saturday" },
+  { offset: 6, day: "sunday" },
 ] as const;
 
 export function decodeFiveDayWeekReports(value: unknown, weekStart: DateOnly): FiveDayWeekReports {
@@ -160,11 +160,11 @@ function latestRecords(runs: readonly CompletedRun[]) {
 
 function summarizeOuting(
   day: Weekday, date: DateOnly, plannedMiles: number,
-  runs: readonly CompletedRun[], reports: FiveDayWeekReports, hasPublishedWorkouts: boolean,
+  runs: readonly CompletedRun[], reports: FiveDayWeekReports, planId: string | null,
 ): FiveDayOutingEvidence {
   const report = reports[date];
   const workoutId = developmentWeekWorkoutId(date);
-  const linked = hasPublishedWorkouts ? runs.filter(run => run.plannedWorkoutPlanId === developmentWeekPlanIds.fiveDay
+  const linked = planId ? runs.filter(run => run.plannedWorkoutPlanId === planId
     && run.plannedWorkoutId === workoutId) : [];
   const linkedIds = new Set<string>(linked.map(run => run.id));
   const candidates = runs.map(run => ({
@@ -206,6 +206,15 @@ export function summarizeFiveDayWeekEvidence(
 ): FiveDayWeekEvidence {
   if (!plan.accepted) throw new Error("Approve the five-day practice week before checking the recorded outings.");
   const week = restoreFiveDayAccountWeek(plan);
+  const personal = plan.accepted.kind === "startTraining";
+  return summarizeScheduledFiveDays(week, runs, reports, personal ? developmentWeekPlanIds.fiveDay : null,
+    plan.accepted.kind === "startTraining" ? plan.accepted.elapsedMinutesPerMile : undefined);
+}
+
+export function summarizeScheduledFiveDays(
+  week: { startDate: DateOnly; totalMiles: number; days: readonly { date: DateOnly; day: Weekday; miles: number }[] },
+  runs: readonly CompletedRun[], reports: FiveDayWeekReports, planId: string | null, pace?: number | null,
+): FiveDayWeekEvidence {
   const byDate = new Map(week.days.map(day => [day.date, [] as CompletedRun[]]));
   for (const run of latestRecords(runs)) {
     const date = dateOnlyInTimeZone(new Date(run.startedAt), run.timeZone);
@@ -216,18 +225,18 @@ export function summarizeFiveDayWeekEvidence(
   let optionalMeters = 0;
   for (const day of week.days) {
     const records = byDate.get(day.date)!;
-    if (day.kind === "off") {
+    if (day.miles === 0) {
       optionalRuns.push(...records.map(run => describeRun(run, day.date)));
       for (const run of records) optionalMeters += run.distance;
     } else {
       const report = reports[day.date];
       if (report && report.weekStart !== week.startDate) throw new Error("That report belongs to a different week.");
-      days.push(summarizeOuting(day.day, day.date, day.miles, records, reports, plan.accepted.kind === "startTraining"));
+      days.push(summarizeOuting(day.day, day.date, day.miles, records, reports, planId));
     }
   }
   return {
-    ...(plan.accepted.kind === "startTraining" ? { elapsedMinutesPerMile: plan.accepted.elapsedMinutesPerMile } : {}),
-    weekStart: week.startDate, plannedWeekMiles: week.totalMiles, goalWeeklyMiles: plan.goalWeeklyMiles,
+    ...(pace === undefined ? {} : { elapsedMinutesPerMile: pace }),
+    weekStart: week.startDate, plannedWeekMiles: week.totalMiles, goalWeeklyMiles: 30,
     days, requiredCompleted: days.filter(day => day.creditedRunId !== null).length,
     actualMiles: sumMiles(Array.from(byDate.values()).flat()), optionalMiles: optionalMeters / METERS_PER_MILE, optionalRuns: optionalRuns.sort(compareOutings),
   };
@@ -301,7 +310,7 @@ export function isOutingFeedbackEvidence(value: Record<string, unknown>, date: D
 }
 
 function isWeekEvidence(value: unknown): value is FiveDayWeekEvidence {
-  if (!object(value) || !isDateOnly(value.weekStart) || (value.plannedWeekMiles !== 24 && value.plannedWeekMiles !== 25) || value.goalWeeklyMiles !== 30
+  if (!object(value) || !isDateOnly(value.weekStart) || (value.plannedWeekMiles !== 24 && value.plannedWeekMiles !== 25 && (value.plannedWeekMiles !== 30 || value.elapsedMinutesPerMile === undefined)) || value.goalWeeklyMiles !== 30
     || !finiteMiles(value.actualMiles) || !finiteMiles(value.optionalMiles) || value.optionalMiles > value.actualMiles
     || !Array.isArray(value.optionalRuns) || !Array.isArray(value.days) || value.days.length !== requiredDays.length) return false;
   if (value.elapsedMinutesPerMile != null && (typeof value.elapsedMinutesPerMile !== "number"
@@ -325,7 +334,7 @@ function isWeekEvidence(value: unknown): value is FiveDayWeekEvidence {
   for (const [index, row] of value.days.entries()) {
     const target = requiredDays[index];
     const date = addDays(weekStart, target.offset);
-    const plannedMiles = target.day === "wednesday" ? value.plannedWeekMiles - 21 : target.miles;
+    const plannedMiles = startingMiles(target.day, value.plannedWeekMiles);
     if (!object(row) || row.day !== target.day || row.date !== date || row.plannedMiles !== plannedMiles
       || !finiteMiles(row.recordedMiles) || !isOutingFeedbackEvidence(row, date) || !Array.isArray(row.candidates)) return false;
     const recordedMeters = countOutings(row.candidates, [date]);

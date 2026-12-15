@@ -1,7 +1,7 @@
-import { isDateOnly } from "./dates";
-import type { FiveDayMarathonCalendar, FiveDayMarathonOuting } from "./fiveDayMarathonCalendar";
-import type { FiveDayScenario } from "./fiveDayOpening";
-import type { Weekday } from "./types";
+import { isDateOnly } from "./dates.js";
+import type { FiveDayMarathonCalendar, FiveDayMarathonOuting } from "./fiveDayMarathonCalendar.js";
+import type { FiveDayScenario } from "./fiveDayOpening.js";
+import type { Weekday } from "./types.js";
 
 export interface FiveDayMarathonEvidence {
   readonly repeatableWeeklyMiles: number | null;
@@ -65,7 +65,8 @@ function checkOpening(calendar: FiveDayMarathonCalendar, evidence: FiveDayMarath
       }
       findings.push({ ...details, code, kind: "unknown", message: `Confirm the miles you can comfortably repeat for ${label}. The opening asks for ${target} miles.` });
     } else if (target > familiar) {
-      findings.push({ ...details, code, kind: "conflict", message: `The opening asks for ${target} miles for ${label}. You report ${familiar} repeatable miles.` });
+      const gap = Number((target - familiar).toFixed(2));
+      findings.push({ ...details, code, kind: "conflict", message: `The opening asks for ${target} miles for ${label}. You report ${familiar} repeatable miles. That leaves a gap of ${gap} ${gap === 1 ? "mile" : "miles"}.` });
     }
   }
   distance("weekly-distance", evidence.repeatableWeeklyMiles, opening.trainingMiles, "a full week");
