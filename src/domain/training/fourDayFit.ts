@@ -189,11 +189,25 @@ function closerOpening(first: FourDayOption, second: FourDayOption): boolean {
 export function evaluateFourDayPlans(
   calendars: readonly FourDayCalendar[],
   input: FourDayFitInput,
+  unavailable: readonly string[] = [],
 ): FourDayFitResult {
   const inputIssues = validateInput(input);
   if (inputIssues.length)
     return { inputIssues, recommended: [], alternatives: [], unavailable: [] };
-  const options = calendars.map((calendar) => compareOpening(calendar, input));
+  const options = calendars.map((calendar) => {
+    const option = compareOpening(calendar, input);
+    if (!unavailable.length) return option;
+    const conflicts = [...option.conflicts];
+    for (const week of calendar.weeks) {
+      week.dates.forEach((date, index) => {
+        if (unavailable.includes(date)) conflicts.push({
+          week: week.number, date, miles: week.miles[index],
+          reason: week.race && index === 3 ? "Race day is unavailable." : "You marked this day unavailable.",
+        });
+      });
+    }
+    return { ...option, conflicts };
+  });
   const compatible = options.filter((option) => option.conflicts.length === 0);
   const closest = compatible.filter(
     (option) => !compatible.some((other) => closerOpening(other, option)),

@@ -56,3 +56,12 @@
   padding: 0;
   border: 0;
 }
+
+.four-day-personal [hidden] { display: none; }
+.four-day-personal .four-day-workspace { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+.four-day-personal :is(input:not([type="checkbox"]), select) {
+  min-block-size: 2.75rem;
+  font-size: max(1rem, 16px);
+}
+.four-day-personal :is(form, fieldset, section, article, div) { min-inline-size: 0; }
+.four-day-personal button { white-space: normal; overflow-wrap: anywhere; }

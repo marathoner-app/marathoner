@@ -1,3 +1,4 @@
+import { checkFourDayBase, checkFourDayTraining } from "./fourDayTraining";
 import { checkFiveDayMarathon } from "./fiveDayMarathon";
 import { checkMarathonHandoff } from "./threeDayHandoff";
 import { checkReturnCalendar } from "./returnCalendar";
@@ -79,6 +80,19 @@ test("an established runner chooses a dated five-day week from ordinary setup an
   const ids = await options.evaluateAll(items => items.map(item => (item as HTMLOptionElement).value).filter(Boolean));
   expect(ids.sort()).toEqual(dates.map(date => `development-five-day/outing-${date}`));
 });
+
+test("four-day base keeps a Saturday long day through the signed-in callable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkFourDayBase(page);
+});
+
+for (const priority of ["longRun", "weeklyMiles"] as const) {
+  test("four-day marathon from a fresh profile through a one-week change for " + priority, async ({ page }) => {
+    test.setTimeout(210_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkFourDayTraining(page, priority);
+  });
+}
 
 test("five-day marathon from personal setup through the first Training Check", async ({ page }) => {
   test.setTimeout(210_000);

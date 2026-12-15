@@ -529,6 +529,46 @@ The local integration suite exercises saves and restores on Firebase emulators
 with `npm run test:material-commands`. The calendars and readiness decisions
 are documented in [the pathway research](https://github.com/marathoner-app/marathoner/pull/908).
 
+## Use a personal four-day calendar in the local emulator
+
+Use a fresh, approved `demo-marathoner` account in internal rehearsal mode.
+This path uses the normal setup, Home, Training Check, Plan and Track.
+The separate practice example above keeps its own record. Allow the app to
+use the local Auth, Functions and Firestore emulators only.
+
+1. Choose consistent running, six consecutive weeks, 32 miles per week,
+   four days, and a longest recent run of 14 miles. Choose Tuesday,
+   Thursday, Saturday and Sunday with Sunday as the long day.
+2. In Training Check, describe the last four Sundays. Try a planned
+   recovery Sunday among three comfortable long runs. An alternating
+   pattern still being built leads to a base week. For a Saturday long
+   day, try the base week directly. Move a mile from Tuesday to Saturday
+   and verify 7/6/11/6 becomes 6/6/12/6 with the same 30-mile total.
+3. For the Sunday route, enter 6/6/6/14 usual miles, 35 weekly, 14 long
+   and 7 easy miles you can repeat. Confirm the weekend spacing. Choose
+   a Sunday race with at least 20 full weeks available and a 10-minute
+   elapsed mile. Mark a training Tuesday unavailable and check the dated
+   conflict. Remove it to compare the closest openings.
+4. Review the 30-mile opening with a 12-mile Sunday and similar shorter
+   runs. Compare the 39-mile week 15 with the 20-mile Sunday in week 17.
+   Leave without accepting to retain the current calendar. Accept to
+   publish 80 dated outings. Log the first Tuesday in Track when due.
+5. In Home's Training Check, choose week six. With 60 minutes on Thursday,
+   review the lower total, then keep the original week. For weekly mileage
+   priority, allow seven easy miles and 70 minutes on Tuesday to keep 33
+   miles. For Sunday priority on another account, try a 50-minute Thursday.
+   A direct swap cannot fit. The preview keeps Sunday and totals 31 miles.
+   Approve and reload. Check week seven still totals 34 miles and Track
+   still links the earlier run to its original outing.
+
+The phone-width tests in `tests/viewport/trainingFirstWeek.spec.ts` start
+without saved running history. The Saturday case uses the local callable
+and current date. The marathon cases use a controlled calendar and the
+same transaction handlers to advance from setup to Tuesday. The separate
+Functions integration tests generate linked records to exercise archive,
+recovery, replay and stale-write protection. These exercises leave physical
+iPhone, TestFlight and independent methodology review outstanding.
+
 ## Try a five-day opening
 
 Run `npm run dev` and open `/tests/viewport/fiveDayOpening.html`. The

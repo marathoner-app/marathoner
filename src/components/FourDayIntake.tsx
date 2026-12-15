@@ -11,8 +11,10 @@ export default function FourDayIntake({
   onCompare,
   onEdit,
   accountToday,
+  personal,
 }: {
   accountToday?: string;
+  personal?: { weekly: number; race: string | null; longest: number };
   onCompare: (values: FourDayIntakeValues) => void;
   onEdit: () => void;
 }) {
@@ -54,7 +56,7 @@ export default function FourDayIntake({
         repeatableWeeklyMiles: Number(value("weekly")),
         repeatableLongRunMiles: Number(value("long")),
         repeatableEasyRunMiles: Number(value("easy")),
-        weeklyRhythmConfirmed: data.has("rhythm"),
+        weeklyRhythmConfirmed: Boolean(personal) || data.has("rhythm"),
         spacingConfirmed: data.has("spacing"),
         earliestStartDate: value("start"),
         elapsedSecondsPerMile: pace ? minutes * 60 + seconds : undefined,
@@ -65,12 +67,12 @@ export default function FourDayIntake({
 
   return (
     <>
-      <button type="button" onClick={() => reset(true)}>
+      {!personal && <><button type="button" onClick={() => reset(true)}>
         Load the 32-mile example
       </button>{" "}
       <button type="button" onClick={() => reset(false)}>
         Clear inputs
-      </button>
+      </button></>}
       <form key={revision} onSubmit={compare} onChange={onEdit}>
         <fieldset>
           <legend>Your usual week</legend>
@@ -86,7 +88,7 @@ export default function FourDayIntake({
                   <input
                     type="number"
                     name={day}
-                    min="0"
+                    min={personal ? "0.01" : "0"}
                     step="any"
                     required
                     defaultValue={example ? [6, 6, 6, 14][index] : ""}
@@ -115,7 +117,7 @@ export default function FourDayIntake({
                 min="0"
                 step="any"
                 required
-                defaultValue={example ? 35 : ""}
+                defaultValue={personal?.weekly ?? (example ? 35 : "")}
               />
             </label>
             <label>
@@ -126,7 +128,7 @@ export default function FourDayIntake({
                 min="0"
                 step="any"
                 required
-                defaultValue={example ? 14 : ""}
+                max={personal?.longest} defaultValue={example ? 14 : ""}
               />
             </label>
             <label>
@@ -141,10 +143,10 @@ export default function FourDayIntake({
               />
             </label>
           </div>
-          <label>
+          {!personal && <label>
             <input type="checkbox" name="rhythm" defaultChecked={example} /> I have an established
             weekly long run.
-          </label>
+          </label>}
           <label>
             <input type="checkbox" name="spacing" defaultChecked={example} /> These four days,
             including Saturday followed by Sunday, are familiar and recoverable for me.
@@ -169,7 +171,7 @@ export default function FourDayIntake({
                 name="race"
                 type="date"
                 required
-                defaultValue={example ? exampleRaceDate() : ""}
+                defaultValue={personal?.race ?? (example ? exampleRaceDate() : "")}
               />
             </label>
             <label>

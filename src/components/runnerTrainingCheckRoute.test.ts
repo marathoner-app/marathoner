@@ -35,6 +35,14 @@ describe("Home Training Check", () => {
     expect(runnerReviewPath(profile, developmentWeekPlanIds.returning, true, true, false)).toBeNull();
     expect(runnerReviewPath({...profile, experienceLevel: "returning"}, null, false, false, false)).toBe("return");
   });
+  it("offers personal four-day training only in development and respects an existing calendar", () => {
+    const four = { ...profile, experienceLevel: "consistent" as const, currentRunningFrequencyDaysPerWeek: 4 };
+    for (const id of [null, developmentWeekPlanIds.fourBase, developmentWeekPlanIds.fourMarathon]) {
+      expect(runnerReviewPath(four, id, false, false, false)).toBe("four-days");
+      expect(runnerReviewPath(four, id, false, true, false)).toBeNull();
+    }
+    expect(runnerReviewPath(four, developmentWeekPlanIds.fiveDay, false, false, false)).toBe("five-days");
+  });
   it("uses a uniquely linked same-day outing and leaves the unlogged one unanswered", () => {
     const later = createDateOnly("2026-12-15");
     const evidence = weeklyReviewEvidence(owner, planId, [workout, {...workout, id: createPlannedWorkoutId("tuesday"), scheduledDate: later, status: "planned"}], [run]);

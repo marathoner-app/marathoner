@@ -1,0 +1,143 @@
+import { createDateOnly, isDateOnly, type DateOnly } from "./dates.js";
+import { decodeSavedFourDayPlan, isFourDayMutation, restoreFourDayCalendar, type FourDayMutation, type SavedFourDayPlan } from "./fourDayAccountPlan.js";
+import { fourDayCalendars, type FourRuns } from "./fourDayCalendar.js";
+import { evaluateFourDayPlans, type FourDayFitInput } from "./fourDayFit.js";
+import { addDays, isWeekday, scheduleWeekdays } from "./rehearsalWeekCalendar.js";
+import type { Weekday } from "./types.js";
+import { createDistanceMeters, milesToMeters, METERS_PER_MILE } from "./units.js";
+
+export const personalVersion = "personal-four-day@1";
+export const calendarDays: Weekday[] = ["tuesday", "thursday", "saturday", "sunday"];
+export type HistoryAnswer = "usual" | "recovery" | "travel" | "building";
+export interface FourDayFacts {
+  today: DateOnly;
+  available: Weekday[];
+  longDay: Weekday | null;
+  weekly: number;
+  longest: number;
+  race: DateOnly | null;
+  history: { date: DateOnly; miles: number; longMiles: number | null; completedLong: boolean }[];
+  hold: string | null;
+  digest: string;
+}
+export interface BaseChoice {
+  kind: "base";
+  start: DateOnly;
+  days: Weekday[];
+  miles: number[];
+  donor: Weekday | null;
+}
+export type PersonalDecision =
+  | BaseChoice
+  | { kind: "race"; choice: Extract<FourDayMutation, {kind: "accept"}>; unavailable: DateOnly[]; history: HistoryAnswer[] }
+  | Extract<FourDayMutation, {kind: "apply"}>;
+export interface PersonalFourDay {
+  version: typeof personalVersion;
+  revision: number;
+  base: BaseChoice | null;
+  race: SavedFourDayPlan | null;
+}
+
+function validBase(value: unknown): value is BaseChoice {
+  if (!value || typeof value !== "object" || Object.keys(value).length !== 5 || !("kind" in value) || value.kind !== "base") return false;
+  return "start" in value && isDateOnly(value.start) && "days" in value && Array.isArray(value.days) &&
+    value.days.length === 4 && Array.from(value.days).every(isWeekday) && new Set(value.days).size === 4 &&
+    "miles" in value && Array.isArray(value.miles) && value.miles.length === 4 &&
+    Array.from(value.miles).every(m => typeof m === "number" && Number.isFinite(m) && m * METERS_PER_MILE >= 1 && Number.isSafeInteger(Math.round(m * METERS_PER_MILE))) &&
+    "donor" in value && (value.donor === null || isWeekday(value.donor));
+}
+
+export function isPersonalDecision(value: unknown): value is PersonalDecision {
+  if (!value || typeof value !== "object" || !("kind" in value)) return false;
+  if (value.kind === "apply") return isFourDayMutation(value);
+  if (value.kind === "base") return validBase(value);
+  return value.kind === "race" && Object.keys(value).length === 4 &&
+    "choice" in value && isFourDayMutation(value.choice) && value.choice.kind === "accept" &&
+    "unavailable" in value && Array.isArray(value.unavailable) && value.unavailable.length <= 140 && Array.from(value.unavailable).every(isDateOnly) &&
+    "history" in value && Array.isArray(value.history) && value.history.length === 4 &&
+    Array.from(value.history).every(v => ["usual", "recovery", "travel", "building"].includes(v));
+}
+
+export function decodePersonalFourDay(input: unknown): PersonalFourDay {
+  if (!input || typeof input !== "object" || !("version" in input) || input.version !== personalVersion ||
+      !("revision" in input) || typeof input.revision !== "number" || !Number.isSafeInteger(input.revision) || input.revision < 1 ||
+      !("base" in input) || !(input.base === null || validBase(input.base)) || !("race" in input) ||
+      (!input.race && !input.base)) throw new Error("Invalid personal calendar.");
+  return { version: personalVersion, revision: input.revision, base: input.base,
+    race: input.race === null ? null : decodeSavedFourDayPlan(input.race) };
+}
+
+export function patternIssue(facts: FourDayFacts) {
+  if (facts.longDay !== "sunday" || !calendarDays.every(d => facts.available.includes(d))) {
+    return "These calendars use Tuesday, Thursday, Saturday and a Sunday long run. Your days need another pattern. Keep your usual days in base training.";
+  }
+  return null;
+}
+
+export function rhythmEstablished(answers: readonly string[]) {
+  if (answers.length !== 4 || !Array.from(answers).every(a => ["usual", "recovery", "travel"].includes(a))) return false;
+  // Travel stays a miss. Count a previously established rhythm only after a comfortable return.
+  return answers.filter(a => a === "travel").length <= 1 && answers[3] !== "travel" && answers.includes("usual");
+}
+
+export function personalComparison(facts: FourDayFacts, fit: FourDayFitInput, race: string,
+  history: readonly string[], unavailable: readonly string[]) {
+  const issue = patternIssue(facts);
+  const calendars = fourDayCalendars(race);
+  const errors: string[] = [];
+  if (issue) errors.push(issue);
+  if (facts.hold) errors.push(facts.hold);
+  if (!calendars.length) errors.push("This draft covers Sunday races only. Keep your race date and continue base training.");
+  if (!issue && (!rhythmEstablished(history) || !fit.weeklyRhythmConfirmed)) {
+    errors.push("Build a weekly long run first. Try a small shift from a shorter outing while keeping the same total.");
+  }
+  if (!fit.spacingConfirmed) errors.push("Check whether Saturday followed by Sunday leaves enough recovery time.");
+  if (fit.usualMiles.some(m => m <= 0)) errors.push("Enter your usual distance on each of the four days.");
+  if (errors.length) return { inputIssues: errors, recommended: [], alternatives: [], unavailable: [] };
+  return evaluateFourDayPlans(calendars, {
+    ...fit,
+    earliestStartDate: fit.earliestStartDate > facts.today ? fit.earliestStartDate : facts.today,
+    repeatableLongRunMiles: Math.min(facts.longest, fit.repeatableLongRunMiles),
+  }, unavailable);
+}
+
+export function baseStart(today: DateOnly, days: Weekday[]) {
+  const daysSinceMonday = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;
+  const monday = addDays(today, -daysSinceMonday);
+  return scheduleWeekdays(monday, days).some(d => d.date < today) ? addDays(monday, 7) : monday;
+}
+
+export function baseOutings(base: BaseChoice, longDay: Weekday) {
+  return scheduleWeekdays(base.start, base.days).map(({ day, date }) => {
+    const miles = base.miles[base.days.indexOf(day)] + (base.donor === null ? 0 : day === longDay ? 1 : day === base.donor ? -1 : 0);
+    return { date, day, miles, kind: "run" as const, purpose: day === longDay ? "long" as const : "easy" as const,
+      targetDistance: milesToMeters(miles), notes: "Run at an easy effort." };
+  });
+}
+
+export function baseIssue(facts: FourDayFacts, base: BaseChoice) {
+  if (facts.hold) return facts.hold;
+  const long = facts.longDay;
+  if (!validBase(base) || !long || !base.days.includes(long) || base.days.some(day => !facts.available.includes(day))
+      || base.start !== baseStart(facts.today, base.days)) return "Choose four available days including your preferred long run and enter their usual miles.";
+  if (base.donor && (long === base.donor || ((base.miles[base.days.indexOf(base.donor)] ?? 0) - 1) * METERS_PER_MILE < 1)) return "Choose another easy day with room to give up a mile.";
+  if (base.miles.reduce((a, b) => a + b, 0) > facts.weekly + 0.001 || baseOutings(base, long).some(d => d.miles > facts.longest)) {
+    return "Keep this base week within your saved weekly and longest distances, or update your profile if your routine has changed.";
+  }
+  return null;
+}
+
+export function fourDayOutings(plan: SavedFourDayPlan) {
+  return restoreFourDayCalendar(plan).weeks.flatMap(week => week.dates.map((day, i) => {
+    const race = week.race && i === 3;
+    return { date: createDateOnly(day), kind: "run" as const, week: week.number,
+      purpose: race ? "race" as const : i === 3 ? "long" as const : "easy" as const,
+      targetDistance: race ? createDistanceMeters(42195) : milesToMeters(week.miles[i]),
+      notes: race ? "Marathon." : "Run at an easy effort." };
+  }));
+}
+
+export function withinLimits(saved: SavedFourDayPlan, limits: readonly (number | null)[], miles: FourRuns, seconds: number) {
+  return saved.dayLimitsMinutes.every((limit, i) =>
+    (limit === null || miles[i] * seconds <= limit * 60) && (limits[i] === null || miles[i] * seconds <= limits[i]! * 60));
+}
