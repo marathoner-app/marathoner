@@ -23,14 +23,17 @@ uses Firebase for authentication and data-related services.
 
 ## Collaboration approach
 
-The maintainer is developing this project outside of their day job and wants to
-understand every line they commit.
-
-- Scope work into a focused 60-90 minute daily slice whenever practical.
+- Scope each pull request around one complete, verifiable outcome. A runner
+  path can include all its agreed decisions, UI, persistence, tests, and docs.
+  For example, deliver the three-day path in one PR and the five-day path
+  in another.
+- Keep related work together across sessions. Split unrelated topics, changes
+  needing independent rollout, or work blocked on a separate decision.
 - Before editing, briefly explain the intended behavior, files involved, and
   verification plan.
-- Prefer teaching and plain-language explanations over unexplained code output.
-- Keep changes small, cohesive, and tied to the active GitHub issue.
+- Explain behavior, tradeoffs, risks, and test evidence in plain language.
+  For larger changes, point the reviewer to the most important parts of the diff.
+- Link related issues and use a closing reference for each one fully resolved.
 - Avoid unrelated refactors, speculative abstractions, and drive-by cleanup.
 - Call out assumptions and meaningful tradeoffs before they shape the solution.
 - Explain new dependencies before adding them.

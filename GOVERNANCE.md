@@ -73,9 +73,9 @@ conversations to be resolved. The owner has no ruleset bypass.
 Required approving reviews remain at zero while Kevin is the only active
 technical maintainer. Operating-partner repository access does not create an
 independent code-review requirement or add engineering capacity. The zero-review
-setting does not waive review: Kevin must inspect the complete diff, acceptance
-criteria, check results, unresolved risks, and data exposure before performing
-the merge.
+setting still requires Kevin to review the diff with attention to higher-risk
+changes, acceptance criteria, check results, unresolved risks, and data
+exposure before performing the merge.
 
 ## Operating partner participation
 
