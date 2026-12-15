@@ -72,6 +72,13 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   whenever it currently fits. Saving a goal preserves the active schedule.
   When both fit, show each opening week and let the runner choose. A runner
   who qualifies for higher mileage can still choose the lower-volume option.
+  In the [four-day comparison rehearsal](internal-plan-rehearsal.md#choosing-between-three-and-four-days-1004),
+  the three-day option asks for a specific pair of consecutive weeks.
+  Confirm two comfortable weekday outings of at least 30 minutes each
+  in both weeks, a Sunday of at least 60 minutes and the actual duration
+  of the following lighter Sunday, all at the chosen run or run/walk rhythm.
+  Check each calendar against the same dates and limits, including later
+  weeks. A busy Saturday only matters to the plan that uses it.
   The founding group's single 35-mile peak week is a historical reference.
   A runner can qualify below that mileage when their recent training fits
   the opening weeks.

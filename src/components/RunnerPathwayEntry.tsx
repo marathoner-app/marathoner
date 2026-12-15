@@ -13,10 +13,8 @@ import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { createFirebaseLearnToRunClient } from "../services/firebaseLearnToRunClient";
 import { createFirebaseReturnWeekClient } from "../services/firebaseReturnWeekClient";
 import { createFirebaseTwoDayFoundationClient } from "../services/firebaseTwoDayFoundationClient";
-import { createThreeDayCalendarClient, ThreeDayCalendarAccountContext, type ThreeDayCalendarRequest } from "../services/threeDayCalendarClient";
-import { PublishWeekContext, type PublishedWeek } from "../training/usePublishedWeek";
-import { personalThreeDayOutings } from "../domain/training/threeDayPersonalCalendar";
-import type { SavedThreeDayCalendar } from "../domain/training/threeDayCalendarAccount";
+import { createThreeDayCalendarClient, marathonTargets, ThreeDayCalendarAccountContext, type ThreeDayCalendarRequest } from "../services/threeDayCalendarClient";
+import { PublishWeekContext } from "../training/usePublishedWeek";
 import { firebaseTrainingWeekTransport, firebaseWeekTransport } from "../services/firebaseWeekTransport";
 import { useTwoDayCalendarClient } from "../training/useTwoDayCalendarClient";
 import FourDayTraining from "./FourDayTraining";
@@ -30,15 +28,6 @@ import TwoDayFoundationRehearsal from "./TwoDayFoundationRehearsal";
 const raceTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
 
 const personalRaceTransport = firebaseTrainingWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
-
-function marathonTargets(plan: SavedThreeDayCalendar): PublishedWeek {
-  return {
-    planId: developmentWeekPlanIds.threeDay, phase: "marathon_training",
-    outings: personalThreeDayOutings(plan).map(run => ({
-      date: run.date, kind: run.kind, seconds: run.targetDuration, meters: run.targetDistance,
-    })),
-  };
-}
 
 type Pathway = "first-runs" | "two-days" | "return" | "base" | "marathon" | "five-marathon" | "four-days";
 export interface RunnerPathwayEntryProps {

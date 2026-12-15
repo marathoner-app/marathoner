@@ -65,3 +65,33 @@
 }
 .four-day-personal :is(form, fieldset, section, article, div) { min-inline-size: 0; }
 .four-day-personal button { white-space: normal; overflow-wrap: anywhere; }
+
+.four-day-personal .marathon-opening {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  padding: .875rem;
+  margin-block: .75rem;
+  border: 1px solid var(--app-border);
+  border-radius: .75rem;
+}
+.four-day-personal .marathon-opening :is(ul, h4, p) {
+  margin: 0;
+  padding: 0;
+}
+.marathon-opening li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem;
+  padding-block: .35rem;
+  border-bottom: 1px solid var(--app-border);
+  font-variant-numeric: tabular-nums;
+}
+.marathon-opening strong span { font-weight: 400; }
+.four-day-personal .marathon-opening button { width: 100%; margin-top: auto; }
+.marathon-openings {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}

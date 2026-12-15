@@ -26,11 +26,15 @@ export function summarizeOpeningWeek(
   };
 }
 
+export function isFollowingWeek(first: string, second: string) {
+  return Date.parse(second) - Date.parse(first) === 7 * 86_400_000;
+}
+
 export function latestOpeningPair(weeks: readonly ReturnType<typeof summarizeOpeningWeek>[]) {
   for (let i = weeks.length - 1; i > 0; i--) {
     const previous = weeks[i - 1];
     const current = weeks[i];
-    const sameDayNextWeek = Date.parse(current.date) - Date.parse(previous.date) === 7 * 86_400_000;
+    const sameDayNextWeek = isFollowingWeek(previous.date, current.date);
     if (previous.matches === "longer" && current.matches === "lighter" && sameDayNextWeek) {
       return { longer: previous, lighter: current };
     }

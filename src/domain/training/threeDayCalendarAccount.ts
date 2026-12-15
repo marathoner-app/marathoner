@@ -20,7 +20,7 @@ export interface SavedThreeDayCalendar {
   readonly revision: number;
   readonly version: typeof THREE_DAY_CALENDAR_VERSION;
   readonly acceptedOn: DateOnly;
-  readonly source: ThreeDaySource;
+  readonly source: ThreeDaySource | "fourDayRoutine";
   readonly sourceRevision: number;
   readonly longerDate: DateOnly;
   readonly lighterDate: DateOnly;
@@ -43,8 +43,8 @@ export function decodeSavedThreeDayCalendar(value: unknown): SavedThreeDayCalend
   const record = value as Record<string, unknown>;
   const hasHistory = "trainingChecks" in record;
   if (Object.keys(record).length !== (hasHistory ? 10 : 9) || record.version !== THREE_DAY_CALENDAR_VERSION ||
-      !isDateOnly(record.acceptedOn) || !isThreeDaySource(record.source) ||
-      typeof record.sourceRevision !== "number" || !Number.isSafeInteger(record.sourceRevision) || record.sourceRevision < 1 ||
+      !isDateOnly(record.acceptedOn) || (record.source !== "fourDayRoutine" && !isThreeDaySource(record.source)) ||
+      typeof record.sourceRevision !== "number" || !Number.isSafeInteger(record.sourceRevision) || record.sourceRevision < (record.source === "fourDayRoutine" ? 0 : 1) ||
       !isDateOnly(record.longerDate) || !isDateOnly(record.lighterDate) ||
       Date.parse(record.lighterDate) - Date.parse(record.longerDate) !== 7 * 86_400_000 ||
       record.lighterDate > record.acceptedOn || !isFirstBaseRunningMode(record.mode) ||

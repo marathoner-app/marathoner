@@ -8,7 +8,10 @@ import { createDistanceMeters, createDurationSeconds } from "./units.js";
 
 // Keep the runner on base training while another entire base week still fits.
 export function personalCalendarHold(block: BaseBlockState, input: ThreeDayCalendarInput, today: DateOnly) {
-  const last = block.week.workouts[2].date;
+  return threeDayStartHold(block.week.workouts[2].date, input, today);
+}
+
+export function threeDayStartHold(last: DateOnly, input: ThreeDayCalendarInput, today: DateOnly) {
   if (today < last) return "Finish your current base week before switching plans.";
   const first = evaluateThreeDayCalendar(input).weeks[0]?.workouts[0]?.date;
   if (!first) return "Check the dates of the opening week.";

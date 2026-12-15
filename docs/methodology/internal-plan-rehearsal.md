@@ -605,6 +605,33 @@ earlier base links, stale and duplicate approvals, a hard week and both
 effort choices. This is provisional emulator coverage. Physical phone
 verification and independent methodology review remain open.
 
+## Choosing between three and four days (#1004)
+
+Use the local demo emulators and a fictional account. The comparison starts
+from a four-day routine, either at setup or after finishing a four-day base
+week. The existing three-day base path still uses its own recorded check-ins.
+
+1. Use Monday, January 5, 2026 as today. Report six comfortable 30-mile
+   weeks, with 6 miles on Tuesday, Thursday and Saturday and 12 on Sunday.
+   Review the four recent Sundays, including the planned recovery week.
+   Use 10 minutes per mile including stops.
+2. Try the May 17 race first. Neither 20-week calendar fits. Keep training
+   without a race date or compare May 24. With a 60-minute Thursday limit,
+   four days needs 70 minutes later in the build. Three days can still fit.
+3. Remove that limit. Compare both dated openings. For three days select
+   December 14 and 21, with 45 minutes on the lighter Sunday. Confirm the
+   two weekday runs in each week, both Sundays, recovery and availability.
+   Try 90 seconds running and 60 walking. Review four days and return to
+   check the answers are still there. Leaving before approval changes nothing.
+4. Choose one plan per fresh account. Reload and check Home, Plan, Track
+   and Training Check. Expect 60 workouts for three days or 80 for four.
+   The emulator integration case also switches from a completed base week,
+   checks prior links, and exercises stale and repeated approvals.
+
+This comparison covers the authored Tuesday, Thursday, Saturday and Sunday
+routine with a Sunday race. Three days omits Saturday. It runs locally only.
+Device testing, release approval and independent methodology review remain open.
+
 ## Optional runs in a five-day base week
 
 Use a fresh signed-in demo runner with the routine described below.

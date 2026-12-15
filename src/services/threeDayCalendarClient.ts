@@ -1,3 +1,6 @@
+import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
+import { personalThreeDayOutings } from "../domain/training/threeDayPersonalCalendar";
+import type { PublishedWeek } from "../training/usePublishedWeek";
 import { createContext, useContext } from "react";
 import { canonicalJson } from "../domain/materialCommands/contract";
 import type { IanaTimeZone } from "../domain/training/dates";
@@ -70,5 +73,14 @@ export function createThreeDayCalendarClient(
       }
       return calendar;
     },
+  };
+}
+
+export function marathonTargets(plan: SavedThreeDayCalendar): PublishedWeek {
+  return {
+    planId: developmentWeekPlanIds.threeDay, phase: "marathon_training",
+    outings: personalThreeDayOutings(plan).map(run => ({
+      date: run.date, kind: run.kind, seconds: run.targetDuration, meters: run.targetDistance,
+    })),
   };
 }

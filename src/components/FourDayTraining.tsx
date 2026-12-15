@@ -14,6 +14,10 @@ import { loadFourDayTraining, saveFourDayTraining, type FourDayReview } from "..
 import { PublishWeekContext } from "../training/usePublishedWeek";
 import type { FourToFiveStart } from "../domain/training/fiveDayPersonalCalendar";
 import { publishedFiveDayRace, saveFiveDayRace } from "../services/fiveDayMarathonClient";
+import { compareFourToThree, type FourToThreeStart } from "../domain/training/fourToThree";
+import { acceptFinishPlan } from "../services/fourToThreeClient";
+import { marathonTargets } from "../services/threeDayCalendarClient";
+import FourToThreePreview from "./FourToThreePreview";
 import FourToFivePreview from "./FourToFivePreview";
 import FourDayIntake, { type FourDayIntakeValues } from "./FourDayIntake";
 import FourDayCalendarReview from "./FourDayCalendarReview";
@@ -22,7 +26,8 @@ import InternalFourDayWeekChange from "./InternalFourDayWeekChange";
 import "./FirstBaseWeekRehearsal.css";
 import "./InternalFourDayPlanRehearsal.css";
 
-type Save = (decision: PersonalDecision | FourToFiveStart) => void;
+type Decision = PersonalDecision | FourToFiveStart | FourToThreeStart;
+type Save = (decision: Decision) => void;
 const name = (day: string) => day[0].toUpperCase() + day.slice(1);
 
 function BaseWeek({ facts, save }: { facts: FourDayFacts; save: Save }) {
@@ -61,6 +66,7 @@ function BaseWeek({ facts, save }: { facts: FourDayFacts; save: Save }) {
 
 function Compare({ facts, history, save, revision }: { revision: number; facts: FourDayFacts; history: HistoryAnswer[]; save: Save }) {
   const [inputs, setInputs] = useState<FourDayIntakeValues>();
+  const [finish, setFinish] = useState(false);
   const [option, setOption] = useState<FourDayOption>();
   const [priority, setPriority] = useState<FourDayPriority | "">("");
   const [unavailable, setUnavailable] = useState<DateOnly[]>([]);
@@ -85,14 +91,22 @@ function Compare({ facts, history, save, revision }: { revision: number; facts: 
         <FourDayIntake accountToday={facts.today} personal={facts} onCompare={setInputs} onEdit={() => setInputs(undefined)} />
       </fieldset>
     </div>
-    {inputs && result && !option && <section aria-label="Four-day plan comparison">
-      <button type="button" onClick={() => setInputs(undefined)}>Edit distances and dates</button>
-      {!result.inputIssues.length && <FourToFivePreview facts={facts} history={history} inputs={inputs}
-        unavailable={unavailable} sourceRevision={revision} onAccept={save} />}
-      <FourDayOptions comparison={{ result, inputs }} reviewOption={choice => {
-        setPriority(choice.priority ?? ""); setOption(choice);
-      }} />
-      {!result.recommended.length && <p>For four days, keep your base week or review the dates and limits. Your calendar is unchanged.</p>}
+    {inputs && result && <section hidden={Boolean(option)} aria-label="Marathon plan comparison">
+      {!finish && <button type="button" onClick={() => setInputs(undefined)}>Edit distances and dates</button>}
+      <div className={finish ? undefined : "marathon-openings"}>
+        {isDateOnly(inputs.raceDate) && new Date(inputs.raceDate + "T00:00:00Z").getUTCDay() === 0 &&
+          <FourToThreePreview facts={facts} history={history} inputs={inputs}
+            sourceRevision={revision} unavailable={unavailable} expanded={finish} expand={setFinish} onAccept={save} />}
+        <div hidden={finish}>
+          <FourDayOptions personal comparison={{ result, inputs }} reviewOption={choice => {
+            setPriority(choice.priority ?? ""); setOption(choice);
+          }} />
+          {!result.recommended.length && <p>For four days, keep your base week or review the dates and limits. Your calendar is unchanged.</p>}
+        </div>
+      </div>
+      {!finish && facts.available.includes("wednesday") && !result.inputIssues.length &&
+        <FourToFivePreview facts={facts} history={history} inputs={inputs}
+          unavailable={unavailable} sourceRevision={revision} onAccept={save} />}
     </section>}
     {inputs && option && <section aria-label="Calendar preview">
       <button type="button" onClick={() => setOption(undefined)}>Back to openings</button>
@@ -184,11 +198,17 @@ export default function FourDayTraining({ ownerId }: { ownerId: string }) {
     return () => { active = false; };
   }, [ownerId, attempt]);
 
-  async function save(decision: PersonalDecision | FourToFiveStart) {
+  async function save(decision: Decision) {
     if (!review || saving.current) return;
     saving.current = true;
     setBusy(true);
     try {
+      if (decision.kind === "finish") {
+        const { plan } = compareFourToThree(review.facts, decision);
+        if (!plan) throw new Error("Review the three-day plan again.");
+        await publish(() => acceptFinishPlan(ownerId, decision, plan), marathonTargets);
+        return;
+      }
       if (decision.kind === "split") {
         await publish(() => saveFiveDayRace(ownerId, 0, decision, crypto.randomUUID()), publishedFiveDayRace);
         return;
