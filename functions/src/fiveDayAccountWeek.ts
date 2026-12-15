@@ -4,9 +4,10 @@ import {
   restoreFiveDayAccountWeek,
   nextFiveDayAccountWeek,
 } from '../../src/domain/training/fiveDayAccountWeek.js'
+import { optionalConflicts } from '../../src/domain/training/fiveDayOptional.js'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { fiveDayCalendar, publishDevelopmentWeek } from './publishDevelopmentWeek.js'
-import { fiveDayWeekScope } from './fiveDayWeekScope.js'
+import { fiveDayWeekScope, requireOptionalRunDemo } from './fiveDayWeekScope.js'
 import { executeRehearsalPlan, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 export function executeFiveDayAccountWeek(call: RehearsalPlanCall) {
@@ -31,6 +32,12 @@ export function executeFiveDayAccountWeek(call: RehearsalPlanCall) {
           availableTrainingDays: profile.availableTrainingDays, preferredLongRunDay: profile.preferredLongRunDay,
         }, mutation.weeklyMiles))) {
         throw new HttpsError('failed-precondition', 'Review your saved routine and available days before accepting this five-day week.')
+      }
+      if (mutation.kind === 'startTraining' && mutation.optionalDays) {
+        requireOptionalRunDemo(scope.training)
+        const conflicts = optionalConflicts(mutation.reviewedWeekStart, mutation.optionalDays, mutation.elapsedMinutesPerMile,
+          today, profile?.availableTrainingDays)
+        if (conflicts.length) throw new HttpsError('failed-precondition', conflicts.join(' '))
       }
       return nextFiveDayAccountWeek(current, mutation, today)
     },

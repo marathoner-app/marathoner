@@ -4,6 +4,7 @@ import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { executeLearnToRun } from "../../functions/src/learnToRun";
+import { executeFiveDayNextWeek } from "../../functions/src/fiveDayNextWeek";
 import { executeFiveDayAccountWeek } from "../../functions/src/fiveDayAccountWeek";
 import { executeSevenDayMaintenance } from "../../functions/src/sevenDayMaintenance";
 import { executeFourToFive } from "../../functions/src/fourToFive";
@@ -28,6 +29,7 @@ export async function installTrainingClock(page: Page) {
     ["internalFirstBaseWeek", executeFirstBaseWeek],
     ["internalTwoDayFoundation", executeTwoDayFoundation],
     ["internalReturnWeek", executeReturnWeek],
+    ["internalFiveDayNextWeek", executeFiveDayNextWeek],
     ["internalFiveDayAccountWeek", executeFiveDayAccountWeek],
     ["internalSevenDayMaintenance", executeSevenDayMaintenance],
     ["internalFourToFive", executeFourToFive],

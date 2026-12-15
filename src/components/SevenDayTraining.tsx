@@ -4,7 +4,7 @@ import { maintenanceFit, maintenanceOutings, type SevenDayChoice, type SevenDayR
 import { milesToMeters } from "../domain/training/units";
 import { loadMaintenance, saveMaintenance } from "../services/sevenDayMaintenanceClient";
 import { PublishWeekContext } from "../training/usePublishedWeek";
-import { useTrainingCheck } from "./trainingCheckContext";
+import { TrainingCheckContext, useTrainingCheck } from "./trainingCheckContext";
 import "./FirstBaseWeekRehearsal.css";
 import "./InternalFiveDayAccountWeek.css";
 
@@ -14,6 +14,7 @@ const dayName = (day: string) => day[0].toUpperCase() + day.slice(1);
 function Review({ review, fiveDays, busy, accept }: {
   review: SevenDayReview; fiveDays: ReactNode; busy: boolean; accept: (choice: SevenDayChoice) => void;
 }) {
+  const check = useTrainingCheck();
   const { plan, start, digest } = review;
   const [compare, setCompare] = useState(false);
   const [choice, setChoice] = useState<SevenDayChoice>({
@@ -26,7 +27,9 @@ function Review({ review, fiveDays, busy, accept }: {
     <div className="first-base-week">
       <button type="button" onClick={() => setCompare(false)}>Back to seven days</button>
     </div>
-    {fiveDays}
+    <TrainingCheckContext.Provider value={check && { ...check, dayLimits: choice.limits, pace: choice.pace }}>
+      {fiveDays}
+    </TrainingCheckContext.Provider>
   </>;
   return <section className="first-base-week five-day-account-week" aria-label="Seven-day training">
     <fieldset className="five-day-start" disabled={busy}>

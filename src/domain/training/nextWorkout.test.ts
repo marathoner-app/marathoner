@@ -10,7 +10,8 @@ import {
   type PlannedWorkout,
   type TrainingPlan,
 } from ".";
-import { selectNextPlannedWorkout } from "./nextWorkout";
+import { developmentWeekPlanIds } from "./developmentWeekIds";
+import { selectNextPlannedWorkout, selectUpcomingOptionalRuns } from "./nextWorkout";
 
 const userId = createUserId("runner-1");
 const otherUserId = createUserId("runner-2");
@@ -53,6 +54,21 @@ function workout(
 }
 
 describe("selectNextPlannedWorkout", () => {
+  it("separates upcoming extras only on the five-day base calendar", () => {
+    const today = new Date("2026-01-05T12:00:00Z");
+    const zone = createIanaTimeZone("UTC");
+    for (const id of [developmentWeekPlanIds.fiveDay, developmentWeekPlanIds.sevenDay, developmentWeekPlanIds.fiveDayMarathon]) {
+      const active = { ...plan, id };
+      const monday = workout("monday", "2026-01-05", { planId: id });
+      const tuesday = workout("tuesday", "2026-01-06", { planId: id });
+      const runs = [monday, tuesday, workout("past", "2026-01-02", { planId: id }),
+        workout("done", "2026-01-09", { planId: id, status: "completed" })];
+      const base = id === developmentWeekPlanIds.fiveDay;
+      expect(selectNextPlannedWorkout(active, runs, zone, today)).toBe(base ? tuesday : monday);
+      expect(selectUpcomingOptionalRuns(active, runs, zone, today)).toEqual(base ? [monday] : []);
+    }
+  });
+
   it("selects the earliest planned workout for the active plan", () => {
     const selected = selectNextPlannedWorkout(
       plan,

@@ -1,3 +1,5 @@
+import { OptionalRunChoices, OptionalSummary } from "./FiveDayOptionalRuns";
+import { optionalConflicts, type OptionalDays } from "../domain/training/fiveDayOptional";
 import { useTrainingCheck } from "./trainingCheckContext";
 import { lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -24,6 +26,7 @@ const FiveDayMarathonReview = import.meta.env.MODE === "internal-plan-rehearsal"
   ? lazy(() => import("./FiveDayMarathonReview")) : null;
 
 interface Props {
+  allowOptional?: boolean;
   allowMarathon?: boolean;
   ownerId: string;
   client: FiveDayAccountWeekClient;
@@ -103,19 +106,23 @@ const openingDate = new Intl.DateTimeFormat("en-US", {
   weekday: "long", month: "short", day: "numeric", timeZone: "UTC",
 });
 
-function FiveDayStart({ profile, busy, save, allowMarathon }: {
+function FiveDayStart({ profile, busy, save, allowMarathon, allowOptional }: {
+  allowOptional?: boolean;
   allowMarathon?: boolean;
   profile: UserProfile; busy: boolean; save: (mutation: FiveDayTrainingStart) => void;
 }) {
   const direct = useTrainingCheck();
   const [open, setOpen] = useState(Boolean(direct));
   const [weeklyMiles, setWeeklyMiles] = useState<24 | 25 | 30>(24);
-  const [usualMinutes, setUsualMinutes] = useState("");
+  const [usualMinutes, setUsualMinutes] = useState(() => direct?.pace ? String(direct.pace * 4) : "");
+  const [optionalDays, setOptionalDays] = useState<OptionalDays>();
+  const today = dateOnlyInTimeZone(new Date(), profile.timeZone);
   const [confirmed, setConfirmed] = useState(false);
   const [start, setStart] = useState(() => firstFiveDayWeekStart(dateOnlyInTimeZone(new Date(), profile.timeZone)));
   const minutes = usualMinutes === "" ? null : Number(usualMinutes);
   const choice: FiveDayTrainingStart = { kind: "startTraining", reviewedWeekStart: start, weeklyMiles,
-    elapsedMinutesPerMile: minutes === null ? null : minutes / 4 };
+    ...(optionalDays && { optionalDays }), elapsedMinutesPerMile: minutes === null ? null : minutes / 4 };
+  const conflicts = optionalConflicts(start, optionalDays, choice.elapsedMinutesPerMile, today, profile.availableTrainingDays);
   if (!open) return <button type="button" onClick={() => {
     setStart(firstFiveDayWeekStart(dateOnlyInTimeZone(new Date(), profile.timeZone)));
     setOpen(true);
@@ -150,18 +157,22 @@ function FiveDayStart({ profile, busy, save, allowMarathon }: {
       ))}</tbody>
       <tfoot><tr><th scope="row">Weekly total</th><td>{week.totalMiles} mi</td></tr></tfoot>
     </table>
+    {allowOptional && <OptionalRunChoices start={start} today={today} selection={optionalDays}
+      change={days => { setOptionalDays(days); setConfirmed(false); }} />}
+    <OptionalSummary start={start} selection={optionalDays} required={weeklyMiles} />
     <label>Usual elapsed minutes for four easy miles (optional)
-      <input type="number" min="0" step="any" value={usualMinutes} onChange={e => setUsualMinutes(e.target.value)} />
+      <input type="number" min="0" step="any" value={usualMinutes} onChange={e => { setUsualMinutes(e.target.value); setConfirmed(false); }} />
     </label>
+    {conflicts.map(message => <p role="status" key={message}>{message}</p>)}
     <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
       These five days, distances and recovery time fit my usual running.</label>
     {!direct && <button type="button" onClick={() => { setOpen(false); setConfirmed(false); }}>Cancel</button>}
-    <button type="button" className="first-base-primary" disabled={!confirmed || (minutes !== null && (!Number.isFinite(minutes) || minutes <= 0))}
+    <button type="button" className="first-base-primary" disabled={!confirmed || !!conflicts.length || (minutes !== null && (!Number.isFinite(minutes) || minutes <= 0))}
       onClick={() => save(choice)}>Accept my {weeklyMiles}-mile week</button>
   </fieldset>;
 }
 
-function AccountWeek({ allowMarathon, ownerId, client, evidenceClient, nextWeekClient, surface, children, trainingProfile, activePlanId }: Props) {
+function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceClient, nextWeekClient, surface, children, trainingProfile, activePlanId }: Props) {
   const [state, setState] = useState<Loaded>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const saving = useRef(false);
@@ -215,7 +226,7 @@ function AccountWeek({ allowMarathon, ownerId, client, evidenceClient, nextWeekC
   const personal = import.meta.env.MODE === "ios-beta" || trainingProfile !== undefined;
   const showPersonalStart = trainingProfile && !activePlanId && fitsFiveDayTrainingStart(trainingProfile, 24);
   const startingWeek = state.status === "ready" && !saved && showPersonalStart && (
-    <FiveDayStart allowMarathon={allowMarathon} profile={trainingProfile} busy={busy} save={mutation => void save(mutation)} />
+    <FiveDayStart allowOptional={allowOptional} allowMarathon={allowMarathon} profile={trainingProfile} busy={busy} save={mutation => void save(mutation)} />
   );
   if (children && surface === "home" && startingWeek) {
     return children(<section className="first-base-week five-day-account-week" aria-label="Five-day training">
@@ -254,6 +265,7 @@ function AccountWeek({ allowMarathon, ownerId, client, evidenceClient, nextWeekC
       {!liveWeek && <p>This worked example runs through {dateText(week.days[6].date)}.</p>}
       <p>Weekly goal {saved.goalWeeklyMiles} mi · {liveWeek ? "" : "No race selected · "}Sunday long run</p>
       <details open={!liveWeek || surface === "plan"}><summary>See the saved schedule</summary>
+        <OptionalSummary start={week.startDate} selection={week.optionalDays} required={week.totalMiles} />
         <WeekTable title={liveWeek ? "Your approved training week" : "Saved practice week"} week={week} />
       </details>
       {openingActivity}
@@ -262,7 +274,7 @@ function AccountWeek({ allowMarathon, ownerId, client, evidenceClient, nextWeekC
         {surface === "home" && evidenceClient && <InternalFiveDayWeekCheck
           key={week.startDate} weekStart={week.startDate} client={evidenceClient}
           renderDecision={nextWeekClient && ((evidence, editingOuting) => <InternalFiveDayNextWeek
-            raceReview={raceReview} client={nextWeekClient} evidence={evidence} editingOuting={editingOuting}
+            allowOptional={allowOptional} raceReview={raceReview} client={nextWeekClient} evidence={evidence} editingOuting={editingOuting}
             today={liveWeek && trainingProfile ? dateOnlyInTimeZone(new Date(), trainingProfile.timeZone) : undefined}
             reload={reload} onAccepted={nextWeek => setState({ status: "ready", week: saved, nextWeek })} />)} />}
       </>

@@ -1,3 +1,6 @@
+import { OptionalRunChoices, OptionalSummary } from "./FiveDayOptionalRuns";
+import { optionalConflicts, type OptionalDays } from "../domain/training/fiveDayOptional";
+import { addDays } from "../domain/training/rehearsalWeekCalendar";
 import { useTrainingCheck } from "./trainingCheckContext";
 import type { DateOnly } from "../domain/training/dates";
 import { useRef, useState, type ReactNode } from "react";
@@ -44,6 +47,7 @@ export function ActiveFiveDayNextWeek({ saved }: { saved: SavedFiveDayNextWeek }
     <h3>{week.version === "five-day-next-week@2" ? "Training week" : "Active practice week"} of {dateText(week.startDate)}</h3>
     <p>Weekly goal {week.goalWeeklyMiles} mi · Sunday long run{paceLabel(week)}</p>
     <Schedule repeat={week} active />
+    <OptionalSummary start={week.startDate} selection={week.optionalDays} required={week.totalMiles} />
     <details><summary>Previous week’s Training Check</summary>
       <p>Week of {dateText(evidence.weekStart)}. {evidence.requiredCompleted}/{evidence.days.length} prescribed runs completed.
         {" "}{miles.format(evidence.actualMiles)} recorded miles, including {miles.format(evidence.optionalMiles)} optional miles.</p>
@@ -68,7 +72,8 @@ export function ActiveFiveDayNextWeek({ saved }: { saved: SavedFiveDayNextWeek }
 
 type SkipDraft = { reason?: SkipReason; affectsNextWeek?: boolean };
 
-export default function InternalFiveDayNextWeek({ raceReview, client, evidence, onAccepted, reload, editingOuting, today }: {
+export default function InternalFiveDayNextWeek({ allowOptional, raceReview, client, evidence, onAccepted, reload, editingOuting, today }: {
+  allowOptional?: boolean;
   raceReview?: ((answers: FiveDayNextWeekAnswers) => ReactNode) | null;
   client: FiveDayNextWeekClient; evidence: FiveDayWeekEvidenceSnapshot;
   onAccepted: (saved: SavedFiveDayNextWeek) => void; reload: () => void; editingOuting: boolean; today?: DateOnly;
@@ -93,10 +98,14 @@ export default function InternalFiveDayNextWeek({ raceReview, client, evidence, 
       skips[day.date] = { reason: draft.reason, affectsNextWeek: draft.affectsNextWeek };
     }
   }
-  const checkingPersonalLimit = evidence.elapsedMinutesPerMile !== undefined && weeklyAnswers.timeLimitMinutes !== null;
-  const answers = { ...weeklyAnswers, skips, ...(checkingPersonalLimit && fourMileMinutes !== ""
+  const [optionalDays, setOptionalDays] = useState<OptionalDays>();
+  const checkingPersonalLimit = evidence.elapsedMinutesPerMile !== undefined && (weeklyAnswers.timeLimitMinutes !== null ||
+    Object.values(optionalDays ?? {}).some(limit => limit !== null));
+  const answers = { ...weeklyAnswers, skips, ...(optionalDays && { optionalDays }), ...(checkingPersonalLimit && fourMileMinutes !== ""
     ? { elapsedMinutesForFourMiles: Number(fourMileMinutes) } : {}) };
   const check = evaluateFiveDayNextWeek(evidence, answers);
+  const start = addDays(evidence.weekStart, 7);
+  const conflicts = check.repeat ? optionalConflicts(start, optionalDays, check.repeat.elapsedMinutesPerMile ?? null, today, shared?.days) : [];
   function answer(patch: Partial<FiveDayNextWeekAnswers>) {
     setAnswers(previous => ({ ...previous, ...patch }));
     setPreviewEvidence(null);
@@ -106,7 +115,7 @@ export default function InternalFiveDayNextWeek({ raceReview, client, evidence, 
     setPreviewEvidence(null);
   }
   async function accept(choice: FiveDayNextWeekChoice) {
-    if (!preview || editingOuting || saving.current || (choice === "repeat" ? !check.repeat : !check.increase)) return;
+    if (conflicts.length || !preview || editingOuting || saving.current || (choice === "repeat" ? !check.repeat : !check.increase)) return;
     saving.current = true;
     setBusy(true);
     try {
@@ -163,22 +172,26 @@ export default function InternalFiveDayNextWeek({ raceReview, client, evidence, 
         <label>{titleCase(answers.growDay)} time limit next week in minutes (optional)
           <input type="number" min="0" step="1" value={answers.timeLimitMinutes ?? ""} onChange={e => answer({ timeLimitMinutes: e.target.value === "" ? null : Number(e.target.value) })} />
         </label>
-        {checkingPersonalLimit && <label>Usual elapsed minutes for four easy miles, including stops
+        {!missed.length && evidence.plannedWeekMiles < 30 && <label><input type="checkbox" checked={answers.spacingWorks === true} onChange={e => answer({ spacingWorks: e.target.checked })} /> An extra mile on this day leaves me enough recovery time</label>}
+      </>}
+    {allowOptional && today && <OptionalRunChoices today={today} start={start} selection={optionalDays}
+      change={days => { setOptionalDays(days); setPreviewEvidence(null); }} />}
+    {checkingPersonalLimit && <label>Usual elapsed minutes for four easy miles, including stops
           <input type="number" min="0" step="any" value={fourMileMinutes}
             placeholder={evidence.elapsedMinutesPerMile == null ? undefined : String(evidence.elapsedMinutesPerMile * 4)}
             onChange={e => { setFourMileMinutes(e.target.value); setPreviewEvidence(null); }} />
         </label>}
-        {!missed.length && evidence.plannedWeekMiles < 30 && <label><input type="checkbox" checked={answers.spacingWorks === true} onChange={e => answer({ spacingWorks: e.target.checked })} /> An extra mile on this day leaves me enough recovery time</label>}
-      </>}
+    {conflicts.map(message => <p role="status" key={message}>{message}</p>)}
     {check.reasons.length > 0 && <ul>{check.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
-    {!preview && <button type="button" disabled={!check.repeat} onClick={() => setPreviewEvidence(evidence)}>Preview next week</button>}
-    {preview && check.repeat && <section aria-label="Next week preview">
+    {!preview && <button type="button" disabled={!check.repeat || !!conflicts.length} onClick={() => setPreviewEvidence(evidence)}>Preview next week</button>}
+    {preview && check.repeat && !conflicts.length && <section aria-label="Next week preview">
       <h4>Week of {dateText(check.repeat.startDate)}</h4>
       <p>Current schedule {check.repeat.previousTotalMiles} mi{paceLabel(check.repeat)}</p>
       {check.increase ? check.increase.days.map(day => {
         const previous = check.repeat?.days.find(run => run.day === day.day);
         return previous && previous.miles !== day.miles && <p key={day.date}><strong>{dateText(day.date)} · {previous.miles} → {day.miles} mi</strong>. Your other runs keep their distances.</p>;
       }) : <p>Repeat the same distances on your usual days.</p>}
+      <OptionalSummary start={start} selection={optionalDays} required={check.repeat.totalMiles} increase={check.increase?.totalMiles} />
       <details open={!direct}><summary>Compare the full week</summary><Schedule repeat={check.repeat} increase={check.increase} /></details>
       {canCompare && <button type="button" onClick={() => setComparing(true)}>Compare a marathon date</button>}
       <button type="button" onClick={() => setPreviewEvidence(null)}>Cancel next week preview</button>

@@ -1,3 +1,4 @@
+import { isOptionalFiveDayRun } from "../domain/training/developmentWeekIds";
 import {
   useEffect,
   useMemo,
@@ -308,6 +309,7 @@ function parseStartingDistance(value: string, unit: DistanceUnit) {
 }
 
 function workoutName(workout: PlannedWorkout): string {
+  if (isOptionalFiveDayRun(workout)) return "Optional easy run";
   if (workout.kind === "walk_run") return "Walk/run";
   if (workout.kind === "rest") return "Rest";
   return `${workout.purpose[0].toUpperCase()}${workout.purpose.slice(1)} run`;

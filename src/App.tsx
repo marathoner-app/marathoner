@@ -33,6 +33,7 @@ import type { AccountDeletionRequestAcceptedResult } from "./domain/materialComm
 import {
   createUserId,
   selectNextPlannedWorkout,
+  selectUpcomingOptionalRuns,
   type GeneratedPlanEntityProjection,
   type GeneratedPlanResultV1,
   type UserId,
@@ -842,6 +843,9 @@ function TrainingScreens({
             onRefreshCalendar={calendarDelayed ? () => void training.reload() : undefined}
             plan={planSurfaceData.activePlan}
             workout={nextWorkout}
+            optionalRuns={training.profile ? selectUpcomingOptionalRuns(
+              planSurfaceData.activePlan, planSurfaceData.workouts, training.profile.timeZone,
+            ) : []}
             distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
             onOpenPlan={() => onOpenSection("plan")}
           />

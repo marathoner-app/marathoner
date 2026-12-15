@@ -1,3 +1,4 @@
+import { isOptionalFiveDayRun } from "./developmentWeekIds.js";
 import { createDateOnly, type DateOnly, type IanaTimeZone } from "./dates.js";
 import type { PlannedWorkout, TrainingPlan } from "./types.js";
 
@@ -24,31 +25,47 @@ function dateOnlyInTimeZone(
   return createDateOnly(`${value.year}-${value.month}-${value.day}`);
 }
 
+function upcomingWorkouts(
+  plan: TrainingPlan | null,
+  workouts: readonly PlannedWorkout[],
+  timeZone: IanaTimeZone,
+  instant = new Date(),
+): PlannedWorkout[] {
+  if (plan === null || plan.status !== "active") {
+    return [];
+  }
+
+  const currentDate = dateOnlyInTimeZone(timeZone, instant);
+
+  return workouts
+    .filter(
+      (workout) =>
+        workout.planId === plan.id &&
+        workout.userId === plan.userId &&
+        workout.status === "planned" &&
+        workout.scheduledDate >= currentDate,
+    )
+    .sort(
+      (left, right) =>
+        left.scheduledDate.localeCompare(right.scheduledDate) ||
+        left.id.localeCompare(right.id),
+    );
+}
+
 export function selectNextPlannedWorkout(
   plan: TrainingPlan | null,
   workouts: readonly PlannedWorkout[],
   timeZone: IanaTimeZone,
   instant = new Date(),
 ): PlannedWorkout | null {
-  if (plan === null || plan.status !== "active") {
-    return null;
-  }
+  return upcomingWorkouts(plan, workouts, timeZone, instant).find(run => !isOptionalFiveDayRun(run)) ?? null;
+}
 
-  const currentDate = dateOnlyInTimeZone(timeZone, instant);
-
-  return (
-    workouts
-      .filter(
-        (workout) =>
-          workout.planId === plan.id &&
-          workout.userId === plan.userId &&
-          workout.status === "planned" &&
-          workout.scheduledDate >= currentDate,
-      )
-      .sort(
-        (left, right) =>
-          left.scheduledDate.localeCompare(right.scheduledDate) ||
-          left.id.localeCompare(right.id),
-      )[0] ?? null
-  );
+export function selectUpcomingOptionalRuns(
+  plan: TrainingPlan | null,
+  workouts: readonly PlannedWorkout[],
+  timeZone: IanaTimeZone,
+  instant = new Date(),
+): PlannedWorkout[] {
+  return upcomingWorkouts(plan, workouts, timeZone, instant).filter(isOptionalFiveDayRun);
 }

@@ -1,3 +1,4 @@
+import { checkOptionalFiveDayWeek } from "./optionalFiveDayWeek";
 import { checkSevenDayWeek } from "./sevenDayWeek";
 import { checkFourDayBase, checkFourDayTraining, checkFifthDay, checkSplitCallable } from "./fourDayTraining";
 import { checkFiveDayMarathon } from "./fiveDayMarathon";
@@ -51,6 +52,12 @@ async function completeEstablishedProfile(page: Page, longest = "9", compareFive
   await page.getByRole("button", { name: "Complete setup", exact: true }).click();
   if (compareFive) await page.getByRole("button", { name: "Compare five days" }).click();
 }
+
+test("optional outings preserve five required runs through the next approval", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkOptionalFiveDayWeek(page, () => completeEstablishedProfile(page));
+});
 
 for (const realClock of [true, false]) {
   test("seven-day maintenance " + (realClock ? "saves through the callable" : "repeats after a full week in Track"), async ({ page }) => {

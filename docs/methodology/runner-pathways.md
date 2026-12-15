@@ -292,6 +292,10 @@ and [adaptation contract](../architecture/adaptation-evaluation-contract.md).
    of the other days. Show each on its chosen calendar date as “Optional”
    and preserve that label on reload. An optional run can pass without a
    missed-workout flag or a make-up suggestion.
+   In the local five-day base example, Monday and Friday each offer
+   two easy miles. Choose them separately for each week. The five
+   required distances and the saved goal stay the same. See the
+   [worked calendar checks](internal-plan-rehearsal.md#optional-runs-in-a-five-day-base-week).
    Let the runner optionally set a firm time limit for
    any weekday. Check every week of the proposed plan before approval. For
    each conflict, show the week, day, planned duration and limit. A workout
