@@ -58,8 +58,10 @@ export async function checkBeginnerJourney(page: Page) {
   await details.getByRole("button", {name: "Close"}).click();
 
   await button("Track").click();
+  await page.getByRole("link", { name: "Add shoes", exact: true }).click();
   await page.getByLabel("Shoe name", {exact: true}).fill("First running shoes");
   await button("Add shoe").click();
+  await page.getByRole("link", { name: "Return to logging" }).click();
   const form = page.getByRole("form", {name: "Log a completed run"});
   const shoes = form.getByLabel("Running shoes");
   await see(shoes.getByRole("option", {name: /First running shoes/})).toBeAttached();

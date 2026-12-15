@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   calculateShoeDistance,
   COMPLETED_RUN_NOTES_MAX_LENGTH,
@@ -344,6 +345,8 @@ export default function ShoeTracker({
   onDeleteRun,
   initialFocusTarget = null,
 }: ShoeTrackerProps) {
+  const [view, setView] = useState<"runs" | "shoes">("runs");
+  const handledTarget = useRef<ShoeTrackerInitialFocusTarget | null>(null);
   const [newShoe, setNewShoe] = useState("");
   const [startingDistance, setStartingDistance] = useState("0");
   const [runDate, setRunDate] = useState<string>(today);
@@ -419,14 +422,27 @@ export default function ShoeTracker({
   }, [editingRunId]);
 
   useEffect(() => {
-    if (initialFocusTarget?.kind === "log-run") {
+    if (!initialFocusTarget) {
+      handledTarget.current = null;
+      return;
+    }
+    if (handledTarget.current === initialFocusTarget) return;
+    // A missing or no-longer-available run must not keep pulling the runner out of Shoes.
+    if (initialFocusTarget.kind === "review-run" && !runs.some(run => run.id === initialFocusTarget.runId)) return;
+    if (view !== "runs") {
+      setView("runs");
+      return;
+    }
+    if (initialFocusTarget.kind === "log-run") {
+      handledTarget.current = initialFocusTarget;
       runDateInputRef.current?.focus();
       return;
     }
 
-    if (initialFocusTarget?.kind === "review-run") {
+    if (initialFocusTarget.kind === "review-run") {
       const reviewButton = editRunButtonRefs.current.get(initialFocusTarget.runId);
       if (reviewButton) {
+        handledTarget.current = initialFocusTarget;
         reviewButton.focus();
         return;
       }
@@ -434,7 +450,9 @@ export default function ShoeTracker({
       const targetRun = runs.find((run) => run.id === initialFocusTarget.runId);
       if (targetRun) setRunHistoryDate(getRunLocalDate(targetRun));
     }
-  }, [initialFocusTarget, runHistoryDate, runs]);
+  }, [initialFocusTarget, runHistoryDate, runs, view]);
+
+  const feedbackView = ["log", "history", "run"].includes(feedbackLocation.kind) ? "runs" : "shoes";
 
   const renderFeedback = (location: FeedbackLocation) => {
     // A date edit can move the result outside the current history filter.
@@ -670,9 +688,22 @@ export default function ShoeTracker({
         <a href="#track-shoes" onClick={(event) => { event.preventDefault(); shoeMileageHeadingRef.current?.focus(); }}>Shoes</a>
         <a href="#logged-runs-heading" onClick={(event) => { event.preventDefault(); loggedRunsHeadingRef.current?.focus(); }}>History</a>
       </nav>
-      <div className="tracker">
+      <div className="track-views" role="group" aria-label="Track view">
+        <button type="button" aria-pressed={view === "runs"} onClick={() => setView("runs")}>Runs</button>
+        <button type="button" aria-pressed={view === "shoes"} onClick={() => setView("shoes")}>Shoes</button>
+      </div>
+      <div className="track-other-feedback" aria-live="polite">
+        {view !== feedbackView && error && (
+          <p className="training-error">Check {feedbackView === "runs" ? "Runs" : "Shoes"} for a save error.</p>
+        )}
+        {view === "shoes" && hasPendingRunSave && <p>Open Runs to confirm your last save.</p>}
+      </div>
+      <div className="tracker" data-view={view}>
       <div className="entry training-primary-surface">
-        <h2 id="track-log" className="training-card-heading">Log a completed run</h2>
+        <div className="track-log-heading">
+          <h2 id="track-log" className="training-card-heading">Log a completed run</h2>
+          <a href="#logged-runs-heading" onClick={(event) => { event.preventDefault(); loggedRunsHeadingRef.current?.focus(); }}>History</a>
+        </div>
         {runSaveConfirmation && (
           <p className="run-save-confirmation" role="status">
             {runSaveConfirmation}
@@ -701,7 +732,11 @@ export default function ShoeTracker({
         {activeShoes.length === 0 && (
           <p className="training-empty-state">
             Add your current running shoes before logging a run.{" "}
-            <a href="#track-add-shoes" onClick={(event) => { event.preventDefault(); shoeNameInputRef.current?.focus(); }}>Add shoes</a>
+            <a href="#track-add-shoes" onClick={(event) => {
+              event.preventDefault();
+              flushSync(() => setView("shoes"));
+              shoeNameInputRef.current?.focus();
+            }}>Add shoes</a>
           </p>
         )}
         <form
@@ -918,7 +953,11 @@ export default function ShoeTracker({
             {pendingAction === "add-shoe" ? "Adding shoe…" : "Add shoe"}
           </button>
         </form>
-        <a className="track-return-link" href="#track-log" onClick={(event) => { event.preventDefault(); runDateInputRef.current?.focus(); }}>Return to logging</a>
+        <a className="track-return-link" href="#track-log" onClick={(event) => {
+          event.preventDefault();
+          flushSync(() => setView("runs"));
+          runDateInputRef.current?.focus();
+        }}>Return to logging</a>
 
         {activeShoes.length > 0 && (
           <div className="shoe-default-control">

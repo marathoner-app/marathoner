@@ -8,6 +8,12 @@
   gap: 2rem;
 }
 
+.track-views,
+.track-log-heading a,
+.track-other-feedback {
+  display: none;
+}
+
 .track-section-navigation {
   display: flex;
   flex-wrap: wrap;
@@ -36,7 +42,7 @@
   min-width: 0;
 }
 
-.entry > .training-card-heading {
+.track-log-heading {
   margin-bottom: 1.5rem;
 }
 
@@ -707,11 +713,70 @@
 }
 
 @media (max-width: 768px) {
+  .track-section-navigation,
+  .tracker[data-view="runs"] > .shoe-tracking,
+  .tracker[data-view="shoes"] > :is(.entry, .run-history) {
+    display: none;
+  }
+
+  .track-views {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    margin: -0.75rem 0 1rem;
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-large);
+  }
+
+  .track-views button {
+    transition: none;
+    min-height: 44px;
+    padding: 0.375rem;
+    color: var(--app-muted);
+    background: transparent;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .track-views button[aria-pressed="true"] {
+    color: var(--app-ink);
+    background: var(--app-border);
+  }
+
+  .track-log-heading h2 {
+    margin: 0;
+  }
+
+  .track-log-heading {
+    margin-bottom: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .track-log-heading a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--app-accent);
+  }
+
+  .track-other-feedback {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .tracker[data-view="shoes"] {
+    grid-template-areas: "shoes";
+  }
+
   .tracker {
-    grid-template-areas:
-      "entry"
-      "shoes"
-      "history";
+    grid-template-areas: "entry" "history";
     grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
   }
