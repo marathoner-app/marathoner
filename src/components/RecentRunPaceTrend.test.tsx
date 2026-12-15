@@ -3,6 +3,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import {
   createCompletedRunId,
   createDateOnly,
+  createDistanceMeters,
+  createHeartRateBpm,
   createUtcDateTime,
   type RecentRunPacePoint,
 } from "../domain/training";
@@ -36,12 +38,14 @@ const points: RecentRunPacePoint[] = [
     runId: createCompletedRunId("run-1"),
     runDate: createDateOnly("2026-10-20"),
     startedAt: createUtcDateTime("2026-10-20T15:00:00Z"),
+    distance: createDistanceMeters(5000),
     pace: { secondsPerUnit: 540, unit: "mile" },
   },
   {
     runId: createCompletedRunId("run-2"),
     runDate: createDateOnly("2026-10-22"),
     startedAt: createUtcDateTime("2026-10-22T15:00:00Z"),
+    distance: createDistanceMeters(5000),
     pace: { secondsPerUnit: 525, unit: "mile" },
   },
 ];
@@ -157,4 +161,31 @@ it("resizes after its carousel card becomes active", () => {
   );
 
   expect(chart.resize).toHaveBeenCalledOnce();
+});
+
+it("keeps a missing reading between recorded averages and shows the exact gap", () => {
+  const mixed = [
+    { ...points[0], averageHeartRateBpm: createHeartRateBpm(142) },
+    points[1],
+    { ...points[1], runId: createCompletedRunId("later"), averageHeartRateBpm: createHeartRateBpm(155) },
+  ];
+  render(<RecentRunPaceTrend points={mixed} distanceUnit="mile" isCarouselCardActive
+    showHeartRate onChangeMetric={vi.fn()} />);
+  expect(chart.setOption).toHaveBeenCalledWith(expect.objectContaining({
+    series: [expect.objectContaining({ data: [142, "-", 155], connectNulls: false })],
+  }), { notMerge: true });
+  expect(screen.getByRole("cell", { name: "No reading" })).toBeInTheDocument();
+  expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", expect.stringContaining("155 bpm"));
+});
+
+it("keeps a single average visible and avoids a chart when no readings exist", () => {
+  const props = { distanceUnit: "mile" as const, isCarouselCardActive: true, showHeartRate: true, onChangeMetric: vi.fn() };
+  const view = render(<RecentRunPaceTrend {...props} points={points} />);
+  expect(screen.getByText(/No average heart rate/)).toBeVisible();
+  expect(initializeChart).not.toHaveBeenCalled();
+  view.rerender(<RecentRunPaceTrend {...props} points={[{ ...points[0], averageHeartRateBpm: createHeartRateBpm(141) }]} />);
+  expect(screen.getByRole("cell", { name: "141 bpm" })).toBeInTheDocument();
+  expect(chart.setOption).toHaveBeenCalledWith(expect.objectContaining({
+    series: [expect.objectContaining({ data: [141] })],
+  }), { notMerge: true });
 });

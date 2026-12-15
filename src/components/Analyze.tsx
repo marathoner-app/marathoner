@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type UIEvent,
 } from "react";
@@ -40,6 +41,12 @@ import type { AnalyzeDashboardEditorController } from "./useAnalyzeDashboardEdit
 const WeeklyDistanceTrend = lazy(() => import("./WeeklyDistanceTrend"));
 const RecentRunPaceTrend = lazy(() => import("./RecentRunPaceTrend"));
 const analyzeDashboardCompactor = getCompactor(null, false, true);
+
+const phoneLayout = typeof window !== "undefined" ? window.matchMedia?.("(max-width: 768px)") : undefined;
+function watchPhoneLayout(update: () => void) {
+  phoneLayout?.addEventListener("change", update);
+  return () => phoneLayout?.removeEventListener("change", update);
+}
 
 const ANALYZE_CARD_LABELS = [
   "Latest run",
@@ -172,6 +179,11 @@ export default function Analyze({
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [activeCardIndex, setActiveCardIndex] = useState(0);
+  const isPhone = useSyncExternalStore(watchPhoneLayout, () => phoneLayout?.matches ?? false);
+  const [showHeartRate, setShowHeartRate] = useState(false);
+  const cardLabels = ANALYZE_CARD_LABELS.map(label =>
+    isPhone && showHeartRate && label === "Recent pace" ? "Heart rate" : label,
+  );
   const [keyboardGrabbedWidget, setKeyboardGrabbedWidget] =
     useState<AnalyzeDashboardWidgetId | null>(null);
   const [editorAnnouncement, setEditorAnnouncement] = useState("");
@@ -310,6 +322,8 @@ export default function Analyze({
         <Suspense fallback={<p className="training-status" role="status">Loading recent pace chart...</p>}>
           <RecentRunPaceTrend
             points={recentPace}
+            showHeartRate={isPhone && showHeartRate}
+            onChangeMetric={isPhone ? setShowHeartRate : undefined}
             distanceUnit={distanceUnit}
             isCarouselCardActive={isCarouselCardActive}
           />
@@ -482,7 +496,7 @@ export default function Analyze({
             <div
               className={`analyze-slide analyze-widget analyze-widget--${id}`}
               role="group"
-              aria-label={`${index + 1} of 5: ${ANALYZE_CARD_LABELS[index]}`}
+              aria-label={`${index + 1} of 5: ${cardLabels[index]}`}
               ref={(element) => {
                 cardRefs.current[index] = element;
               }}
@@ -511,12 +525,12 @@ export default function Analyze({
               value={activeCardIndex}
               onChange={(event) => showCard(Number(event.target.value))}
             >
-              {ANALYZE_CARD_LABELS.map((label, index) => (
+              {cardLabels.map((label, index) => (
                 <option key={label} value={index}>{label}</option>
               ))}
             </select>
             <p className="analyze-carousel-status" aria-live="polite">
-              {ANALYZE_CARD_LABELS[activeCardIndex]} · {activeCardIndex + 1} of{" "}
+              {cardLabels[activeCardIndex]} · {activeCardIndex + 1} of{" "}
               {ANALYZE_CARD_LABELS.length}
             </p>
           </div>

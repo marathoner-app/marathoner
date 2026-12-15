@@ -767,3 +767,32 @@ test("keeps the desktop dashboard scrollable with 200% text", async ({ page }) =
   }
   await expectNoHorizontalOverflow(page, "Analyze", "with 200% desktop text");
 });
+
+test("keeps the selected run while switching metrics and scrubbing inside the same phone card", async ({ page }) => {
+  await page.goto("tests/viewport/analyze.html?mode=mixed&shell=1");
+  await showCard(page, "Recent pace", 4);
+  const heartRate = page.getByRole("button", { name: "Heart rate", exact: true });
+  await expectMinimumTouchTarget(heartRate, "heart rate view");
+  await heartRate.click();
+  await expect(page.getByText("Heart rate · 4 of 5")).toBeVisible();
+  const cursor = page.getByRole("slider", { name: "Inspect recent run" });
+  await expect(cursor).toHaveAttribute("aria-valuetext", /Oct 22.*Garmin Connect.*151 bpm/);
+  await cursor.press("ArrowLeft");
+  await expect(cursor).toHaveAttribute("aria-valuetext", /Oct 15.*Apple Health.*No reading/);
+  await page.getByRole("button", { name: "Pace", exact: true }).click();
+  await expect(cursor).toHaveAttribute("aria-valuetext", /Oct 15.*5:38 \/km/);
+  await heartRate.click();
+  await expect(cursor).toHaveValue("6");
+  await dragTouchHorizontally(page, cursor);
+  await expect.poll(async () => Number(await cursor.inputValue())).toBeLessThan(4);
+  await expect(page.getByText("Heart rate · 4 of 5")).toBeVisible();
+  await cursor.press("End");
+  await expect(cursor).toHaveValue("7");
+  await page.getByText("View heart rate data").click();
+  await expect(page.getByRole("row", { name: /2026-10-15.*No reading/ })).toBeVisible();
+  await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+  await expectPhoneAnalyzeFrame(page, "with the enlarged heart rate table");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(heartRate).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Recent Pace" })).toBeVisible();
+});

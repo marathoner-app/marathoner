@@ -146,6 +146,11 @@ const dashboardShoe: Shoe = {
 };
 
 const search = new URLSearchParams(window.location.search);
+const mixedRuns = dashboardRuns.map((run, index): CompletedRun => ({
+  ...run,
+  importProvider: index % 2 === 0 ? "garmin_connect" : "apple_health",
+  averageHeartRateBpm: index === 1 ? undefined : run.averageHeartRateBpm,
+}));
 const useDashboardData = search.get("mode") === "dashboard";
 const useSignedInShell = search.get("shell") === "1";
 
@@ -153,7 +158,7 @@ export function AnalyzeFixture() {
   const editor = useAnalyzeDashboardEditor("viewport-runner");
   const analyze = (
     <Analyze
-      runs={useDashboardData ? dashboardRuns : [laterRun, run]}
+      runs={search.get("mode") === "mixed" ? mixedRuns : useDashboardData ? dashboardRuns : [laterRun, run]}
       shoes={useDashboardData ? [{
         ...dashboardShoe,
         name: search.get("text") === "long"
