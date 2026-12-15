@@ -3,14 +3,17 @@ import {
   createReturnWeekClient,
   type ReturnWeekRequest,
 } from "./returnWeekClient";
-import { firebaseWeekTransport } from "./firebaseWeekTransport";
+import { firebaseTrainingWeekTransport, firebaseWeekTransport } from "./firebaseWeekTransport";
 
 const transport =
   firebaseWeekTransport<ReturnWeekRequest>("internalReturnWeek");
 
+const trainingTransport = firebaseTrainingWeekTransport<ReturnWeekRequest>("internalReturnWeek");
+
 export function createFirebaseReturnWeekClient(
   ownerId: string,
   deviceTimeZone: IanaTimeZone,
+  personal = false,
 ) {
-  return createReturnWeekClient(ownerId, transport, deviceTimeZone);
+  return createReturnWeekClient(ownerId, personal ? trainingTransport : transport, deviceTimeZone);
 }

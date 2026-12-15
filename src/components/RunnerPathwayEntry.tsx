@@ -6,7 +6,8 @@ import {
   type IanaTimeZone,
 } from "../domain/training/dates";
 import { createFirebaseFirstBaseWeekClient } from "../services/firebaseFirstBaseWeekClient";
-import type { UserProfile } from "../domain/training/types";
+import { useReturnCalendarClient } from "../training/useReturnCalendarClient";
+import type { UserProfile, CompletedRun } from "../domain/training/types";
 import type { TrainingPlanId } from "../domain/training/identifiers";
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { createFirebaseLearnToRunClient } from "../services/firebaseLearnToRunClient";
@@ -25,6 +26,7 @@ const raceTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("internalTh
 
 type Pathway = "first-runs" | "two-days" | "return" | "base" | "marathon";
 export interface RunnerPathwayEntryProps {
+  readonly returnRuns?: readonly CompletedRun[];
   readonly directPath?: Pathway;
   readonly entryPoint: "setup" | "first-week" | "training-check";
   readonly ownerId: string;
@@ -34,7 +36,7 @@ export interface RunnerPathwayEntryProps {
   readonly baseWeekActive?: boolean;
 }
 
-export default function RunnerPathwayEntry({ directPath, entryPoint, ownerId, timeZone, profile, activePlanId, baseWeekActive }: RunnerPathwayEntryProps) {
+export default function RunnerPathwayEntry({ returnRuns, directPath, entryPoint, ownerId, timeZone, profile, activePlanId, baseWeekActive }: RunnerPathwayEntryProps) {
   const id = useId();
   const baseButton = useRef<HTMLButtonElement>(null);
   const starterButton = useRef<HTMLButtonElement>(null);
@@ -62,16 +64,19 @@ export default function RunnerPathwayEntry({ directPath, entryPoint, ownerId, ti
   const personalTwoDay = activePlanId == null || activePlanId === developmentWeekPlanIds.twoDay;
   const twoDayStorage = useMemo(() => createFirebaseTwoDayFoundationClient(ownerId, zone, personalTwoDay), [ownerId, zone, personalTwoDay]);
   const twoDayClient = useTwoDayCalendarClient(twoDayStorage, personalTwoDay);
-  const returnClient = useMemo(
-    () => createFirebaseReturnWeekClient(ownerId, deviceZone),
-    [ownerId, deviceZone],
+  const personalReturn = returnRuns !== undefined && directPath === "return" &&
+    (!activePlanId || activePlanId === developmentWeekPlanIds.returning);
+  const returnStorage = useMemo(
+    () => createFirebaseReturnWeekClient(ownerId, zone, personalReturn),
+    [ownerId, zone, personalReturn],
   );
+  const returnClient = useReturnCalendarClient(returnStorage, personalReturn);
 
   const raceClient = useMemo(() => {
-    if (active === "return") return createThreeDayCalendarClient(ownerId, "returnWeek", deviceZone, returnClient, raceTransport);
+    if (active === "return" && !personalReturn) return createThreeDayCalendarClient(ownerId, "returnWeek", deviceZone, returnClient, raceTransport);
     if (active === "base" || active === "marathon") return createThreeDayCalendarClient(ownerId, personalBase ? "trainingFirstBaseWeek" : "firstBaseWeek", deviceZone, baseClient, raceTransport);
     return null;
-  }, [active, ownerId, deviceZone, returnClient, baseClient, personalBase]);
+  }, [active, ownerId, deviceZone, personalReturn, returnClient, baseClient, personalBase]);
 
   useEffect(() => {
     if (!active) return;
@@ -155,7 +160,8 @@ export default function RunnerPathwayEntry({ directPath, entryPoint, ownerId, ti
         </button>
         <div id={id + "-return"} hidden={active !== "return"}>
           {active === "return" && (
-            <ReturnWeekRehearsal today={today} client={returnClient} onReviewRoutine={() => openBaseWeek()} />
+            <ReturnWeekRehearsal today={today} client={returnClient} runs={personalReturn ? returnRuns : undefined}
+              onReviewRoutine={personalReturn ? undefined : () => openBaseWeek()} />
           )}
         </div>
       </section>

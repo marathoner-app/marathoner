@@ -216,3 +216,23 @@ describe("returning from three weeks away", () => {
     expect(screen.queryByRole("button", { name: "Check in on this week" })).toBeNull();
   });
 });
+
+it("reloads the accepted personal week after a lost response without submitting again", async () => {
+  const user = userEvent.setup();
+  const client = account(firstWeek);
+  const next = weekAfter(firstWeek, "build");
+  client.save.mockImplementationOnce(async () => {
+    client.load.mockResolvedValue(next);
+    throw new Error("Response lost");
+  });
+  render(<ReturnWeekRehearsal today={firstFriday} client={client} runs={[]} />);
+  await completeOutings(user, firstWeek);
+  await user.selectOptions(combo(/like to preview/), "build");
+  await user.selectOptions(combo(/comfortably repeat/), "yes");
+  await user.click(button("Preview next week"));
+  await user.click(button("Accept this week"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("could not be confirmed");
+  await user.click(button("Reload saved week"));
+  expect(await screen.findByRole("region", { name: "Saved return week" })).toHaveTextContent("60 minutes this week");
+  expect(client.save).toHaveBeenCalledTimes(1);
+});

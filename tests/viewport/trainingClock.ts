@@ -4,6 +4,7 @@ import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { executeLearnToRun } from "../../functions/src/learnToRun";
+import { executeReturnWeek } from "../../functions/src/returnWeek";
 import { executeTwoDayFoundation } from "../../functions/src/twoDayFoundation";
 import { executeFirstBaseWeek } from "../../functions/src/firstBaseWeek";
 
@@ -19,6 +20,7 @@ export async function installTrainingClock(page: Page) {
     ["internalLearnToRun", executeLearnToRun],
     ["internalFirstBaseWeek", executeFirstBaseWeek],
     ["internalTwoDayFoundation", executeTwoDayFoundation],
+    ["internalReturnWeek", executeReturnWeek],
   ] as const;
   const origin = "http://127.0.0.1:" + (process.env.TRAINING_TEST_FUNCTIONS_PORT ?? "5001");
   let now = new Date();

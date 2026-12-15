@@ -29,6 +29,8 @@ describe("Home Training Check", () => {
     expect(runnerReviewPath(profile, null, false, true, true)).toBe("two-days");
     expect(runnerReviewPath(profile, developmentWeekPlanIds.fiveDay, false, true, true)).toBeNull();
     expect(runnerReviewPath(profile, planId, false, true, false)).toBeNull();
+    expect(runnerReviewPath(profile, developmentWeekPlanIds.returning, true, false, false)).toBe("return");
+    expect(runnerReviewPath(profile, developmentWeekPlanIds.returning, true, true, false)).toBeNull();
     expect(runnerReviewPath({...profile, experienceLevel: "returning"}, null, false, false, false)).toBe("return");
   });
   it("uses a uniquely linked same-day outing and leaves the unlogged one unanswered", () => {

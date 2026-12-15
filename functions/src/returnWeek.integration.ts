@@ -5,9 +5,11 @@ import { initializeApp, deleteApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth'
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { createCompletedRunId } from '../../src/domain/training/identifiers.js'
+import { developmentWeekPlanIds, developmentWeekWorkoutId } from '../../src/domain/training/developmentWeekIds.js'
 import { returnBaseOpening } from '../../src/domain/training/baseWeekCheck.js'
 import { savedBaseBlock } from '../../src/domain/training/baseWeekProgress.js'
-import { createDateOnly, createIanaTimeZone, dateOnlyInTimeZone, type DateOnly } from '../../src/domain/training/dates.js'
+import { createDateOnly, createIanaTimeZone, createUtcDateTime, dateOnlyInTimeZone, type DateOnly } from '../../src/domain/training/dates.js'
 import { weekdays } from '../../src/domain/training/rehearsalWeekCalendar.js'
 import {
   RETURN_WEEK_VERSION, type ReturnWeekAction, type SavedReturnWeek,
@@ -191,4 +193,68 @@ it('rechecks the local date, persists the two post-return weeks and reopens the 
   })
   await expect(execute(load(ownerId))).rejects.toMatchObject({ code: 'failed-precondition' })
   expect((await db.doc(`users/${ownerId}/internalRehearsals/firstBaseWeek`).get()).exists).toBe(false)
+})
+
+it('links the reviewed Track record and publishes exactly once, independently of practice', async () => {
+  const ownerId = 'return-calendar-' + randomUUID()
+  await approve(ownerId)
+  const owner = db.collection('users').doc(ownerId)
+  const date = createDateOnly('2026-12-14')
+  const start = startOn(date)
+  const updatedAt = createUtcDateTime('2026-12-14T18:00:00.000Z')
+  const id = createCompletedRunId('first-run')
+  const recordedRun = { id, updatedAt }
+  const scheduled = owner.collection('plans').doc(developmentWeekPlanIds.returning)
+  const state = owner.collection('planState').doc('active')
+  const firstWorkout = scheduled.collection('workouts').doc(developmentWeekWorkoutId(date))
+  const run = owner.collection('runs').doc(id)
+  const execute = (data: unknown) => executeReturnWeek({
+    database: db, ownerId, appVerified: true, enabled: true, data, now: () => new Date('2026-12-14T20:00:00Z'),
+  })
+  const practice = save(ownerId, 0, start, date)
+  await execute(practice)
+  const personal = { ...save(ownerId, 0, { ...start, recordedRun }, date), trainingWeek: true }
+  const read = { ...load(ownerId), trainingWeek: true }
+  expect((await execute(read)).plan).toBeNull()
+  await expect(execute({ ...practice, trainingWeek: true })).rejects.toMatchObject({ code: 'failed-precondition' })
+  await expect(execute(personal)).rejects.toMatchObject({ code: 'failed-precondition' })
+  expect((await owner.collection('runs').get()).empty).toBe(true)
+  const timestamp = Timestamp.fromDate(new Date(updatedAt))
+  const document = {
+    userId: ownerId, schemaVersion: 1, startedAt: timestamp, timeZone: zone, durationSeconds: 1200,
+    distanceMeters: 3200, createdAt: timestamp, updatedAt: timestamp, notes: 'Original notes', shoeId: 'pair',
+  }
+  for (const change of [
+    { userId: 'other' }, { unusualPain: true }, { updatedAt: Timestamp.fromMillis(timestamp.toMillis() + 1) },
+    { durationSeconds: 900 }, { plannedWorkoutId: 'linked', plannedWorkoutPlanId: 'existing' },
+    { startedAt: Timestamp.fromDate(new Date('2026-12-14T01:00:00Z')) },
+  ]) {
+    await run.set({ ...document, ...change })
+    await expect(execute(personal)).rejects.toMatchObject({ code: 'failed-precondition' })
+  }
+  await run.set(document)
+  const existing = owner.collection('plans').doc('other')
+  await existing.set({ status: 'active' })
+  await expect(execute(personal)).rejects.toMatchObject({ code: 'failed-precondition' })
+  expect((await existing.get()).get('status')).toBe('active')
+  await existing.delete()
+  await expect(execute({ ...save(ownerId, 0, { ...start, recordedRun, safety: 'concern' }, date), trainingWeek: true }))
+    .rejects.toMatchObject({ code: 'invalid-argument' })
+  expect((await state.get()).exists).toBe(false)
+  expect((await scheduled.get()).exists).toBe(false)
+  expect((await firstWorkout.get()).exists).toBe(false)
+  expect((await run.get()).data()).toEqual(document)
+  expect((await execute(read)).plan).toBeNull()
+
+  const [accepted, retried] = await Promise.all([execute(personal), execute(personal)])
+  expect(retried).toEqual(accepted)
+  expect(await execute(read)).toEqual(accepted)
+  expect((await state.get()).get('activePlanRevision')).toBe(1)
+  expect((await scheduled.collection('workouts').get()).size).toBe(3)
+  expect((await firstWorkout.get()).data()).toMatchObject({ status: 'completed', targetDurationSeconds: 1200 })
+  expect((await firstWorkout.collection('completionState').doc('current').get()).get('completedRunId')).toBe(id)
+  expect((await run.get()).data()).toMatchObject({ plannedWorkoutPlanId: scheduled.id, plannedWorkoutId: firstWorkout.id,
+    notes: 'Original notes', shoeId: 'pair' })
+  expect((await owner.collection('runs').get()).size).toBe(1)
+  await expect(execute({ ...personal, requestId: randomUUID() })).rejects.toMatchObject({ code: 'aborted' })
 })

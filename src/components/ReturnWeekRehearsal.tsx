@@ -10,7 +10,9 @@ import {
   type SavedReturnWeek,
   type ReturnWeekAction,
 } from "../domain/training/returnWeek";
-import type { Weekday } from "../domain/training/types";
+import { getRunLocalDate } from "../domain/training/calculations";
+import { developmentWeekPlanIds, developmentWeekWorkoutId } from "../domain/training/developmentWeekIds";
+import type { CompletedRun, Weekday } from "../domain/training/types";
 import type { ReturnWeekClient } from "../services/returnWeekClient";
 import MinutesAndMiles from "./MinutesAndMiles";
 import { BaseWeekCheckForm, BaseWeekFollowUpSchedule } from "./BaseWeekCheck";
@@ -104,18 +106,35 @@ function minuteField(name: string, label: string, max?: number) {
     </label>
   );
 }
+type TrackEvidence = { runs?: readonly CompletedRun[] };
+function recordedRun({ id, updatedAt }: CompletedRun) {
+  return { id, updatedAt };
+}
+
 function Opening({
   today,
+  runs,
   review,
   onEdit,
-}: { today: DateOnly } & Pick<Editor, "review" | "onEdit">) {
+}: TrackEvidence & { today: DateOnly } & Pick<Editor, "review" | "onEdit">) {
   const availableDays = useTrainingCheck()?.days;
   const suggestedDays = availableDays?.length === 3 ? availableDays : null;
   const [mode, setMode] = useState("");
+  const candidates = runs?.filter(run => run.duration === 20 * 60 && !run.plannedWorkoutId &&
+    !run.plannedWorkoutPlanId && !run.unusualPain && getRunLocalDate(run) <= today);
+  if (candidates?.length === 0) {
+    return <>
+      <h2>Your first week back</h2>
+      <p>This week starts with an unplanned 20-minute run from Track. We don’t see a matching run yet.</p>
+      <p>If you’ve done it and haven’t recorded it yet, log it in Track and come back here.
+        If it’s already there, check the entry instead of logging it again.</p>
+    </>;
+  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const date = data.get("date");
+    const run = candidates?.find(item => item.id === data.get("runId"));
+    const date = run ? getRunLocalDate(run) : data.get("date");
     if (!isDateOnly(date)) return;
     const familiarMode: Start["mode"] =
       mode === "run_walk"
@@ -130,6 +149,7 @@ function Opening({
       confirmedScenario: data.has("confirmed"),
       days: (Object.keys(days) as Weekday[]).filter((day) => data.getAll("days").includes(day)),
       firstRunDate: date,
+      ...(run && { recordedRun: recordedRun(run) }),
       shorterMinutes: Number(data.get("minutes")),
       mode: familiarMode,
       ...safeAndRepeatable(data),
@@ -157,10 +177,26 @@ function Opening({
             <input type="checkbox" name="confirmed" /> This matches my return to running
           </span>
         </label>
-        <label>
-          Date of the 20-minute return run
-          <input type="date" name="date" max={today} required />
-        </label>
+        {candidates ? (
+          <label>
+            First 20-minute run back from Track
+            <select name="runId" required defaultValue={candidates.length === 1 ? candidates[0].id : ""}>
+              <option value="">Choose a run</option>
+              {candidates.map(run => (
+                <option key={run.id} value={run.id}>
+                  {showDate(getRunLocalDate(run))} · {new Date(run.startedAt).toLocaleTimeString("en-US", {
+                    hour: "numeric", minute: "2-digit", timeZone: run.timeZone,
+                  })} · 20 min
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label>
+            Date of the 20-minute return run
+            <input type="date" name="date" max={today} required />
+          </label>
+        )}
       </fieldset>
       <fieldset>
         <legend>Your three usual running days</legend>
@@ -212,11 +248,12 @@ function Opening({
 
 function CheckIn({
   saved,
+  runs,
   today,
   review,
   onEdit,
   cancel,
-}: Omit<Editor, "saved"> & { saved: SavedReturnWeek; today: DateOnly }) {
+}: TrackEvidence & Omit<Editor, "saved"> & { saved: SavedReturnWeek; today: DateOnly }) {
   const evidence = useTrainingCheck();
   const remaining = saved.week.workouts.filter((w) => !w.credited);
   const target = remaining[0].minutes;
@@ -225,7 +262,16 @@ function CheckIn({
   const [choice, setChoice] = useState<Check["choice"]["kind"] | "">("");
   const [reportedSafety, setReportedSafety] = useState<Check["safety"] | "">("");
   const [repeatAnswer, setRepeatAnswer] = useState("");
-  const datedResults = remaining.map(({ date }) => ({ date, status: results[date] || "unknown" }));
+  // Keep the exact evidence reviewed, even if a sync arrives while the form is open.
+  const [linked] = useState(() => new Map(remaining.map(({ date }) => {
+    const match = runs?.find(run => run.plannedWorkoutPlanId === developmentWeekPlanIds.returning &&
+      run.plannedWorkoutId === developmentWeekWorkoutId(date) && getRunLocalDate(run) === date);
+    return [date, match];
+  })));
+  const datedResults = remaining.map(({ date }) => {
+    const run = linked.get(date);
+    return { date, status: results[date] || "unknown", ...(run && { recordedRun: recordedRun(run) }) };
+  });
   const allMissed = datedResults.every(
     ({ status }) => status === "missed" || status === "travel_miss",
   );
@@ -286,9 +332,11 @@ function CheckIn({
         {saved.week.kind === "return" && (
           <p>Your first 20-minute run is already counted. Check in on the remaining two outings.</p>
         )}
-        {remaining.map(({ date, minutes }) => (
-          <label key={date}>
+        {remaining.map(({ date, minutes }) => {
+          const logged = linked.get(date);
+          return <label key={date}>
             {showDate(date)} · {minutes} min
+            {logged && <span>From Track · {Number((logged.duration / 60).toFixed(1))} min logged</span>}
             <select
               name={date}
               value={results[date] ?? ""}
@@ -299,8 +347,8 @@ function CheckIn({
             >
               {options(outcomes)}
             </select>
-          </label>
-        ))}
+          </label>;
+        })}
         {allMissed ? (
           <p>No outings to rate for these dates.</p>
         ) : (
@@ -456,8 +504,9 @@ function Schedule({ plan }: { plan: SavedReturnWeek }) {
 export default function ReturnWeekRehearsal({
   today,
   client,
+  runs,
   onReviewRoutine,
-}: {
+}: TrackEvidence & {
   today: DateOnly;
   client: ReturnWeekClient;
   onReviewRoutine?: () => void;
@@ -467,7 +516,7 @@ export default function ReturnWeekRehearsal({
       today={today}
       client={client}
       evaluate={evaluateReturnWeek}
-      practiceOnly
+      practiceOnly={runs === undefined}
       label="Return to running"
       previewLabel="Return week preview"
       savedLabel="Saved return week"
@@ -492,9 +541,9 @@ export default function ReturnWeekRehearsal({
             review={(check) => editor.review({ kind: "base_check", check })}
           />
         ) : saved ? (
-          <CheckIn today={today} saved={saved} {...editor} />
+          <CheckIn runs={runs} today={today} saved={saved} {...editor} />
         ) : (
-          <Opening today={today} {...editor} />
+          <Opening runs={runs} today={today} {...editor} />
         )
       }
       changes={(before, after) => <WeekTargetChanges before={(before.followUp && savedBaseBlock(returnBaseOpening(before), before)?.week || before.week).workouts} after={(after.followUp && savedBaseBlock(returnBaseOpening(after), after)?.week || after.week).workouts} />}

@@ -10,6 +10,7 @@ export function runnerReviewPath(profile: UserProfile, planId: string | null, ba
   if (planId === developmentWeekPlanIds.fiveDay) return "five-days";
   if (planId === developmentWeekPlanIds.learnToRun) return base ? "base" : "first-runs";
   if (planId === developmentWeekPlanIds.twoDay && !paired) return "two-days";
+  if (!paired && planId === developmentWeekPlanIds.returning) return "return";
   if (planId) return null;
   if (fitsFiveDayTrainingStart(profile, 24)) return "five-days";
   if (!paired && profile.experienceLevel === "returning") return "return";

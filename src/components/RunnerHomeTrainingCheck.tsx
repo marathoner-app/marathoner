@@ -1,6 +1,7 @@
 import { lazy, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { dateOnlyInTimeZone, type DateOnly } from "../domain/training/dates";
 import { isTwoDayTestFlightAccount } from "../domain/training/testFlightRunnerAccounts";
+import { getFirebaseApp } from "../services/firebaseClient";
 import { useTrainingData } from "../training/useTrainingData";
 import type { RunnerPathwayEntryProps } from "./RunnerPathwayEntry";
 import PathwayTrainingCheck from "./PathwayTrainingCheck";
@@ -41,6 +42,8 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
   if (!profile) return fallback;
   const base = training.workouts.some(w => w.planId === plan?.id && w.phase === "base_building" && w.scheduledDate === lastDate);
   const personalPath = runnerReviewPath(profile, plan?.id ?? null, base, import.meta.env.MODE === "ios-beta", isTwoDayTestFlightAccount(ownerId));
+  const personalReturn = InternalSavedTrainingCheck && personalPath === "return" &&
+    !practiceOnly && getFirebaseApp().options.projectId === "demo-marathoner";
   const ready = training.status === "current" && !training.pendingSources.some(key => ["workouts", "runs", "plans"].includes(key)) && !updating;
   const today = dateOnlyInTimeZone(now, profile.timeZone);
   function renderReview(practice?: { path: "return" | "base" | "marathon"; due: DateOnly | undefined }, refresh?: () => void) {
@@ -61,6 +64,7 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
           <fieldset className="pathway-check-content" disabled={!ready}>
           {path === "five-days" ? fiveDayWeek : <Entry ownerId={ownerId} directPath={path}
             entryPoint={reviewing ? "training-check" : "first-week"} activePlanId={practice ? null : plan?.id ?? null}
+            returnRuns={personalReturn && !practice ? training.runs.filter(run => run.userId === ownerId) : undefined}
             profile={profile} baseWeekActive={!practice && base} timeZone={profile.timeZone} />}
           </fieldset>
         </PathwayTrainingCheck>;
@@ -69,7 +73,7 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
       workouts={training.workouts} runs={training.runs} pathway={check} />;
   }
   if (InternalSavedTrainingCheck) {
-    return <InternalSavedTrainingCheck today={today} enabled={practiceOnly || !plan && profile.experienceLevel !== "not_running" && personalPath !== "five-days" && personalPath !== "two-days"} ownerId={ownerId} zone={profile.timeZone}>{renderReview}</InternalSavedTrainingCheck>;
+    return <InternalSavedTrainingCheck today={today} enabled={practiceOnly || !plan && profile.experienceLevel !== "not_running" && personalPath !== "five-days" && personalPath !== "two-days" && !personalReturn} ownerId={ownerId} zone={profile.timeZone}>{renderReview}</InternalSavedTrainingCheck>;
   }
   return renderReview();
 }
