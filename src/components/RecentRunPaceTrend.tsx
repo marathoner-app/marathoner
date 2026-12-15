@@ -63,7 +63,7 @@ function formatHeartRate(bpm: number | undefined) {
 
 function runLabel(point: RecentRunPacePoint, unit: DistanceUnit) {
   const distance = unit === "mile" ? metersToMiles(point.distance) : metersToKilometers(point.distance);
-  const source = point.importProvider === "garmin" ? "Garmin" :
+  const source = point.importProvider === "garmin_connect" ? "Garmin Connect" :
     point.importProvider === "apple_health" ? "Apple Health" : "Manual";
   return `${formatDate(point.runDate)} · ${Number(distance.toFixed(2))} ${unit === "mile" ? "mi" : "km"} · ${source}`;
 }

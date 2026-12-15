@@ -776,9 +776,9 @@ test("keeps the selected run while switching metrics and scrubbing inside the sa
   await heartRate.click();
   await expect(page.getByText("Heart rate · 4 of 5")).toBeVisible();
   const cursor = page.getByRole("slider", { name: "Inspect recent run" });
-  await expect(cursor).toHaveAttribute("aria-valuetext", /Oct 22.*151 bpm/);
+  await expect(cursor).toHaveAttribute("aria-valuetext", /Oct 22.*Garmin Connect.*151 bpm/);
   await cursor.press("ArrowLeft");
-  await expect(cursor).toHaveAttribute("aria-valuetext", /Oct 15.*No reading/);
+  await expect(cursor).toHaveAttribute("aria-valuetext", /Oct 15.*Apple Health.*No reading/);
   await page.getByRole("button", { name: "Pace", exact: true }).click();
   await expect(cursor).toHaveAttribute("aria-valuetext", /Oct 15.*5:38 \/km/);
   await heartRate.click();

@@ -148,7 +148,7 @@ const dashboardShoe: Shoe = {
 const search = new URLSearchParams(window.location.search);
 const mixedRuns = dashboardRuns.map((run, index): CompletedRun => ({
   ...run,
-  importProvider: index % 2 === 0 ? "garmin" : "apple_health",
+  importProvider: index % 2 === 0 ? "garmin_connect" : "apple_health",
   averageHeartRateBpm: index === 1 ? undefined : run.averageHeartRateBpm,
 }));
 const useDashboardData = search.get("mode") === "dashboard";
