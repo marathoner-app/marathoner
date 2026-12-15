@@ -23,6 +23,8 @@ describe("Home Training Check", () => {
   it("routes the approved plan ahead of the old setup answers", () => {
     expect(runnerReviewPath(profile, developmentWeekPlanIds.learnToRun, true, true, false)).toBe("base");
     expect(runnerReviewPath(profile, developmentWeekPlanIds.fiveDay, false, true, false)).toBe("five-days");
+    expect(runnerReviewPath(profile, developmentWeekPlanIds.threeDay, false, false, false)).toBe("marathon");
+    expect(runnerReviewPath(profile, developmentWeekPlanIds.threeDay, false, true, false)).toBeNull();
     expect(runnerReviewPath(profile, createTrainingPlanId("marathon"), false, true, false)).toBeNull();
   });
   it("keeps the two-day and return rehearsals inside their account and build gates", () => {

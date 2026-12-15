@@ -535,6 +535,7 @@ export default function ReturnWeekRehearsal({
       form={({ saved, ...editor }) =>
         saved?.week.kind === "base" ? (
           <BaseWeekCheckForm
+            savedRevision={runs ? saved.revision : undefined}
             today={today}
             opening={returnBaseOpening(saved)}
             block={savedBaseBlock(returnBaseOpening(saved), saved)}

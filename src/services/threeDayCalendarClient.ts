@@ -9,6 +9,7 @@ import { THREE_DAY_CHECK_VERSION, type ThreeDayTrainingAction } from "../domain/
 import type { WeekTransport } from "./reviewedWeekClient";
 
 export interface ThreeDayCalendarAccount {
+  readonly personal?: boolean;
   loadCalendar(): Promise<SavedThreeDayCalendar | null>;
   load(): Promise<{ calendar: SavedThreeDayCalendar | null; sourceRevision: number | null }>;
   saveCheck(expectedRevision: number, action: ThreeDayTrainingAction, requestId: string): Promise<SavedThreeDayCalendar>;

@@ -7,6 +7,7 @@ export type RunnerReviewPath = "first-runs" | "two-days" | "return" | "base" | "
 
 export function runnerReviewPath(profile: UserProfile, planId: string | null, base: boolean, paired: boolean, twoDayAccount: boolean): RunnerReviewPath | null {
   if (paired && twoDayAccount) return !planId || planId === developmentWeekPlanIds.twoDay ? "two-days" : null;
+  if (!paired && planId === developmentWeekPlanIds.threeDay) return "marathon";
   if (planId === developmentWeekPlanIds.fiveDay) return "five-days";
   if (planId === developmentWeekPlanIds.learnToRun) return base ? "base" : "first-runs";
   if (planId === developmentWeekPlanIds.twoDay && !paired) return "two-days";

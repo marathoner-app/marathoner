@@ -1,3 +1,5 @@
+import { preparePersonalBase } from '../../tests/fixtures/personalThreeDayBase'
+import { developmentWeekPlanIds, developmentWeekWorkoutId } from '../../src/domain/training/developmentWeekIds.js'
 import { randomUUID } from 'node:crypto'
 import { deleteApp, initializeApp } from 'firebase-admin/app'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
@@ -337,3 +339,79 @@ it.each(['firstBaseWeek','returnWeek'] as const)('holds or steps one dated long 
   expect((await owner.get()).get('raceGoal')).toBe('Keep my original goal')
   expect((await baseRef.get()).data()).toEqual(seed)
 })
+
+it.each(['trainingReturnWeek', 'trainingFirstBaseWeek'] as const)(
+  'publishes and adjusts the personal marathon schedule from %s independently of practice', async source => {
+    const { owner, execute, request, load, raceRef } = await fixture('firstBaseWeek')
+    const { today, start, race, planId, revision } = await preparePersonalBase(owner, source)
+    const base = owner.collection('plans').doc(planId)
+    const oldRuns = await base.collection('workouts').get()
+    const plan = owner.collection('plans').doc(developmentWeekPlanIds.threeDay)
+    const workouts = plan.collection('workouts')
+    const state = owner.collection('planState').doc('active')
+    const input = { ...request.mutation.input, earliestStartDate: start, raceDate: race }
+    const mutation = { ...request.mutation, input, source, sourceRevision: revision }
+    const accept = { ...request, trainingWeek: true, mutation }
+    for (const change of [
+      { source: 'firstBaseWeek' }, { sourceRevision: revision - 1 },
+      { input: { ...input, dayLimitsMinutes: { sunday: 180 } } },
+      { input: { ...input, raceDate: addDays(race, 14) } },
+    ]) await expect(execute({ ...accept, mutation: { ...mutation, ...change } }, today)).rejects.toThrow()
+    expect((await base.get()).get('status')).toBe('active')
+    expect((await plan.get()).exists).toBe(false)
+    const first = await execute(accept, today)
+    const retry = await execute(accept, today)
+    expect(retry).toEqual(first)
+    expect((await execute({ ...load, trainingWeek: true }, today))).toEqual(first)
+    expect((await execute(load, today)).plan).toBeNull()
+    expect((await raceRef.get()).exists).toBe(false)
+    expect((await base.get()).get('status')).toBe('archived')
+    expect((await base.collection('workouts').get()).docs.map(doc => doc.data())).toEqual(oldRuns.docs.map(doc => doc.data()))
+    expect((await state.get()).data()).toMatchObject({ activePlanId: plan.id, activePlanRevision: 2 })
+    expect((await plan.get()).data()).toMatchObject({ status: 'active', startDate: start, targetRaceDate: race })
+    const initial = await workouts.get()
+    expect(initial.size).toBe(60)
+    expect((await workouts.doc(developmentWeekWorkoutId(race)).get()).data()).toMatchObject({ purpose: 'race', targetDistanceMeters: 42195 })
+    const weeks = evaluateThreeDayCalendar(input).weeks
+    const send = (action: ThreeDayTrainingAction, expectedRevision: number) => ({
+      action: 'save', expectedOwnerId: owner.id, requestId: randomUUID(), trainingWeek: true, expectedRevision,
+      mutation: { version: THREE_DAY_CHECK_VERSION, deviceTimeZone: 'UTC', action },
+    })
+    const target = weeks[4].workouts[2].date
+    const ref = workouts.doc(developmentWeekWorkoutId(target))
+    for (const { week, workouts: dates } of weeks.slice(0, 4)) {
+      const report: ThreeDayTrainingReport = { week, safety: 'clear', ...(week === 4 && { recovered: true }),
+        results: dates.map(run => ({ date: run.date, outcome: week === 3 && run.role === 'long' ? 'difficult' : 'comfortable' })) }
+      await execute(send({ kind: 'report', report }, week), dates[2].date)
+      expect((await ref.get()).get('targetDurationSeconds')).toBe(95 * 60)
+    }
+    const change = send({ kind: 'repeat', week: 4, targetDate: target, minutes: 60 }, 5)
+    const when = weeks[3].workouts[2].date
+    for (const status of ['completed', 'skipped']) {
+      await ref.update({ status })
+      await expect(execute(change, when)).rejects.toMatchObject({ code: 'failed-precondition' })
+    }
+    await ref.update({ status: 'planned' })
+    const applied = await execute(change, when)
+    expect(await execute(change, when)).toEqual(applied)
+    expect((await ref.get()).get('targetDurationSeconds')).toBe(3600)
+    expect((await state.get()).get('activePlanRevision')).toBe(3)
+    const unchanged = (doc: { id: string }) => doc.id !== ref.id
+    expect((await workouts.get()).docs.filter(unchanged).map(doc => doc.data())).toEqual(initial.docs.filter(unchanged).map(doc => doc.data()))
+
+    for (const { week, workouts: dates } of weeks.slice(4, 6)) {
+      const report: ThreeDayTrainingReport = { week, safety: 'clear', ...(week === 6 && { recovered: true }),
+        results: dates.map(run => ({ date: run.date, outcome: 'comfortable' })) }
+      await execute(send({ kind: 'report', report }, week + 1), dates[2].date)
+    }
+    const weekSeven = weeks[6].workouts[2].date
+    const recovered = weeks[5].workouts[2].date
+    const resume = (minutes: number) => send({ kind: 'resume', week: 6, targetDate: weekSeven, minutes }, 8)
+    await expect(execute(resume(95), recovered)).rejects.toMatchObject({ code: 'invalid-argument' })
+    const longer = workouts.doc(developmentWeekWorkoutId(weekSeven))
+    expect((await longer.get()).get('targetDurationSeconds')).toBe(115 * 60)
+    const chosen = source === 'trainingReturnWeek' ? 75 : 60
+    await execute(resume(chosen), recovered)
+    expect((await longer.get()).get('targetDurationSeconds')).toBe(chosen * 60)
+    expect((await ref.get()).get('targetDurationSeconds')).toBe(3600)
+  })
