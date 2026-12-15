@@ -479,6 +479,15 @@ are chosen. They are fictional inputs and outputs for the design rehearsal.
   goal. Show the current weekly target and saved goal separately on reload.
   Completing all five prescribed runs earns full credit at 24 miles.
 
+  The [seven-day demo](internal-plan-rehearsal.md#keep-a-familiar-seven-day-week)
+  offers this exact maintenance week after the runner confirms the last
+  four weeks, the familiar split and comfortable recovery. The opening and
+  any repeat start on the next available Monday, including today. Training
+  Check shows actual miles separately from completed, linked runs. A single
+  confirmed travel miss can lead to the same week after recovery. A hard
+  report, unresolved links or multiple misses hold the repeat for review.
+  A repeat never increases mileage or enrolls the runner in a race plan.
+
   In this example the seven distances run from Monday through Sunday. The
   runner drops Monday and Friday, both three-mile runs. These are example
   distances for a runner whose recent history and schedule support either

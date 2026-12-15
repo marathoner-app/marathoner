@@ -3,10 +3,12 @@ import { fitsFiveDayTrainingStart } from "../domain/training/fiveDayAccountWeek"
 import type { UserProfile, PlannedWorkout, CompletedRun } from "../domain/training/types";
 import { dateOnlyInTimeZone, type DateOnly } from "../domain/training/dates";
 
-export type RunnerReviewPath = "first-runs" | "two-days" | "return" | "base" | "marathon" | "five-days" | "five-marathon" | "four-days";
+export type RunnerReviewPath = "first-runs" | "two-days" | "return" | "base" | "marathon" | "five-days" | "five-marathon" | "four-days" | "seven-days";
 
-export function runnerReviewPath(profile: UserProfile, planId: string | null, base: boolean, paired: boolean, twoDayAccount: boolean): RunnerReviewPath | null {
+export function runnerReviewPath(profile: UserProfile, planId: string | null, base: boolean, paired: boolean, twoDayAccount: boolean, demo = false): RunnerReviewPath | null {
   if (paired && twoDayAccount) return !planId || planId === developmentWeekPlanIds.twoDay ? "two-days" : null;
+  if (demo && !paired && (planId === developmentWeekPlanIds.sevenDay ||
+      (!planId && profile.experienceLevel === "consistent" && profile.currentRunningFrequencyDaysPerWeek === 7))) return "seven-days";
   if (!paired && (planId === developmentWeekPlanIds.fourBase || planId === developmentWeekPlanIds.fourMarathon ||
       (!planId && profile.experienceLevel === "consistent" && profile.currentRunningFrequencyDaysPerWeek === 4))) return "four-days";
   if (!paired && planId === developmentWeekPlanIds.threeDay) return "marathon";

@@ -605,6 +605,36 @@ earlier base links, stale and duplicate approvals, a hard week and both
 effort choices. This is provisional emulator coverage. Physical phone
 verification and independent methodology review remain open.
 
+## Keep a familiar seven-day week
+
+Use a fresh approved demo account with the local emulators. In setup
+report seven running days, four or more consistent weeks, 30 miles a
+week and a longest recent run of 16 miles. Choose all days as available,
+Sunday for the long run and no race date.
+
+1. Review Monday through Sunday in Training Check. Verify 3/4/3/4/3/4/9
+   miles. The Sunday target comes from the familiar routine you confirm.
+   Choose **Compare five days** to see the 24-mile alternative, then
+   return to seven days. Dismiss the preview and check that no workouts
+   have been published.
+2. Try 11 elapsed minutes per mile and a 30-minute Monday limit. Allow
+   at least 33 minutes to fit that outing. Confirm the four recent
+   30-mile weeks, usual distances and recovery before accepting.
+3. Reopen Home and check the Monday three-mile run. In Plan inspect the
+   seven dates. Add a shoe and log the seven workouts through Track.
+   Check for 7/7 and 30 recorded miles. A hard report pauses the repeat.
+   A comfortable report lets you review another identical week. Only
+   acceptance adds those dates. Reopen and check next Monday.
+4. Separately, leave out Wednesday for travel. Expect 6/7 and 27 miles.
+   Confirm travel and recovery to repeat without adding the missing miles.
+
+The phone-width tests in `tests/viewport/sevenDayWeek.ts` start without
+seeded runs. One uses the local callable and actual date. The other
+advances the clock for Track and Training Check. The travel case uses
+generated records in `functions/src/sevenDayMaintenance.integration.ts`.
+This is one maintenance example. Other splits, live deployment, physical
+phone testing and independent methodology review remain separate.
+
 ## Try a five-day opening
 
 Run `npm run dev` and open `/tests/viewport/fiveDayOpening.html`. The
@@ -703,6 +733,9 @@ Home offers a starting week using the runner's saved routine.
   review the dates and duration before accepting. Open an outing in Plan
   to see its intervals. Log it as a planned workout in Track and return to
   Home to see the next outing. You can add a race later in **Edit runner profile**.
+- For a consistent seven-day runner in the local demo, first review
+  [the familiar week](#keep-a-familiar-seven-day-week) or choose
+  **Compare five days** to see the shorter schedule.
 - For a consistent runner with five available outings and a familiar
   nine-mile Sunday long run, choose **Compare a five-day starting week**.
   The authored days are Tuesday, Wednesday, Thursday, Saturday and Sunday.

@@ -43,6 +43,17 @@ describe("Home Training Check", () => {
     }
     expect(runnerReviewPath(four, developmentWeekPlanIds.fiveDay, false, false, false)).toBe("five-days");
   });
+  it("keeps maintenance local and requires seven usual days even when all are available", () => {
+    const seven = { ...profile, experienceLevel: "consistent" as const, currentRunningFrequencyDaysPerWeek: 7,
+      availableTrainingDays: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const };
+    expect(runnerReviewPath(seven, null, false, false, false, true)).toBe("seven-days");
+    expect(runnerReviewPath(seven, null, false, false, false)).not.toBe("seven-days");
+    expect(runnerReviewPath(seven, null, false, true, false, true)).not.toBe("seven-days");
+    const five = { ...seven, currentRunningFrequencyDaysPerWeek: 5 };
+    expect(runnerReviewPath(five, null, false, false, false, true)).not.toBe("seven-days");
+    expect(runnerReviewPath(five, developmentWeekPlanIds.sevenDay, false, false, false, true)).toBe("seven-days");
+    expect(runnerReviewPath(seven, developmentWeekPlanIds.fiveDay, false, false, false, true)).toBe("five-days");
+  });
   it("uses a uniquely linked same-day outing and leaves the unlogged one unanswered", () => {
     const later = createDateOnly("2026-12-15");
     const evidence = weeklyReviewEvidence(owner, planId, [workout, {...workout, id: createPlannedWorkoutId("tuesday"), scheduledDate: later, status: "planned"}], [run]);
