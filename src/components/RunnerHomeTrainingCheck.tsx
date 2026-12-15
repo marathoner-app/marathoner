@@ -14,7 +14,11 @@ import { runnerReviewPath, weeklyReviewEvidence } from "./runnerTrainingCheckRou
 const InternalSavedTrainingCheck = import.meta.env.MODE === "internal-plan-rehearsal"
   ? lazy(() => import("./InternalSavedTrainingCheck")) : null;
 
+const SevenDayTraining = import.meta.env.MODE === "internal-plan-rehearsal"
+  ? lazy(() => import("./SevenDayTraining")) : null;
+
 const cues = {
+  "seven-days": "See your recorded miles and decide whether to repeat your seven days.",
   "two-days": "See how your two outings went and decide whether to repeat the week.",
   "first-runs": "Tell us how the run/walk intervals felt before choosing your next week.",
   base: "Review the outing you’ve been building and decide how long to go next week.",
@@ -45,7 +49,8 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
     [ownerId, plan?.id, training.workouts, training.runs]);
   if (!profile) return fallback;
   const base = training.workouts.some(w => w.planId === plan?.id && w.phase === "base_building" && w.scheduledDate === lastDate);
-  const personalPath = runnerReviewPath(profile, plan?.id ?? null, base, import.meta.env.MODE === "ios-beta", isTwoDayTestFlightAccount(ownerId));
+  const personalPath = runnerReviewPath(profile, plan?.id ?? null, base, import.meta.env.MODE === "ios-beta", isTwoDayTestFlightAccount(ownerId),
+    Boolean(SevenDayTraining && !practiceOnly && getFirebaseApp().options.projectId === "demo-marathoner"));
   const fourDays = personalPath === "four-days";
   if (fourDays && !practiceOnly && (!InternalSavedTrainingCheck || getFirebaseApp().options.projectId !== "demo-marathoner")) return fallback;
   const scheduling = plan?.id === developmentWeekPlanIds.fourMarathon;
@@ -73,11 +78,12 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
           copy={adjusting ? "Compare one week around a busy day. The rest of your plan stays the same." : practice ? "Practice calendar · " + cues[path] : plan ? cues[path] : "Review a week built around your starting point and the days you can run."}
           action={adjusting ? "Review a schedule conflict" : reviewing ? "Review my week" : "Review my starting week"} available={due && !updating && (path !== "five-days" || fiveDayReviewAvailable)} reviewKey={path + "/" + (review?.due ?? lastDate ?? "start") + (fourDays ? "/" + (training.activePlanState?.activePlanRevision ?? 0) : "")}
           evidence={{ days: profile.availableTrainingDays ?? [], linkedMinutes: practice ? new Map() : linkedMinutes }}>
-          {/* The five-day forms already announce their own saving status. */}
-          {!ready && !(updating && path === "five-days") && <div role="status">{updating ? "Saving your week…" : "Waiting for your current training week…"}
+          {/* The five- and seven-day forms announce their own saving status. */}
+          {!ready && !(updating && (path === "five-days" || path === "seven-days")) && <div role="status">{updating ? "Saving your week…" : "Waiting for your current training week…"}
             {!updating && <button type="button" onClick={() => void training.reload()}>Retry loading training</button>}</div>}
           <fieldset className="pathway-check-content" disabled={!ready}>
-          {path === "five-days" ? fiveDayWeek : <Entry ownerId={ownerId} directPath={path}
+          {path === "seven-days" ? SevenDayTraining && <SevenDayTraining key={ownerId} ownerId={ownerId} fiveDays={fiveDayWeek} />
+            : path === "five-days" ? fiveDayWeek : <Entry ownerId={ownerId} directPath={path}
             entryPoint={reviewing ? "training-check" : "first-week"} activePlanId={practice ? null : plan?.id ?? null}
             personalMarathon={personalMarathon && !practice}
             returnRuns={personalReturn && !practice ? training.runs.filter(run => run.userId === ownerId) : undefined}
@@ -90,7 +96,7 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
   }
   if (InternalSavedTrainingCheck) {
     const checkPractice = !plan && !fourDays && profile.experienceLevel !== "not_running" &&
-      personalPath !== "five-days" && personalPath !== "two-days" && !personalReturn;
+      personalPath !== "seven-days" && personalPath !== "five-days" && personalPath !== "two-days" && !personalReturn;
     // Saving feedback keeps the report open. A published change returns to Home and refreshes the next due week.
     return <InternalSavedTrainingCheck
       key={activeMarathon ? training.activePlanState?.activePlanRevision : "base"}

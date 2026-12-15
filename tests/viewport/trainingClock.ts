@@ -5,6 +5,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { executeLearnToRun } from "../../functions/src/learnToRun";
 import { executeFiveDayAccountWeek } from "../../functions/src/fiveDayAccountWeek";
+import { executeSevenDayMaintenance } from "../../functions/src/sevenDayMaintenance";
 import { executeFourToFive } from "../../functions/src/fourToFive";
 import { executeFourDayTraining } from "../../functions/src/fourDayTraining";
 import { executeFiveDayMarathon } from "../../functions/src/fiveDayMarathon";
@@ -28,6 +29,7 @@ export async function installTrainingClock(page: Page) {
     ["internalTwoDayFoundation", executeTwoDayFoundation],
     ["internalReturnWeek", executeReturnWeek],
     ["internalFiveDayAccountWeek", executeFiveDayAccountWeek],
+    ["internalSevenDayMaintenance", executeSevenDayMaintenance],
     ["internalFourToFive", executeFourToFive],
     ["internalFourDayTraining", executeFourDayTraining],
     ["internalFiveDayMarathon", executeFiveDayMarathon],
@@ -40,7 +42,7 @@ export async function installTrainingClock(page: Page) {
     if (request.method() !== "POST") return route.continue();
     const { data } = request.postDataJSON();
     // The marathon review also selects the due week during a read.
-    if (data.action !== "save" && handler !== executeFiveDayMarathon && handler !== executeFourDayTraining) return route.continue();
+    if (data.action !== "save" && handler !== executeFiveDayMarathon && handler !== executeFourDayTraining && handler !== executeSevenDayMaintenance) return route.continue();
     const token = (await request.headerValue("authorization"))?.replace(/^Bearer /, "");
     if (!token) throw new Error("Expected the signed-in emulator runner.");
     const { uid } = await getAuth(app).verifyIdToken(token);

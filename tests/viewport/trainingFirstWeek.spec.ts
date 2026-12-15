@@ -1,3 +1,4 @@
+import { checkSevenDayWeek } from "./sevenDayWeek";
 import { checkFourDayBase, checkFourDayTraining, checkFifthDay, checkSplitCallable } from "./fourDayTraining";
 import { checkFiveDayMarathon } from "./fiveDayMarathon";
 import { checkMarathonHandoff } from "./threeDayHandoff";
@@ -37,7 +38,7 @@ test("a new runner can accept an undated run/walk week and log its workout", asy
   await checkBeginnerJourney(page);
 });
 
-async function completeEstablishedProfile(page: Page, longest = "9") {
+async function completeEstablishedProfile(page: Page, longest = "9", compareFive = true) {
   await page.getByRole("radio", { name: "I run consistently now" }).check();
   await page.getByRole("spinbutton", { name: /consecutive weeks/ }).fill("6");
   await page.getByRole("spinbutton", { name: /current week/ }).fill("30");
@@ -48,6 +49,15 @@ async function completeEstablishedProfile(page: Page, longest = "9") {
   }
   await page.getByRole("combobox", { name: "Preferred long-run day" }).selectOption("sunday");
   await page.getByRole("button", { name: "Complete setup", exact: true }).click();
+  if (compareFive) await page.getByRole("button", { name: "Compare five days" }).click();
+}
+
+for (const realClock of [true, false]) {
+  test("seven-day maintenance " + (realClock ? "saves through the callable" : "repeats after a full week in Track"), async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkSevenDayWeek(page, () => completeEstablishedProfile(page, "16", false), realClock);
+  });
 }
 
 test("an established runner chooses a dated five-day week from ordinary setup and sees the same workouts after reload", async ({ page }) => {
