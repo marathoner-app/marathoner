@@ -5,7 +5,7 @@ import type { DateOnly } from "../domain/training/dates";
 import type { ThreeDayCalendarWeek } from "../domain/training/threeDayCalendar";
 import type { SavedThreeDayCalendar } from "../domain/training/threeDayCalendarAccount";
 import {
-  needsThreeDayRecoveryCheck, previewThreeDayTrainingCheck, type ThreeDayTrainingState,
+  needsThreeDayRecoveryCheck, nextThreeDayReview, previewThreeDayTrainingCheck, type ThreeDayTrainingState,
   type ThreeDayTrainingAction, type ThreeDayTrainingOutcome, type ThreeDayTrainingReport,
 } from "../domain/training/threeDayTrainingCheck";
 import type { ThreeDayCalendarAccount } from "../services/threeDayCalendarClient";
@@ -21,6 +21,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
   week: ThreeDayCalendarWeek; saved?: ThreeDayTrainingReport; state: ThreeDayTrainingState; today: DateOnly;
   calendar: SavedThreeDayCalendar; busy: boolean; resultHeading: RefObject<HTMLHeadingElement>; submit: (action: ThreeDayTrainingAction) => void;
 }) {
+  const logged = useTrainingCheck()?.linkedMinutes;
   const askAboutRecovery = needsThreeDayRecoveryCheck(state, week.week);
   const [report, setReport] = useState<ThreeDayTrainingReport>(() => ({
     week: week.week, safety: saved?.safety ?? "unknown",
@@ -53,6 +54,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
         return <label key={run.date}>
           <span>{date} · <span id={id + run.date + "-minutes"}>{displayOutingDuration(run.minutes)}</span></span>
           <small id={id + run.date + "-role"}>{run.role === "long" ? week.phase === "lighter" ? "Familiar outing on your longer day" : "Longer-day outing" : "Easy outing"}</small>
+          {logged?.has(run.date) && <small>From Track · {formatTrainingMinutes(logged.get(run.date)!)} min logged</small>}
           <select aria-label={`Outcome for ${date}`} aria-describedby={`${id}${run.date}-minutes ${id}${run.date}-role`} disabled={run.date > today}
             value={report.results.find(row => row.date === run.date)?.outcome ?? "unknown"}
             onChange={event => change({ ...report, results: report.results.map(row => row.date === run.date ? {
@@ -129,12 +131,8 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
   const eligible = state.calendar.weeks.filter(week => week.phase !== "race" && week.startDate <= today);
   const [choice, setChoice] = useState<number | null>(null);
   const direct = Boolean(useTrainingCheck());
-  const pendingWeek = direct && [...state.reports].reverse().find(report => {
-    const preview = previewThreeDayTrainingCheck(calendar.input, calendar.trainingChecks ?? [], report, today);
-    return preview.proposal || preview.resumption;
-  });
-  const next = direct && eligible.find(w => !state.reports.some(report => report.week === w.week));
-  const week = eligible.find(w => w.week === choice) ?? (pendingWeek && eligible.find(w => w.week === pendingWeek.week) || next || eligible.at(-1));
+  const next = direct ? nextThreeDayReview(calendar.input, state, today) : undefined;
+  const week = eligible.find(w => w.week === (choice ?? next?.week)) ?? eligible.at(-1);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);

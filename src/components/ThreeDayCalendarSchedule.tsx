@@ -14,10 +14,11 @@ function weekBreakdown(week: ReturnType<typeof evaluateThreeDayCalendar>["weeks"
   return week.workouts.map((run) => `${displayDay(run.day)} ${displayOutingDuration(run.minutes)}`).join(" · ");
 }
 
-export default function ThreeDayCalendarSchedule({ calendar, mode, undated }: {
+export default function ThreeDayCalendarSchedule({ calendar, mode, undated, compact }: {
   calendar: ReturnType<typeof evaluateThreeDayCalendar>;
   mode: FirstBaseWeekInput["mode"];
   undated: boolean;
+  compact?: boolean;
 }) {
   const { weeks, busiestWeek, peakLongRun, longestWeekday, longestGrowingDay } = calendar;
   if (!weeks.length) return null;
@@ -25,6 +26,30 @@ export default function ThreeDayCalendarSchedule({ calendar, mode, undated }: {
   const rhythm = mode.kind === "run_walk"
     ? `Run ${mode.runSeconds} sec / walk ${mode.walkSeconds} sec`
     : "Continuous running";
+  const schedule = (
+    <ol className="three-day-calendar-weeks" aria-label="All weeks of the three-day calendar">
+      {weeks.map((week) => (
+        <li key={week.week}>
+          <details>
+            <summary>Week {week.week} · {phases[week.phase]} · {displayCalendarDate(week.startDate)} · {formatTrainingMinutes(week.totalMinutes)} training min</summary>
+            <ul className="first-base-schedule" aria-label={`Week ${week.week} outings`}>
+              {week.workouts.map((run) => (
+                <li key={run.date}>
+                  <span><time dateTime={run.date}>{displayCalendarDate(run.date)}</time>
+                    <small>{roles[run.role]} · Required</small>
+                    {run.measured && <small>Measured outing · Record elapsed time and distance</small>}
+                  </span>
+                  <span><strong>{displayOutingDuration(run.minutes)}</strong>
+                    <small>{rhythm}</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </li>
+      ))}
+    </ol>
+  );
   return (
     <section aria-label="Three-day calendar schedule">
       <h4>What the whole plan asks of you</h4>
@@ -37,28 +62,7 @@ export default function ThreeDayCalendarSchedule({ calendar, mode, undated }: {
       </dl>
       <p>Each week includes three required outings. Weekly training minutes and day limits exclude the marathon itself. Check your race-day availability separately. Your rhythm throughout is {rhythm.toLowerCase()}.</p>
       {undated && <p>These are example dates. The final week shows where a race could fit.</p>}
-      <ol className="three-day-calendar-weeks" aria-label="All weeks of the three-day calendar">
-        {weeks.map((week) => (
-          <li key={week.week}>
-            <details>
-              <summary>Week {week.week} · {phases[week.phase]} · {displayCalendarDate(week.startDate)} · {formatTrainingMinutes(week.totalMinutes)} training min</summary>
-              <ul className="first-base-schedule" aria-label={`Week ${week.week} outings`}>
-                {week.workouts.map((run) => (
-                  <li key={run.date}>
-                    <span><time dateTime={run.date}>{displayCalendarDate(run.date)}</time>
-                      <small>{roles[run.role]} · Required</small>
-                      {run.measured && <small>Measured outing · Record elapsed time and distance</small>}
-                    </span>
-                    <span><strong>{displayOutingDuration(run.minutes)}</strong>
-                      <small>{rhythm}</small>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </li>
-        ))}
-      </ol>
+      {compact ? <details><summary>View all 20 weeks</summary>{schedule}</details> : schedule}
     </section>
   );
 }

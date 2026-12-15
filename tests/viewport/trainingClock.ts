@@ -4,6 +4,8 @@ import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { executeLearnToRun } from "../../functions/src/learnToRun";
+import { executeThreeDayCalendar } from "../../functions/src/threeDayCalendar";
+import { preparePersonalBase, type PersonalBase } from "../fixtures/personalThreeDayBase";
 import { executeReturnWeek } from "../../functions/src/returnWeek";
 import { executeTwoDayFoundation } from "../../functions/src/twoDayFoundation";
 import { executeFirstBaseWeek } from "../../functions/src/firstBaseWeek";
@@ -21,6 +23,7 @@ export async function installTrainingClock(page: Page) {
     ["internalFirstBaseWeek", executeFirstBaseWeek],
     ["internalTwoDayFoundation", executeTwoDayFoundation],
     ["internalReturnWeek", executeReturnWeek],
+    ["internalThreeDayCalendar", executeThreeDayCalendar],
   ] as const;
   const origin = "http://127.0.0.1:" + (process.env.TRAINING_TEST_FUNCTIONS_PORT ?? "5001");
   let now = new Date();
@@ -39,6 +42,10 @@ export async function installTrainingClock(page: Page) {
     await page.route(origin + "/demo-marathoner/us-central1/" + name, route => save(route, handler));
   }
   return {
+    async prepareBase(email: string, source: PersonalBase) {
+      const { uid } = await getAuth(app).getUserByEmail(email);
+      return preparePersonalBase(getFirestore(app).doc("users/" + uid), source);
+    },
     async set(date: string) {
       now = new Date(`${date}T18:00:00Z`);
       await page.clock.setFixedTime(now);

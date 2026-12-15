@@ -10,10 +10,10 @@ import {
   applyThreeDayTrainingAction, replayThreeDayTraining, type ThreeDayTrainingAction, type ThreeDayTrainingReview,
 } from "./threeDayTrainingCheck.js";
 
-export type ThreeDaySource = "firstBaseWeek" | "trainingFirstBaseWeek" | "returnWeek";
+export type ThreeDaySource = "firstBaseWeek" | "trainingFirstBaseWeek" | "returnWeek" | "trainingReturnWeek";
 
 export function isThreeDaySource(value: unknown): value is ThreeDaySource {
-  return value === "firstBaseWeek" || value === "trainingFirstBaseWeek" || value === "returnWeek";
+  return value === "firstBaseWeek" || value === "trainingFirstBaseWeek" || value === "returnWeek" || value === "trainingReturnWeek";
 }
 
 export interface SavedThreeDayCalendar {

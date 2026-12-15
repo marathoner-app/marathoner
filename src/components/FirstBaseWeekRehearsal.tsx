@@ -414,6 +414,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
         form={({ saved: record, review, cancel }) => record && (<>
           {record.source && <p>Check in on the easy training between your two walking periods.</p>}
           <BaseWeekCheckForm
+            savedRevision={record.source ? record.revision : undefined}
             today={today}
             opening={record.week}
             block={savedBaseBlock(record.week, record)}

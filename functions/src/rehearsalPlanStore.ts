@@ -45,7 +45,7 @@ export function trainingWeekScope(call: RehearsalPlanCall) {
   return { training: true, request: { ...call, data } }
 }
 
-type RehearsalDocument = 'trainingFiveDayWeek' | 'fiveDayWeek' | 'fourDay' | 'firstBaseWeek' | 'trainingFirstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'trainingTwoDayWeek' | 'returnWeek' | 'trainingReturnWeek' | 'threeDayCalendar'
+type RehearsalDocument = 'trainingFiveDayWeek' | 'fiveDayWeek' | 'fourDay' | 'firstBaseWeek' | 'trainingFirstBaseWeek' | 'learnToRun' | 'twoDayFoundation' | 'trainingTwoDayWeek' | 'returnWeek' | 'trainingReturnWeek' | 'threeDayCalendar' | 'trainingThreeDayCalendar'
 type ReadSource = <P extends { revision: number }>(document: RehearsalDocument, decode: (value: unknown) => P) => Promise<P | null>
 
 type Save<Mutation> = {

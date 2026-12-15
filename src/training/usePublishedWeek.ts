@@ -6,7 +6,7 @@ import type { TrainingDataContextValue } from "./TrainingDataContext";
 
 export interface PublishedWeek {
   planId: TrainingPlanId;
-  phase: "base_building" | "learn_to_run";
+  phase: "base_building" | "learn_to_run" | "marathon_training";
   outings: readonly { date: DateOnly; kind: "run" | "walk_run"; meters?: number; seconds?: number }[];
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   createIanaTimeZone,
   dateOnlyInTimeZone,
@@ -14,7 +14,10 @@ import { createFirebaseLearnToRunClient } from "../services/firebaseLearnToRunCl
 import { createFirebaseReturnWeekClient } from "../services/firebaseReturnWeekClient";
 import { createFirebaseTwoDayFoundationClient } from "../services/firebaseTwoDayFoundationClient";
 import { createThreeDayCalendarClient, ThreeDayCalendarAccountContext, type ThreeDayCalendarRequest } from "../services/threeDayCalendarClient";
-import { firebaseWeekTransport } from "../services/firebaseWeekTransport";
+import { PublishWeekContext, type PublishedWeek } from "../training/usePublishedWeek";
+import { personalThreeDayOutings } from "../domain/training/threeDayPersonalCalendar";
+import type { SavedThreeDayCalendar } from "../domain/training/threeDayCalendarAccount";
+import { firebaseTrainingWeekTransport, firebaseWeekTransport } from "../services/firebaseWeekTransport";
 import { useTwoDayCalendarClient } from "../training/useTwoDayCalendarClient";
 import ThreeDayCalendarTrainingEntry from "./ThreeDayCalendarTrainingEntry";
 import FirstBaseWeekRehearsal, { type FirstBaseWeekEntry } from "./FirstBaseWeekRehearsal";
@@ -24,8 +27,20 @@ import TwoDayFoundationRehearsal from "./TwoDayFoundationRehearsal";
 
 const raceTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
 
+const personalRaceTransport = firebaseTrainingWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
+
+function marathonTargets(plan: SavedThreeDayCalendar): PublishedWeek {
+  return {
+    planId: developmentWeekPlanIds.threeDay, phase: "marathon_training",
+    outings: personalThreeDayOutings(plan).map(run => ({
+      date: run.date, kind: run.kind, seconds: run.targetDuration, meters: run.targetDistance,
+    })),
+  };
+}
+
 type Pathway = "first-runs" | "two-days" | "return" | "base" | "marathon";
 export interface RunnerPathwayEntryProps {
+  readonly personalMarathon?: boolean;
   readonly returnRuns?: readonly CompletedRun[];
   readonly directPath?: Pathway;
   readonly entryPoint: "setup" | "first-week" | "training-check";
@@ -36,7 +51,7 @@ export interface RunnerPathwayEntryProps {
   readonly baseWeekActive?: boolean;
 }
 
-export default function RunnerPathwayEntry({ returnRuns, directPath, entryPoint, ownerId, timeZone, profile, activePlanId, baseWeekActive }: RunnerPathwayEntryProps) {
+export default function RunnerPathwayEntry({ personalMarathon, returnRuns, directPath, entryPoint, ownerId, timeZone, profile, activePlanId, baseWeekActive }: RunnerPathwayEntryProps) {
   const id = useId();
   const baseButton = useRef<HTMLButtonElement>(null);
   const starterButton = useRef<HTMLButtonElement>(null);
@@ -72,11 +87,22 @@ export default function RunnerPathwayEntry({ returnRuns, directPath, entryPoint,
   );
   const returnClient = useReturnCalendarClient(returnStorage, personalReturn);
 
+  const publish = useContext(PublishWeekContext);
   const raceClient = useMemo(() => {
+    if (personalMarathon && (active === "marathon" || active === "base" && personalBase || active === "return" && personalReturn)) {
+      const client = createThreeDayCalendarClient(ownerId, active === "return" ? "trainingReturnWeek" : "trainingFirstBaseWeek",
+        zone, active === "return" ? returnClient : baseClient, personalRaceTransport);
+      return {
+        ...client, personal: true,
+        accept: (...args: Parameters<typeof client.accept>) => publish(() => client.accept(...args), marathonTargets),
+        saveCheck: (...args: Parameters<typeof client.saveCheck>) => args[1].kind === "report"
+          ? client.saveCheck(...args) : publish(() => client.saveCheck(...args), marathonTargets),
+      };
+    }
     if (active === "return" && !personalReturn) return createThreeDayCalendarClient(ownerId, "returnWeek", deviceZone, returnClient, raceTransport);
     if (active === "base" || active === "marathon") return createThreeDayCalendarClient(ownerId, personalBase ? "trainingFirstBaseWeek" : "firstBaseWeek", deviceZone, baseClient, raceTransport);
     return null;
-  }, [active, ownerId, deviceZone, personalReturn, returnClient, baseClient, personalBase]);
+  }, [active, ownerId, deviceZone, personalReturn, returnClient, baseClient, personalBase, personalMarathon, publish, zone]);
 
   useEffect(() => {
     if (!active) return;

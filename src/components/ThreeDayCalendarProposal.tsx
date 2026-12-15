@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { BaseBlockState } from "../domain/training/baseBlock";
 import type { DateOnly } from "../domain/training/dates";
 import { evaluateThreeDayCalendar, ordinaryLimitSwapWeeks, type ThreeDayCalendarInput } from "../domain/training/threeDayCalendar";
+import { personalCalendarHold } from "../domain/training/threeDayPersonalCalendar";
 import { earliestThreeDayCalendarStart, threeDayAcceptanceHold } from "../domain/training/threeDayCalendarAccount";
 import type { Weekday } from "../domain/training/types";
 import { useThreeDayCalendarAccount } from "../services/threeDayCalendarClient";
@@ -71,8 +72,10 @@ export default function ThreeDayCalendarProposal({ block, today, savedRevision, 
   }
   const trainingHold = familiarLongMinutes === null ? null : threeDayAcceptanceHold(block, familiarLongMinutes, today);
   const mode = block.week.mode;
+  const calendarHold = client?.personal && input && result?.status === "fits"
+    ? personalCalendarHold(block, input, today) : null;
   const canAccept = Boolean(client && snapshot && savedRevision !== undefined &&
-    snapshot.sourceRevision === savedRevision && !trainingHold && result?.status === "fits");
+    snapshot.sourceRevision === savedRevision && !trainingHold && !calendarHold && result?.status === "fits");
 
   async function accept() {
     if (!canAccept || !input || !client || !snapshot || savedRevision === undefined || inFlight.current) return;
@@ -129,7 +132,7 @@ export default function ThreeDayCalendarProposal({ block, today, savedRevision, 
             ? "The full calendar fits your race date and the training limits you entered."
             : result.status === "undated" ? "No race date yet. You can explore every week and keep base building."
             : "This calendar has conflicts. Your base week stays in place and you can keep this race in mind."}</p>
-          {input.raceDate && result.startDate && result.startDate > today && !result.conflicts.some((conflict) => conflict.kind === "start") && (
+          {!client?.personal && input.raceDate && result.startDate && result.startDate > today && !result.conflicts.some((conflict) => conflict.kind === "start") && (
             <p>Keep base building until week 1 begins on {displayCalendarDate(result.startDate)}. Check how your running feels again before starting that week.</p>
           )}
           {result.conflicts.length > 0 && <ul aria-label="Calendar conflicts">
@@ -161,7 +164,7 @@ export default function ThreeDayCalendarProposal({ block, today, savedRevision, 
               <button type="button" disabled={saving} onClick={() => chooseGrowingDay(fixedDay)}>Compare {displayDay(fixedDay)} as my growing day</button>
             </div>
           )}
-          <ThreeDayCalendarSchedule calendar={result} mode={mode} undated={!input.raceDate} />
+          <ThreeDayCalendarSchedule compact={client?.personal} calendar={result} mode={mode} undated={!input.raceDate} />
           {input.cutoffMinutes !== null && input.cutoffMinutes > 0 && result.weeks.length > 0 && (
             <ThreeDayCutoffEvidence cutoffMinutes={input.cutoffMinutes} asOf={today}
               measuredOutings={result.weeks.flatMap((week) => week.workouts.filter((run) => run.measured))} />
@@ -171,6 +174,8 @@ export default function ThreeDayCalendarProposal({ block, today, savedRevision, 
       {savedRevision === undefined
         ? <p>To accept a marathon calendar, save the check-in and open the calendar from your saved base week.</p>
         : trainingHold && <p>{trainingHold}</p>}
+      {calendarHold && <p role="status">{calendarHold}</p>}
+      {client?.personal && canAccept && <p>Accepting starts a new 20-week plan. Your base plan moves to history and your logged runs stay linked.</p>}
       {client && !current && <p role="status">Checking your saved calendar…</p>}
       {((current && !snapshot) || failedSave) && <div role="alert">
         <p>Your saved calendar could not be confirmed.</p><button type="button" onClick={reload}>Reload saved calendar</button>

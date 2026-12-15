@@ -7,7 +7,9 @@ import { isIanaTimeZone, type IanaTimeZone } from '../../src/domain/training/dat
 import { THREE_DAY_CALENDAR_VERSION, isThreeDayCalendarInput, type ThreeDayCalendarInput } from '../../src/domain/training/threeDayCalendar.js'
 import { isThreeDayTrainingVersion, isThreeDayTrainingAction, type ThreeDayTrainingAction, type ThreeDayTrainingReview } from '../../src/domain/training/threeDayTrainingCheck.js'
 import { acceptThreeDayCalendar, applyThreeDayCalendarCheck, decodeSavedThreeDayCalendar, isThreeDaySource, type ThreeDaySource } from '../../src/domain/training/threeDayCalendarAccount.js'
-import { executeRehearsalPlan, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { personalCalendarHold } from '../../src/domain/training/threeDayPersonalCalendar.js'
+import { publishThreeDayCalendar } from './publishThreeDayCalendar.js'
+import { executeRehearsalPlan, trainingWeekScope, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 interface Accept {
   version: typeof THREE_DAY_CALENDAR_VERSION
@@ -35,8 +37,14 @@ function isMutation(value: unknown): value is Accept | Check {
 }
 
 export function executeThreeDayCalendar(call: RehearsalPlanCall) {
-  return executeRehearsalPlan(call, {
-    document: 'threeDayCalendar', decode: decodeSavedThreeDayCalendar, isMutation,
+  const { training, request } = trainingWeekScope(call)
+  if (training && !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
+    throw new HttpsError('permission-denied', 'Personal marathon calendars require the local emulator.')
+  }
+  return executeRehearsalPlan(request, {
+    document: training ? 'trainingThreeDayCalendar' : 'threeDayCalendar',
+    decode: decodeSavedThreeDayCalendar, isMutation,
+    publish: training ? (tx, owner, next, now, _mutation, previous) => publishThreeDayCalendar(tx, owner, next, now, previous) : undefined,
     fallbackTimeZone: mutation => mutation.deviceTimeZone,
     async next(current, mutation, today, readSource) {
       if ('action' in mutation) {
@@ -45,7 +53,10 @@ export function executeThreeDayCalendar(call: RehearsalPlanCall) {
       }
       const { input, source, sourceRevision } = mutation
       if (current) throw new Error('A race calendar is already saved. Reopen it to see the accepted schedule.')
-      const base = source === 'returnWeek'
+      if (training ? source !== 'trainingReturnWeek' && source !== 'trainingFirstBaseWeek' : source === 'trainingReturnWeek') {
+        throw new HttpsError('invalid-argument', 'Reopen your own base calendar before accepting.')
+      }
+      const base = source === 'returnWeek' || source === 'trainingReturnWeek'
         ? await readSource(source, decodeSavedReturnWeek)
         : await readSource(source, decodeSavedFirstBaseWeek)
       if (!base || base.revision !== sourceRevision) {
@@ -54,7 +65,13 @@ export function executeThreeDayCalendar(call: RehearsalPlanCall) {
       const opening = 'input' in base ? base.week : returnBaseOpening(base)
       const block = savedBaseBlock(opening, base)
       if (!block) throw new Error('Confirm your opening rhythm in your saved base weeks first.')
-      return acceptThreeDayCalendar(input, source, sourceRevision, block, today)
+      const plan = acceptThreeDayCalendar(input, source, sourceRevision, block, today)
+      if (training) {
+        if ('input' in base && !base.source) throw new Error('Use your personal base training to start this calendar.')
+        const hold = personalCalendarHold(block, input, today)
+        if (hold) throw new Error(hold)
+      }
+      return plan
     },
   })
 }

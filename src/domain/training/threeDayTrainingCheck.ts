@@ -322,6 +322,18 @@ export function replayThreeDayTraining(input: ThreeDayCalendarInput, history: un
   return state;
 }
 
+// Both the Home prompt and the form must reopen an unanswered choice, even after the weekly report was saved.
+export function nextThreeDayReview(input: ThreeDayCalendarInput, state: ThreeDayTrainingState, today: DateOnly) {
+  const remaining = compareThreeDayRemainingCalendar(input, state, today);
+  if (remaining.status === "ready") return remaining.baseWeek;
+  const pending = [...state.reports].reverse().find(report => {
+    const preview = evaluateReport(state, report, today);
+    return preview.proposal || preview.resumption;
+  });
+  if (pending) return state.calendar.weeks.find(week => week.week === pending.week);
+  return state.calendar.weeks.find(week => week.phase !== "race" && !state.reports.some(r => r.week === week.week));
+}
+
 export function previewThreeDayTrainingCheck(input: ThreeDayCalendarInput, history: readonly ThreeDayTrainingReview[],
   report: ThreeDayTrainingReport, today: DateOnly) {
   return evaluateReport(replayThreeDayTraining(input, history), report, today);

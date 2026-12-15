@@ -12,6 +12,9 @@ import type { DateOnly } from "../domain/training/dates";
 import { addDays } from "../domain/training/rehearsalWeekCalendar";
 import type { Weekday } from "../domain/training/types";
 import BasePlanOpeningComparison from "./BasePlanOpeningComparison";
+import { useThreeDayCalendarAccount } from "../services/threeDayCalendarClient";
+import { threeDayAcceptanceHold } from "../domain/training/threeDayCalendarAccount";
+import ThreeDayCalendarProposal from "./ThreeDayCalendarProposal";
 import ThreeDayOpeningComparison from "./ThreeDayOpeningComparison";
 import MinutesAndMiles from "./MinutesAndMiles";
 
@@ -129,6 +132,7 @@ function FollowingFamiliarWeek({ week, minutes }: { week: SavedBaseWeekCheck["we
 }
 
 interface CheckFormProps {
+  savedRevision?: number;
   opening: BaseWeekOpening;
   block?: BaseBlockState;
   today: DateOnly;
@@ -137,8 +141,10 @@ interface CheckFormProps {
   onReviewRoutine?: () => void;
 }
 
-export function BaseWeekCheckForm({ opening, block, today, review, cancel, onReviewRoutine }: CheckFormProps) {
+export function BaseWeekCheckForm({ savedRevision, opening, block, today, review, cancel, onReviewRoutine }: CheckFormProps) {
   const recorded = useTrainingCheck()?.linkedMinutes;
+  const personal = useThreeDayCalendarAccount()?.personal;
+  const [compareRace, setCompareRace] = useState(false);
   const [byDate, setByDate] = useState<Partial<Record<DateOnly, Outcome>>>({});
   const [safety, setSafety] = useState<BaseWeekCheckAction["safety"] | "">("");
   const [choice, setChoice] = useState<BaseWeekCheckAction["choice"] | "">("");
@@ -213,9 +219,21 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
     setChoice("");
     setRepeat("");
   }
+  const familiar = bridge?.longCycle?.familiarMinutes;
+  const eligible = import.meta.env.MODE !== "ios-beta" && personal && block && savedRevision && familiar &&
+    !threeDayAcceptanceHold(block, familiar, today);
+  const readyForRace = eligible && !safetyHold && !Object.values(byDate).some(Boolean);
+  if (import.meta.env.MODE !== "ios-beta" && readyForRace && compareRace) return <>
+    <button type="button" onClick={() => setCompareRace(false)}>Back to base training</button>
+    <ThreeDayCalendarProposal block={block} today={today} savedRevision={savedRevision} familiarLongMinutes={familiar} />
+  </>;
   return (
     <section aria-label={block ? "Base week check-in" : "First base week check-in"}>
       <h2>{block ? "How did this base week feel?" : "How did your first base week feel?"}</h2>
+      {readyForRace && <div>
+        <p>Your saved weeks include a comfortable hour and a lighter week. You can compare a marathon date or keep building your base.</p>
+        <button type="button" onClick={() => setCompareRace(true)}>Compare a marathon date</button>
+      </div>}
       <fieldset>
         <legend>Your three outings</legend>
         {extendedOuting && !bridge && <p>
@@ -256,7 +274,7 @@ export function BaseWeekCheckForm({ opening, block, today, review, cancel, onRev
           <option value="unknown">Unsure</option>
         </select>
       </label>
-      {import.meta.env.MODE !== "ios-beta" && block && bridge && <ThreeDayOpeningComparison block={block} today={today} results={results} />}
+      {import.meta.env.MODE !== "ios-beta" && block && bridge && !eligible && <ThreeDayOpeningComparison block={block} today={today} results={results} />}
       {(safetyHold || (showOptions && options.length === 0)) && holdDecision.kind === "hold" && (
         <p role="status">{holdDecision.reason}</p>
       )}

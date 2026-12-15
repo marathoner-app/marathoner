@@ -1,3 +1,4 @@
+import { checkMarathonHandoff } from "./threeDayHandoff";
 import { checkReturnCalendar } from "./returnCalendar";
 import { checkTwoDayTravelWeek } from "./twoDayTravelWeek";
 import { acceptWeekWithDelayedCalendar, setCalendarDelivery } from "./acceptWeekWithDelayedCalendar";
@@ -10,6 +11,8 @@ import { checkBeginnerJourney } from "./undatedRunnerJourneys";
 test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "Runs with the local Firebase emulators.");
 test.setTimeout(90_000);
 
+let email: string;
+
 test.beforeEach(async ({ page }) => {
   const path = await prepareFiveDayEmulatorRunner();
   const runner = new URL(path, "http://localhost").searchParams.get("runner");
@@ -19,7 +22,8 @@ test.beforeEach(async ({ page }) => {
   });
   await page.goto("http://127.0.0.1:4228/");
   await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await page.getByLabel("Email", { exact: true }).fill(`five-day-${runner}@example.test`);
+  email = `five-day-${runner}@example.test`;
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill("local-five-day-practice");
   await page.getByLabel("Password", { exact: true }).press("Enter");
   // The first local sign-in can also start the Functions emulator.
@@ -156,3 +160,11 @@ test("a returning runner builds from one Track run through the first base check-
   await page.setViewportSize({ width: 390, height: 844 });
   await checkReturnCalendar(page);
 });
+
+for (const source of ["trainingFirstBaseWeek", "trainingReturnWeek"] as const) {
+  test("three-day marathon from " + source + " restores the accepted schedule", async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkMarathonHandoff(page, email, source);
+  });
+}

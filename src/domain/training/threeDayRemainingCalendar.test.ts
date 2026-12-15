@@ -4,7 +4,7 @@ import { addDays } from "./rehearsalWeekCalendar";
 import { evaluateThreeDayCalendar, type ThreeDayCalendarInput } from "./threeDayCalendar";
 import { compareThreeDayRemainingCalendar as compare } from "./threeDayRemainingCalendar";
 import {
-  applyThreeDayTrainingAction as apply, replayThreeDayTraining as replay, type ThreeDayTrainingAction,
+  applyThreeDayTrainingAction as apply, nextThreeDayReview, replayThreeDayTraining as replay, type ThreeDayTrainingAction,
   type ThreeDayTrainingOutcome, type ThreeDayTrainingReport, type ThreeDayTrainingReview,
 } from "./threeDayTrainingCheck";
 
@@ -34,6 +34,15 @@ function account(choice: number, input = fixture) {
 }
 
 describe("remaining calendar after an approved longer-outing choice", () => {
+  it("reopens a pending choice on Home and advances after the runner approves it", () => {
+    const a = account(75);
+    a.report(7);
+    a.report(8, "comfortable", { recovered: true });
+    expect(nextThreeDayReview(fixture, a.state(), a.end(8))?.week).toBe(8);
+    a.submit({ kind: "remaining", week: 8, targetDate: a.longDate(9), minutes: 95 }, 8);
+    expect(nextThreeDayReview(fixture, a.state(), a.end(8))?.week).toBe(9);
+  });
+
   it.each([
     { minutes: 60, increase: 75, steps: [75, 95, 115, 135, 155], totals: [150, 175, 195, 220, 240],
       extra: 3, peakDate: "2027-04-04", raceDate: "2027-04-25" },
