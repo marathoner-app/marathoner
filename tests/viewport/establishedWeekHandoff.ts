@@ -49,8 +49,10 @@ export async function checkEstablishedWeekHandoff(page: Page) {
   const required = week.days.filter(day => day.miles > 0);
   await page.reload();
   await button("Track").click();
+  await page.getByRole("link", { name: "Add shoes", exact: true }).click();
   await page.getByLabel("Shoe name", {exact: true}).fill("Everyday shoes");
   await button("Add shoe").click();
+  await page.getByRole("link", { name: "Return to logging" }).click();
   const form = page.getByRole("form", {name: "Log a completed run"});
   const shoes = form.getByLabel("Running shoes");
   await see(shoes.getByRole("option", {name: /Everyday shoes/})).toBeAttached();

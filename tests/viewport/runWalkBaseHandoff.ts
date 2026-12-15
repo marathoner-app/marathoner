@@ -14,8 +14,10 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     await clock.set(date);
     await button("Track").click();
     if (first) {
+      await page.getByRole("link", { name: "Add shoes", exact: true }).click();
       await page.getByLabel("Shoe name", { exact: true }).fill("Starter shoes");
       await button("Add shoe").click();
+      await page.getByRole("link", { name: "Return to logging" }).click();
     }
     await track.getByLabel("Run date").fill(date);
     await track.getByLabel("Planned workout").selectOption("development-learn-to-run/outing-" + date);

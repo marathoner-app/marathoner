@@ -41,8 +41,10 @@ export async function checkTwoDayTravelWeek(page: Page) {
     await acceptWeekWithDelayedCalendar(page, accept, "internalTwoDayFoundation", "2026-11-03", true);
     await see(page.getByRole("dialog", {name: "Training Check"})).toHaveCount(0);
     await button("Track").click();
+    await page.getByRole("link", { name: "Add shoes", exact: true }).click();
     await page.getByLabel("Shoe name", { exact: true }).fill("Everyday shoes");
     await button("Add shoe").click();
+    await page.getByRole("link", { name: "Return to logging" }).click();
     const log = page.getByRole("form", { name: "Log a completed run" });
     await log.getByLabel("Run date").fill("2026-11-03");
     const scheduled = log.getByLabel("Planned workout");

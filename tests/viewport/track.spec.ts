@@ -21,6 +21,7 @@ test.use({ viewport: phoneViewport });
 
 test("shows retirement results at the restored shoe-management focus", async ({ page }) => {
   await page.goto("tests/viewport/track.html?shell=1");
+  await page.getByRole("button", { name: "Shoes", exact: true }).click();
   const shoeForm = page.getByRole("form", { name: "Add new shoes" });
   for (const name of ["Daily Trainer", "Long Run Trainer", "Recovery Trainer"]) {
     await shoeForm.getByRole("textbox", { name: "Shoe name" }).fill(name);
@@ -74,7 +75,7 @@ test("keeps setup navigation, draft values, and operation feedback visible", asy
   await expect(runForm.getByRole("status")).toContainText("Run logged for");
   await expect(page.getByRole("status")).toHaveCount(1);
   await expectNoHorizontalOverflow(page, "Track", "after logging with local feedback");
-  await page.getByRole("navigation", { name: "Track sections" }).getByRole("link", { name: "History" }).click();
+  await page.getByRole("link", { name: "History" }).click();
   await expect(page.getByRole("heading", { name: "Logged Runs" })).toBeFocused();
   await expect(page.getByRole("region", { name: "Logged Runs" }).getByText("45:00")).toBeVisible();
 });
@@ -219,6 +220,13 @@ async function expectTrackerCardsToContainControls(
 }
 
 async function exerciseTrackWorkflow(page: Page, textSizeLabel: string) {
+  const switcher = page.getByRole("group", { name: "Track view" });
+  const shoes = switcher.getByRole("button", { name: "Shoes" });
+  const runs = switcher.getByRole("button", { name: "Runs" });
+  await expect(runs).toHaveAttribute("aria-pressed", "true");
+  await expectMinimumTouchTarget(shoes, "Shoes view");
+  await expectMinimumTouchTarget(runs, "Runs view");
+  await shoes.click();
   const shoeName = page.getByPlaceholder("Shoe Name");
   const startingDistance = page.getByLabel(/Distance already on this shoe/);
   const addShoe = page.getByRole("button", { name: "Add shoe" });
@@ -250,6 +258,7 @@ async function exerciseTrackWorkflow(page: Page, textSizeLabel: string) {
   );
   await expectTrackerCardsToContainControls(page, textSizeLabel);
 
+  await runs.click();
   const runDate = page.getByRole("textbox", { name: "Run date" });
   const runDistance = page.getByRole("spinbutton", { name: "Distance (miles)" });
   const runDuration = page.getByRole("group", { name: "Elapsed time" });
@@ -431,12 +440,8 @@ test("keeps shoes accessible while run history stays compact and searchable", as
 
   const shoeCard = page.locator(".shoe-tracking");
   const historyCard = page.locator(".run-history");
-  const positions = await Promise.all([
-    shoeCard.boundingBox(),
-    historyCard.boundingBox(),
-  ]);
-  expect(positions).not.toContain(null);
-  expect(positions[0]!.y).toBeLessThan(positions[1]!.y);
+  await expect(shoeCard).toBeHidden();
+  await expect(historyCard).toBeVisible();
 
   await expect(page.getByRole("heading", { name: "2026-10-21", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "2026-10-20", exact: true })).toHaveCount(0);
@@ -455,6 +460,11 @@ test("keeps shoes accessible while run history stays compact and searchable", as
   await expect(page.getByRole("heading", { name: "2026-10-19", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "2026-10-21", exact: true })).toHaveCount(0);
 
+  await page.getByRole("button", { name: "Shoes", exact: true }).click();
+  await expect(shoeCard).toBeVisible();
+  await expect(historyCard).toBeHidden();
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await expect(dateFilter).toHaveValue("2026-10-19");
   await dateFilter.fill("2026-10-18");
   await expect(page.getByText("No runs logged on 2026-10-18.")).toBeVisible();
   await page.getByRole("button", { name: "Clear date" }).click();
@@ -668,4 +678,27 @@ test("uses the shared visual hierarchy for Track states", async ({ page }) => {
     "color",
     await tokenColor(page, "--app-accent"),
   );
+});
+
+test("keeps both drafts and an open editor across phone views and desktop resizing", async ({ page }) => {
+  await page.goto("tests/viewport/track.html?history=1");
+  const runs = page.getByRole("button", { name: "Runs", exact: true });
+  const shoes = page.getByRole("button", { name: "Shoes", exact: true });
+  await page.getByRole("button", { name: "Add details to run from 2026-10-21" }).click();
+  const notes = page.getByLabel("Edit run notes (optional)", { exact: true });
+  await notes.fill("Easy in the rain");
+  await shoes.press("Enter");
+  await expect(shoes).toHaveAttribute("aria-pressed", "true");
+  await expect(notes).toBeHidden();
+  const shoe = page.getByPlaceholder("Shoe Name");
+  await shoe.fill("Trail pair");
+  await runs.press("Space");
+  await expect(notes).toHaveValue("Easy in the rain");
+  await expect(shoe).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByRole("group", { name: "Track view" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Track sections" })).toBeVisible();
+  await expect(shoe).toBeVisible();
+  await expect(shoe).toHaveValue("Trail pair");
+  await expect(notes).toBeVisible();
 });
