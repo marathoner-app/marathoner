@@ -817,7 +817,102 @@
   }
 }
 
+.trend-plot {
+  display: contents;
+}
+
 @media (max-width: 768px) {
+  .trend-views {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 1rem;
+    background: var(--app-canvas);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-large);
+  }
+
+  .trend-views button {
+    transition: none;
+    min-height: 44px;
+    padding: 0.375rem;
+    color: var(--app-muted);
+    background: transparent;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .trend-views button[aria-pressed="true"] {
+    color: var(--app-ink);
+    background: var(--app-border);
+  }
+
+  .trend-reading {
+    display: grid;
+    gap: 0.125rem;
+    margin-top: 0.375rem;
+    color: var(--app-muted);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .trend-reading strong {
+    color: var(--app-ink);
+    font-size: 1.875rem;
+    letter-spacing: -0.04em;
+  }
+
+  .trend-plot {
+    display: block;
+    position: relative;
+  }
+
+  /* The range follows the chart grid, including half the two-pixel thumb at each end. */
+  .trend-cursor {
+    appearance: none;
+    -webkit-appearance: none;
+    position: absolute;
+    left: 63px;
+    top: 24px;
+    width: calc(100% - 78px);
+    height: calc(100% - 60px);
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    touch-action: pan-y;
+    cursor: crosshair;
+  }
+
+  .trend-cursor:focus-visible {
+    outline: 3px solid var(--app-accent);
+    outline-offset: 4px;
+  }
+
+  .trend-cursor::-webkit-slider-runnable-track {
+    height: 100%;
+  }
+
+  .trend-cursor::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 2px;
+    height: 100%;
+    background: var(--app-muted);
+  }
+
+  .trend-cursor::-moz-range-thumb {
+    width: 2px;
+    height: 100%;
+    background: var(--app-muted);
+    border: none;
+  }
+
+  .trend-cursor::-moz-range-track {
+    background: transparent;
+  }
+
   .section-panel--analyze {
     overflow-y: hidden;
   }

@@ -17,6 +17,7 @@ import {
   createDateOnly,
   createDistanceMeters,
   createDurationSeconds,
+  createHeartRateBpm,
   createIanaTimeZone,
   createUtcDateTimeAtLocalNoon,
   createUtcDateTimeForCompletedDate,
@@ -567,6 +568,7 @@ describe("training domain calculations", () => {
     const earlierRun: CompletedRun = {
       ...run,
       id: createCompletedRunId("run-earlier"),
+      averageHeartRateBpm: createHeartRateBpm(148),
       startedAt: createUtcDateTime("2026-08-01T06:30:00Z"),
       timeZone: createIanaTimeZone("Pacific/Honolulu"),
       distance: milesToMeters(4),
@@ -575,6 +577,7 @@ describe("training domain calculations", () => {
     const laterRun: CompletedRun = {
       ...run,
       id: createCompletedRunId("run-later"),
+      averageHeartRateBpm: createHeartRateBpm(153),
       startedAt: createUtcDateTime("2026-08-07T14:00:00Z"),
       distance: milesToMeters(2),
       duration: createDurationSeconds(16 * 60),
@@ -587,6 +590,7 @@ describe("training domain calculations", () => {
     );
 
     expect(points.map((point) => point.runId)).toEqual([run.id, laterRun.id]);
+    expect(points.map((point) => point.averageHeartRateBpm)).toEqual([undefined, 153]);
     expect(points.map((point) => point.runDate)).toEqual([
       "2026-08-03",
       "2026-08-07",

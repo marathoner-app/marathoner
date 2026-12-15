@@ -30,6 +30,9 @@ export interface RecentRunPacePoint {
   readonly runDate: DateOnly;
   readonly startedAt: CompletedRun["startedAt"];
   readonly pace: Pace;
+  readonly averageHeartRateBpm?: CompletedRun["averageHeartRateBpm"];
+  readonly importProvider?: CompletedRun["importProvider"];
+  readonly distance: CompletedRun["distance"];
 }
 
 export interface RecentRunEffortPoint {
@@ -165,6 +168,9 @@ export function calculateRecentRunPaceTrend(
           runDate: getRunLocalDate(run),
           startedAt: run.startedAt,
           pace,
+          averageHeartRateBpm: run.averageHeartRateBpm,
+          importProvider: run.importProvider,
+          distance: run.distance,
         },
       ];
     })
