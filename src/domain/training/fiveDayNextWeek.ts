@@ -1,3 +1,4 @@
+import { isOptionalDays, optionalConflicts, type OptionalDays } from "./fiveDayOptional.js";
 import { isDateOnly, type DateOnly } from "./dates.js";
 import { startingMiles } from "./fiveDayAccountWeek.js";
 import { evaluateFiveDayWeek } from "./fiveDayOpening.js";
@@ -13,6 +14,7 @@ export interface FiveDaySkipAnswer {
 }
 
 export interface FiveDayNextWeekAnswers {
+  readonly optionalDays?: OptionalDays;
   readonly weekFeel: "comfortable" | "hard" | null;
   readonly wouldRepeat: boolean | null;
   readonly growDay: FiveDayGrowthDay | null;
@@ -28,6 +30,7 @@ export const initialFiveDayNextWeekAnswers: FiveDayNextWeekAnswers = {
 };
 
 export interface FiveDayNextWeekPreview {
+  readonly optionalDays?: OptionalDays;
   readonly version: "five-day-next-week@1" | "five-day-next-week@2";
   readonly elapsedMinutesPerMile?: number | null;
   readonly choice: FiveDayNextWeekChoice;
@@ -61,10 +64,12 @@ function isGrowthDay(value: unknown): value is FiveDayGrowthDay {
 
 export function isFiveDayNextWeekAnswers(value: unknown): value is FiveDayNextWeekAnswers {
   if (!record(value)) return false;
+  const extras = "optionalDays" in value;
+  if (extras && !isOptionalDays(value.optionalDays)) return false;
   const hasPace = "elapsedMinutesForFourMiles" in value;
   if (!hasFields(value, ["weekFeel", "wouldRepeat", "growDay", "timeLimitMinutes", "spacingWorks", "skips",
-    ...(hasPace ? ["elapsedMinutesForFourMiles"] : [])])) return false;
-  if (hasPace && (value.timeLimitMinutes === null || typeof value.elapsedMinutesForFourMiles !== "number"
+    ...(extras ? ["optionalDays"] : []), ...(hasPace ? ["elapsedMinutesForFourMiles"] : [])])) return false;
+  if (hasPace && ((!extras && value.timeLimitMinutes === null) || typeof value.elapsedMinutesForFourMiles !== "number"
     || !Number.isFinite(value.elapsedMinutesForFourMiles) || value.elapsedMinutesForFourMiles / 4 <= 0)) return false;
   return (value.weekFeel === null || value.weekFeel === "comfortable" || value.weekFeel === "hard")
     && (value.wouldRepeat === null || typeof value.wouldRepeat === "boolean")
@@ -90,7 +95,7 @@ export function elapsedFiveDayFollowup(weekStart: DateOnly, today: DateOnly): st
 }
 
 function buildNextWeek(sourceWeekStart: DateOnly, choice: FiveDayNextWeekChoice, growDay: FiveDayGrowthDay | null,
-  previousTotalMiles: 24 | 25 | 30, elapsedPace?: number | null): FiveDayNextWeekPreview {
+  previousTotalMiles: 24 | 25 | 30, elapsedPace?: number | null, optionalDays?: OptionalDays): FiveDayNextWeekPreview {
   const pace = elapsedPace === undefined ? exampleElapsedPace : elapsedPace;
   const startDate = addDays(sourceWeekStart, 7);
   const days = scheduleWeekdays(startDate, weekdays).map(({ day, date }) => {
@@ -99,6 +104,7 @@ function buildNextWeek(sourceWeekStart: DateOnly, choice: FiveDayNextWeekChoice,
     return { day, date, previousMiles, miles, estimatedMinutes: pace === null ? null : Math.ceil(miles * pace) };
   });
   return { version: elapsedPace === undefined ? "five-day-next-week@1" : "five-day-next-week@2",
+    ...(optionalDays && { optionalDays }),
     ...(elapsedPace === undefined ? {} : { elapsedMinutesPerMile: elapsedPace }), choice, sourceWeekStart, startDate,
     previousTotalMiles, totalMiles: days.reduce((sum, day) => sum + day.miles, 0), goalWeeklyMiles: 30, days };
 }
@@ -107,9 +113,11 @@ function buildNextWeek(sourceWeekStart: DateOnly, choice: FiveDayNextWeekChoice,
 export function isFiveDayNextWeekPreview(value: unknown): value is FiveDayNextWeekPreview {
   if (!record(value)) return false;
   const live = value.version === "five-day-next-week@2";
+  const extras = "optionalDays" in value;
+  if (extras && (!live || !isOptionalDays(value.optionalDays))) return false;
   const pace = live ? value.elapsedMinutesPerMile : undefined;
   if (live && !(pace === null || (typeof pace === "number" && Number.isFinite(pace) && pace > 0))) return false;
-  if (!hasFields(value, ["version", "choice", "sourceWeekStart", "startDate", "previousTotalMiles", "totalMiles", "goalWeeklyMiles", "days", ...(live ? ["elapsedMinutesPerMile"] : [])])
+  if (!hasFields(value, ["version", "choice", "sourceWeekStart", "startDate", "previousTotalMiles", "totalMiles", "goalWeeklyMiles", "days", ...(extras ? ["optionalDays"] : []), ...(live ? ["elapsedMinutesPerMile"] : [])])
     || (!live && value.version !== "five-day-next-week@1") || !isDateOnly(value.sourceWeekStart)
     || new Date(value.sourceWeekStart + "T00:00:00Z").getUTCDay() !== 1
     || (value.choice !== "repeat" && value.choice !== "increase") || (value.previousTotalMiles !== 25 && (!live || (value.previousTotalMiles !== 24 && !(value.previousTotalMiles === 30 && value.choice === "repeat"))))
@@ -122,6 +130,8 @@ export function isFiveDayNextWeekPreview(value: unknown): value is FiveDayNextWe
     growDay = growing.day;
   }
   const expected = buildNextWeek(value.sourceWeekStart, value.choice, growDay, value.previousTotalMiles, live ? pace as number | null : undefined);
+  if (isOptionalDays(value.optionalDays) && optionalConflicts(expected.startDate, value.optionalDays,
+    expected.elapsedMinutesPerMile ?? null).length) return false;
   return value.startDate === expected.startDate && value.totalMiles === expected.totalMiles
     && expected.days.every((row, index) => {
       const actual = days[index];
@@ -196,14 +206,15 @@ export function evaluateFiveDayNextWeek(evidence: FiveDayWeekEvidence, answers: 
     ] };
   }
   if (!isFiveDayNextWeekAnswers(answers)) return { repeat: null, increase: null, reasons: ["Review the weekly answers and selected weekday limit."] };
-  if (evidence.elapsedMinutesPerMile === undefined && answers.elapsedMinutesForFourMiles !== undefined) {
+  if (evidence.elapsedMinutesPerMile === undefined && (answers.elapsedMinutesForFourMiles !== undefined || answers.optionalDays)) {
     return { repeat: null, increase: null, reasons: ["This practice example uses its original elapsed pace."] };
   }
   const pace = fiveDayDecisionPace(evidence, answers);
   const reasons = missingChecks(evidence, answers);
   const total = evidence.plannedWeekMiles;
   if (total !== 24 && total !== 25 && !(total === 30 && evidence.elapsedMinutesPerMile !== undefined)) return { repeat: null, increase: null, reasons: ["Review the distances in your approved week."] };
-  const repeat = buildNextWeek(evidence.weekStart, "repeat", null, total, pace);
+  const repeat = buildNextWeek(evidence.weekStart, "repeat", null, total, pace, answers.optionalDays);
+  reasons.push(...optionalConflicts(repeat.startDate, answers.optionalDays, pace ?? null));
   reasons.push(...scheduleConflicts(repeat, answers));
   if (reasons.length) return { repeat: null, increase: null, reasons };
   if (evidence.requiredCompleted < 5) {
@@ -214,7 +225,7 @@ export function evaluateFiveDayNextWeek(evidence: FiveDayWeekEvidence, answers: 
   }
   if (reasons.length || total === 30) return { repeat, increase: null, reasons };
   if (!answers.growDay) return { repeat, increase: null, reasons: ["Choose a weekday with room for one more easy mile to compare it with repeating this week."] };
-  const increase = buildNextWeek(evidence.weekStart, "increase", answers.growDay, total, pace);
+  const increase = buildNextWeek(evidence.weekStart, "increase", answers.growDay, total, pace, answers.optionalDays);
   const conflicts = scheduleConflicts(increase, answers);
   return { repeat, increase: conflicts.length ? null : increase, reasons: conflicts };
 }

@@ -14,3 +14,11 @@ export const developmentWeekPlanIds = {
 };
 
 export const developmentWeekWorkoutId = (date: DateOnly) => createPlannedWorkoutId("outing-" + date);
+
+// This specific base calendar always prescribes Tue/Wed/Thu/Sat/Sun.
+// Only explicitly scheduled extras have a workout on Monday or Friday.
+export function isOptionalFiveDayRun(workout: { planId: string; scheduledDate: DateOnly; kind: string }) {
+  if (workout.planId !== developmentWeekPlanIds.fiveDay || workout.kind !== "run") return false;
+  const day = new Date(workout.scheduledDate + "T00:00:00Z").getUTCDay();
+  return day === 1 || day === 5;
+}

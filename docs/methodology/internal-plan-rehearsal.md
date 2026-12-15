@@ -605,6 +605,43 @@ earlier base links, stale and duplicate approvals, a hard week and both
 effort choices. This is provisional emulator coverage. Physical phone
 verification and independent methodology review remain open.
 
+## Optional runs in a five-day base week
+
+Use a fresh signed-in demo runner with the routine described below.
+Choose **Compare five days** and open **Optional easy runs**. Monday
+and Friday are independent two-mile choices in the 24, 25 and 30-mile
+starting weeks and the follow-up comparison. A passed or unavailable
+date cannot be added. At 44 elapsed minutes for four miles a 20-minute
+Monday limit falls short, while 22 fits. Leaving the time unknown
+requires an estimate before accepting a day with a firm limit.
+
+1. Dismiss the comparison. Reopen it after reload and verify neither
+   extra was saved. Keep 30 miles and choose both dates. Check the
+   34-mile possible total before accepting.
+2. Reload. Home should lead with Tuesday and show the optional dates
+   separately. Plan should show five required workouts and 30 miles.
+   Link the two optional workouts in Track just like the other runs.
+3. Review the recorded week. Skip either extra without a catch-up
+   prompt. Choose Friday alone in the follow-up preview and approve.
+   Reload and verify the earlier links, Tuesday as the next required
+   run and Friday as the only upcoming optional run.
+
+The generated cases use 6/4/6/5/9 miles on Tue/Wed/Thu/Sat/Sun.
+The phone-width emulator walkthrough logs both extras in the opening
+week. Unit tests cover all four rows, including duplicate input records.
+
+| Required runs logged | Optional runs logged | Credit | Recorded miles |
+| --- | --- | --- | --- |
+| All | Neither | 5/5 | 30 |
+| All | Monday | 5/5 | 32 |
+| All | Both | 5/5 | 34 |
+| All except Wednesday | Both | 4/5 | 30 |
+
+These are fictional local examples. The two-mile choice applies to
+this base schedule only. The seven-required-day and race calendars
+keep their own rules. Physical phone checks and independent methodology
+review remain open.
+
 ## Keep a familiar seven-day week
 
 Use a fresh approved demo account with the local emulators. In setup

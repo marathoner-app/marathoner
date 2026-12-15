@@ -1,3 +1,4 @@
+import { fiveDayCalendarTargets } from '../../src/domain/training/fiveDayOptional.js'
 import { Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { createUtcDateTime, type DateOnly } from '../../src/domain/training/dates.js'
@@ -7,7 +8,7 @@ import { baseOutingDurationSeconds, learnToRunBookendMinutes, type SavedLearnToR
 import type { SavedFirstBaseWeek } from '../../src/domain/training/firstBaseWeekAccount.js'
 import { savedBaseBlock } from '../../src/domain/training/baseWeekProgress.js'
 import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
-import type { PlannedWorkout, RunWorkout, TrainingPlan, WalkRunWorkout, Weekday } from '../../src/domain/training/types.js'
+import type { PlannedWorkout, RunWorkout, TrainingPlan, WalkRunWorkout } from '../../src/domain/training/types.js'
 import { createDurationSeconds, milesToMeters } from '../../src/domain/training/units.js'
 import { TRAINING_SCHEMA_VERSION } from '../../src/persistence/trainingSchema.js'
 import { plannedWorkoutAdminDocument, plannedWorkoutFromAdminDocument, trainingPlanFromAdminDocument } from './firestoreCompletedRunDocuments.js'
@@ -33,9 +34,9 @@ export function learnToRunCalendar(plan: SavedLearnToRun): Week {
     outings: week.workouts.map(({ date }) => ({ date, kind: 'walk_run', targetDuration: createDurationSeconds(week.totalSeconds), notes })) }
 }
 
-export function fiveDayCalendar(week: { startDate: DateOnly; days: readonly { date: DateOnly; day: Weekday; miles: number }[] }): Week {
+export function fiveDayCalendar(week: Parameters<typeof fiveDayCalendarTargets>[0]): Week {
   return { planId: developmentWeekPlanIds.fiveDay, name: 'Five-day training', phase: 'base_building', start: week.startDate,
-    outings: week.days.filter(day => day.miles > 0).map(day => ({
+    outings: fiveDayCalendarTargets(week).map(day => ({
       date: day.date, kind: 'run', targetDistance: milesToMeters(day.miles), purpose: day.day === 'sunday' ? 'long' : 'easy',
     })) }
 }

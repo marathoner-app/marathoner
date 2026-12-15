@@ -485,3 +485,37 @@ it('uses an honest undated opening with the normal Track command and keeps the d
     expect((await owner.collection('runs').doc(runId).get()).get('plannedWorkoutId')).toBe(workoutId)
   }
 }, 90_000)
+
+it('rechecks optional dates and limits before publishing once, even if approval is retried', async () => {
+  const runner = await enroll(first)
+  const owner = store.doc('users/' + runner.uid)
+  const calendar = owner.collection('plans').doc(developmentWeekPlanIds.fiveDay)
+  const monday = createDateOnly('2026-01-05')
+  const available = ['tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+  await owner.set({ schemaVersion: 1, userId: runner.uid, timeZone: 'UTC', experienceLevel: 'consistent',
+    currentWeeklyDistanceMeters: milesToMeters(30), currentRunningFrequencyDaysPerWeek: 6,
+    longestRecentRunDistanceMeters: milesToMeters(9), preferredLongRunDay: 'sunday', availableTrainingDays: available })
+  const id = randomUUID()
+  const approve = (minutes = 22, offset = 0, requestId = id) => executeFiveDayAccountWeek({
+    database: store, ownerId: runner.uid, appVerified: true, enabled: true,
+    now: () => new Date(addDays(monday, offset) + 'T12:00:00Z'),
+    data: { trainingWeek: true, expectedOwnerId: runner.uid, action: 'save', expectedRevision: 0, requestId,
+      mutation: { kind: 'startTraining', reviewedWeekStart: monday, weeklyMiles: 30, elapsedMinutesPerMile: 11,
+        optionalDays: { monday: minutes, friday: null } } },
+  })
+  await expect(approve()).rejects.toThrow(/Monday is unavailable/)
+  await owner.update({ availableTrainingDays: ['monday', ...available] })
+  await expect(approve(21)).rejects.toThrow(/Monday needs about 22 minutes/)
+  await expect(approve(22, 1)).rejects.toThrow(/Monday has passed/)
+  expect((await calendar.get()).exists).toBe(false)
+  const saved = await approve()
+  expect(await approve()).toEqual(saved)
+  await expect(approve(23)).rejects.toMatchObject({ code: 'already-exists' })
+  await expect(approve(22, 0, randomUUID())).rejects.toMatchObject({ code: 'aborted' })
+  const workouts = await calendar.collection('workouts').get()
+  expect(workouts.size).toBe(7)
+  for (const day of [monday, addDays(monday, 4)]) {
+    expect(workouts.docs.find(doc => doc.id === developmentWeekWorkoutId(day))?.data())
+      .toMatchObject({ scheduledDate: day, targetDistanceMeters: milesToMeters(2), status: 'planned' })
+  }
+}, 30_000)

@@ -46,6 +46,7 @@ export function decodeSavedFiveDayNextWeek(value: unknown): SavedFiveDayNextWeek
   const { week, choice, answers } = value;
   if (week.sourceWeekStart !== evidence.weekStart || week.choice !== choice || week.previousTotalMiles !== evidence.plannedWeekMiles ||
     (evidence.elapsedMinutesPerMile === undefined && answers.elapsedMinutesForFourMiles !== undefined) ||
+    week.optionalDays?.monday !== answers.optionalDays?.monday || week.optionalDays?.friday !== answers.optionalDays?.friday ||
     week.elapsedMinutesPerMile !== fiveDayDecisionPace(evidence, answers) ||
     (choice === "increase" && !week.days.some(day => day.miles > day.previousMiles && day.day === answers.growDay))) {
     throw new Error("The saved dates or distances differ from the approved week.");

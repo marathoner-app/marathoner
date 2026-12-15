@@ -3,7 +3,9 @@ import { createDateOnly, createIanaTimeZone, createUtcDateTime, type DateOnly } 
 import { decodeFiveDayWednesdayEvidence, summarizeFiveDayWednesdayEvidence } from "./fiveDayWednesdayEvidence";
 import { developmentWeekPlanIds, developmentWeekWorkoutId } from "./developmentWeekIds";
 import { matchesSavedOuting } from "../../services/fiveDayEvidenceClient";
-import { nextFiveDayAccountWeek } from "./fiveDayAccountWeek";
+import { evaluateFiveDayNextWeek, initialFiveDayNextWeekAnswers } from "./fiveDayNextWeek";
+import { fiveDayCalendarTargets, isOptionalDays } from "./fiveDayOptional";
+import { nextFiveDayAccountWeek, restoreFiveDayAccountWeek } from "./fiveDayAccountWeek";
 import {
   applyFiveDayWeekEvidence as apply, decodeFiveDayWeekEvidence, decodeFiveDayWeekReports,
   isFiveDayWeekMutation, summarizeFiveDayWeekEvidence as summarize, type FiveDayWeekReports,
@@ -49,6 +51,44 @@ function confirmAll(records: readonly CompletedRun[]) {
 }
 
 describe("Training Check for the full approved five-day week", () => {
+  it.each([
+    [0, false, 5, 30],
+    [1, false, 5, 32],
+    [2, false, 5, 34],
+    [2, true, 4, 30],
+  ] as const)("counts %i linked extras once with Wednesday missed = %s", (count, missWednesday, completed, miles) => {
+    const saved = nextFiveDayAccountWeek(null, { kind: "startTraining", reviewedWeekStart: weekStart,
+      weeklyMiles: 30, elapsedMinutesPerMile: 11, optionalDays: { monday: 22, friday: null } }, weekStart);
+    const targets = fiveDayCalendarTargets(restoreFiveDayAccountWeek(saved));
+    expect(targets.map(day => day.miles)).toEqual([2, 6, 4, 6, 2, 5, 9]);
+    const logged = targets.filter(({ day }) => {
+      if (day === "monday") return count >= 1;
+      if (day === "friday") return count === 2;
+      return !(missWednesday && day === "wednesday");
+    }).map(({ date, miles }) => ({ ...trackRun(date, miles), plannedWorkoutPlanId: developmentWeekPlanIds.fiveDay,
+      plannedWorkoutId: developmentWeekWorkoutId(date) }));
+    const evidence = summarize(saved, [...logged, logged[0]], {});
+    expect(evidence).toMatchObject({ plannedWeekMiles: 30, goalWeeklyMiles: 30, requiredCompleted: completed });
+    expect(evidence.days).toHaveLength(5);
+    expect(evidence.actualMiles).toBeCloseTo(miles);
+    expect(evidence.optionalMiles).toBeCloseTo(count * 2);
+    expect(evidence.optionalRuns).toHaveLength(count);
+    if (missWednesday) return;
+    const answers = { ...initialFiveDayNextWeekAnswers, weekFeel: "comfortable", wouldRepeat: true } as const;
+    const { repeat, reasons } = evaluateFiveDayNextWeek(evidence, answers);
+    expect(reasons).toEqual([]);
+    expect(fiveDayCalendarTargets(repeat!)).toHaveLength(5);
+    expect(evaluateFiveDayNextWeek(evidence, { ...answers, optionalDays: { friday: 21 } }).repeat).toBeNull();
+    const next = evaluateFiveDayNextWeek(evidence, { ...answers, optionalDays: { friday: 22 } });
+    expect(fiveDayCalendarTargets(next.repeat!).map(day => day.miles)).toEqual([6, 4, 6, 2, 5, 9]);
+  });
+
+  it("only accepts the two free dates and whole-minute limits", () => {
+    for (const invalid of [{}, { tuesday: null }, { friday: -1 }, { monday: 1.5 }, { friday: 1441 }]) {
+      expect(isOptionalDays(invalid)).toBe(false);
+    }
+  });
+
   it("shows five confirmed outings and 27 actual miles including two optional miles", () => {
     const runs = [trackRun(weekStart, 2), ...required.map(day => day.run)];
     const result = summarize(plan, runs, confirmAll(runs));

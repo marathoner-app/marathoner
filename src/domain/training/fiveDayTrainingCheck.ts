@@ -27,6 +27,7 @@ export interface FiveDayCheckInput {
 }
 
 export interface FiveDayCheckPreview {
+  readonly optionalDays?: import("./fiveDayOptional.js").OptionalDays;
   readonly version: "five-day-training-check@1";
   readonly kind: "hold" | "effort" | "mileage";
   readonly startDate: DateOnly;

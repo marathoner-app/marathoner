@@ -1,3 +1,4 @@
+import { fiveDayCalendarTargets } from "../domain/training/fiveDayOptional";
 import { getFirebaseApp } from "../services/firebaseClient";
 import { useMemo, type ReactNode } from "react";
 import { createFirebaseFiveDayAccountWeekClient } from "../services/firebaseFiveDayAccountWeekClient";
@@ -50,24 +51,24 @@ export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
       load: opening.load,
       save: (revision, mutation, requestId) => {
         const save = () => opening.save(revision, mutation, requestId);
-        return mutation.kind === "startTraining" ? publishAndReload(save, saved => restoreFiveDayAccountWeek(saved).days) : save();
+        return mutation.kind === "startTraining" ? publishAndReload(save, saved => fiveDayCalendarTargets(restoreFiveDayAccountWeek(saved))) : save();
       },
     };
     const nextWeekClient: FiveDayNextWeekClient = {
       load: followUp.load,
-      save: (...args) => publishAndReload(() => followUp.save(...args), saved => saved.week.days),
+      save: (...args) => publishAndReload(() => followUp.save(...args), saved => fiveDayCalendarTargets(saved.week)),
     };
     return { client, nextWeekClient };
   }, [ownerId, publish, reload]);
   const evidenceClient = useMemo(() => createFirebaseFiveDayWeekEvidenceClient(ownerId), [ownerId]);
 
-  const allowMarathon = import.meta.env.MODE === "internal-plan-rehearsal" && surface === "home"
-    && (activePlan ? activePlan.id === developmentWeekPlanIds.fiveDay : fitsFiveDayTrainingStart(training.profile, 30))
+  const demo = import.meta.env.MODE === "internal-plan-rehearsal" && surface === "home"
     && getFirebaseApp().options.projectId === "demo-marathoner";
+  const allowMarathon = demo && (activePlan ? activePlan.id === developmentWeekPlanIds.fiveDay : fitsFiveDayTrainingStart(training.profile, 30));
 
   return <PublishWeekContext.Provider value={publish}>
     {import.meta.env.MODE === "ios-beta" && isTwoDayTestFlightAccount(ownerId) ? children(null, weekUpdate, false) :
-    <InternalFiveDayAccountWeek allowMarathon={allowMarathon} ownerId={ownerId} client={client} evidenceClient={evidenceClient}
+    <InternalFiveDayAccountWeek allowOptional={demo} allowMarathon={allowMarathon} ownerId={ownerId} client={client} evidenceClient={evidenceClient}
       nextWeekClient={nextWeekClient} surface={surface} trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
       {(panel, reviewAvailable) => children(panel, weekUpdate, reviewAvailable)}
     </InternalFiveDayAccountWeek>}

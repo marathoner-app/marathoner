@@ -1,3 +1,4 @@
+import { isOptionalFiveDayRun } from "../domain/training/developmentWeekIds";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createDistanceMeters,
@@ -50,6 +51,7 @@ function daysBetween(start: string, end: string): number {
 }
 
 function workoutLabel(workout: PlannedWorkout): string {
+  if (isOptionalFiveDayRun(workout)) return "Optional easy run";
   if (workout.kind === "rest") return "Rest";
   if (workout.kind === "walk_run") return "Walk/run";
   return `${formatLabel(workout.purpose)} run`;
@@ -203,7 +205,8 @@ export default function Calendar({
     .sort((left, right) =>
       left.scheduledDate.localeCompare(right.scheduledDate),
     );
-  const targetDistance = weekWorkouts.reduce(
+  const requiredWorkouts = weekWorkouts.filter(workout => !isOptionalFiveDayRun(workout));
+  const targetDistance = requiredWorkouts.reduce(
     (total, workout) =>
       total +
       (workout.kind === "rest" || workout.targetDistance === undefined
@@ -211,10 +214,10 @@ export default function Calendar({
         : workout.targetDistance),
     0,
   );
-  const targetSeconds = weekWorkouts.reduce((total, workout) =>
+  const targetSeconds = requiredWorkouts.reduce((total, workout) =>
     total + (workout.kind === "rest" ? 0 : workout.targetDuration ?? 0), 0);
   const timedWeek = targetDistance === 0 && targetSeconds > 0;
-  const trainingWorkouts = weekWorkouts.filter(
+  const trainingWorkouts = requiredWorkouts.filter(
     (workout) => workout.kind !== "rest",
   );
   const completedWorkoutCount = trainingWorkouts.filter(

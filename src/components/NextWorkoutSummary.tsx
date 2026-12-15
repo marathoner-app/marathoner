@@ -12,6 +12,7 @@ type NextWorkoutSummaryProps = {
   readonly weekUpdate?: WeekUpdate;
   readonly onRefreshCalendar?: () => void;
   readonly plan: TrainingPlan | null;
+  readonly optionalRuns?: readonly PlannedWorkout[];
   readonly workout: PlannedWorkout | null;
   readonly distanceUnit: DistanceUnit;
   readonly onOpenPlan: () => void;
@@ -79,6 +80,7 @@ export default function NextWorkoutSummary({
   onRefreshCalendar,
   plan,
   workout,
+  optionalRuns = [],
   distanceUnit,
   onOpenPlan,
 }: NextWorkoutSummaryProps) {
@@ -108,12 +110,17 @@ export default function NextWorkoutSummary({
     );
   }
 
+  const extras = optionalRuns.map(run => {
+    const distance = workoutTarget(run, distanceUnit)?.distance;
+    return <p key={run.id}>Optional · {formatDate(run.scheduledDate)}
+      {distance && " · " + distance.value + " " + distance.unit}</p>;
+  });
   if (workout === null) {
     return (
       <section className="next-workout-summary empty" aria-labelledby={titleId}>
         <p className="next-workout-label">Next workout</p>
-        <h2 id={titleId}>No upcoming planned workouts</h2>
-        <p>{plan.name} has no remaining planned workout on the calendar.</p>
+        <h2 id={titleId}>{extras.length ? "No required runs left" : "No upcoming planned workouts"}</h2>
+        {extras.length ? extras : <p>{plan.name} has no remaining planned workout on the calendar.</p>}
         <button type="button" onClick={onOpenPlan}>
           Open Plan
         </button>
@@ -151,6 +158,7 @@ export default function NextWorkoutSummary({
           )}
         </dl>
       )}
+      {extras}
       <button type="button" onClick={onOpenPlan}>
         Open Plan
         <svg viewBox="0 0 24 24" aria-hidden="true">

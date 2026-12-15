@@ -4,6 +4,8 @@ import type { Weekday } from "../domain/training/types";
 
 export interface TrainingCheckEvidence {
   readonly reportUnconfirmedSave?: (unconfirmed: boolean) => void;
+  readonly dayLimits?: Partial<Record<Weekday, number>>;
+  readonly pace?: number | null;
   readonly days: readonly Weekday[];
   readonly linkedMinutes: ReadonlyMap<DateOnly, number>;
 }

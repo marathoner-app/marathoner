@@ -1,3 +1,4 @@
+import { isOptionalDays, optionalConflicts, type OptionalDays } from "./fiveDayOptional.js";
 import { isDateOnly, type DateOnly } from "./dates.js";
 import { buildFiveDayOpening } from "./fiveDayOpening.js";
 import type { FiveDayOpeningReports } from "./fiveDayOpeningCredit.js";
@@ -28,6 +29,7 @@ interface AcceptWednesday extends FiveDayAccountFeedback {
 }
 
 export interface FiveDayTrainingStart {
+  readonly optionalDays?: OptionalDays;
   readonly kind: "startTraining";
   readonly reviewedWeekStart: DateOnly;
   readonly weeklyMiles: 24 | 25 | 30;
@@ -87,7 +89,9 @@ export function fiveDayTrainingStartPreview(start: FiveDayTrainingStart): FiveDa
     return { day, date, kind: familiarRun.kind, previousMiles: miles, miles, deltaMiles: 0, effort: familiarRun.effort };
   });
   return { version: "five-day-training-check@1", kind: "hold", startDate: start.reviewedWeekStart, raceDate: null,
-    days, workout: null, previousTotalMiles: start.weeklyMiles, totalMiles: start.weeklyMiles, conflicts: [],
+    days, workout: null, previousTotalMiles: start.weeklyMiles, totalMiles: start.weeklyMiles,
+    ...(start.optionalDays && { optionalDays: start.optionalDays }),
+    conflicts: optionalConflicts(start.reviewedWeekStart, start.optionalDays, start.elapsedMinutesPerMile),
     reviewedEvidence: JSON.stringify(start) };
 }
 
@@ -118,7 +122,9 @@ function isAcceptance(value: unknown): value is AcceptWednesday {
 }
 
 function isTrainingStart(value: unknown): value is FiveDayTrainingStart {
-  return hasFields(value, ["kind", "reviewedWeekStart", "weeklyMiles", "elapsedMinutesPerMile"]) && value.kind === "startTraining"
+  const extras = !!value && typeof value === "object" && "optionalDays" in value;
+  return hasFields(value, ["kind", "reviewedWeekStart", "weeklyMiles", "elapsedMinutesPerMile", ...(extras ? ["optionalDays"] : [])])
+    && (!extras || isOptionalDays(value.optionalDays)) && value.kind === "startTraining"
     && isDateOnly(value.reviewedWeekStart) && dayOfWeek(value.reviewedWeekStart) === 1
     && (value.weeklyMiles === 24 || value.weeklyMiles === 25 || value.weeklyMiles === 30)
     && (value.elapsedMinutesPerMile === null || (typeof value.elapsedMinutesPerMile === "number"
@@ -197,7 +203,8 @@ export function decodeSavedFiveDayAccountWeek(value: unknown): SavedFiveDayAccou
   if (hasFields(value, ["version", "revision", "openingStartDate", "goalWeeklyMiles", "raceDate", "reports", "accepted"])
     && value.version === "five-day-training-start@1" && value.revision === 1 && value.raceDate === null
     && value.goalWeeklyMiles === 30 && hasFields(value.reports, []) && isTrainingStart(value.accepted)
-    && value.openingStartDate === value.accepted.reviewedWeekStart) {
+    && value.openingStartDate === value.accepted.reviewedWeekStart
+    && !optionalConflicts(value.accepted.reviewedWeekStart, value.accepted.optionalDays, value.accepted.elapsedMinutesPerMile).length) {
     return { version: value.version, revision: 1, openingStartDate: value.accepted.reviewedWeekStart,
       accepted: value.accepted, raceDate: null, goalWeeklyMiles: 30, reports: {} };
   }
@@ -232,6 +239,8 @@ export function nextFiveDayAccountWeek(current: SavedFiveDayAccountWeek | null, 
   if (mutation.kind === "startTraining") {
     if (current) throw new Error("You have already accepted a five-day week. Reopen it to continue.");
     if (mutation.reviewedWeekStart !== firstFiveDayWeekStart(today)) throw new Error("The starting week changed. Review the new dates before accepting.");
+    const conflicts = optionalConflicts(mutation.reviewedWeekStart, mutation.optionalDays, mutation.elapsedMinutesPerMile, today);
+    if (conflicts.length) throw new Error(conflicts.join(" "));
     return { version: "five-day-training-start@1", revision: 1, openingStartDate: mutation.reviewedWeekStart,
       goalWeeklyMiles: 30, raceDate: null, reports: {}, accepted: mutation };
   }
