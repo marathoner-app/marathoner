@@ -1,8 +1,9 @@
-import { isDateOnly, type DateOnly } from "./dates.js";
+import { isCompletedRunIdValue, type CompletedRunId } from "./identifiers.js";
+import { isDateOnly, isUtcDateTime, type UtcDateTime, type DateOnly } from "./dates.js";
 import {
   isBaseWeekCheckAction, returnBaseOpening, type BaseWeekCheckAction,
 } from "./baseWeekCheck.js";
-import { decodeBaseProgress, reviewBaseProgress, type SavedBaseProgress } from "./baseWeekProgress.js";
+import { decodeBaseProgress, reviewBaseProgress, savedBaseBlock, type SavedBaseProgress } from "./baseWeekProgress.js";
 import {
   evaluateFirstBaseWeek,
   firstBaseWeekStart,
@@ -34,6 +35,8 @@ interface CommonFeedback {
   readonly repeatable: boolean | null;
   readonly safety: Safety;
 }
+// Personal previews pin the Track record they used. Practice has no run links.
+type RecordedRun = { readonly id: CompletedRunId; readonly updatedAt: UtcDateTime };
 type ReturnRoutineAction = CommonFeedback &
   (
     | {
@@ -41,6 +44,7 @@ type ReturnRoutineAction = CommonFeedback &
         readonly confirmedScenario: boolean | null;
         readonly days: readonly Weekday[];
         readonly firstRunDate: DateOnly;
+        readonly recordedRun?: RecordedRun;
         readonly shorterMinutes: number;
         readonly mode: ReturnMode;
       }
@@ -49,6 +53,7 @@ type ReturnRoutineAction = CommonFeedback &
         readonly results: readonly {
           readonly date: DateOnly;
           readonly status: Status;
+          readonly recordedRun?: RecordedRun;
         }[];
         readonly feeling: "comfortable" | "difficult" | "unknown";
         readonly choice: ReturnChoice;
@@ -73,6 +78,12 @@ export interface SavedReturnWeek extends SavedBaseProgress {
     readonly start: DateOnly;
     readonly workouts: readonly Outing[];
   };
+}
+
+export function currentReturnWeek(plan: SavedReturnWeek) {
+  if (!plan.followUp) return plan.week;
+  const block = savedBaseBlock(returnBaseOpening(plan), plan)!;
+  return { start: addDays(plan.week.start, 7 * (1 + block.reviews.length)), workouts: block.week.workouts };
 }
 
 type Decision =
@@ -119,9 +130,13 @@ function isChoice(value: unknown): value is ReturnChoice {
     answer(value.ready)
   );
 }
+function validEvidence(value: unknown) {
+  return fields(value, ["id", "updatedAt"]) && isCompletedRunIdValue(value.id) && isUtcDateTime(value.updatedAt);
+}
 function isResult(value: unknown): value is Check["results"][number] {
   return (
-    fields(value, ["date", "status"]) &&
+    (fields(value, ["date", "status"]) ||
+      (fields(value, ["date", "status", "recordedRun"]) && validEvidence(value.recordedRun))) &&
     isDateOnly(value.date) &&
     ["completed", "partial", "travel_miss", "missed", "unknown"].some(
       (status) => value.status === status,
@@ -146,11 +161,13 @@ export function isReturnWeekAction(value: unknown): value is ReturnWeekAction {
         "confirmedScenario",
         "days",
         "firstRunDate",
+        ...("recordedRun" in action ? ["recordedRun"] : []),
         "shorterMinutes",
         "mode",
         "repeatable",
         "safety",
       ]) &&
+      (!("recordedRun" in action) || validEvidence(action.recordedRun)) &&
       answer(action.confirmedScenario) &&
       Array.isArray(action.days) &&
       action.days.length === 3 &&

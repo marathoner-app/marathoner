@@ -1,3 +1,4 @@
+import { checkReturnCalendar } from "./returnCalendar";
 import { checkTwoDayTravelWeek } from "./twoDayTravelWeek";
 import { acceptWeekWithDelayedCalendar, setCalendarDelivery } from "./acceptWeekWithDelayedCalendar";
 import { checkRunWalkBaseHandoff } from "./runWalkBaseHandoff";
@@ -148,4 +149,9 @@ test("losing a successful approval reply recovers the saved calendar without a s
   await expect(home.locator("time")).toHaveAttribute("datetime", firstDate!, { timeout: 15_000 });
   await expect(dialog).toHaveCount(0);
   expect(attempts).toBe(1);
+});
+
+test("a returning runner credits one Track run and publishes the next two weeks after review", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkReturnCalendar(page);
 });

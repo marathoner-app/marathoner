@@ -19,6 +19,7 @@ interface Week {
   name: string
   phase: 'learn_to_run' | 'base_building'
   start: DateOnly
+  completedDate?: DateOnly
   outings: readonly ({ date: DateOnly } & (
     | Pick<WalkRunWorkout, 'kind' | 'notes' | 'targetDuration'>
     | Pick<RunWorkout, 'kind' | 'notes' | 'targetDuration' | 'targetDistance' | 'purpose'>
@@ -116,7 +117,7 @@ export async function publishDevelopmentWeek(tx: Transaction, owner: DocumentRef
     }
     const { date, ...targets } = outing
     const workout: PlannedWorkout = { ...targets, id: developmentWeekWorkoutId(date), planId: week.planId,
-      userId, scheduledDate: date, phase: week.phase, createdAt: previous?.createdAt ?? timestamp, updatedAt: timestamp, status: 'planned' }
+      userId, scheduledDate: date, phase: week.phase, createdAt: previous?.createdAt ?? timestamp, updatedAt: timestamp, status: date === week.completedDate ? 'completed' : 'planned' }
     if (previous?.kind === workout.kind && previous.phase === workout.phase && previous.targetDistance === workout.targetDistance
       && previous.targetDuration === workout.targetDuration && previous.notes === workout.notes &&
       (previous.kind !== 'run' || workout.kind !== 'run' || previous.purpose === workout.purpose)) continue
