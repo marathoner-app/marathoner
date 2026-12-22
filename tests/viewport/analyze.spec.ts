@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   expectMinimumTouchTarget,
   expectNoHorizontalOverflow,
@@ -250,6 +250,60 @@ test("presents Analyze as a contained, swipeable phone carousel", async ({
   await expectPhoneAnalyzeFrame(page, "on the first card");
 });
 
+async function inspectTrend(
+  chart: Locator,
+  metric: string,
+  readings: [string, string][],
+) {
+  const tooltip = chart.page().locator(".analyze-chart-tooltip").filter({ hasText: metric });
+  for (const [date, value] of readings) {
+    // The rotated date label is anchored at the center of its data point.
+    const tick = chart.locator("svg").getByText(date, { exact: true });
+    const x = await tick.evaluate((label) => (label as SVGTextElement).getCTM()?.e);
+    if (x === undefined) throw new Error(`Missing chart position for ${date}`);
+    const y = await chart.evaluate((element) => element.clientHeight / 2);
+    await chart.hover({ position: { x, y } });
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toContainText(date);
+    await expect(tooltip).toContainText(value);
+    await expect(tooltip).toBeInViewport({ ratio: 0.99 });
+  }
+}
+
+test("keeps weekly tooltips readable on a narrow phone and at 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("tests/viewport/analyze.html?mode=dashboard&shell=1");
+  const weekly = await showCard(page, "Weekly distance", 3);
+  const chart = weekly.locator(".weekly-trend-chart");
+  await inspectTrend(chart, "Weekly distance", [
+    ["Aug 31", "5 km"], ["Sep 21", "15 km"], ["Oct 19", "10 km"],
+  ]);
+  await showCard(page, "Recent pace", 4);
+  await expect(page.locator(".analyze-chart-tooltip").filter({ hasText: "Weekly distance" })).toBeHidden();
+  await showCard(page, "Weekly distance", 3);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await chart.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest" }));
+  await inspectTrend(chart, "Weekly distance", [["Sep 21", "15 km"]]);
+  await expectPhoneAnalyzeFrame(page, "after inspecting the enlarged weekly chart");
+});
+
+test("keeps desktop tooltips readable after the dashboard shrinks", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("tests/viewport/analyze.html?mode=dashboard&shell=1");
+  const plot = page.locator(".weekly-trend-chart svg");
+  await expect(plot).toBeVisible();
+  const originalWidth = await plot.evaluate((svg) => svg.clientWidth);
+  await page.setViewportSize({ width: 1024, height: 686 });
+  await expect.poll(() => plot.evaluate((svg) => svg.clientWidth)).toBeLessThan(originalWidth);
+  await inspectTrend(page.locator(".weekly-trend-chart"), "Weekly distance", [
+    ["Aug 31", "5 km"], ["Sep 21", "15 km"], ["Oct 19", "10 km"],
+  ]);
+  await inspectTrend(page.locator(".pace-trend-chart"), "Recorded pace", [
+    ["Sep 3", "6:24 /km"], ["Sep 17", "6:09 /km"], ["Oct 22", "5:27 /km"],
+  ]);
+});
+
 test("renders the active pace line before interaction and separates chart drags from carousel swipes", async ({
   page,
 }) => {
@@ -273,17 +327,7 @@ test("renders the active pace line before interaction and separates chart drags 
       ),
     )
     .toBeLessThan(2);
-  await expect
-    .poll(() =>
-      weeklyChart.locator("div").evaluateAll((elements) =>
-        elements.some(
-          (element) =>
-            element.textContent?.includes("Weekly distance") === true &&
-            window.getComputedStyle(element).display !== "none",
-        ),
-      ),
-    )
-    .toBe(true);
+  await expect(page.locator(".analyze-chart-tooltip").filter({ hasText: "Weekly distance" })).toBeVisible();
 
   const paceCard = await showCard(page, "Recent pace", 4);
   const paceChart = paceCard.locator(".pace-trend-chart");

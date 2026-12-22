@@ -138,6 +138,9 @@ export default function WeeklyDistanceTrend({
       },
       tooltip: {
         trigger: "axis",
+        confine: true,
+        appendTo: (chart) => chart.closest<HTMLElement>(".analyze-container"),
+        className: "analyze-chart-tooltip",
         backgroundColor: surfaceColor,
         borderColor,
         textStyle: { color: inkColor },
