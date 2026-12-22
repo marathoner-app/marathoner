@@ -250,6 +250,14 @@ test("presents Analyze as a contained, swipeable phone carousel", async ({
   await expectPhoneAnalyzeFrame(page, "on the first card");
 });
 
+async function trendTickX(chart: Locator, date: string) {
+  // The rotated date label is anchored at the center of its data point.
+  const tick = chart.locator("svg").getByText(date, { exact: true });
+  const x = await tick.evaluate((label) => (label as SVGTextElement).getCTM()?.e);
+  if (x === undefined) throw new Error(`Missing chart position for ${date}`);
+  return x;
+}
+
 async function inspectTrend(
   chart: Locator,
   metric: string,
@@ -257,10 +265,7 @@ async function inspectTrend(
 ) {
   const tooltip = chart.page().locator(".analyze-chart-tooltip").filter({ hasText: metric });
   for (const [date, value] of readings) {
-    // The rotated date label is anchored at the center of its data point.
-    const tick = chart.locator("svg").getByText(date, { exact: true });
-    const x = await tick.evaluate((label) => (label as SVGTextElement).getCTM()?.e);
-    if (x === undefined) throw new Error(`Missing chart position for ${date}`);
+    const x = await trendTickX(chart, date);
     const y = await chart.evaluate((element) => element.clientHeight / 2);
     await chart.hover({ position: { x, y } });
     await expect(tooltip).toBeVisible();
@@ -281,7 +286,10 @@ test("keeps weekly tooltips readable on a narrow phone and at 200% text", async 
   await showCard(page, "Recent pace", 4);
   await expect(page.locator(".analyze-chart-tooltip").filter({ hasText: "Weekly distance" })).toBeHidden();
   await showCard(page, "Weekly distance", 3);
+  const originalX = await trendTickX(chart, "Sep 21");
   await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  // Enlarged text narrows the plot before ECharts repositions its labels.
+  await expect.poll(() => trendTickX(chart, "Sep 21")).toBeLessThan(originalX);
   await chart.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest" }));
   await inspectTrend(chart, "Weekly distance", [["Sep 21", "15 km"]]);
   await expectPhoneAnalyzeFrame(page, "after inspecting the enlarged weekly chart");
