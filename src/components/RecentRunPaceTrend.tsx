@@ -154,6 +154,9 @@ export default function RecentRunPaceTrend({
       tooltip: {
         show: !interactive,
         trigger: "axis",
+        confine: true,
+        appendTo: (chart) => chart.closest<HTMLElement>(".analyze-container"),
+        className: "analyze-chart-tooltip",
         backgroundColor: surfaceColor,
         borderColor,
         textStyle: { color: inkColor },
