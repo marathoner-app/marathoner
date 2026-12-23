@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { findBetaBlockingAccessibilityViolations } from './test/accessibility'
 import { useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react'
+import * as methodology from './domain/methodology/closedBetaProvisionalMethodologyRegistry'
+import { closedBetaMethodologyManifestFixture } from './test/closedBetaMethodologyManifest'
+import { firebaseClosedBetaGuidanceClient } from './services/firebaseClosedBetaGuidanceClient'
 import App from './App'
 import AuthProvider, { authSessionTimeoutMs } from './auth/AuthProvider'
 import { staleNoticeDelayMs } from './training/useDelayedStaleNotice'
@@ -91,6 +94,21 @@ vi.mock('./services/accountDeletionService', () => ({
   reauthenticateForAccountDeletion: vi.fn(),
   resolveAccountDeletionRequest: vi.fn(),
   submitAccountDeletionRequest: vi.fn()
+}))
+
+vi.mock('./components/ClosedBetaAdaptationSurface', () => ({ default: () => null }))
+
+vi.mock('./services/firebaseClosedBetaMethodologyConsentClient', () => ({
+  firebaseClosedBetaMethodologyConsentClient: {
+    getStatus: vi.fn(async () => ({
+      status: 'accepted',
+      acceptance: { manifestVersion: closedBetaMethodologyManifestFixture.manifestVersion }
+    }))
+  }
+}))
+
+vi.mock('./services/firebaseClosedBetaGuidanceClient', () => ({
+  firebaseClosedBetaGuidanceClient: { get: vi.fn(), dismiss: vi.fn() }
 }))
 
 vi.mock('./services/appRuntime', () => ({
@@ -1343,6 +1361,32 @@ describe('App training sections', () => {
       ).not.toBeInTheDocument()
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it('shares the accepted purpose across Home and Plan without requesting another tip', async () => {
+    const user = userEvent.setup()
+    const registry = vi.spyOn(methodology, 'getClosedBetaProvisionalMethodologyManifest')
+      .mockReturnValue(closedBetaMethodologyManifestFixture)
+    vi.mocked(firebaseClosedBetaGuidanceClient.get).mockResolvedValue({
+      schemaVersion: 'closed-beta-guidance-result@1', status: 'none', reason: 'suppressed'
+    })
+    try {
+      trainingMock.plans = [activePlan]
+      trainingMock.workouts = [upcomingWorkout]
+      const view = renderSignedInApp()
+      const purpose = /builds a routine you can repeat/
+      expect(await screen.findByText(purpose)).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Open Plan' }))
+      await user.click(screen.getByRole('button', { name: /Easy run/ }))
+      expect(screen.getByRole('dialog')).toHaveAccessibleDescription(purpose)
+      expect(firebaseClosedBetaGuidanceClient.get).toHaveBeenCalledOnce()
+
+      trainingMock.status = 'stale'
+      view.rerender(<AuthProvider><App /></AuthProvider>)
+      expect(screen.queryByText(purpose)).not.toBeInTheDocument()
+    } finally {
+      registry.mockRestore()
     }
   })
 

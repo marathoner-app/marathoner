@@ -333,3 +333,29 @@ test("wraps two-digit week identity and long phase context without shrinking con
   await expectMinimumTouchTarget(page.getByRole("combobox", { name: "Training week" }), "two-digit week selector");
   await expectNoHorizontalOverflow(page, "Plan week header", "with two-digit weeks and 200% text");
 });
+
+for (const width of [390, 1440]) {
+  test(`Home and Plan explain the same workout at ${width}px with large text and a keyboard`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const largeText = { content: ":root { font-size: 200% !important; }" };
+    await page.goto("tests/viewport/signedInHome.html?workout=run");
+    await page.addStyleTag(largeText);
+    const purpose = page.locator(".next-workout-purpose");
+    await expect(purpose).toContainText("faster pace");
+    const explanation = await purpose.innerText();
+    await expectContentContained(purpose, "Home workout purpose");
+    await expectNoHorizontalOverflow(page, "Home", "reading the workout purpose");
+
+    await page.goto("tests/viewport/plan.html");
+    await page.addStyleTag(largeText);
+    const workout = page.getByRole("button", { name: /Tempo run/ });
+    await workout.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Tempo run" });
+    await expect(dialog).toHaveAccessibleDescription(explanation);
+    await expectContentContained(dialog.getByText(explanation), "Plan workout purpose");
+    await expectNoHorizontalOverflow(page, "Plan", "reading the workout purpose");
+    await page.keyboard.press("Escape");
+    await expect(workout).toBeFocused();
+  });
+}

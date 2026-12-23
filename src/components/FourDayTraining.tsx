@@ -210,6 +210,9 @@ function Scheduling({ plan, facts, save }: { plan: SavedFourDayPlan; facts: Four
   const future = restoreFourDayCalendar(plan).weeks.filter(w => !w.race && w.dates[0] > facts.today);
   const [number, setNumber] = useState(future[0]?.number);
   const week = future.find(w => w.number === number);
+  if (plan.priority !== "weeklyMiles" && plan.priority !== "longRun") {
+    return <p>No scheduling preference is saved. Your week stays as planned.</p>;
+  }
   if (issue) return <p>Your available days or preferred long day have changed. Review your profile before adjusting the accepted calendar.</p>;
   if (!week) return <p>There are no full training weeks left to change. Race week stays as planned.</p>;
   return <>

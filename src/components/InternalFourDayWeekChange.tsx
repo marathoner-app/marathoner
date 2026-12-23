@@ -22,6 +22,25 @@ interface WeekChangeProps {
   readonly onApply: (change: Extract<FourDayMutation, { kind: "apply" }>) => void;
 }
 
+function describePriority(week: FourDayWeek, priority: FourDayPriority, preview: Extract<FourDayWeekReview, { status: "preview" }>) {
+  const before = week.miles.reduce((sum, miles) => sum + miles, 0);
+  const after = preview.miles.reduce((sum, miles) => sum + miles, 0);
+  const changed = fourDayNames.flatMap((day, i) =>
+    week.miles[i] === preview.miles[i] ? [] : [day]);
+  if (priority === "weeklyMiles") {
+    return before === after
+      ? `Moving miles between ${changed.join(" and ")} keeps your ${before}-mile week and Sunday’s ${week.miles[3]} miles.`
+      : `Your ${before}-mile week won’t fit the limits you entered. This option keeps ${after} miles, including Sunday’s ${week.miles[3]} miles.`;
+  }
+  if (priority === "longRun") {
+    const change = before === after
+      ? `${changed.join(" and ")} trade distances.`
+      : `Shortening the easy running brings the week from ${before} to ${after} miles.`;
+    return `Your priority is Sunday’s ${week.miles[3]} miles. ${change}`;
+  }
+  return preview.reason;
+}
+
 function estimatedRun(miles: number, secondsPerMile: number | null) {
   if (secondsPerMile === null) return `${miles} mi`;
   return `${miles} mi · ${Math.ceil((miles * secondsPerMile) / 60)} min`;
@@ -168,7 +187,7 @@ export default function InternalFourDayWeekChange({
       )}
       {review && isUpcoming && !week.race && (
         <div aria-live="polite">
-          <p>{review.reason}</p>
+          <p>{review.status === "preview" ? describePriority(week, priority, review) : review.reason}</p>
           {review.status === "preview" && (
             <>
               <div className="four-day-table">

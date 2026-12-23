@@ -1,3 +1,4 @@
+import { workoutPurpose } from "../../src/domain/guidance/workoutPurpose";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/index.css";
@@ -168,6 +169,7 @@ export function SignedInHomeFixture() {
           {!setupComplete && profileEntry}
           <div className="home-training-overview">
           <NextWorkoutSummary
+            explainWorkout={item => workoutPurpose(samplePlan, [item], item)}
             plan={search.has("workout") ? samplePlan : null}
             workout={search.has("workout") ? workout : null}
             distanceUnit="mile"

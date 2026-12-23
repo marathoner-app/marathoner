@@ -1,3 +1,4 @@
+import { workoutPurpose } from "../../src/domain/guidance/workoutPurpose";
 import { createRoot } from "react-dom/client";
 import "../../src/index.css";
 import Calendar from "../../src/components/Calendar";
@@ -101,6 +102,7 @@ const fixtureWorkouts: PlannedWorkout[] = timedOnly
   : workouts;
 const calendar = (
   <Calendar
+    explainWorkout={item => workoutPurpose(plan, fixtureWorkouts, item)}
     plan={longPlan ? { ...plan, targetRaceDate: createDateOnly("2027-04-11") } : plan}
     workouts={longPlan ? [{ ...fixtureWorkouts[0], scheduledDate: createDateOnly("2027-01-11"), phase: "marathon_training" }] : fixtureWorkouts}
     initialDate={longPlan ? createDateOnly("2027-01-11") : undefined}

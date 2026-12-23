@@ -59,6 +59,10 @@ const targets: readonly WeekTargets[] = [
   ["race",     3, 2, 3, 2, "race"],
 ];
 
+export function fiveDayWeekPhase(week: number): Phase | undefined {
+  return targets[week - 1]?.[0];
+}
+
 const trainingDays: readonly Weekday[] = ["tuesday", "wednesday", "thursday", "saturday", "sunday"];
 
 function longest(outings: readonly FiveDayMarathonOuting[]) {
