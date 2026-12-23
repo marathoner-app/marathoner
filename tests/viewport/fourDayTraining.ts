@@ -407,7 +407,7 @@ export async function checkFourDayRecovery(page: Page, effort: "comfortable" | "
     await page.getByRole("link", { name: "Return to logging" }).click();
     await logOutings(page, "development-four-day-marathon", [2, 3, 5, 6].map(day => ({
       date: date(day), originalDate: date(day === 2 ? 1 : day), miles: day === 6 ? 12 : 6,
-      effort: effort === "hard" && day < 4 ? "harder_than_expected" : "about_right",
+      perceivedEffort: effort === "hard" && day < 4 ? "harder_than_expected" : "about_right",
     })));
     await button("Home").click();
     await see(home).toHaveAttribute("datetime", date(8));
