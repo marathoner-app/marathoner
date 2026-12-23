@@ -1178,6 +1178,8 @@ function SectionContent({
       )}
       {hasReadableTraining && sectionSourcesReady && section === "analyze" && (
         <Analyze
+          plan={synchronizedActivePlan}
+          workouts={training.workouts}
           runs={training.runs}
           shoes={training.shoes}
           distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}

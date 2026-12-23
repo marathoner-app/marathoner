@@ -387,3 +387,34 @@ it("selects the latest run regardless of snapshot order and updates with new dat
   const latestRunSummary = screen.getByRole("region", { name: "Aug 7, 2026" });
   expect(within(latestRunSummary).getAllByText("Not recorded")).toHaveLength(2);
 });
+
+it("compares the same weekdays without interpreting missing effort or counting a delivery twice", async () => {
+  const prior: CompletedRun = {
+    ...run, id: createCompletedRunId("previous"), startedAt: createUtcDateTime("2026-07-29T14:00:00Z"),
+    perceivedEffort: undefined, distance: createDistanceMeters(6000),
+  };
+  const current = { ...run, perceivedEffort: undefined, distance: createDistanceMeters(4000) };
+  const view = (runs: CompletedRun[], unit: DistanceUnit = "kilometer") => (
+    <Analyze runs={runs} shoes={[]} distanceUnit={unit} timeZone={run.timeZone}
+      now={new Date("2026-08-06T18:00:00Z")} />
+  );
+  const { rerender } = render(view([prior, current, current]));
+  const week = within(screen.getByRole("region", { name: "This week" }));
+  expect(week.getByText("Aug 3–6")).toBeVisible();
+  expect(week.getByText("4 km")).toBeVisible();
+  expect(week.getByText("1")).toBeVisible();
+  expect(week.getByText(/Last week/)).toHaveTextContent("Jul 27–30 · 6 km");
+  expect(week.queryByText(/comfortable|improved|declined|skipped/i)).not.toBeInTheDocument();
+  expect(await screen.findByTestId("weekly-distance-trend")).toHaveTextContent("kilometer:4000");
+
+  rerender(view([prior, { ...current, distance: createDistanceMeters(8047) }], "mile"));
+  expect(week.getByText("5 mi")).toBeVisible();
+  expect(week.getByText(/Last week/)).toHaveTextContent("3.7 mi");
+  rerender(view([prior]));
+  expect(week.queryByText(/Last week/)).not.toBeInTheDocument();
+  expect(week.getByText("0 km")).toBeVisible();
+  rerender(view([]));
+  expect(week.queryByText(/Last week/)).not.toBeInTheDocument();
+  expect(week.getByText("0")).toBeVisible();
+  expect(screen.queryByText(/skipped|unconfirmed|improved|declined/i)).not.toBeInTheDocument();
+});

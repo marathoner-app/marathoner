@@ -848,3 +848,51 @@ test("keeps the selected run while switching metrics and scrubbing inside the sa
   await expect(heartRate).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Recent Pace" })).toBeVisible();
 });
+
+for (const [width, height] of [[320, 640], [390, 844], [1280, 720]]) {
+  test(`shows comparable logged weeks and inspectable plan outcomes at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("tests/viewport/analyze.html?mode=dashboard&shell=1&outcomes");
+    if (width < 768) await showCard(page, "Training summary", 2);
+    const summary = page.getByRole("region", { name: "Training summary" });
+    const week = summary.getByRole("region", { name: "This week" });
+    await expect(week).toContainText("Oct 19–23");
+    await expect(week).toContainText("15 km");
+    await expect(week).toContainText("Last week · Oct 12–16 · 8 km");
+    await expect(week).toContainText("1 as planned · 1 shortened · 1 skipped · 1 unconfirmed");
+    const frame = width < 768 ? page.locator(".analyze-widget--training-summary") : summary;
+    await expect.poll(() => frame.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+
+    const open = summary.getByRole("button", { name: "View records" });
+    await expectMinimumTouchTarget(open, "weekly records");
+    await open.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Weekly records" });
+    await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+    await expect(dialog.getByRole("heading")).toHaveText([
+      "Weekly records", "This week · Oct 19–23", "Same days last week · Oct 12–16", "This week’s plan through today",
+    ]);
+    await expect(dialog.getByRole("listitem")).toHaveCount(7);
+    await expect(dialog.getByText(/Logged Thu, Oct 22/)).toContainText("10 of 12 km");
+    await expect(dialog.getByText(/Unconfirmed means/)).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("region", { name: "Activity and plan details" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
+
+    await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+    await open.click();
+    await expect(dialog).toBeVisible();
+    if (width < 768) await expectPhoneAnalyzeFrame(page, "reading weekly records at 200% text");
+    else await expectNoHorizontalOverflow(page, "Analyze", "reading weekly records at 200% text");
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    const body = dialog.getByRole("region", { name: "Activity and plan details" });
+    expect(await body.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await body.focus();
+    await page.keyboard.press("End");
+    await expect(dialog.getByText(/Unconfirmed means/)).toBeInViewport();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(open).toBeFocused();
+    await expect(dialog).toHaveCount(0);
+  });
+}

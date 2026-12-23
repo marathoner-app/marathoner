@@ -7,6 +7,11 @@ import TrainingSectionNavigation from "../../src/components/TrainingSectionNavig
 import { useAnalyzeDashboardEditor } from "../../src/components/useAnalyzeDashboardEditor";
 import {
   createCompletedRunId,
+  createDateOnly,
+  createPlannedWorkoutId,
+  createTrainingPlanId,
+  type PlannedWorkout,
+  type TrainingPlan,
   createDistanceMeters,
   createDurationSeconds,
   createHeartRateBpm,
@@ -151,6 +156,26 @@ const mixedRuns = dashboardRuns.map((run, index): CompletedRun => ({
   importProvider: index % 2 === 0 ? "garmin_connect" : "apple_health",
   averageHeartRateBpm: index === 1 ? undefined : run.averageHeartRateBpm,
 }));
+const withOutcomes = search.has("outcomes");
+const plan: TrainingPlan = {
+  id: createTrainingPlanId("viewport-plan"), userId: run.userId, status: "active",
+  name: "Marathon", startDate: createDateOnly("2026-10-12"), endDate: createDateOnly("2026-11-01"),
+  createdAt: timestamp, updatedAt: timestamp,
+};
+const workouts: PlannedWorkout[] = (["completed", "skipped", "planned", "completed"] as const)
+  .map((status, i) => ({
+    id: createPlannedWorkoutId("viewport-" + i), userId: run.userId, planId: plan.id,
+    scheduledDate: createDateOnly("2026-10-" + (19 + i)), kind: "run", purpose: "easy",
+    phase: "recovery", status, targetDistance: createDistanceMeters(i === 3 ? 12000 : 5000),
+    createdAt: timestamp, updatedAt: timestamp,
+  }));
+const progressRuns: CompletedRun[] = [
+  { ...run, startedAt: createUtcDateTime("2026-10-19T14:00:00Z"),
+    plannedWorkoutPlanId: plan.id, plannedWorkoutId: workouts[0].id },
+  { ...dashboardRuns[0], plannedWorkoutPlanId: plan.id, plannedWorkoutId: workouts[3].id,
+    workoutAssessment: "shortened" },
+  ...dashboardRuns.slice(1),
+];
 const useDashboardData = search.get("mode") === "dashboard";
 const useSignedInShell = search.get("shell") === "1";
 
@@ -158,7 +183,9 @@ export function AnalyzeFixture() {
   const editor = useAnalyzeDashboardEditor("viewport-runner");
   const analyze = (
     <Analyze
-      runs={search.get("mode") === "mixed" ? mixedRuns : useDashboardData ? dashboardRuns : [laterRun, run]}
+      plan={withOutcomes ? plan : null}
+      workouts={withOutcomes ? workouts : []}
+      runs={withOutcomes ? progressRuns : search.get("mode") === "mixed" ? mixedRuns : useDashboardData ? dashboardRuns : [laterRun, run]}
       shoes={useDashboardData ? [{
         ...dashboardShoe,
         name: search.get("text") === "long"
