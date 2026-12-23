@@ -8,6 +8,7 @@ import { executeFiveDayNextWeek } from "../../functions/src/fiveDayNextWeek";
 import { executeFiveDayAccountWeek } from "../../functions/src/fiveDayAccountWeek";
 import { executeSevenDayMaintenance } from "../../functions/src/sevenDayMaintenance";
 import { executeFourToFive } from "../../functions/src/fourToFive";
+import { executeFuturePlanGoal } from "../../functions/src/futurePlanGoal";
 import { executeFourDayTraining } from "../../functions/src/fourDayTraining";
 import { executeFiveDayMarathon } from "../../functions/src/fiveDayMarathon";
 import { executeThreeDayCalendar } from "../../functions/src/threeDayCalendar";
@@ -33,6 +34,7 @@ export async function installTrainingClock(page: Page) {
     ["internalFiveDayAccountWeek", executeFiveDayAccountWeek],
     ["internalSevenDayMaintenance", executeSevenDayMaintenance],
     ["internalFourToFive", executeFourToFive],
+    ["internalFuturePlanGoal", executeFuturePlanGoal],
     ["internalFourDayTraining", executeFourDayTraining],
     ["internalFiveDayMarathon", executeFiveDayMarathon],
     ["internalThreeDayCalendar", executeThreeDayCalendar],

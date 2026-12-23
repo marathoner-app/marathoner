@@ -143,7 +143,8 @@ interface CheckFormProps {
 
 export function BaseWeekCheckForm({ savedRevision, opening, block, today, review, cancel, onReviewRoutine }: CheckFormProps) {
   const recorded = useTrainingCheck()?.linkedMinutes;
-  const personal = useThreeDayCalendarAccount()?.personal;
+  const account = useThreeDayCalendarAccount();
+  const personal = account?.personal;
   const [compareRace, setCompareRace] = useState(false);
   const [byDate, setByDate] = useState<Partial<Record<DateOnly, Outcome>>>({});
   const [safety, setSafety] = useState<BaseWeekCheckAction["safety"] | "">("");
@@ -230,10 +231,18 @@ export function BaseWeekCheckForm({ savedRevision, opening, block, today, review
   return (
     <section aria-label={block ? "Base week check-in" : "First base week check-in"}>
       <h2>{block ? "How did this base week feel?" : "How did your first base week feel?"}</h2>
-      {readyForRace && <div>
-        <p>Your saved weeks include a comfortable hour and a lighter week. You can compare a marathon date or keep building your base.</p>
+      {readyForRace && <div className="first-base-form">
+        {account?.futureGoal ? <>
+          <p>Your longer and lighter weeks match the three-day opening.</p>
+          <div className="goal-opening" role="group" aria-label="Three-day opening">
+            {week.workouts.map(run => <span key={run.day}>
+              <small>{dayName(run.day)}</small> <strong>{run.longer ? 60 : 30} min</strong>
+            </span>)}
+          </div>
+        </> : <p>Your saved weeks include a comfortable hour and a lighter week. You can compare a marathon date or keep building your base.</p>}
         <button type="button" onClick={() => setCompareRace(true)}>Compare a marathon date</button>
       </div>}
+      {block && !safetyHold && !Object.values(byDate).some(Boolean) && account?.futureGoal}
       <fieldset>
         <legend>Your three outings</legend>
         {extendedOuting && !bridge && <p>

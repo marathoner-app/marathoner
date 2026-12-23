@@ -65,8 +65,8 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   finish-focused plan has its own entry base, long-run progression, recovery
   weeks and taper. Offer it for a race date only when the runner's recent
   training supports its opening demands and the calendar fits the full block.
-  The runner can save the 20-week plan as a future goal before qualifying
-  for it. Show one attainable base-building milestone tied to a specific
+  The runner can [save the 20-week plan as a future goal](internal-plan-rehearsal.md#keeping-a-future-plan-goal-1006)
+  before qualifying for it. Show one attainable base-building milestone tied to a specific
   opening demand and the runner's recent training. Alongside that next
   step, show the completion plan's opening week and the option to start it
   whenever it currently fits. Saving a goal preserves the active schedule.

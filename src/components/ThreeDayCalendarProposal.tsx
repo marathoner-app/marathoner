@@ -100,6 +100,7 @@ export default function ThreeDayCalendarProposal({ block, today, savedRevision, 
       <h3>Explore the three-day marathon calendar</h3>
       <p>Internal rehearsal · This original schedule still needs independent review.</p>
       <p>Try different dates and limits. Your saved base week stays in place while you explore.</p>
+      {client?.futureGoal}
       <fieldset disabled={saving}>
         <legend>Your race and available time</legend>
         <label>Compare a race date (optional)

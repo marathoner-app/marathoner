@@ -1,7 +1,7 @@
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { personalThreeDayOutings } from "../domain/training/threeDayPersonalCalendar";
 import type { PublishedWeek } from "../training/usePublishedWeek";
-import { createContext, useContext } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { canonicalJson } from "../domain/materialCommands/contract";
 import type { IanaTimeZone } from "../domain/training/dates";
 import { THREE_DAY_CALENDAR_VERSION, type ThreeDayCalendarInput } from "../domain/training/threeDayCalendar";
@@ -13,6 +13,7 @@ import type { WeekTransport } from "./reviewedWeekClient";
 
 export interface ThreeDayCalendarAccount {
   readonly personal?: boolean;
+  readonly futureGoal?: ReactNode;
   loadCalendar(): Promise<SavedThreeDayCalendar | null>;
   load(): Promise<{ calendar: SavedThreeDayCalendar | null; sourceRevision: number | null }>;
   saveCheck(expectedRevision: number, action: ThreeDayTrainingAction, requestId: string): Promise<SavedThreeDayCalendar>;

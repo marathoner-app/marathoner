@@ -632,6 +632,36 @@ This comparison covers the authored Tuesday, Thursday, Saturday and Sunday
 routine with a Sunday race. Three days omits Saturday. It runs locally only.
 Device testing, release approval and independent methodology review remain open.
 
+## Keeping a future plan goal (#1006)
+
+In the signed-in local demo, open Training Check on a saved three-day base
+week or a four-day routine. Set a future higher-mileage goal of four or five
+days per week. Saving, editing or clearing it updates only a preference under
+the runner's own account. Clearing retains a revision so a stale save cannot
+bring back a cleared goal. It never approves a plan.
+
+- On a Tuesday, Thursday and Sunday base, verify a comfortable longer and
+  lighter pair. Check the 30/30/60-minute opening and the missing Saturday.
+  Reload and change the goal to five days. A time-based report gives no
+  evidence of mileage. The runner can keep the undated base week or separately
+  compare a race date, time limits and the complete three-day calendar.
+- In the four-day comparison above, save the four-day goal with Thursday
+  limited to 60 minutes. Reopen Training Check and look for week 3, where
+  Thursday needs 70 minutes. Reopen the comparison, change the limit and
+  check all 20 weeks again. Compare either opening before choosing.
+- When saved from the four-day comparison, the goal includes that review's
+  distances, Sunday history, race date and scheduling constraints. These are
+  working answers for comparison only. A different day, profile, Track
+  history or base revision calls for a fresh review. The goal stays saved.
+  Recovery, the specific lighter outing and approval still need confirmation.
+- Check Home, Plan and Track before and after a goal edit. Verify that the
+  calendar, check-ins and earlier links stay in place. Try concurrent changes
+  and a second account. A stale revision requires reloading the goal.
+
+This preference is limited to the personal demo reviews. It does not add
+new training patterns or change the conditions for entering either plan.
+Independent review, live rollout and device verification remain separate.
+
 ## Optional runs in a five-day base week
 
 Use a fresh signed-in demo runner with the routine described below.

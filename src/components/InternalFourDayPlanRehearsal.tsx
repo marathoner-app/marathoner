@@ -1,3 +1,4 @@
+import { fourDayMilestone } from "../domain/training/futurePlanGoal";
 import MarathonOpening from "./MarathonOpening";
 import PathwayTrainingCheck from "./PathwayTrainingCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -118,17 +119,6 @@ function OpeningChoice({
   );
 }
 
-function FirstConflict({ comparison }: { comparison: Comparison }) {
-  const closest = [...comparison.result.unavailable].sort((a, b) =>
-    Math.abs(a.comparison.weeklyDelta) - Math.abs(b.comparison.weeklyDelta) ||
-    Math.abs(a.comparison.longRunDelta) - Math.abs(b.comparison.longRunDelta))[0];
-  const conflict = closest?.conflicts[0];
-  if (!conflict) return null;
-  return <p>{conflict.week && "Week " + conflict.week + " · "}{conflict.date} {conflict.reason}
-    {conflict.estimatedMinutes !== undefined && " About " + miles.format(conflict.estimatedMinutes) +
-      " min needed, " + conflict.limitMinutes + " min available."}</p>;
-}
-
 export function FourDayOptions({ comparison, reviewOption, personal }: {
   personal?: boolean;
   comparison: Comparison; reviewOption: (option: FourDayOption) => void;
@@ -160,7 +150,7 @@ export function FourDayOptions({ comparison, reviewOption, personal }: {
             ? "Closest compatible openings"
             : "No compatible four-day opening"}
         </h3>}
-        {personal && !comparison.result.recommended.length && <FirstConflict comparison={comparison} />}
+        {personal && !comparison.result.recommended.length && <p>{fourDayMilestone(comparison.result)}</p>}
         {choices(comparison.result.recommended)}
         {comparison.result.alternatives.length > 0 && (
           <details>

@@ -73,6 +73,7 @@ import { accountPlanStorageEnabled, type RehearsalPlanCall } from './rehearsalPl
 import { executeTwoDayFoundation } from './twoDayFoundation.js'
 import { executeReturnWeek } from './returnWeek.js'
 import { executeLearnToRun } from './learnToRun.js'
+import { executeFuturePlanGoal } from './futurePlanGoal.js'
 import { executeThreeDayCalendar } from './threeDayCalendar.js'
 import { executeFirstBaseWeek } from './firstBaseWeek.js'
 import { executeFiveDayMarathon } from './fiveDayMarathon.js'
@@ -441,6 +442,9 @@ export const testFlightRunnerWeek = onCall({ enforceAppCheck: true, invoker: 'pu
   })
 })
 
+export const internalFuturePlanGoal = rehearsalPlanCallable(threeDayCalendarEnabled, call =>
+  executeFuturePlanGoal({ ...call, enabled: call.enabled && functionsEmulator && gcloudProject.value() === 'demo-marathoner' }),
+)
 export const internalThreeDayCalendar = rehearsalPlanCallable(threeDayCalendarEnabled, executeThreeDayCalendar)
 export const internalFiveDayAccountWeek = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayAccountWeek)
 export const internalFiveDayMarathon = rehearsalPlanCallable(fiveDayAccountWeekEnabled, executeFiveDayMarathon)
