@@ -80,7 +80,7 @@ test("keeps the completed result in the same full-screen branded experience", as
   await page.getByRole("button", { name: "Check recent training" }).click();
 
   const dialog = page.getByRole("dialog", {
-    name: "Your current plan still fits",
+    name: "Your training is on track",
   });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(".closed-beta-adaptation-graphic")).toBeVisible();
@@ -103,20 +103,22 @@ test("keeps the completed result in the same full-screen branded experience", as
   }
 });
 
-test("keeps the completed result usable with 200% text", async ({ page }) => {
-  await page.goto("tests/viewport/trainingCheck.html?mode=result");
-  await page.addStyleTag({
-    content: ":root { font-size: 200% !important; }",
+for (const viewport of [phoneViewport, { width: 1440, height: 900 }]) {
+  test(`explains incomplete evidence at ${viewport.width}px and 200% text`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("tests/viewport/trainingCheck.html?mode=result&reason=insufficient_pattern");
+    await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+    await page.getByRole("button", { name: "Check recent training" }).click();
+    const dialog = page.getByRole("dialog", { name: "More effort ratings would help" });
+    await expect(dialog).toBeVisible();
+    const announcement = dialog.getByRole("status");
+    await expect(announcement).toHaveAttribute("aria-live", "polite");
+    await expect(announcement).toHaveAttribute("aria-atomic", "true");
+    await expect(announcement).toContainText("Your schedule stays the same.");
+    await expect(announcement).toContainText("how each run felt in Track");
+    await expectNoHorizontalOverflow(page, "Training check result", "with 200% text");
+    expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await dialog.getByRole("button", { name: "Back to Home" }).click();
+    await expect(page.getByRole("button", { name: "View training check" })).toBeFocused();
   });
-  await page.getByRole("button", { name: "Check recent training" }).click();
-
-  await expect(
-    page.getByRole("dialog", { name: "Your current plan still fits" }),
-  ).toBeVisible();
-  await expectNoHorizontalOverflow(
-    page,
-    "Training check result",
-    "with 200% text",
-  );
-  await expect(page.getByRole("button", { name: "Back to Home" })).toBeVisible();
-});
+}

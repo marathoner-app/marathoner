@@ -110,7 +110,7 @@ function projectionTarget(
   );
 }
 
-function projectionWorkouts(
+export function projectionWorkouts(
   activePlan: TrainingPlan,
   workouts: readonly PlannedWorkout[],
 ): readonly AdaptationPlanWorkoutV1[] {
