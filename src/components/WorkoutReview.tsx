@@ -39,18 +39,18 @@ export function WorkoutReview({ workout, run, unit, update, disabled, showDate }
 
   return <>
     <details className="workout-review" open={!result.outcome || error}>
-    <summary>{showDate && <time dateTime={workout.scheduledDate}>{dateLabel.format(new Date(workout.scheduledDate + "T12:00:00Z"))} · </time>}
-      {result.comparison} · <strong>{result.label}</strong>
-    </summary>
-    <p>How did it go? Reaching a time limit or a small watch difference can still count as planned.</p>
-    <div role="group" aria-label={"Workout on " + workout.scheduledDate}>
-      {(["as_planned", "shortened"] as const).map(value =>
-        <button type="button" key={value} aria-pressed={run.workoutAssessment === value}
-          disabled={disabled || saving || run.workoutAssessment === value}
-          onClick={() => void answer(value)}>{assessmentLabels[value]}</button>)}
-    </div>
-    {error && <p role="alert">Couldn’t confirm your answer. Check the match and try again.</p>}
-    {saving && <p role="status">Saving…</p>}
+      <summary>{showDate && <time dateTime={workout.scheduledDate}>{dateLabel.format(new Date(workout.scheduledDate + "T12:00:00Z"))} · </time>}
+        {result.comparison} · <strong>{result.label}</strong>
+      </summary>
+      <p>How did it go? Reaching a time limit or a small watch difference can still count as planned.</p>
+      <div role="group" aria-label={"Workout on " + workout.scheduledDate}>
+        {(["as_planned", "shortened"] as const).map(value =>
+          <button type="button" key={value} aria-pressed={run.workoutAssessment === value}
+            disabled={disabled || saving || run.workoutAssessment === value}
+            onClick={() => void answer(value)}>{assessmentLabels[value]}</button>)}
+      </div>
+      {error && <p role="alert">Couldn’t confirm your answer. Check the match and try again.</p>}
+      {saving && <p role="status">Saving…</p>}
     </details>
     {!showDate && result.outcome !== "as_planned" && <p className="workout-assurance">
       Your run counts once. Your schedule stays the same. Nothing to make up.

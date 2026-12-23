@@ -267,7 +267,8 @@ function CheckIn({
   const results = { ...reported };
   for (const { date, minutes } of remaining) {
     const assessment = evidence?.assessments?.get(date);
-    if (assessment === "shortened") results[date] = "partial";
+    if (assessment === "matched") delete results[date];
+    else if (assessment === "shortened") results[date] = "partial";
     else if (assessment === "as_planned" || (!reported[date] && (evidence?.linkedMinutes.get(date) ?? 0) >= minutes)) results[date] = "completed";
   }
   const [feeling, setFeeling] = useState<Check["feeling"] | "">("");

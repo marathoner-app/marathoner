@@ -70,11 +70,12 @@ export async function checkTwoDayTravelWeek(page: Page, shortened = false) {
     if (shortened) {
       const summary = page.getByRole("region", { name: "Matched workouts" });
       await see(summary).toContainText("1 shortened, 1 no report");
-      await see(routine.getByLabel(/Tuesday, Nov 3/)).toHaveValue("partial");
+      await see(routine).toContainText("Tuesday, Nov 3 · Shortened");
+      await see(routine.getByLabel(/Tuesday, Nov 3/)).toHaveCount(0);
       await see(routine.getByLabel(/Friday, Nov 6/)).toHaveValue("");
       await summary.locator("summary").click();
       await button("As planned").click();
-      await see(routine.getByLabel(/Tuesday, Nov 3/)).toHaveValue("completed");
+      await see(routine).toContainText("Tuesday, Nov 3 · Completed as planned");
       await page.reload();
       await button("Plan").click();
       await see(page.locator(".plan-container")).toContainText("18 of 25 min");

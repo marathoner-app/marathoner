@@ -54,6 +54,15 @@ describe("Home Training Check", () => {
     expect(runnerReviewPath(five, developmentWeekPlanIds.sevenDay, false, false, false, true)).toBe("seven-days");
     expect(runnerReviewPath(seven, developmentWeekPlanIds.fiveDay, false, false, false, true)).toBe("five-days");
   });
+  it("keeps a duration gap open for review, then shares the same answer without altering minutes", () => {
+    const target = { ...workout, targetDuration: createDurationSeconds(1800) };
+    for (const workoutAssessment of [undefined, "shortened", "as_planned"] as const) {
+      const review = weeklyReviewEvidence(owner, planId, [target], [{ ...run, workoutAssessment }]);
+      expect(review.assessments.get(date)).toBe(workoutAssessment ?? "matched");
+      expect(review.linkedMinutes.get(date)).toBe(25);
+    }
+    expect(weeklyReviewEvidence(owner, planId, [target], [run, run]).assessments.size).toBe(0);
+  });
   it("uses a uniquely linked same-day outing and leaves the unlogged one unanswered", () => {
     const later = createDateOnly("2026-12-15");
     const evidence = weeklyReviewEvidence(owner, planId, [workout, {...workout, id: createPlannedWorkoutId("tuesday"), scheduledDate: later, status: "planned"}], [run]);

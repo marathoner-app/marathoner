@@ -8,7 +8,7 @@ export interface TrainingCheckEvidence {
   readonly pace?: number | null;
   readonly days: readonly Weekday[];
   readonly reviewWeek?: (end: DateOnly) => ReactNode;
-  readonly assessments?: ReadonlyMap<DateOnly, WorkoutAssessment>;
+  readonly assessments?: ReadonlyMap<DateOnly, WorkoutAssessment | "matched">;
   readonly linkedMinutes: ReadonlyMap<DateOnly, number>;
 }
 

@@ -29,8 +29,14 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
     ...(askAboutRecovery && saved?.recovered !== undefined ? { recovered: saved.recovered } : {}),
   }));
   const report: ThreeDayTrainingReport = saved ? draft : {
-    ...draft, results: draft.results.map(row => row.outcome === "unknown" && assessments?.get(row.date) === "shortened"
-      ? { ...row, outcome: "partial" } : row),
+    ...draft, results: draft.results.map(row => {
+      const assessment = assessments?.get(row.date);
+      if (assessment === "shortened") return { ...row, outcome: "partial" };
+      if (assessment === "matched" || (assessment === "as_planned" && row.outcome === "partial")) {
+        return { ...row, outcome: "unknown" };
+      }
+      return row;
+    }),
   };
   const [showPreview, setShowPreview] = useState(Boolean(saved));
   const matchesSaved = saved?.safety === report.safety && (!askAboutRecovery || saved.recovered === report.recovered) &&
@@ -55,16 +61,18 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
       <p>Report each required outing against the minutes on your calendar. An unreported outing stays unknown.</p>
       {week.workouts.map(run => {
         const date = displayCalendarDate(run.date);
+        const assessment = saved ? undefined : assessments?.get(run.date);
         return <label key={run.date}>
           <span>{date} · <span id={id + run.date + "-minutes"}>{displayOutingDuration(run.minutes)}</span></span>
           <small id={id + run.date + "-role"}>{run.role === "long" ? week.phase === "lighter" ? "Familiar outing on your longer day" : "Longer-day outing" : "Easy outing"}</small>
           {logged?.has(run.date) && <small>From Track · {formatTrainingMinutes(logged.get(run.date)!)} min logged</small>}
-          <select aria-label={`Outcome for ${date}`} aria-describedby={`${id}${run.date}-minutes ${id}${run.date}-role`} disabled={run.date > today}
+          <select aria-label={`Outcome for ${date}`} aria-describedby={`${id}${run.date}-minutes ${id}${run.date}-role`} disabled={run.date > today || assessment === "shortened" || assessment === "matched"}
             value={report.results.find(row => row.date === run.date)?.outcome ?? "unknown"}
             onChange={event => change({ ...draft, results: draft.results.map(row => row.date === run.date ? {
               ...row, outcome: event.target.value as ThreeDayTrainingOutcome,
             } : row) })}>
-            {Object.entries(outcomes).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+            {Object.entries(outcomes).filter(([value]) => assessment !== "as_planned" ||
+              ["comfortable", "difficult", "unknown"].includes(value)).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
           </select>
         </label>;
       })}

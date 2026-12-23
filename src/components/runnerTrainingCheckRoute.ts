@@ -1,6 +1,6 @@
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { fitsFiveDayTrainingStart } from "../domain/training/fiveDayAccountWeek";
-import { linkedRun } from "../domain/training/workoutOutcome";
+import { linkedRun, workoutResult } from "../domain/training/workoutOutcome";
 import type { WorkoutAssessment, UserProfile, PlannedWorkout, CompletedRun } from "../domain/training/types";
 import { dateOnlyInTimeZone, type DateOnly } from "../domain/training/dates";
 
@@ -28,12 +28,15 @@ export function runnerReviewPath(profile: UserProfile, planId: string | null, ba
 
 export function weeklyReviewEvidence(owner: string, planId: string | null, workouts: readonly PlannedWorkout[], runs: readonly CompletedRun[]) {
   const outings = workouts.filter(w => w.userId === owner && w.planId === planId && w.kind !== "rest");
-  const assessments = new Map<DateOnly, WorkoutAssessment>();
+  const assessments = new Map<DateOnly, WorkoutAssessment | "matched">();
   const linkedMinutes = new Map<DateOnly, number>();
   for (const outing of outings) {
     const run = linkedRun(outing, runs);
     if (!run) continue;
-    if (run.workoutAssessment) assessments.set(outing.scheduledDate, run.workoutAssessment);
+    const result = workoutResult(outing, run, "mile");
+    if (result && (run.workoutAssessment || !result.outcome)) {
+      assessments.set(outing.scheduledDate, run.workoutAssessment ?? "matched");
+    }
     if (dateOnlyInTimeZone(new Date(run.startedAt), run.timeZone) === outing.scheduledDate) {
       linkedMinutes.set(outing.scheduledDate, run.duration / 60);
     }

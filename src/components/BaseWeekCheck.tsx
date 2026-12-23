@@ -156,7 +156,9 @@ export function BaseWeekCheckForm({ savedRevision, opening, block, today, review
   const week = block?.week ?? opening;
   const byDate: Partial<Record<DateOnly, Outcome>> = { ...answers };
   for (const { date } of week.workouts) {
-    if (!answers[date] && assessments?.get(date) === "shortened") byDate[date] = "partial";
+    const answer = assessments?.get(date);
+    if (answer === "shortened") byDate[date] = "partial";
+    if (answer === "matched" || (answer === "as_planned" && answers[date] === "partial")) delete byDate[date];
   }
   const longer = week.workouts.find((outing) => outing.longer)!;
   const results = week.workouts.map(({ date }) => ({ date, outcome: byDate[date] ?? "unknown" }));
@@ -256,14 +258,16 @@ export function BaseWeekCheckForm({ savedRevision, opening, block, today, review
           <label key={date}>
             {showDate(date)} · {formatTrainingMinutes(minutes)} min{recorded?.has(date) && " · " + Math.round(recorded.get(date)!) + " min logged"}{isLonger && " · Longer outing"}{block?.secondDay === day && " · Extended outing"}
             <select
+              disabled={assessments?.get(date) === "shortened" || assessments?.get(date) === "matched"}
               value={byDate[date] ?? ""}
               onChange={({ target }) => {
                 setByDate({ ...answers, [date]: target.value as Outcome });
                 clearChoice();
               }}
             >
-              <option value="">Choose an outcome</option>
-              {Object.entries(outcomes).map(([value, label]) => (
+              <option value="">{assessments?.get(date) === "matched" ? "Review the match above" : "Choose an outcome"}</option>
+              {Object.entries(outcomes).filter(([value]) => assessments?.get(date) !== "as_planned" ||
+                ["comfortable", "difficult", "unknown"].includes(value)).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>

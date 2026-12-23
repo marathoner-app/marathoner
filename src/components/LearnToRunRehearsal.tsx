@@ -295,7 +295,8 @@ function CheckIn({
   });
   const shortened = current.week.workouts.some(({ date }) => evidence?.assessments?.get(date) === "shortened");
   const [chosenCompletion, setCompletion] = useState<LearnToRunFeedback["completion"] | "">();
-  const completion = chosenCompletion ?? (allLinked ? "all" : shortened ? "incomplete" : "");
+  const pending = current.week.workouts.some(({ date }) => evidence?.assessments?.get(date) === "matched");
+  const completion = shortened ? "incomplete" : pending ? "" : chosenCompletion ?? (allLinked ? "all" : "");
   const [feeling, setFeeling] = useState<LearnToRunFeedback["feeling"] | "">("");
   const [repeatable, setRepeatable] = useState("");
   const [safety, setSafety] = useState<LearnToRunFeedback["safety"] | "">("");
@@ -314,7 +315,8 @@ function CheckIn({
         Think about the three outings starting {shortDate(current.week.workouts[0].date)}. Include any you did
         without a watch.
       </p>
-      <details open={!allLinked || completion !== "all"}><summary>{allLinked ? "Three planned outings logged · Edit" : "Your outings this week"}</summary>
+      {pending || shortened ? <p>{pending ? "Review your matched outings above." : "Your shortened outing counts toward this week’s activity."}</p>
+        : <details open={!allLinked || completion !== "all"}><summary>{allLinked ? "Three planned outings logged · Edit" : "Your outings this week"}</summary>
       <Answer
         label="Which outings did you complete?"
         value={completion}
@@ -335,7 +337,7 @@ function CheckIn({
           ["unknown", "Unsure"],
         ]}
       />
-      </details>
+      </details>}
       {restart && (
         <fieldset>
           <legend>Start again on fresh dates</legend>
