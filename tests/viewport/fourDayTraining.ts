@@ -84,7 +84,7 @@ export async function checkFourDayTraining(page: Page, priority: "longRun" | "we
     await see(home).toHaveAttribute("datetime", date(1));
     const preserve = priority === "weeklyMiles";
     const firstRun = preserve ? date(2) : date(3);
-    await button("Review a schedule conflict").click();
+    await button("Review my week").click();
     await review.getByLabel("What changed?").selectOption("away");
     const conflict = review.getByLabel("Which run can’t you make?");
     await conflict.selectOption(date(3));
@@ -96,7 +96,7 @@ export async function checkFourDayTraining(page: Page, priority: "longRun" | "we
     await button("Keep my schedule").click();
     await page.reload();
     await see(home).toHaveAttribute("datetime", date(1));
-    await button("Review a schedule conflict").click();
+    await button("Review my week").click();
     await review.getByLabel("What changed?").selectOption("away");
     await conflict.selectOption(date(1));
     if (preserve) {
@@ -124,7 +124,7 @@ export async function checkFourDayTraining(page: Page, priority: "longRun" | "we
     else await see(tuesday).toHaveCount(0);
     await logOutings(page, "development-four-day-marathon", [{ date: firstRun, originalDate: preserve ? date(1) : firstRun, miles: 6 }]);
     await button("Home").click();
-    await button("Review a schedule conflict").click();
+    await button("Review my week").click();
     await see(review).toContainText(preserve ? "Keep weekly mileage" : "Protect Sunday");
     await review.getByLabel("Week to check").selectOption("6");
     await review.getByLabel("Thursday time limit (minutes)").fill("60");
@@ -358,14 +358,14 @@ export async function checkMarathonChoice(page: Page, days: 3 | 4) {
     await planned.selectOption("development-" + (days === 3 ? "three" : "four") + "-day-marathon/outing-" + date(1));
     await clock.set(date(6));
     if (days === 4) {
-      await button("Review a schedule conflict").click();
+      await button("Review my week").click();
       await see(entry).toContainText("Keep weekly mileage");
       await see(goal).toContainText("already following");
       await button("Edit future goal").click();
       await button("Clear future goal").click();
       await see(goal).toContainText("Goal cleared");
       await page.reload();
-      await button("Review a schedule conflict").click();
+      await button("Review my week").click();
       await see(button("Set a future marathon goal")).toBeVisible();
       await see(entry).toContainText("Keep weekly mileage");
     } else {
@@ -377,4 +377,88 @@ export async function checkMarathonChoice(page: Page, days: 3 | 4) {
   } finally {
     await clock.close();
   }
+}
+
+export async function checkFourDayRecovery(page: Page, effort: "comfortable" | "hard") {
+  const see = expect.configure({ timeout: 15_000 });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const date = (offset: number) => addDays(createDateOnly("2026-01-05"), offset);
+  const home = page.locator(".next-workout-summary time");
+  const clock = await installTrainingClock(page);
+  try {
+    await clock.set(date(0));
+    const review = await prepareSplit(page, date(139), false);
+    await button("Compare marathon plans").click();
+    await button("Review 30 miles with a 12-mile Sunday · similar shorter runs").click();
+    await review.getByLabel(/Priority when a week/).selectOption("weeklyMiles");
+    await button("Accept the 20-week plan").click();
+    await see(home).toHaveAttribute("datetime", date(1));
+    await button("Review my week").click();
+    await review.getByLabel("What changed?").selectOption("away");
+    await review.getByLabel("Which run can’t you make?").selectOption(date(1));
+    await review.getByLabel(/I have time/).check();
+    await button("Move this run").click();
+    await see(home).toHaveAttribute("datetime", date(2));
+    await clock.set(date(6));
+    await button("Track").click();
+    await page.getByRole("link", { name: "Add shoes", exact: true }).click();
+    await page.getByLabel("Shoe name", { exact: true }).fill("Everyday shoes");
+    await button("Add shoe").click();
+    await page.getByRole("link", { name: "Return to logging" }).click();
+    await logOutings(page, "development-four-day-marathon", [2, 3, 5, 6].map(day => ({
+      date: date(day), originalDate: date(day === 2 ? 1 : day), miles: day === 6 ? 12 : 6,
+      effort: effort === "hard" && day < 4 ? "harder_than_expected" : "about_right",
+    })));
+    await button("Home").click();
+    await see(home).toHaveAttribute("datetime", date(8));
+    await button("Review my week").click();
+    const week = page.getByLabel("Training week", { exact: true });
+    const sunday = page.locator(".plan-container").getByRole("button")
+      .filter({ has: page.locator('time[datetime="' + date(13) + '"]') });
+    if (effort === "comfortable") {
+      await see(review).toContainText("Your schedule stays the same");
+      await see(button("Use the lighter week")).toHaveCount(0);
+    } else {
+      await see(review).toContainText("Wed, Jan 7, Thu, Jan 8");
+      await see(review).toContainText("31 → 30 mi");
+      await see(review).toContainText("13 → 12 mi");
+      expect(await review.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await button("Keep my 31-mile week").click();
+      await see(review).toContainText("Week 2 stays at 31 mi");
+      await button("Back to Home").click();
+      await button("Review my week").click();
+      await see(button("Use the lighter week")).toBeVisible();
+    }
+    await page.reload();
+    await button("Plan").click();
+    await week.selectOption("2");
+    await see(sunday).toContainText("13 mi");
+    if (effort === "comfortable") return;
+    await button("Home").click();
+    await button("Review my week").click();
+    await see(button("Use the lighter week")).toBeVisible();
+    // Hold the save request so even a fast emulator exposes the pending state.
+    let resume!: () => void;
+    const paused = new Promise<void>(resolve => { resume = resolve; });
+    await page.route("**/internalFourDayTraining", async route => {
+      if (route.request().method() === "POST") await paused;
+      await route.fallback();
+    });
+    const dialog = page.getByRole("dialog", { name: "Training Check" });
+    try {
+      await button("Use the lighter week").click();
+      await see(dialog.getByRole("status")).toHaveText(["Updating your calendar…"]);
+    } finally { resume(); }
+    await see(dialog).toHaveCount(0);
+    await page.reload();
+    await see(home).toHaveAttribute("datetime", date(8));
+    await button("Plan").click();
+    await week.selectOption("2");
+    await see(sunday).toContainText("12 mi");
+    await week.selectOption("3");
+    await see(page.locator(".plan-container")).toContainText("32 mi");
+    await button("Track").click();
+    const planned = page.getByRole("combobox", { name: "Planned workout", exact: true });
+    await see(planned.locator('option[value$="/outing-' + date(13) + '"]')).toContainText(date(13));
+  } finally { await clock.close(); }
 }

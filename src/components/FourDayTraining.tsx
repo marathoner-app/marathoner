@@ -1,7 +1,9 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { isDateOnly, type DateOnly } from "../domain/training/dates";
 import { developmentWeekPlanIds as ids } from "../domain/training/developmentWeekIds";
-import { restoreFourDayCalendar, type SavedFourDayPlan } from "../domain/training/fourDayAccountPlan";
+import type { SavedFourDayPlan } from "../domain/training/fourDayAccountPlan";
+import { recoveryCalendar, type FourDayHold } from "../domain/training/fourDayRecovery";
+import FourDayRecoveryReview from "./FourDayRecoveryReview";
 import FourDayDateReview from "./FourDayDateReview";
 import { datedOuting, type FourDayDateChange } from "../domain/training/fourDayDateChange";
 import { trainingMiles } from "../domain/training/fourDayCalendar";
@@ -207,21 +209,21 @@ function Start({ facts, save, revision }: { revision: number; facts: FourDayFact
   </>;
 }
 
-function Scheduling({ plan, facts, save, changes = [], unavailable = [] }: {
-  plan: SavedFourDayPlan; facts: FourDayFacts; save: Save; changes?: FourDayDateChange[]; unavailable?: DateOnly[];
+function Scheduling({ plan, facts, save, changes = [], unavailable = [], holds = [] }: {
+  plan: SavedFourDayPlan; facts: FourDayFacts; save: Save; changes?: FourDayDateChange[]; unavailable?: DateOnly[]; holds?: FourDayHold[];
 }) {
   const [away, setAway] = useState(false);
   const issue = patternIssue(facts);
-  const calendar = restoreFourDayCalendar(plan);
+  const calendar = recoveryCalendar(plan, holds, changes);
   const future = calendar.weeks.filter(w => !w.race && w.dates[0] > facts.today &&
-    !changes.some(edit => w.dates.includes(edit.date)));
+    !holds.some(hold => hold.weekNumber === w.number) && !changes.some(edit => w.dates.includes(edit.date)));
   const [number, setNumber] = useState(future[0]?.number);
   const week = future.find(w => w.number === number);
   if (plan.priority !== "weeklyMiles" && plan.priority !== "longRun") {
     return <p>No scheduling preference is saved. Your week stays as planned.</p>;
   }
   if (issue) return <p>Your available days or preferred long day have changed. Review your profile before adjusting the accepted calendar.</p>;
-  return <>
+  const scheduling = <>
     <h3>{plan.priority === "weeklyMiles" ? "Keep weekly mileage where possible" : "Protect Sunday and favor a swap"}</h3>
     <details><summary>Recent training in Track</summary>
       {facts.history.map(w => <p key={w.date}>Week ending {w.date} · {w.miles} mi{w.completedLong && " · Long run complete"}</p>)}
@@ -245,6 +247,11 @@ function Scheduling({ plan, facts, save, changes = [], unavailable = [] }: {
       </> : <p>No full weeks left for mileage changes. Race week stays as planned.</p>}
       <PlanGoal />
     </>}
+  </>;
+  if (!facts.recovery) return scheduling;
+  return <>
+    <FourDayRecoveryReview review={facts.recovery} calendar={calendar} changes={changes} save={save} />
+    <details><summary>Review a schedule conflict</summary>{scheduling}</details>
   </>;
 }
 
@@ -278,7 +285,7 @@ export default function FourDayTraining({ ownerId }: { ownerId: string }) {
         return;
       }
       await publish(() => saveFourDayTraining(ownerId, review, decision), plan => {
-        const outings = plan.race ? fourDayOutings(plan.race) : baseOutings(plan.base!, review.facts.longDay!);
+        const outings = plan.race ? fourDayOutings(plan.race, plan.holds, plan.dateChanges) : baseOutings(plan.base!, review.facts.longDay!);
         return { planId: plan.race ? ids.fourMarathon : ids.fourBase, phase: plan.race ? "marathon_training" : "base_building",
           outings: outings.map(run => ({ ...datedOuting(run.date, plan.dateChanges ?? []), kind: run.kind, meters: run.targetDistance })) };
       });
@@ -294,7 +301,7 @@ export default function FourDayTraining({ ownerId }: { ownerId: string }) {
     }}>Reload review</button></div> : !review ? <p role="status">Loading your routine…</p> :
       <fieldset disabled={busy} className="four-day-workspace">
         {review.facts.hold ? <p role="status">{review.facts.hold}</p> : review.plan?.race
-          ? <Scheduling plan={review.plan.race} changes={review.plan.dateChanges} unavailable={review.plan.unavailable}
+          ? <Scheduling plan={review.plan.race} holds={review.plan.holds} changes={review.plan.dateChanges} unavailable={review.plan.unavailable}
             facts={review.facts} save={decision => void save(decision)} />
           : <Start revision={review.plan?.revision ?? 0} facts={review.facts} save={decision => void save(decision)} />}
         {busy && <p role="status">Updating your calendar…</p>}

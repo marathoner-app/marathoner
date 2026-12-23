@@ -3,10 +3,11 @@ import { TrainingCheckContext, type TrainingCheckEvidence } from "./trainingChec
 import TrainingCheckEntry from "./TrainingCheckEntry";
 import "./ClosedBetaAdaptationSurface.css";
 
-export default function PathwayTrainingCheck({ title, copy, action, available, evidence, children, onDismiss, startAfterSetup, reviewKey = "", backLabel = "Back to Home" }: {
+export default function PathwayTrainingCheck({ title, copy, action, available, evidence, children, onDismiss, startAfterSetup, refreshOnDismiss, reviewKey = "", backLabel = "Back to Home" }: {
   onDismiss?(): void;
   startAfterSetup?(): void;
   reviewKey?: string;
+  refreshOnDismiss?: boolean;
   backLabel?: string;
   title: string;
   copy: string;
@@ -50,6 +51,7 @@ export default function PathwayTrainingCheck({ title, copy, action, available, e
 
   function dismiss() {
     setOpened(false);
+    if (refreshOnDismiss) setVisit(null);
     onDismiss?.();
   }
 
