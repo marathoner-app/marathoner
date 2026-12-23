@@ -81,7 +81,7 @@ export function marathonTargets(plan: SavedThreeDayCalendar): PublishedWeek {
   return {
     planId: developmentWeekPlanIds.threeDay, phase: "marathon_training",
     outings: personalThreeDayOutings(plan).map(run => ({
-      date: run.date, kind: run.kind, seconds: run.targetDuration, meters: run.targetDistance,
+      date: run.date, originalDate: run.originalDate, skipped: run.skipped, kind: run.kind, seconds: run.targetDuration, meters: run.targetDistance,
     })),
   };
 }

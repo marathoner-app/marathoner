@@ -1,8 +1,11 @@
 import type { DocumentReference, Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
+import { dateOnlyInTimeZone } from '../../src/domain/training/dates.js'
+import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
+import { readWeekRuns } from './fiveDayWeekEvidence.js'
 import { openMarathonPlan } from './marathonPlanStore.js'
 import { plannedWorkoutFromAdminDocument } from './firestoreCompletedRunDocuments.js'
-import { developmentWeekPlanIds, developmentWeekWorkoutId } from '../../src/domain/training/developmentWeekIds.js'
+import { developmentWeekPlanIds, developmentWeekWorkoutId, threeDaySkipNotes } from '../../src/domain/training/developmentWeekIds.js'
 import { evaluateThreeDayCalendar } from '../../src/domain/training/threeDayCalendar.js'
 import type { SavedThreeDayCalendar } from '../../src/domain/training/threeDayCalendarAccount.js'
 import { personalThreeDayOutings } from '../../src/domain/training/threeDayPersonalCalendar.js'
@@ -28,6 +31,40 @@ export async function publishThreeDayCalendar(
   const action = next.trainingChecks!.at(-1)!.action
   // Recording feedback alone must never revise a workout.
   if (action.kind === 'report') return
+  if (action.kind === 'date') {
+    const { change } = action
+    const week = evaluateThreeDayCalendar(previous.input).weeks.find(w => w.workouts.some(r => r.date === change.date))
+    if (!week) stale()
+    const start = week.startDate
+    const end = addDays(start, 6)
+    const ref = workouts.doc(developmentWeekWorkoutId(change.date))
+    const [scheduled, linked, runs] = await Promise.all([
+      tx.get(workouts.where('scheduledDate', '>=', start).where('scheduledDate', '<=', end)),
+      tx.get(owner.collection('runs').where('plannedWorkoutId', '==', ref.id)),
+      readWeekRuns(tx, owner, start),
+    ])
+    if (linked.docs.some(doc => doc.get('plannedWorkoutPlanId') === planId) || runs.some(run => {
+      const date = dateOnlyInTimeZone(new Date(run.startedAt), run.timeZone)
+      return date === change.date || (change.kind === 'move' && date === change.to)
+    })) stale()
+    // Compare the accepted slots before updating the one original document.
+    const expected = personalThreeDayOutings(previous).filter(run => run.date >= start && run.date <= end)
+    if (scheduled.size !== expected.length) stale()
+    for (const slot of expected) {
+      const id = developmentWeekWorkoutId(slot.originalDate ?? slot.date)
+      const saved = plannedWorkoutFromAdminDocument(id, scheduled.docs.find(doc => doc.id === id)?.data())
+      if (!saved || saved.userId !== userId || saved.planId !== planId || saved.phase !== 'marathon_training' ||
+          saved.kind !== slot.kind || saved.scheduledDate !== slot.date || saved.notes !== slot.notes ||
+          saved.targetDuration !== slot.targetDuration || saved.targetDistance !== undefined ||
+          (saved.kind === 'run' && (slot.kind !== 'run' || saved.purpose !== slot.purpose)) ||
+          (saved.status === 'skipped') !== Boolean(slot.skipped) || (id === ref.id && saved.status !== 'planned')) stale()
+    }
+    const fields = change.kind === 'move' ? { scheduledDate: change.to } : { status: 'skipped', notes: threeDaySkipNotes }
+    tx.update(ref, { ...fields, updatedAt: timestamp })
+    tx.update(plan, { updatedAt: timestamp })
+    advanceRevision()
+    return
+  }
   const ref = workouts.doc(developmentWeekWorkoutId(action.targetDate))
   const before = personalThreeDayOutings(previous).find(run => run.date === action.targetDate)
   const workout = plannedWorkoutFromAdminDocument(ref.id, (await tx.get(ref)).data())

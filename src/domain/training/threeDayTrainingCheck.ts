@@ -1,3 +1,5 @@
+import { applyThreeDayDate, type ThreeDayDateAction } from "./threeDayDateChange.js";
+import { isFourDayDateChange } from "./fourDayDateChange.js";
 import { isDateOnly, type DateOnly } from "./dates.js";
 import { compareThreeDayRemainingCalendar } from "./threeDayRemainingCalendar.js";
 import {
@@ -7,7 +9,7 @@ import {
 
 const FIRST_CHECK_VERSION = "three-day-training-check@1";
 export const THREE_DAY_CHECK_VERSION = "three-day-training-check@2";
-const outcomes = ["comfortable", "difficult", "partial", "travel_miss", "missed", "unknown"] as const;
+const outcomes = ["comfortable", "difficult", "partial", "travel_miss", "missed", "planned_skip", "unknown"] as const;
 export type ThreeDayTrainingOutcome = typeof outcomes[number];
 export interface ThreeDayTrainingReport {
   readonly week: number;
@@ -16,6 +18,7 @@ export interface ThreeDayTrainingReport {
   readonly recovered?: boolean;
 }
 export type ThreeDayTrainingAction =
+  | ThreeDayDateAction
   | { readonly kind: "report"; readonly report: ThreeDayTrainingReport }
   | { readonly kind: "repeat" | "resume" | "remaining"; readonly week: number; readonly targetDate: DateOnly; readonly minutes: number };
 export interface ThreeDayTrainingReview {
@@ -61,7 +64,8 @@ function isReport(value: unknown): value is ThreeDayTrainingReport {
       isDateOnly(item.date) && outcomes.some(outcome => outcome === item.outcome));
 }
 export function isThreeDayTrainingAction(value: unknown): value is ThreeDayTrainingAction {
-  return (fields(value, ["kind", "report"]) && value.kind === "report" && isReport(value.report)) ||
+  return (fields(value, ["kind", "version", "change"]) && value.kind === "date" && value.version === 1 && isFourDayDateChange(value.change)) ||
+    (fields(value, ["kind", "report"]) && value.kind === "report" && isReport(value.report)) ||
     (fields(value, ["kind", "week", "targetDate", "minutes"]) &&
       (value.kind === "repeat" || value.kind === "resume" || value.kind === "remaining") && trainingWeek(value.week) &&
       isDateOnly(value.targetDate) && typeof value.minutes === "number" && Number.isSafeInteger(value.minutes) && value.minutes > 0);
@@ -73,7 +77,7 @@ const longRun = (week?: ThreeDayCalendarWeek) => week?.workouts.find(run => run.
 const reportOn = (state: ThreeDayTrainingState, week: number) => state.reports.find(report => report.week === week);
 
 const adjustmentOn = (state: ThreeDayTrainingState, date?: DateOnly) =>
-  state.reviews.map(review => review.action).find(action => action.kind !== "report" && action.targetDate === date);
+  state.reviews.map(review => review.action).find(action => "targetDate" in action && action.targetDate === date);
 const allComfortable = (report?: ThreeDayTrainingReport) =>
   report?.safety === "clear" && report.results.every(row => row.outcome === "comfortable");
 
@@ -91,7 +95,10 @@ function reportProblem(state: ThreeDayTrainingState, report: ThreeDayTrainingRep
   if (!week || !week.workouts.every(run => Boolean(resultOn(report, run)))) {
     return "Report one outcome for each of the three accepted workout dates.";
   }
-  if (today < week.startDate || report.results.some(row => row.date > today && row.outcome !== "unknown")) {
+  if (week.workouts.some(run => Boolean(run.skipped) !== (resultOn(report, run) === "planned_skip"))) {
+    return "Only an approved skip can be left out of the required outings.";
+  }
+  if (today < week.startDate || report.results.some(row => row.date > today && row.outcome !== "unknown" && row.outcome !== "planned_skip")) {
     return "A future workout cannot count as a completed or missed outing.";
   }
   if (report.safety !== "concern" && today < week.workouts[2].date) {
@@ -123,6 +130,15 @@ function lastComfortableLong(state: ThreeDayTrainingState, beforeWeek: number) {
   return null;
 }
 
+// A planned skip supplies no evidence of effort. With a difficult longer
+// outing, another hard completion still warrants reviewing recovery.
+function supportsRecovery(week: ThreeDayCalendarWeek, report: ThreeDayTrainingReport) {
+  const difficultLong = resultOn(report, longRun(week)!) === "difficult";
+  const ordinary = week.workouts.filter(run => run.role !== "long" && !run.skipped);
+  return ordinary.length > 0 && ordinary.every(run => resultOn(report, run) === "comfortable" ||
+    (difficultLong && resultOn(report, run) === "difficult"));
+}
+
 /** A repeat revisits a proven duration. Only the first lighter-week review
  * after that repeat can offer the originally missed or difficult step again. */
 function resumptionAfterRepeat(state: ThreeDayTrainingState, report: ThreeDayTrainingReport, today: DateOnly): ThreeDayTrainingPreview["resumption"] {
@@ -135,8 +151,7 @@ function resumptionAfterRepeat(state: ThreeDayTrainingState, report: ThreeDayTra
   const sourceWeek = state.calendar.weeks[repeatWeek.week - 3];
   const prior = longRun(sourceWeek);
   const source = reportOn(state, sourceWeek.week);
-  if (!prior?.minutes || source?.safety !== "clear" ||
-      !sourceWeek.workouts.every(run => run.role === "long" || resultOn(source, run) === "comfortable")) return null;
+  if (!prior?.minutes || source?.safety !== "clear" || !supportsRecovery(sourceWeek, source)) return null;
   // Travel offered the repeat directly. A difficult outing required a separate
   // recovery check on the intervening lighter week. Corrections still count.
   if (repeat.week === sourceWeek.week) {
@@ -181,7 +196,7 @@ function evaluateReport(state: ThreeDayTrainingState, report: ThreeDayTrainingRe
       ? `You completed the difficult outing. Keep the calendar unchanged and check how your recovery feels after the lighter outing on ${familiar.date}.`
       : "You completed the difficult outing. Review how you are recovering before increasing training." };
   }
-  const ordinaryComfortable = week.workouts.every(workout => workout.role === "long" || resultOn(report, workout) === "comfortable");
+  const ordinaryComfortable = supportsRecovery(week, report);
   const travel = week.phase === "building" && ordinaryComfortable && resultOn(report, run) === "travel_miss";
   const previous = state.calendar.weeks[report.week - 2];
   const previousLong = longRun(previous);
@@ -220,7 +235,7 @@ function evaluateReport(state: ThreeDayTrainingState, report: ThreeDayTrainingRe
   if (recovering && (report.recovered !== true || completed !== 3)) return { ...base,
     reason: "The earlier outing felt unusually difficult. Confirm that the lighter week felt comfortable and you feel back to usual before considering a change." };
   const recovered = recovering && previousLong && priorReport && resultOn(priorReport, previousLong) === "difficult" &&
-    previous.workouts.every(workout => workout.role === "long" || resultOn(priorReport, workout) === "comfortable");
+    supportsRecovery(previous, priorReport);
   if (!travel && !recovered) {
     const repeatedDate = week.phase === "lighter" ? previousLong?.date : run.date;
     if (completed === 3 && adjustmentOn(state, repeatedDate)) {
@@ -257,16 +272,17 @@ function evaluateReport(state: ThreeDayTrainingState, report: ThreeDayTrainingRe
   if (adjustmentOn(state, target.date)) {
     return { ...base, reason: `You already approved a change for ${target.date}. That dated change is saved.` };
   }
+  const hardDates = priorReport?.results.filter(row => row.outcome === "difficult").map(row => row.date) ?? [];
   return { ...base, reason: travel
-    ? `Travel cost you the longer outing on ${run.date}. Your other two outings felt normal. Keep the familiar week. You may repeat your last comfortable longer outing on ${target.date}.`
-    : `After the difficult outing on ${previousLong!.date}, you reported a comfortable lighter week and feeling back to usual. You may repeat your last comfortable longer outing on ${target.date}.`,
+    ? `Travel cost you the longer outing on ${run.date}. Your other required outings felt normal. Keep the familiar week. You may repeat your last comfortable longer outing on ${target.date}.`
+    : `After the difficult outing${hardDates.length === 1 ? "" : "s"} on ${hardDates.join(" and ")}, you reported a comfortable lighter week and feeling back to usual. You may repeat your last comfortable longer outing on ${target.date}.`,
     proposal: { week: destination.week, date: target.date, beforeMinutes: target.minutes, minutes: prior.minutes, priorDate: prior.date } };
 }
 
 /** Reconstruct the available choice from saved evidence at the time of approval.
  * A remaining-calendar comparison can authorize only its first longer date. */
 function validatedChange(state: ThreeDayTrainingState, input: ThreeDayCalendarInput,
-  action: Exclude<ThreeDayTrainingAction, { kind: "report" }>, reviewDate: DateOnly, legacy: boolean) {
+  action: Extract<ThreeDayTrainingAction, { targetDate: DateOnly }>, reviewDate: DateOnly, legacy: boolean) {
   const report = reportOn(state, action.week);
   if (!report) throw new Error("Save the weekly report before accepting a change.");
   if (action.kind === "remaining") {
@@ -292,6 +308,10 @@ function apply(state: ThreeDayTrainingState, input: ThreeDayCalendarInput, revie
     throw new Error("The dated Training Check does not match the saved history.");
   }
   const reviews = [...state.reviews, review];
+  if (action.kind === "date") {
+    if (legacy) throw new Error("Unsupported date change.");
+    return { ...state, reviews, calendar: applyThreeDayDate(input, state, reviewDate, action.change) };
+  }
   if (action.kind === "report") {
     const problem = reportProblem(state, action.report, reviewDate, legacy);
     if (problem) throw new Error(problem);

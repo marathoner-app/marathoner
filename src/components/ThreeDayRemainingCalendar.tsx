@@ -32,6 +32,7 @@ function FinalOuting({ outing }: { outing: Extract<RemainingCalendarComparison, 
     difficult: `You reported completing all ${outing.targetMinutes} minutes. It felt unusually hard and counts as completed.`,
     partial: minutes === undefined ? "You reported completing part of this outing. The actual minutes are unknown."
       : `Shortened · ${formatTrainingMinutes(minutes)} of ${outing.targetMinutes} min logged.`,
+    planned_skip: "This was a planned skip.",
     travel_miss: "You reported missing this outing for travel.",
     missed: "You reported missing this outing.",
     unknown: "You have not reported the outcome of this outing.",
@@ -215,7 +216,7 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
       <ul aria-label="Unchanged outings and dates">{remaining.map(week => {
         const unchanged = week.workouts.filter(run => week.phase !== "building" || run.role !== "long");
         return <li key={week.week}>Week {week.week}{week.phase === "lighter" ? " · Lighter week" : week.phase === "race" ? " · Race week" : week.phase === "taper" ? " · Taper" : ""}{" · "}
-          {unchanged.map(run => run.role === "race" ? `${displayCalendarDate(run.date)} marathon` : `${displayCalendarDate(run.date)} · ${displayOutingDuration(run.minutes)}`).join(" / ")}
+          {unchanged.map(run => run.role === "race" ? `${displayCalendarDate(run.date)} marathon` : `${displayCalendarDate(run.date)} · ${run.skipped ? "Planned skip" : displayOutingDuration(run.minutes)}`).join(" / ")}
         </li>;
       })}</ul>
     </details>

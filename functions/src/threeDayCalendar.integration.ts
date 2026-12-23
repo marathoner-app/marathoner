@@ -415,3 +415,49 @@ it.each(['trainingReturnWeek', 'trainingFirstBaseWeek'] as const)(
     expect((await longer.get()).get('targetDurationSeconds')).toBe(chosen * 60)
     expect((await ref.get()).get('targetDurationSeconds')).toBe(3600)
   })
+
+it('keeps the original walk/run link on a one-week move and guards the planned skip against stale saves', async () => {
+  const { owner, execute, request, load } = await fixture('firstBaseWeek')
+  const source = 'trainingFirstBaseWeek'
+  const { today, start, race, revision } = await preparePersonalBase(owner, source)
+  const input = { ...request.mutation.input, earliestStartDate: start, raceDate: race }
+  const mutation = { ...request.mutation, input, source, sourceRevision: revision }
+  await execute({ ...request, trainingWeek: true, mutation }, today)
+  const date = (n: number) => addDays(start, n)
+  const plan = owner.collection('plans').doc(developmentWeekPlanIds.threeDay)
+  const workouts = plan.collection('workouts')
+  const slot = (n: number) => workouts.doc(developmentWeekWorkoutId(date(n)))
+  const initial = await workouts.get()
+  const send = (expectedRevision: number, action: ThreeDayTrainingAction) => ({
+    action: 'save', expectedOwnerId: owner.id, requestId: randomUUID(), trainingWeek: true, expectedRevision,
+    mutation: { version: THREE_DAY_CHECK_VERSION, deviceTimeZone: 'UTC', action },
+  })
+  const move = send(1, { kind: 'date', version: 1, change: { kind: 'move', date: date(3), to: date(4), confirmed: true } })
+  const skip = send(1, { kind: 'date', version: 1, change: { kind: 'skip', date: date(1) } })
+  await slot(6).update({ scheduledDate: date(4) })
+  await expect(execute(move, start)).rejects.toMatchObject({ code: 'failed-precondition' })
+  await slot(6).update({ scheduledDate: date(6) })
+  const late = owner.collection('runs').doc('late-link')
+  await late.set({ plannedWorkoutPlanId: plan.id, plannedWorkoutId: slot(3).id })
+  await expect(execute(move, start)).rejects.toMatchObject({ code: 'failed-precondition' })
+  await late.delete()
+  const moved = await execute(move, start)
+  expect(await execute(move, start)).toEqual(moved)
+  await expect(execute(skip, start)).rejects.toThrow()
+  expect((await slot(3).get()).data()).toMatchObject({ scheduledDate: date(4), kind: 'walk_run',
+    targetDurationSeconds: 1800, notes: expect.stringContaining('180 seconds') })
+  expect((await slot(4).get()).exists).toBe(false)
+  await slot(1).update({ status: 'completed' })
+  await expect(execute({ ...skip, expectedRevision: 2 }, start)).rejects.toMatchObject({ code: 'failed-precondition' })
+  await slot(1).update({ status: 'planned' })
+  const approved = await execute({ ...skip, expectedRevision: 2 }, start)
+  expect((await slot(1).get()).get('status')).toBe('skipped')
+  const restored = await execute({ ...load, trainingWeek: true }, start)
+  expect(restored.plan).toEqual(approved.plan)
+  const week = replayThreeDayTraining(input, restored.plan!.trainingChecks).calendar.weeks[0]
+  expect(week.totalMinutes).toBe(90)
+  expect(week.workouts[1].date).toBe(date(4))
+  const stable = (doc: { id: string }) => ![slot(3).id, slot(1).id].includes(doc.id)
+  expect((await workouts.get()).docs.filter(stable).map(doc => doc.data())).toEqual(initial.docs.filter(stable).map(doc => doc.data()))
+  expect((await owner.collection('planState').doc('active').get()).get('activePlanRevision')).toBe(4)
+})

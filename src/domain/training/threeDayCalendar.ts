@@ -25,6 +25,8 @@ export interface ThreeDayCalendarWorkout {
   readonly role: "fixed" | "growing" | "long" | "race";
   readonly minutes: number | null;
   readonly measured: boolean;
+  readonly originalDate?: DateOnly;
+  readonly skipped?: boolean;
 }
 
 export interface ThreeDayCalendarWeek {
@@ -198,7 +200,7 @@ export function evaluateThreeDayCalendar(input: ThreeDayCalendarInput): ThreeDay
 
 /** Both accepted calendars and explicitly approved target changes use the same commitment totals. */
 export function threeDayCommitments(input: ThreeDayCalendarInput, weeks: readonly ThreeDayCalendarWeek[]) {
-  const runs = weeks.flatMap((week) => week.workouts);
+  const runs = weeks.flatMap((week) => week.workouts).filter(run => !run.skipped);
   return {
     weeks,
     busiestWeek: weeks.slice(0, -1).reduce<ThreeDayCalendarWeek | null>(

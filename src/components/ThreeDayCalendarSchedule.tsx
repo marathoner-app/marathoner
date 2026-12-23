@@ -11,7 +11,7 @@ function commitment(run: ThreeDayCalendarWorkout) {
 }
 
 function weekBreakdown(week: ReturnType<typeof evaluateThreeDayCalendar>["weeks"][number]) {
-  return week.workouts.map((run) => `${displayDay(run.day)} ${displayOutingDuration(run.minutes)}`).join(" · ");
+  return week.workouts.filter(run => !run.skipped).map((run) => `${displayDay(run.day)} ${displayOutingDuration(run.minutes)}`).join(" · ");
 }
 
 export default function ThreeDayCalendarSchedule({ calendar, mode, undated, compact }: {
@@ -36,12 +36,12 @@ export default function ThreeDayCalendarSchedule({ calendar, mode, undated, comp
               {week.workouts.map((run) => (
                 <li key={run.date}>
                   <span><time dateTime={run.date}>{displayCalendarDate(run.date)}</time>
-                    <small>{roles[run.role]} · Required</small>
+                    <small>{roles[run.role]} · {run.skipped ? "Planned skip" : "Required"}</small>
                     {run.measured && <small>Measured outing · Record elapsed time and distance</small>}
                   </span>
-                  <span><strong>{displayOutingDuration(run.minutes)}</strong>
+                  {!run.skipped && <span><strong>{displayOutingDuration(run.minutes)}</strong>
                     <small>{rhythm}</small>
-                  </span>
+                  </span>}
                 </li>
               ))}
             </ul>
@@ -60,7 +60,7 @@ export default function ThreeDayCalendarSchedule({ calendar, mode, undated, comp
         {longestGrowingDay && <><dt>Longest outing on your growing easy day</dt><dd>{commitment(longestGrowingDay)}</dd></>}
         {longestWeekday && <><dt>Longest Monday–Friday commitment in training</dt><dd>{commitment(longestWeekday)}</dd></>}
       </dl>
-      <p>Each week includes three required outings. Weekly training minutes and day limits exclude the marathon itself. Check your race-day availability separately. Your rhythm throughout is {rhythm.toLowerCase()}.</p>
+      <p>{weeks.some(w => w.workouts.some(run => run.skipped)) ? "Planned skips are excluded from required outings and weekly minutes." : "Each week includes three required outings."} Weekly training minutes and day limits exclude the marathon itself. Check your race-day availability separately. Your rhythm throughout is {rhythm.toLowerCase()}.</p>
       {undated && <p>These are example dates. The final week shows where a race could fit.</p>}
       {compact ? <details><summary>View all 20 weeks</summary>{schedule}</details> : schedule}
     </section>

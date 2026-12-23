@@ -70,8 +70,8 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
     const reviewing = Boolean(plan || practice);
     // The last adjustable week starts on the Tuesday before the final training Sunday.
     const adjusting = scheduling && !practiceOnly;
-    const fiveDaySchedule = activeMarathon && path === "five-marathon" && Boolean(review?.due && today < review.due);
-    const due = fiveDaySchedule || (adjusting ? Boolean(lastDate && today < addDays(lastDate, -12))
+    const advanceSchedule = activeMarathon && Boolean(review?.due && today < review.due) && (path === "five-marathon" || path === "marathon");
+    const due = advanceSchedule || (adjusting ? Boolean(lastDate && today < addDays(lastDate, -12))
       : review ? Boolean(review.due && today >= review.due) : !plan || Boolean(lastDate && today >= lastDate));
     const reviewEnd = review?.due ?? lastDate;
     const reviewWeek = !practice && plan && !adjusting ? (end: DateOnly) =>
@@ -80,13 +80,13 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
       : undefined;
     const check = <PathwayTrainingCheck
           startAfterSetup={!reviewing && ready ? startAfterSetup : undefined}
-          backLabel={practiceOnly ? "Back to Plan" : "Back to Home"} onDismiss={refresh} refreshOnDismiss={adjusting || path === "five-marathon"}
-          title={fiveDaySchedule ? "Does your schedule still fit?" : adjusting ? "How does next week look?" : reviewing ? "How did your week go?" : "Your first training week"}
-          copy={fiveDaySchedule ? "Review an upcoming date before your weekly check-in." : adjusting ? "Review recent effort or adjust a run around your schedule." : practice ? "Practice calendar · " + cues[path] : plan ? cues[path] : "Review a week built around your starting point and the days you can run."}
+          backLabel={practiceOnly ? "Back to Plan" : "Back to Home"} onDismiss={refresh} refreshOnDismiss={adjusting || activeMarathon}
+          title={advanceSchedule ? "Does your schedule still fit?" : adjusting ? "How does next week look?" : reviewing ? "How did your week go?" : "Your first training week"}
+          copy={advanceSchedule ? "Review an upcoming date before your weekly check-in." : adjusting ? "Review recent effort or adjust a run around your schedule." : practice ? "Practice calendar · " + cues[path] : plan ? cues[path] : "Review a week built around your starting point and the days you can run."}
           action={reviewing ? "Review my week" : "Review my starting week"} available={due && !updating && (path !== "five-days" || fiveDayReviewAvailable)} reviewKey={path + "/" + (review?.due ?? lastDate ?? "start") + (fourDays ? "/" + (training.activePlanState?.activePlanRevision ?? 0) : "")}
           evidence={{ days: profile.availableTrainingDays ?? [], linkedMinutes: practice ? new Map() : linkedMinutes,
             assessments: practice ? undefined : assessments, reviewWeek }}>
-          {!fiveDaySchedule && path !== "marathon" && reviewEnd && reviewWeek?.(reviewEnd)}
+          {!advanceSchedule && path !== "marathon" && reviewEnd && reviewWeek?.(reviewEnd)}
           {/* The four-, five- and seven-day forms announce their own saving status. */}
           {!ready && !(updating && (path === "four-days" || path === "five-days" || path === "seven-days")) && <div role="status">{updating ? "Saving your week…" : "Waiting for your current training week…"}
             {!updating && <button type="button" onClick={() => void training.reload()}>Retry loading training</button>}</div>}

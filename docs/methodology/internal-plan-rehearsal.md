@@ -412,6 +412,25 @@ this rehearsal.
 
 ### Check training against an accepted three-day calendar
 
+For a **personal calendar in the local emulator**, try both ways in from base
+building (learn-to-run and return after time away). Before the weekly review is due,
+open **Review my week** on Home. On review day, use **Adjust an upcoming date**.
+
+1. In a Tuesday, Thursday, Sunday week, preview Thursday on Friday. Dismiss and
+   reopen to check nothing changed. Confirm the move and reload. Check the Friday
+   walk/run in Plan and Track. Log it against the original workout. Sunday’s review
+   should show the logged minutes on Friday with the same run/walk intervals.
+2. With a comfortable 60-minute Sunday already reported, preview skipping the
+   30-minute Tuesday in week 3. Confirm that 140 minutes becomes 110. Record
+   Thursday and Sunday as unusually hard. Look for two of two required outings,
+   a separate planned skip and no immediate change to the longer outing.
+3. After a comfortable lighter week, leave recovery unanswered, then confirm
+   recovery. Only the latter should offer 60 instead of 95 minutes in week 5.
+   Approve it, reload and check that only that longer target changed.
+
+The standalone example below exercises weekly reports. Advance date changes
+require the personal calendar.
+
 Open `/tests/viewport/threeDayTrainingCheck.html`. The fictional runner has an accepted
 March 14 marathon, uses three minutes running and one minute walking, and has reported
 two comfortable weeks, including a 60-minute Sunday and a familiar 30-minute Sunday.

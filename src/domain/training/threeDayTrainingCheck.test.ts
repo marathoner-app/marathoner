@@ -348,3 +348,67 @@ describe("Training Check on the accepted three-day calendar", () => {
     expect(() => replay(input, [...save(ready, travel), { version: THREE_DAY_CHECK_VERSION, reviewDate: dateAt(3), action: bad }])).toThrow();
   });
 });
+
+describe("planning travel on a personal three-day calendar", () => {
+  const thursday = weeks[2].workouts[1].date;
+  const friday = addDays(thursday, 1);
+  const move = { kind: "date", version: 1, change: { kind: "move", date: thursday, to: friday, confirmed: true } } as const;
+  const skip = { kind: "date", version: 1, change: { kind: "skip", date: weeks[2].workouts[0].date } } as const;
+  const when = dateAt(2);
+
+  it("moves only one ordinary slot, keeps the existing swap and rejects the old report dates", () => {
+    const moved = apply(input, ready, move, when);
+    const state = replay(input, JSON.parse(JSON.stringify(moved)));
+    const week = state.calendar.weeks[2];
+    expect(week.workouts[1]).toEqual({ ...weeks[2].workouts[1], date: friday, originalDate: thursday, day: "friday" });
+    expect(week.totalMinutes).toBe(weeks[2].totalMinutes);
+    expect(week.workouts[2]).toEqual(weeks[2].workouts[2]);
+    expect(state.calendar.weeks.slice(3)).toEqual(weeks.slice(3));
+    expect(() => save(moved, report(3))).toThrow();
+    const result = { ...report(3), results: week.workouts.map(run => ({ date: run.date, outcome: "comfortable" as const })) };
+    expect(preview(input, moved, result, dateAt(3))).toMatchObject({ completed: 3, proposal: null });
+    expect(() => apply(input, moved, move, when)).toThrow();
+    expect(() => apply(input, moved, { ...skip, change: { kind: "skip", date: friday } }, when)).toThrow();
+  });
+
+  it("guards spacing, limits, the race, past dates and confirmation", () => {
+    expect(isThreeDayTrainingAction({ ...move, change: { ...move.change, confirmed: false } })).toBe(false);
+    expect(() => apply(input, ready, move, thursday)).toThrow();
+    for (const date of [dateAt(3), weeks[19].workouts[0].date, dateAt(20)]) {
+      expect(() => apply(input, ready, { ...skip, change: { kind: "skip", date } }, when)).toThrow();
+    }
+    for (const to of [addDays(thursday, -1), addDays(thursday, 2), addDays(thursday, 7)]) {
+      expect(() => apply(input, ready, { ...move, change: { ...move.change, to } }, when)).toThrow();
+    }
+    expect(() => apply({ ...input, dayLimitsMinutes: { friday: 29 } }, ready, move, when)).toThrow();
+    const late = weeks[17].workouts[1].date;
+    expect(() => apply(input, ready, { ...move, change: { ...move.change, date: late, to: addDays(late, 1) } }, when)).toThrow();
+  });
+
+  it("credits only required work and preserves the lighter week before a recovery decision", () => {
+    const skipped = apply(input, ready, skip, when);
+    const third = (outcome: "comfortable" | "difficult"): ThreeDayTrainingReport => ({
+      ...report(3), results: report(3).results.map((row, i) => ({ ...row, outcome: i ? outcome : "planned_skip" })),
+    });
+    expect(() => save(ready, third("comfortable"))).toThrow();
+    expect(() => save(skipped, report(3))).toThrow();
+    expect(preview(input, skipped, third("comfortable"), dateAt(3))).toMatchObject({ completed: 2, unknown: 0, proposal: null });
+    const hard = save(skipped, third("difficult"));
+    expect(replay(input, hard).calendar.weeks[2].totalMinutes).toBe(105);
+    expect(replay(input, hard).calendar.weeks[3]).toEqual(weeks[3]);
+    expect(needsThreeDayRecoveryCheck(replay(input, hard), 4)).toBe(true);
+    expect(() => apply(input, hard, actionFor(3, 60, 5), dateAt(3))).toThrow();
+    for (const answer of [report(4), report(4, "comfortable", { recovered: false }),
+      report(4, "comfortable", { recovered: true, safety: "concern" }), report(4, "unknown", { recovered: true })]) {
+      expect(preview(input, hard, answer, dateAt(4)).proposal).toBeNull();
+    }
+    const recovered = report(4, "comfortable", { recovered: true });
+    const offer = preview(input, hard, recovered, dateAt(4));
+    expect(offer.proposal).toMatchObject({ minutes: 60, beforeMinutes: 95, date: dateAt(5) });
+    expect(offer.reason).toContain(thursday);
+    const approved = apply(input, save(hard, recovered), actionFor(4, 60, 5), dateAt(4));
+    expect(replay(input, approved).calendar.weeks[4].workouts[2]).toMatchObject({ minutes: 60, measured: true });
+    const after = save(approved, report(5));
+    expect(preview(input, after, report(6, "comfortable", { recovered: true }), dateAt(6)).resumption?.stepMinutes).toBe(75);
+  });
+});

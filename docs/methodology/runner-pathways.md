@@ -1352,6 +1352,22 @@ base-building pathway stays available without a race date. A comfortably reporte
 week and following lighter week establish familiarity with the opening. Accepting the race
 calendar is a separate choice after checking the remaining weeks.
 
+In the personal emulator rehearsal, a runner can flag a future easy outing
+before a trip. Offer one alternative within two days in the same training week,
+checking later dates first. Preserve a rest day on both sides across week
+boundaries and check the destination’s time limit. Ask the runner to confirm
+availability and recovery. Keep the original workout identity, duration and
+intervals. Leave the longer outing and all other weeks alone. Do not move
+outings in the last three weeks or edit race week.
+
+A confirmed advance skip removes that outing from the required count and
+weekly minutes. It provides no evidence of comfort and adds no make-up work.
+An unplanned travel miss stays in the count. If the longer outing and the
+remaining easy outing both felt unusually hard, credit both completions and
+wait for a comfortable lighter week and confirmed recovery before offering a
+previously comfortable longer duration. These are provisional product rules
+for rehearsal.
+
 For a runner whose familiar lighter Sunday is 30 minutes, this is the original schedule
 being tested. All three outings are required. No cross-training or extra running days are
 assumed. Columns show elapsed training minutes, including planned walk breaks. A runner
