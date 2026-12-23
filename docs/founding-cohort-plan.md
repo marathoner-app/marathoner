@@ -364,6 +364,12 @@ The first review should examine:
 - whether the participant felt more prepared and in control; and
 - which confusing or unsafe behaviors require correction.
 
+Ask runners to open Training summary in Analyze before explaining the figures.
+“What does this tell you about your week? Which dates and runs count, and
+what is unclear?” If they have a shortened outing or a lighter week, ask
+how it appears in the log and the plan. Note whether they can tell an
+unconfirmed workout from a skipped one.
+
 ### Eight-week use
 
 An eight-week active participant has used Marathoner during at least six of the
@@ -378,6 +384,11 @@ The second review should examine:
 - whether participants would recommend the experience to another first-time
   marathoner; and
 - why participants reduced or stopped using the product.
+
+Ask “When did you last use this summary, and what did you want to know?
+How would you answer that question with your watch or training log?”
+Record when another tool already answers it just as well. Summarize the
+feedback without copying individual training records into the review.
 
 ### Safety and trust
 

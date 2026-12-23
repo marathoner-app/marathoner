@@ -2,6 +2,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -16,16 +17,18 @@ import {
   calculateRecentRunPaceTrend,
   calculateTrainingAnalytics,
   calculateWeeklyDistanceTrend,
-  createDateOnly,
+  dateOnlyInTimeZone,
   createIanaTimeZone,
-  metersToKilometers,
-  metersToMiles,
+  type PlannedWorkout,
+  type TrainingPlan,
   type CompletedRun,
-  type DistanceMeters,
   type DistanceUnit,
   type IanaTimeZone,
   type Shoe,
 } from "../domain/training";
+import { trainingProgress, uniqueLoggedRuns } from "../domain/training/trainingProgress";
+import AnalyzeWeekSummary from "./AnalyzeWeekSummary";
+import { formatDistance } from "./workoutFormatting";
 import { formatPerceivedEffort } from "./perceivedEffort";
 import RecentRunEffortPattern from "./RecentRunEffortPattern";
 import { AnalyzeDashboardDrawer } from "./AnalyzeDashboardEditorChrome";
@@ -57,6 +60,8 @@ const ANALYZE_CARD_LABELS = [
 ] as const;
 
 type AnalyzeProps = {
+  readonly plan?: TrainingPlan | null;
+  readonly workouts?: readonly PlannedWorkout[];
   readonly runs: readonly CompletedRun[];
   readonly shoes: readonly Shoe[];
   readonly distanceUnit: DistanceUnit;
@@ -133,29 +138,6 @@ function currentTimeZone(): IanaTimeZone {
   );
 }
 
-function mondayFor(date: Date, timeZone: IanaTimeZone) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-      .formatToParts(date)
-      .map((part) => [part.type, part.value]),
-  );
-  const localDate = createDateOnly(`${parts.year}-${parts.month}-${parts.day}`);
-  const monday = new Date(`${localDate}T00:00:00.000Z`);
-  const day = monday.getUTCDay();
-  monday.setUTCDate(monday.getUTCDate() - (day === 0 ? 6 : day - 1));
-  return createDateOnly(monday.toISOString().slice(0, 10));
-}
-
-function formatDistance(distance: DistanceMeters, unit: DistanceUnit): string {
-  const value = unit === "mile" ? metersToMiles(distance) : metersToKilometers(distance);
-  return `${Number(value.toFixed(1))} ${unit === "mile" ? "mi" : "km"}`;
-}
-
 function formatPace(
   secondsPerUnit: number | undefined,
   unit: DistanceUnit,
@@ -168,7 +150,9 @@ function formatPace(
 }
 
 export default function Analyze({
-  runs,
+  runs: records,
+  plan = null,
+  workouts,
   shoes,
   distanceUnit,
   timeZone = currentTimeZone(),
@@ -188,9 +172,15 @@ export default function Analyze({
     useState<AnalyzeDashboardWidgetId | null>(null);
   const [editorAnnouncement, setEditorAnnouncement] = useState("");
   const dashboardBounds = useDashboardBounds();
-  const currentWeekStart = mondayFor(now, timeZone);
-  const analytics = calculateTrainingAnalytics(runs, currentWeekStart, distanceUnit);
-  const weeklyDistance = calculateWeeklyDistanceTrend(runs, currentWeekStart, 8);
+  const today = dateOnlyInTimeZone(now, timeZone);
+  const runs = useMemo(() => uniqueLoggedRuns(records), [records]);
+  const progress = useMemo(() => trainingProgress(runs, today, plan, workouts ?? [], distanceUnit),
+    [runs, today, plan, workouts, distanceUnit]);
+  const currentWeekStart = progress.current.start;
+  const analytics = useMemo(() => calculateTrainingAnalytics(runs, currentWeekStart, distanceUnit),
+    [runs, currentWeekStart, distanceUnit]);
+  const weeklyDistance = useMemo(() => calculateWeeklyDistanceTrend(runs, currentWeekStart, 8),
+    [runs, currentWeekStart]);
   const recentPace = calculateRecentRunPaceTrend(runs, distanceUnit, 8);
   const recentEffort = calculateRecentRunEffortPattern(runs, 8);
   const latestRun = findLatestRun(runs);
@@ -285,14 +275,7 @@ export default function Analyze({
     if (id === "training-summary") {
       return (
         <section className="analyze-summary" aria-labelledby="analyze-summary-heading" tabIndex={dashboardEditor?.isAvailable ? 0 : undefined}>
-          <h2 id="analyze-summary-heading">Training summary</h2>
-          <section className="analyze-summary-group" aria-labelledby="analyze-this-week-heading">
-            <h3 id="analyze-this-week-heading">This week</h3>
-            <dl className="analyze-cards">
-              <div className="analyze-card"><dt>Distance</dt><dd>{formatDistance(analytics.weeklyDistance, distanceUnit)}</dd></div>
-              <div className="analyze-card"><dt>Runs</dt><dd>{analytics.runsThisWeek}</dd></div>
-            </dl>
-          </section>
+          <AnalyzeWeekSummary progress={progress} distanceUnit={distanceUnit} editing={dashboardEditor?.isEditing} />
           <section className="analyze-summary-group" aria-labelledby="analyze-all-runs-heading">
             <h3 id="analyze-all-runs-heading">All logged runs</h3>
             <dl className="analyze-cards">

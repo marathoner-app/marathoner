@@ -48,7 +48,7 @@
 }
 
 .latest-run-eyebrow,
-.analyze-summary > h2,
+.progress-heading h2,
 .weekly-trend h2,
 .pace-trend h2,
 .effort-pattern h2 {
@@ -118,12 +118,139 @@
   white-space: nowrap;
 }
 
+.progress-heading,
+.progress-period,
+.progress-records header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.625rem;
+}
+
+.progress-heading {
+  margin-block: -0.5rem;
+}
+
+.progress-heading button,
+.progress-records header button {
+  padding: 0;
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--app-accent);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.progress-heading button:hover,
+.progress-records header button:hover {
+  text-decoration: underline;
+}
+
+.progress-period span,
+.progress-comparison,
+.progress-outcomes {
+  color: var(--app-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.progress-comparison,
+.progress-outcomes {
+  margin: 0.5rem 0 0;
+}
+
+.progress-comparison strong {
+  color: var(--app-ink);
+  font-weight: 600;
+}
+
+.progress-records {
+  box-sizing: border-box;
+  width: min(30rem, calc(100% - 2rem));
+  max-height: min(80dvh, 42rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-large);
+  background: var(--app-surface);
+  color: var(--app-ink);
+  box-shadow: var(--app-shadow-dialog);
+  text-align: left;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.progress-records[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.progress-records::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.progress-records header {
+  flex: none;
+  padding: 0.5rem 1.25rem;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.progress-records h2,
+.progress-records h3 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: -0.015em;
+}
+
+.progress-records-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.25rem;
+  font-size: 0.875rem;
+}
+
+.progress-records-body p {
+  margin: 0.25rem 0;
+  color: var(--app-muted);
+}
+
+.progress-records-body section {
+  margin-top: 1.25rem;
+}
+
+.progress-records-body ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.progress-records-body li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.625rem;
+  border-top: 1px solid var(--app-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-records-body strong {
+  font-weight: 600;
+}
+
 .analyze-summary-group {
   flex: 0 0 auto;
   margin-top: 1.25rem;
 }
 
-.analyze-summary-group > h3 {
+.analyze-summary-group > h3,
+.progress-period h3 {
   margin: 0;
   color: var(--app-ink);
   font-size: 0.75rem;
@@ -614,6 +741,22 @@
   }
 }
 
+@container analyze-widget (height < 17rem) {
+  .analyze-summary-group {
+    margin-top: 0.375rem;
+  }
+
+  .analyze-cards,
+  .progress-comparison,
+  .progress-outcomes {
+    margin-top: 0.25rem;
+  }
+
+  .analyze-card dd {
+    margin-top: 0.125rem;
+  }
+}
+
 @container app-viewport (width < 64rem) {
   .analyze-desktop-grid-frame {
     overflow-y: auto;
@@ -925,6 +1068,7 @@
   }
 
   .analyze-container {
+    container: phone-analysis / inline-size;
     display: flex;
     width: 100%;
     height: calc(100dvh - 1.5rem);
@@ -1108,6 +1252,91 @@
   .pace-trend-data,
   .effort-pattern-data {
     overflow-x: auto;
+  }
+}
+
+@media (max-width: 370px), (max-width: 768px) and (max-height: 740px) {
+  .analyze-summary {
+    padding: 0.875rem;
+  }
+
+  .analyze-summary-group {
+    margin-top: 0.625rem;
+  }
+
+  .analyze-cards {
+    margin-top: 0.25rem;
+    gap: 0.375rem;
+  }
+
+  .analyze-card dd {
+    margin-top: 0.125rem;
+  }
+
+  .progress-comparison,
+  .progress-outcomes {
+    margin-top: 0.25rem;
+  }
+
+  .progress-heading button span {
+    display: none;
+  }
+
+  .progress-heading button::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+@media (max-width: 370px) and (max-height: 700px) {
+  .analyze-summary-group:last-of-type .analyze-cards {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr) minmax(0, 1.3fr);
+  }
+
+  .analyze-summary-group:last-of-type dd {
+    font-size: 1rem;
+  }
+}
+
+/* At large text sizes the title and selector can consume the whole phone. */
+@container phone-analysis (width < 11rem) {
+  .analyze-page-header,
+  .analyze-view-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .analyze-carousel-controls {
+    gap: 0.25rem;
+  }
+
+  .analyze-carousel-position {
+    display: contents;
+  }
+
+  .analyze-view-select {
+    padding: 0.125rem;
+  }
+
+  .analyze-carousel-arrow:last-child {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .analyze-carousel-status {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .analyze-summary {
+    padding: 0.5rem;
+  }
+
+  .analyze-summary .analyze-cards {
+    grid-template-columns: 1fr;
   }
 }
 
