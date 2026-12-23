@@ -1,3 +1,4 @@
+import { fiveDayHold, fiveDaySchedule } from "./fiveDayAdjustments";
 import { describe, expect, it } from "vitest";
 import { createDateOnly } from "./dates";
 import { compareFiveDayRace, decideRace, decodeRace, fiveDayRaceOutings, isRaceAction, pendingPickups, reviewNumber,
@@ -62,4 +63,75 @@ describe("the signed-in five-day marathon calendar", () => {
     expect(isRaceAction({ ...accept, comparison: { ...comparison, limits: { thursday: -1 } } })).toBe(false);
     expect(() => decodeRace({ ...pending, revision: 99 })).toThrow();
   });
+});
+
+describe("accepted five-day adjustments", () => {
+  const move = { kind: "date", digest, change: { kind: "move", date: date(10), to: date(11), confirmed: true } } as const;
+  const skip = (n: number) => ({ kind: "date", digest, change: { kind: "skip", date: date(n) } } as const);
+
+  it("keeps the original slot on Friday and protects blocked days, spacing, pickups and the race", () => {
+    const moved = decideRace({ facts: week, plan }, move, date(8));
+    const runs = fiveDayRaceOutings(decodeRace(moved));
+    expect(runs[2]).toMatchObject({ originalDate: date(10), date: date(11), targetDistance: milesToMeters(6) });
+    expect(runs.slice(3)).toEqual(fiveDayRaceOutings(plan).slice(3));
+    expect(() => decideRace({ facts: week, plan: moved }, skip(10), date(8))).toThrow();
+    expect(() => decideRace({ facts: week, plan }, move, date(10))).toThrow();
+    expect(isRaceAction({ ...move, change: { ...move.change, confirmed: false } })).toBe(false);
+    for (const n of [8, 9, 12, 129, 143]) {
+      expect(() => decideRace({ facts: week, plan }, { ...move, change: { ...move.change, date: date(n), to: date(n + 1) } }, date(7))).toThrow();
+    }
+    for (const patch of [{ unavailable: [date(11)] }, { limits: { friday: 59 } }, { limits: { friday: 60 }, pace: null }]) {
+      const restricted = { ...plan, accepted: { ...accept, comparison: { ...comparison, ...patch } } };
+      expect(() => decideRace({ facts: week, plan: restricted }, move, date(7))).toThrow();
+    }
+    const pickups = decideRace({ facts: week, plan: pending }, choice, date(14));
+    expect(() => decideRace({ facts: week, plan: pickups }, skip(15), date(14))).toThrow();
+    for (const n of [13, 141, 146]) expect(() => decideRace({ facts: week, plan }, skip(n), date(7))).toThrow();
+  });
+
+  it("preserves planned skips without using a shortened week to unlock pickups", () => {
+    for (const n of [9, 15]) {
+      const skipped = decideRace({ facts: week, plan }, skip(n), date(7));
+      const reviewed = decideRace({ facts: week, plan: skipped }, report, date(13));
+      expect(pendingPickups(decodeRace(reviewed), date(14))).toBe(false);
+      expect(() => decideRace({ facts: week, plan: reviewed }, choice, date(14))).toThrow();
+      expect(fiveDayRaceOutings(reviewed).find(run => run.date === date(n))?.skipped).toBe(true);
+      expect(() => decodeRace({ ...skipped, dateChanges: [skip(13).change] })).toThrow();
+    }
+  });
+
+  it("requires the weekly answer, recent efforts and approval of the exact distances before Tuesday", () => {
+    const recent = { ...facts, start: date(14), difficultDates: [date(17), date(20)] };
+    const hold: WeekReport = { ...report, week: 2, feel: "hard", repeatable: false, hold: { version: 1, miles: [4, 2, 6, 6, 12] } };
+    expect(isRaceAction(hold)).toBe(true);
+    expect(isRaceAction({ ...hold, hold: { version: 2, miles: hold.hold!.miles } })).toBe(false);
+    for (const difficultDates of [[], [date(17)]]) {
+      expect(() => decideRace({ facts: { ...recent, difficultDates }, plan: pending }, hold, date(20))).toThrow();
+    }
+    const review = { facts: recent, plan: pending };
+    expect(() => decideRace(review, { ...hold, feel: "comfortable" }, date(20))).toThrow();
+    expect(() => decideRace(review, hold, date(22))).toThrow();
+    const altered = { ...hold, hold: { version: 1 as const, miles: [4, 2, 7, 6, 12] } };
+    expect(() => decideRace(review, altered, date(20))).toThrow();
+    const unchanged = decideRace(review, { ...report, week: 2, feel: "hard" }, date(20));
+    expect(fiveDayRaceOutings(unchanged)).toEqual(fiveDayRaceOutings(plan));
+    const held = decideRace(review, hold, date(21));
+    expect(() => decodeRace({ ...held, reports: [report, altered] })).toThrow();
+    const skipped = decideRace({ facts: recent, plan: held }, skip(23), date(21));
+    const saved = fiveDayRaceOutings(decodeRace(skipped));
+    expect(saved[11]).toMatchObject({ skipped: true, targetDistance: milesToMeters(2) });
+    expect(saved[14].targetDistance).toBe(milesToMeters(12));
+    expect(saved.slice(15)).toEqual(fiveDayRaceOutings(plan).slice(15));
+  });
+});
+
+it("keeps recovery, peak, taper and race weeks intact and compares against the last approved targets", () => {
+  for (const n of [1, 3, 7, 11, 15, 16, 17, 18, 19]) expect(fiveDayHold(plan, n)).toBeNull();
+  const preview = fiveDayHold(plan, 2)!;
+  expect(preview.changes).toEqual([
+    { date: date(23), before: 3, after: 2 }, { date: date(27), before: 13, after: 12 },
+  ]);
+  const held = { ...plan, reports: [report, { ...report, week: 2, hold: preview.decision }] };
+  expect(fiveDaySchedule(held)[2].total).toBe(30);
+  expect(fiveDaySchedule(held)[3].total).toBe(26);
 });

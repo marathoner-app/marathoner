@@ -1,3 +1,5 @@
+import FiveDayDateReview from "./FiveDayDateReview";
+import { fiveDayHold } from "../domain/training/fiveDayAdjustments";
 import { assessmentKey, useTrainingCheck } from "./trainingCheckContext";
 import { useContext, useEffect, useRef, useState } from "react";
 import { isDateOnly, type DateOnly } from "../domain/training/dates";
@@ -125,17 +127,31 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
   const [feel, setFeel] = useState<WeekReport["feel"] | "">("");
   const [repeat, setRepeat] = useState("");
   const pending = plan && pendingPickups(plan, today);
+  const end = addDays(facts.start, 6);
+  const early = plan && today < end;
+  const moved = facts.targets.some(run => run.day === "friday");
+  const dates = plan && <FiveDayDateReview plan={plan} today={today} digest={facts.digest} save={save} />;
+  const hold = plan && feel === "hard" && repeat && (facts.difficultDates?.length ?? 0) >= 2
+    ? fiveDayHold(plan, reviewNumber(plan, today)) : null;
+  const offer = hold && today < hold.target.runs[0].date ? hold : null;
   if (receipt && !pending) return <p role="status">{receipt.kind === "report"
-    ? receipt.feel === "concern" ? "Report saved. Pause running and follow up on your symptoms."
+    ? receipt.hold ? "Updating your calendar…" : receipt.feel === "concern" ? "Report saved. Pause running and follow up on your symptoms."
     : receipt.feel === "hard" || !receipt.repeatable
       ? "Report saved. Keep your runs easy. No extra miles or faster stretches were added."
       : "Report saved. Your schedule is unchanged."
     : receipt.kind === "choice" && !receipt.pickups ? "All five runs stay easy." : "Updating your calendar…"}</p>;
+  const heading = <h3>{plan ? "Week " + reviewNumber(plan, today) : "Your base week"} · {label(facts.start)}</h3>;
+  if (early) return <>
+    {heading}
+    <p>Check in after your run on {label(end)}.</p>
+    {dates}
+  </>;
   return <>
-    <h3>{plan ? "Week " + reviewNumber(plan, today) : "Your base week"} · {label(facts.start)}</h3>
-    {plan?.accepted.kind === "split" && !plan.reports.length && <p>Wednesday was your new day. How did running Tuesday through Thursday feel?</p>}
-    <p>{facts.completed}/5 prescribed runs · {fiveDayReviewMiles.format(facts.actualMiles)} recorded miles · {fiveDayReviewMiles.format(facts.optionalMiles)} optional miles</p>
-    {plan && facts.blocked && <p role="status">{facts.blocked}</p>}
+    {heading}
+    {plan?.accepted.kind === "split" && facts.targets.length === 5 && !plan.reports.length && <p>Wednesday was your new day. {moved ? "How did the change to Friday feel?" : "How did running Tuesday through Thursday feel?"}</p>}
+    <p>{facts.completed}/{facts.targets.length} prescribed runs · {fiveDayReviewMiles.format(facts.actualMiles)} recorded miles · {fiveDayReviewMiles.format(facts.optionalMiles)} optional miles</p>
+    {facts.targets.length < 5 && <p>{5 - facts.targets.length} planned skip{facts.targets.length === 4 ? "" : "s"}. No make-up miles.</p>}
+    {plan && facts.blocked && !offer && <p role="status">{facts.blocked}</p>}
     {!plan && facts.blocked ? <p role="status">{facts.blocked}</p> : !plan ? <RacePreview answers={answers} facts={facts} today={today} save={save} /> : pending ? <>
       <h3>Keep Tuesday easy or try short pickups?</h3>
       <p>Both options keep Tuesday at 4 miles, Sunday at 12 and the week at 30. The rest of the plan stays easy.</p>
@@ -145,7 +161,7 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
         <button type="button" onClick={() => save({ kind: "choice", pickups: true, digest: facts.digest })}>Add pickups to Tuesday</button>
       </>}
     </> : <>
-      <label>How did these five days feel?
+      <label>{facts.targets.length === 5 ? "How did these five days feel?" : "How did this week feel?"}
         <select value={feel} onChange={e => setFeel(e.target.value as WeekReport["feel"] | "")}>
           <option value="">Choose an answer</option><option value="comfortable">Comfortable</option>
           <option value="hard">Unusually hard</option><option value="concern">Pain or concerning symptoms</option>
@@ -155,11 +171,21 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
           <select value={repeat} onChange={e => setRepeat(e.target.value)}>
             <option value="">Choose an answer</option><option value="yes">Yes</option><option value="no">No</option>
           </select></label>}
-      <p>Saving your report leaves all workouts in place.</p>
+      {offer ? <article className="marathon-opening" aria-label="Easier week preview">
+        <h4>Try {offer.total} miles next week?</h4>
+        <p>These runs felt harder than expected.</p>
+        <p>{facts.difficultDates?.map(label).join(" · ")}</p>
+        <p>Week {offer.target.week} would go from {offer.target.total} to {offer.total} mi.</p>
+        {offer.changes.map(c => <p key={c.date}>{label(c.date)} · {c.before} → {c.after} mi</p>)}
+        <p>Check in again on {label(offer.target.runs[4].date)}. Later weeks stay the same.</p>
+        <button type="button" className="first-base-primary" onClick={() => save({ kind: "report", week: offer.target.week - 1,
+          feel: "hard", repeatable: repeat === "yes", digest: facts.digest, hold: offer.decision })}>Save report and ease next week</button>
+      </article> : <p>Saving your report leaves all workouts in place.</p>}
       <button type="button" disabled={!feel || (!repeat && feel !== "concern")} onClick={() => {
         if (feel) save({ kind: "report", week: reviewNumber(plan, today), feel, repeatable: feel !== "concern" && repeat === "yes", digest: facts.digest });
-      }}>Save weekly report</button>
+      }}>{offer ? "Save report and keep my schedule" : "Save weekly report"}</button>
     </>}
+    {plan && !pending && reviewNumber(plan, today) < 19 && <details><summary>Adjust an upcoming date</summary>{dates}</details>}
   </>;
 }
 
@@ -186,7 +212,7 @@ export default function FiveDayMarathonReview({ ownerId, today, answers }: { ans
     try {
       const id = crypto.randomUUID();
       const submit = () => saveFiveDayRace(ownerId, review.plan?.revision ?? 0, action, id);
-      const plan = action.kind === "accept" || (action.kind === "choice" && action.pickups)
+      const plan = action.kind === "accept" || action.kind === "date" || (action.kind === "report" && action.hold) || (action.kind === "choice" && action.pickups)
         ? await publish(submit, publishedFiveDayRace) : await submit();
       setReview({ ...review, plan });
       setReceipt(action);

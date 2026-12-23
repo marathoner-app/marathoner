@@ -879,8 +879,30 @@ second base week can compare from that week once it ends.
   20-second pickups inside the same four miles. Reopening restores a pending
   choice. Once Tuesday arrives, the invitation expires.
 
+#### Plan around travel and review recovery
+
+In the local emulator, open **Review my week** before Sunday. Choose the
+first Thursday and dismiss the preview. Reopen it, confirm Friday works
+and move the six easy miles. Log Friday against the original workout in
+Track. Check that the other four outings bring the week to 5/5 and 30
+miles. Optional mileage stays separate. Check in on Sunday and choose
+pickups. That Tuesday should no longer appear among the easy runs you
+can change.
+
+In week two, preview skipping Saturday and confirm. Expect 24 planned
+miles and one planned skip. Complete the four remaining outings, then
+compare these cases:
+
+- With ordinary efforts, review 4/4 and keep the scheduled 32-mile week.
+- With Thursday and Sunday harder than expected, answer that the week
+  felt unusually hard. Check the dates and compare 32 miles with 30.
+  Wednesday changes from three miles to two and Sunday from 13 to 12.
+  Saving just the report preserves the schedule. Approve the lighter week
+  in a separate run through this example. Reload Plan and verify both
+  changes and the unchanged ten-mile Sunday in week four.
+
 The phone-width test in `tests/viewport/fiveDayMarathon.ts` creates a local
-fictional account, sets the training clock before setup and logs all eleven
+fictional account, sets the training clock before setup and logs all
 runs through Track. It uses the real transaction handlers with a controlled
 date. Separate persistence tests generate Track records to exercise stale
 previews, duplicate submissions and completed-workout protection. Neither
