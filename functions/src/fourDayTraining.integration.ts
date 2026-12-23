@@ -383,3 +383,83 @@ it('rechecks the active revision, neighbors, activity, holds and protected dates
   await expect(execute(await save(0, move))).rejects.toThrow(/symptoms/)
   expect((await state.get()).get('activePlanRevision')).toBe(2)
 })
+
+async function recoverySetup(hard: number) {
+  const account = await setup()
+  const { save, workouts, log } = account
+  await execute(await save(0, opening('weeklyMiles')))
+  const workout = (day: number) => workouts.doc(developmentWeekWorkoutId(date(day)))
+  // Same travel change for every runner, with the original Tuesday workout ID.
+  await execute(await save(0, { kind: 'move', date: date(1), to: date(2), confirmed: true }))
+  for (const [i, day] of [2, 3, 5, 6].entries()) {
+    const ref = await log(ids.fourMarathon, day, day === 6 ? 12 : 6)
+    const slot = workout(day === 2 ? 1 : day)
+    await ref.update({ plannedWorkoutId: slot.id, perceivedEffort: i < hard ? 'harder_than_expected' : 'about_right' })
+    await slot.update({ status: 'completed' })
+  }
+  return { ...account, workout }
+}
+
+const lighter: PersonalDecision = { kind: 'hold', version: 1, weekNumber: 2, miles: [6, 6, 6, 12] }
+
+it.each([0, 1])('keeps week two after travel and %i unusually hard runs', async hard => {
+  const { load, save, workout } = await recoverySetup(hard)
+  expect((await load(6)).facts?.recovery).toEqual({ kind: 'steady' })
+  await expect(execute(await save(6, lighter))).rejects.toThrow()
+  expect((await workout(13).get()).get('targetDistanceMeters')).toBe(milesToMeters(13))
+})
+
+it('keeps planned dates and skips, caps only approved targets, and credits the revised Sunday', async () => {
+  const { owner, load, save, workouts, workout, log } = await recoverySetup(2)
+  await execute(await save(6, { kind: 'move', date: date(8), to: date(9), confirmed: true }))
+  await execute(await save(6, { kind: 'skip', date: date(10) }))
+  expect((await load(6)).facts?.recovery).toEqual({ kind: 'offer', dates: [date(2), date(3)], decision: lighter })
+  const before = await workouts.get()
+  await expect(execute(await save(6, { ...lighter, miles: [6, 6, 6, 11] }))).rejects.toThrow()
+  const request = await save(7, lighter)
+  const stale = await save(7, lighter)
+  const result = await execute(request)
+  expect(await execute(request)).toEqual(result)
+  await expect(execute(stale)).rejects.toThrow()
+  const after = await workouts.get()
+  for (const [i, doc] of after.docs.entries()) {
+    if (doc.id === workout(13).id) expect(doc.data()).toMatchObject({
+      purpose: 'long', targetDistanceMeters: milesToMeters(12), scheduledDate: date(13), status: 'planned',
+    })
+    else expect(doc.data()).toEqual(before.docs[i].data())
+  }
+  expect((await load(7)).plan?.holds).toEqual([lighter])
+  expect((await load(7)).facts?.recovery).toBeNull()
+  expect((await owner.collection('planState').doc('active').get()).get('activePlanRevision')).toBe(5)
+  await execute(await save(7, { kind: 'skip', date: date(12) }))
+  await log(ids.fourMarathon, 13, 12)
+  await workout(13).update({ status: 'completed' })
+  expect((await load(13)).facts?.history.at(-1)?.completedLong).toBe(true)
+  expect((await load(13)).facts?.recovery).toBeNull()
+})
+
+it('cannot approve stale effort, missing feedback, pain, a late import or an altered target', async () => {
+  const { owner, load, save, workout, log } = await recoverySetup(2)
+  const request = await save(6, lighter)
+  const run = owner.collection('runs').doc('run-2')
+  const original = (await run.get()).data()!
+  await run.update({ perceivedEffort: 'about_right' })
+  await expect(execute(request)).rejects.toThrow(/changed/)
+  const missing = { ...original }
+  delete missing.perceivedEffort
+  await run.set(missing)
+  expect((await load(6)).facts?.recovery).toEqual({ kind: 'missing', dates: [date(2)] })
+  await run.update({ unusualPain: true })
+  await expect(execute(await save(6, lighter))).rejects.toThrow(/symptoms/)
+  await run.set(original)
+  await workout(6).update({ status: 'planned' })
+  await expect(execute(request)).rejects.toThrow(/changed/)
+  await workout(6).update({ status: 'completed' })
+  await workout(13).update({ targetDistanceMeters: milesToMeters(14) })
+  await expect(execute(request)).rejects.toThrow(/week has changed/)
+  await workout(13).update({ targetDistanceMeters: milesToMeters(13) })
+  await log(ids.fourMarathon, 8, 6)
+  await expect(execute(request)).rejects.toThrow(/recorded run/)
+  expect((await load(6)).plan?.revision).toBe(2)
+  expect((await workout(13).get()).get('targetDistanceMeters')).toBe(milesToMeters(13))
+})

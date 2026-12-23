@@ -2,6 +2,7 @@ import { createDateOnly, isDateOnly, type DateOnly } from "./dates.js";
 import { decodeSavedFourDayPlan, isFourDayMutation, restoreFourDayCalendar, type FourDayMutation, type SavedFourDayPlan } from "./fourDayAccountPlan.js";
 import { fourDayCalendars, type FourRuns } from "./fourDayCalendar.js";
 import { checkDateChange, isFourDayDateChange, type FourDayDateChange } from "./fourDayDateChange.js";
+import { isFourDayHold, recoveryCalendar, type FourDayHold, type RecoveryReview } from "./fourDayRecovery.js";
 import { evaluateFourDayPlans, type FourDayFitInput } from "./fourDayFit.js";
 import { addDays, isWeekday, scheduleWeekdays } from "./rehearsalWeekCalendar.js";
 import type { Weekday } from "./types.js";
@@ -19,6 +20,7 @@ export interface FourDayFacts {
   race: DateOnly | null;
   history: { date: DateOnly; miles: number; longMiles: number | null; completedLong: boolean }[];
   hold: string | null;
+  recovery?: RecoveryReview | null;
   digest: string;
 }
 export interface BaseChoice {
@@ -29,6 +31,7 @@ export interface BaseChoice {
   donor: Weekday | null;
 }
 export type PersonalDecision =
+  | FourDayHold
   | FourDayDateChange
   | BaseChoice
   | { kind: "race"; choice: Extract<FourDayMutation, {kind: "accept"}>; unavailable: DateOnly[]; history: HistoryAnswer[] }
@@ -40,6 +43,7 @@ export interface PersonalFourDay {
   race: SavedFourDayPlan | null;
   unavailable?: DateOnly[];
   dateChanges?: FourDayDateChange[];
+  holds?: FourDayHold[];
 }
 
 function validBase(value: unknown): value is BaseChoice {
@@ -53,7 +57,7 @@ function validBase(value: unknown): value is BaseChoice {
 
 export function isPersonalDecision(value: unknown): value is PersonalDecision {
   if (!value || typeof value !== "object" || !("kind" in value)) return false;
-  if (isFourDayDateChange(value)) return true;
+  if (isFourDayHold(value) || isFourDayDateChange(value)) return true;
   if (value.kind === "apply") return isFourDayMutation(value);
   if (value.kind === "base") return validBase(value);
   return value.kind === "race" && Object.keys(value).length === 4 &&
@@ -88,6 +92,14 @@ export function decodePersonalFourDay(input: unknown): PersonalFourDay {
       checkDateChange(calendar, change, plan.dateChanges, unavailable);
       plan.dateChanges.push(change);
     }
+  }
+  if ("holds" in input) {
+    const holds = input.holds;
+    if (!race || !Array.isArray(holds) || holds.length > 16 ||
+        holds.length + (plan.dateChanges?.length ?? 0) + race.revision > input.revision ||
+        !Array.from(holds).every(isFourDayHold)) throw new Error("Invalid recovery history.");
+    recoveryCalendar(race, holds, plan.dateChanges);
+    plan.holds = holds;
   }
   return plan;
 }
@@ -152,8 +164,8 @@ export function baseIssue(facts: FourDayFacts, base: BaseChoice) {
   return null;
 }
 
-export function fourDayOutings(plan: SavedFourDayPlan) {
-  return restoreFourDayCalendar(plan).weeks.flatMap(week => week.dates.map((day, i) => {
+export function fourDayOutings(plan: SavedFourDayPlan, holds?: FourDayHold[], changes?: FourDayDateChange[]) {
+  return recoveryCalendar(plan, holds, changes).weeks.flatMap(week => week.dates.map((day, i) => {
     const race = week.race && i === 3;
     return { date: createDateOnly(day), kind: "run" as const, week: week.number,
       purpose: race ? "race" as const : i === 3 ? "long" as const : "easy" as const,

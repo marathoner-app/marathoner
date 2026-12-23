@@ -1,6 +1,6 @@
 import { checkOptionalFiveDayWeek } from "./optionalFiveDayWeek";
 import { checkSevenDayWeek } from "./sevenDayWeek";
-import { checkMarathonChoice, checkFourDayBase, checkFourDayTraining, checkFifthDay, checkSplitCallable } from "./fourDayTraining";
+import { checkFourDayRecovery, checkMarathonChoice, checkFourDayBase, checkFourDayTraining, checkFifthDay, checkSplitCallable } from "./fourDayTraining";
 import { checkFiveDayMarathon } from "./fiveDayMarathon";
 import { checkMarathonHandoff } from "./threeDayHandoff";
 import { checkReturnCalendar } from "./returnCalendar";
@@ -120,6 +120,14 @@ test("four-day base keeps a Saturday long day through the signed-in callable", a
   await page.setViewportSize({ width: 390, height: 844 });
   await checkFourDayBase(page);
 });
+
+for (const effort of ["comfortable", "hard"] as const) {
+  test("four-day travel with " + effort + " efforts", async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkFourDayRecovery(page, effort);
+  });
+}
 
 for (const priority of ["longRun", "weeklyMiles"] as const) {
   test("four-day marathon from a fresh profile through a one-week change for " + priority, async ({ page }) => {

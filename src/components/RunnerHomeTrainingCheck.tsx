@@ -79,15 +79,15 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
       : undefined;
     const check = <PathwayTrainingCheck
           startAfterSetup={!reviewing && ready ? startAfterSetup : undefined}
-          backLabel={practiceOnly ? "Back to Plan" : "Back to Home"} onDismiss={refresh}
-          title={adjusting ? "Need to adjust a week?" : reviewing ? "How did your week go?" : "Your first training week"}
-          copy={adjusting ? "Compare one week around a busy day. The rest of your plan stays the same." : practice ? "Practice calendar · " + cues[path] : plan ? cues[path] : "Review a week built around your starting point and the days you can run."}
-          action={adjusting ? "Review a schedule conflict" : reviewing ? "Review my week" : "Review my starting week"} available={due && !updating && (path !== "five-days" || fiveDayReviewAvailable)} reviewKey={path + "/" + (review?.due ?? lastDate ?? "start") + (fourDays ? "/" + (training.activePlanState?.activePlanRevision ?? 0) : "")}
+          backLabel={practiceOnly ? "Back to Plan" : "Back to Home"} onDismiss={refresh} refreshOnDismiss={adjusting}
+          title={adjusting ? "How does next week look?" : reviewing ? "How did your week go?" : "Your first training week"}
+          copy={adjusting ? "Review recent effort or adjust a run around your schedule." : practice ? "Practice calendar · " + cues[path] : plan ? cues[path] : "Review a week built around your starting point and the days you can run."}
+          action={reviewing ? "Review my week" : "Review my starting week"} available={due && !updating && (path !== "five-days" || fiveDayReviewAvailable)} reviewKey={path + "/" + (review?.due ?? lastDate ?? "start") + (fourDays ? "/" + (training.activePlanState?.activePlanRevision ?? 0) : "")}
           evidence={{ days: profile.availableTrainingDays ?? [], linkedMinutes: practice ? new Map() : linkedMinutes,
             assessments: practice ? undefined : assessments, reviewWeek }}>
           {path !== "marathon" && reviewEnd && reviewWeek?.(reviewEnd)}
-          {/* The five- and seven-day forms announce their own saving status. */}
-          {!ready && !(updating && (path === "five-days" || path === "seven-days")) && <div role="status">{updating ? "Saving your week…" : "Waiting for your current training week…"}
+          {/* The four-, five- and seven-day forms announce their own saving status. */}
+          {!ready && !(updating && (path === "four-days" || path === "five-days" || path === "seven-days")) && <div role="status">{updating ? "Saving your week…" : "Waiting for your current training week…"}
             {!updating && <button type="button" onClick={() => void training.reload()}>Retry loading training</button>}</div>}
           <fieldset className="pathway-check-content" disabled={!ready}>
           {path === "seven-days" ? SevenDayTraining && <SevenDayTraining key={ownerId} ownerId={ownerId} fiveDays={fiveDayWeek} />
