@@ -1,5 +1,5 @@
 import { formatTrainingMinutes } from "./trainingMinutes.js";
-import { isOptionalFiveDayRun } from "./developmentWeekIds.js";
+import { isOptionalFiveDayRun, isPlannedSkip } from "./developmentWeekIds.js";
 import type { CompletedRun, PlannedWorkout, WorkoutAssessment } from "./types.js";
 import { METERS_PER_MILE, type DistanceUnit } from "./units.js";
 
@@ -41,12 +41,13 @@ export function workoutResult(workout: PlannedWorkout, run: CompletedRun, unit: 
 }
 
 export function weekOutcomes(workouts: readonly PlannedWorkout[], runs: readonly CompletedRun[], unit: DistanceUnit) {
-  const counts = { "as planned": 0, shortened: 0, matched: 0, skipped: 0, "no report": 0 };
+  const counts = { "as planned": 0, shortened: 0, matched: 0, "planned skip": 0, skipped: 0, "no report": 0 };
   for (const workout of workouts) {
     if (workout.kind === "rest" || isOptionalFiveDayRun(workout)) continue;
     const run = linkedRun(workout, runs);
     const outcome = run && workoutResult(workout, run, unit)?.outcome;
-    if (workout.status === "skipped") counts.skipped++;
+    if (isPlannedSkip(workout)) counts["planned skip"]++;
+    else if (workout.status === "skipped") counts.skipped++;
     else if (outcome === "shortened") counts.shortened++;
     else if (outcome === "as_planned") counts["as planned"]++;
     else if (workout.status === "completed") counts.matched++;

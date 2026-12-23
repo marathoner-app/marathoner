@@ -22,3 +22,9 @@ export function isOptionalFiveDayRun(workout: { planId: string; scheduledDate: D
   const day = new Date(workout.scheduledDate + "T00:00:00Z").getUTCDay();
   return day === 1 || day === 5;
 }
+
+export const plannedSkipNotes = "Planned skip. No make-up miles.";
+export function isPlannedSkip(workout: { planId: string; status: string; notes?: string }) {
+  return workout.planId === developmentWeekPlanIds.fourMarathon &&
+    workout.status === "skipped" && workout.notes === plannedSkipNotes;
+}

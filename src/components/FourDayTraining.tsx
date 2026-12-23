@@ -2,6 +2,8 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { isDateOnly, type DateOnly } from "../domain/training/dates";
 import { developmentWeekPlanIds as ids } from "../domain/training/developmentWeekIds";
 import { restoreFourDayCalendar, type SavedFourDayPlan } from "../domain/training/fourDayAccountPlan";
+import FourDayDateReview from "./FourDayDateReview";
+import { datedOuting, type FourDayDateChange } from "../domain/training/fourDayDateChange";
 import { trainingMiles } from "../domain/training/fourDayCalendar";
 import type { FourDayOption } from "../domain/training/fourDayFit";
 import {
@@ -205,28 +207,44 @@ function Start({ facts, save, revision }: { revision: number; facts: FourDayFact
   </>;
 }
 
-function Scheduling({ plan, facts, save }: { plan: SavedFourDayPlan; facts: FourDayFacts; save: Save }) {
+function Scheduling({ plan, facts, save, changes = [], unavailable = [] }: {
+  plan: SavedFourDayPlan; facts: FourDayFacts; save: Save; changes?: FourDayDateChange[]; unavailable?: DateOnly[];
+}) {
+  const [away, setAway] = useState(false);
   const issue = patternIssue(facts);
-  const future = restoreFourDayCalendar(plan).weeks.filter(w => !w.race && w.dates[0] > facts.today);
+  const calendar = restoreFourDayCalendar(plan);
+  const future = calendar.weeks.filter(w => !w.race && w.dates[0] > facts.today &&
+    !changes.some(edit => w.dates.includes(edit.date)));
   const [number, setNumber] = useState(future[0]?.number);
   const week = future.find(w => w.number === number);
   if (plan.priority !== "weeklyMiles" && plan.priority !== "longRun") {
     return <p>No scheduling preference is saved. Your week stays as planned.</p>;
   }
   if (issue) return <p>Your available days or preferred long day have changed. Review your profile before adjusting the accepted calendar.</p>;
-  if (!week) return <p>There are no full training weeks left to change. Race week stays as planned.</p>;
   return <>
     <h3>{plan.priority === "weeklyMiles" ? "Keep weekly mileage where possible" : "Protect Sunday and favor a swap"}</h3>
     <details><summary>Recent training in Track</summary>
       {facts.history.map(w => <p key={w.date}>Week ending {w.date} · {w.miles} mi{w.completedLong && " · Long run complete"}</p>)}
     </details>
-    <label>Week to check
-      <select value={number} onChange={e => setNumber(Number(e.target.value))}>
-        {future.map(w => <option key={w.number} value={w.number}>Week {w.number} · {w.dates[0]} · {trainingMiles(w)} mi</option>)}
-      </select></label>
-    <InternalFourDayWeekChange key={week.number} week={week} priority={plan.priority} accountMode keepOriginalLimits
-      secondsPerMile={plan.elapsedSecondsPerMile} minuteLimits={plan.dayLimitsMinutes} currentDate={() => facts.today}
-      onApply={save} />
+    <label>What changed?
+      <select value={away ? "away" : "time"} onChange={e => setAway(e.target.value === "away")}>
+        <option value="time">I have less time for a run</option>
+        <option value="away">I can’t run on a specific date</option>
+      </select>
+    </label>
+    {away ? <FourDayDateReview calendar={calendar} today={facts.today} changes={changes} unavailable={unavailable}
+      secondsPerMile={plan.elapsedSecondsPerMile} save={save} cancel={() => setAway(false)} /> : <>
+      {week ? <>
+        <label>Week to check
+          <select value={number} onChange={e => setNumber(Number(e.target.value))}>
+            {future.map(w => <option key={w.number} value={w.number}>Week {w.number} · {w.dates[0]} · {trainingMiles(w)} mi</option>)}
+          </select></label>
+        <InternalFourDayWeekChange key={week.number} week={week} priority={plan.priority} accountMode keepOriginalLimits
+          secondsPerMile={plan.elapsedSecondsPerMile} minuteLimits={plan.dayLimitsMinutes} currentDate={() => facts.today}
+          onApply={save} />
+      </> : <p>No full weeks left for mileage changes. Race week stays as planned.</p>}
+      <PlanGoal />
+    </>}
   </>;
 }
 
@@ -262,7 +280,7 @@ export default function FourDayTraining({ ownerId }: { ownerId: string }) {
       await publish(() => saveFourDayTraining(ownerId, review, decision), plan => {
         const outings = plan.race ? fourDayOutings(plan.race) : baseOutings(plan.base!, review.facts.longDay!);
         return { planId: plan.race ? ids.fourMarathon : ids.fourBase, phase: plan.race ? "marathon_training" : "base_building",
-          outings: outings.map(run => ({ date: run.date, kind: run.kind, meters: run.targetDistance })) };
+          outings: outings.map(run => ({ ...datedOuting(run.date, plan.dateChanges ?? []), kind: run.kind, meters: run.targetDistance })) };
       });
     } catch {
       setError("Your routine or calendar may have changed. Reload before reviewing the latest week.");
@@ -276,7 +294,8 @@ export default function FourDayTraining({ ownerId }: { ownerId: string }) {
     }}>Reload review</button></div> : !review ? <p role="status">Loading your routine…</p> :
       <fieldset disabled={busy} className="four-day-workspace">
         {review.facts.hold ? <p role="status">{review.facts.hold}</p> : review.plan?.race
-          ? <><Scheduling plan={review.plan.race} facts={review.facts} save={decision => void save(decision)} /><PlanGoal /></>
+          ? <Scheduling plan={review.plan.race} changes={review.plan.dateChanges} unavailable={review.plan.unavailable}
+            facts={review.facts} save={decision => void save(decision)} />
           : <Start revision={review.plan?.revision ?? 0} facts={review.facts} save={decision => void save(decision)} />}
         {busy && <p role="status">Updating your calendar…</p>}
       </fieldset>}

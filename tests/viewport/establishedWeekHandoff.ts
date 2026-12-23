@@ -131,7 +131,7 @@ export async function checkEstablishedWeekHandoff(page: Page) {
   await see(edited.getByLabel("Planned workout")).toHaveValue("development-five-day/outing-" + required[4].date);
 }
 
-export async function logOutings(page: Page, planId: string, days: { date: string; miles: number; optional?: boolean }[]) {
+export async function logOutings(page: Page, planId: string, days: { date: string; miles: number; optional?: boolean; originalDate?: string }[]) {
   const see = expect.configure({ timeout: 15_000 });
   const form = page.getByRole("form", {name: "Log a completed run"});
   const shoes = form.getByLabel("Running shoes");
@@ -139,7 +139,7 @@ export async function logOutings(page: Page, planId: string, days: { date: strin
   for (const day of days) {
     await form.getByLabel("Run date").fill(day.date);
     if (!day.optional) {
-      await form.getByLabel("Planned workout").selectOption(planId + "/outing-" + day.date);
+      await form.getByLabel("Planned workout").selectOption(planId + "/outing-" + (day.originalDate ?? day.date));
     }
     await form.getByLabel("Distance (miles)", {exact: true}).fill(String(day.miles));
     const minutes = day.miles * 11;

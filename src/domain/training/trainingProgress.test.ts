@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDateOnly, createIanaTimeZone, createUtcDateTime } from "./dates";
-import { developmentWeekPlanIds } from "./developmentWeekIds";
+import { developmentWeekPlanIds, plannedSkipNotes } from "./developmentWeekIds";
 import { createCompletedRunId, createPlannedWorkoutId, createTrainingPlanId, createUserId } from "./identifiers";
 import { trainingProgress, uniqueLoggedRuns } from "./trainingProgress";
 import type { CompletedRun, PlannedWorkout, TrainingPlan } from "./types";
@@ -75,4 +75,15 @@ describe("weekly activity in Analyze", () => {
     expect(current.records.map(record => record.date)).toEqual(["2026-01-05"]);
     expect(previous.records.map(record => record.date)).toEqual(["2025-12-30", "2025-12-29"]);
   });
+});
+
+it("uses the new scheduled date for credit and separates advance skips from missed runs", () => {
+  const planId = developmentWeekPlanIds.fourMarathon;
+  const race = { ...plan, id: planId };
+  const moved = { ...workout, planId, scheduledDate: today };
+  const skipped = { ...workout, planId, status: "skipped" as const, notes: plannedSkipNotes };
+  const activity = { ...run, plannedWorkoutPlanId: planId, distance: createDistanceMeters(8000) };
+  expect(trainingProgress([], workout.scheduledDate, race, [moved], "mile").outcomes).toEqual([]);
+  expect(trainingProgress([activity], today, race, [moved, skipped], "mile").outcomes.map(o => o.label))
+    .toEqual(["planned skip", "as planned"]);
 });
