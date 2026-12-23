@@ -1,0 +1,49 @@
+.future-goal {
+  display: grid;
+  gap: .625rem;
+  min-inline-size: 0;
+  padding-block: .75rem;
+  border-block-start: 1px solid var(--app-border);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.future-goal :is(h3, p) { margin: 0; }
+.future-goal fieldset {
+  display: grid;
+  gap: .75rem;
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.future-goal :is(button, select) {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 1rem;
+  white-space: normal;
+}
+.future-goal select { width: 100%; }
+
+.first-base-week .future-goal .goal-edit {
+  justify-self: start;
+  padding-inline: 0;
+  color: var(--app-accent);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.goal-opening {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.25rem), 1fr));
+  gap: .375rem;
+}
+
+.goal-opening span {
+  display: grid;
+  gap: .125rem;
+  padding-block: .375rem;
+  font-variant-numeric: tabular-nums;
+}

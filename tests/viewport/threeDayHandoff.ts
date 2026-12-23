@@ -24,6 +24,12 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
     const { today, start, race } = await clock.prepareBase(email, source);
     await clock.set(today);
     await button("Review my week").click();
+    const goal = page.getByRole("region", { name: "Future plan goal" });
+    await button("Set a future marathon goal").click();
+    await button("Save future goal").click();
+    await see(goal).toContainText("Goal saved");
+    await see(goal).toContainText("Saturday isn’t available");
+    expect(await goal.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await button("Compare a marathon date").click();
     const accept = button("Accept this full schedule");
     await page.getByLabel("Compare a race date", { exact: false }).fill(race);
@@ -35,6 +41,12 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
     await see(plan).toContainText("Base building");
     await page.reload();
     await button("Review my week").click();
+    await see(goal).toContainText("Four days a week");
+    await see(page.getByLabel("Three-day opening")).toContainText("Sunday 60 min");
+    await button("Edit future goal").click();
+    await goal.getByRole("combobox").selectOption("five");
+    await button("Save future goal").click();
+    await see(goal).toContainText("Five days a week");
     await button("Compare a marathon date").click();
     await page.getByLabel(/Compare a race date/).fill(race);
     await page.getByLabel(/Course cutoff/).fill("360");
@@ -59,6 +71,17 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
       await button("Review my week").click();
       const check = page.getByRole("region", { name: "Marathon Training Check" });
       await see(check.getByRole("combobox", { name: "Training week", exact: true })).toHaveValue(String(week));
+      if (week === 1) {
+        await see(home).toHaveAttribute("datetime", addDays(start, 6));
+        await see(goal).toContainText("Five days a week");
+        await button("Edit future goal").click();
+        await button("Clear future goal").click();
+        await see(goal).toContainText("Goal cleared");
+        await page.reload();
+        await see(home).toHaveAttribute("datetime", addDays(start, 6));
+        await button("Review my week").click();
+        await see(button("Set a future marathon goal")).toBeVisible();
+      }
       const ratings = check.getByRole("combobox", { name: /^Outcome for/ });
       for (let index = 0; index < 3; index++) {
         await ratings.nth(index).selectOption(week === 3 && index === 2 ? "difficult" : "comfortable");

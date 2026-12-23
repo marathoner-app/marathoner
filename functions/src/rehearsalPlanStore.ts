@@ -116,7 +116,7 @@ interface RehearsalReceipt {
 }
 
 export async function readRehearsalRecord<P extends { revision: number }>(
-  tx: Transaction, ref: DocumentReference, ownerId: string, field: 'plan' | 'feedback',
+  tx: Transaction, ref: DocumentReference, ownerId: string, field: 'plan' | 'feedback' | 'goal',
   decode: (value: unknown) => P,
 ): Promise<{ record: P | null; receipt: RehearsalReceipt | null }> {
   const snapshot = await tx.get(ref)

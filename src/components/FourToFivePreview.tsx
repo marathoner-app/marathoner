@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { createDateOnly, type DateOnly } from "../domain/training/dates";
-import type { FourToFiveStart, RaceComparison } from "../domain/training/fiveDayPersonalCalendar";
+import type { DateOnly } from "../domain/training/dates";
+import type { FourToFiveStart } from "../domain/training/fiveDayPersonalCalendar";
 import { calendarDays, type FourDayFacts, type HistoryAnswer } from "../domain/training/fourDayPersonal";
-import { compareFourToFive } from "../domain/training/fourToFive";
+import { fiveDayChoice } from "./fiveDayChoice";
 import type { FourDayIntakeValues } from "./FourDayIntake";
 import { FiveDayCalendarPreview } from "./FiveDayMarathonReview";
 
@@ -17,24 +17,9 @@ export default function FourToFivePreview({ facts, history, inputs, unavailable,
   const [spacing, setSpacing] = useState(false);
   const [raceAvailable, setRaceAvailable] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const { fit, wednesdayLimit, raceDate } = inputs;
+  const { fit, raceDate } = inputs;
   const targets = calendarDays.map((day, i) => ({ day, miles: fit.usualMiles[i] }));
-  const limits: RaceComparison["limits"] = {};
-  calendarDays.forEach((day, i) => {
-    const limit = fit.dayLimitsMinutes[i];
-    if (limit !== null) limits[day] = limit;
-  });
-  if (wednesdayLimit != null) limits.wednesday = wednesdayLimit;
-  const choice: FourToFiveStart = {
-    kind: "split", digest: facts.digest, sourceRevision, history, usualMiles: fit.usualMiles,
-    earliestStartDate: createDateOnly(fit.earliestStartDate),
-    comparison: {
-      weekly: fit.repeatableWeeklyMiles, easy: fit.repeatableEasyRunMiles, long: fit.repeatableLongRunMiles,
-      raceDate: createDateOnly(raceDate), weeklyLongRun: fit.weeklyRhythmConfirmed, spacing, raceAvailable,
-      limits, unavailable, pace: fit.elapsedSecondsPerMile ? fit.elapsedSecondsPerMile / 60 : null,
-    },
-  };
-  const { calendar, reasons, ready } = compareFourToFive(facts, choice);
+  const { choice, calendar, reasons, ready } = fiveDayChoice(facts, history, inputs, unavailable, sourceRevision, spacing, raceAvailable);
   if (!calendar || reasons.length) return <details>
     <summary>Why five days don’t fit</summary>
     <ul>{reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>

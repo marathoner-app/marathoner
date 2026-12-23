@@ -11,6 +11,7 @@ import { completedRunAdminDocument } from './firestoreCompletedRunDocuments.js'
 import { calendarDays, type PersonalDecision } from '../../src/domain/training/fourDayPersonal.js'
 import type { FourToFiveStart } from '../../src/domain/training/fiveDayPersonalCalendar.js'
 import { executeFiveDayMarathon } from './fiveDayMarathon.js'
+import { executeFuturePlanGoal } from './futurePlanGoal.js'
 import { executeFourToFive } from './fourToFive.js'
 import { executeThreeDayCalendar } from './threeDayCalendar.js'
 import type { FourToThreeStart } from '../../src/domain/training/fourToThree.js'
@@ -270,4 +271,44 @@ it('rechecks the four-day base before accepting only the finish calendar and pre
   expect((await base.get()).get('status')).toBe('archived')
   expect((await link.get()).get('plannedWorkoutPlanId')).toBe(ids.fourBase)
   expect((await last.get()).get('status')).toBe('completed')
+})
+
+it('keeps future goals separate from base approvals, linked runs and other accounts', async () => {
+  const { owner, call, load, save, base, log } = await setup()
+  const second = await setup()
+  await execute(await save(0, { kind: 'base', start: date(0), days: calendarDays, miles: [6, 6, 6, 14], donor: null }))
+  const link = await log(ids.fourBase, 1, 6)
+  const before = await load(6)
+  const snapshot = async () => Promise.all([owner, base, link, owner.collection('internalRehearsals').doc('trainingFourDay')]
+    .map(async ref => (await ref.get()).data()))
+  const original = await snapshot()
+  const example = opening('longRun', 7)
+  const comparison = { digest: before.facts!.digest, history: example.history, sourceRevision: 1, fit: example.choice.fit,
+    raceDate: example.choice.raceDate, unavailable: [], wednesdayLimit: null }
+  const run = (data: object) => executeFuturePlanGoal(call(6, data))
+  const read = () => run({ action: 'load' })
+  const change = (expectedRevision: number, mutation: object, requestId = randomUUID()) =>
+    run({ action: 'save', expectedRevision, mutation, requestId })
+  const first = { target: 'four', comparison }
+  const clear = { target: null, comparison: null }
+  expect(await read()).toEqual({ goal: null })
+  await expect(run({ action: 'load', trainingWeek: undefined })).rejects.toThrow()
+  await expect(run({ action: 'load', expectedOwnerId: second.owner.id })).rejects.toThrow()
+  await expect(change(0, { ...first, approve: true })).rejects.toThrow()
+  await expect(change(0, { ...first, comparison: { ...comparison, sourceRevision: 0 } })).rejects.toThrow()
+  const id = randomUUID()
+  const saved = await change(0, first, id)
+  expect(saved.goal).toEqual({ ...first, revision: 1 })
+  expect(await change(0, first, id)).toEqual(saved)
+  expect(await read()).toEqual(saved)
+  expect(await executeFuturePlanGoal(second.call(6, { action: 'load' }))).toEqual({ goal: null })
+  await expect(change(0, clear, id)).rejects.toMatchObject({ code: 'already-exists' })
+  await expect(change(0, clear)).rejects.toMatchObject({ code: 'aborted' })
+  expect((await change(1, { ...first, target: 'five' })).goal?.revision).toBe(2)
+  await log(ids.fourBase, 3, 6)
+  await expect(change(2, first)).rejects.toMatchObject({ code: 'failed-precondition' })
+  expect((await change(2, clear)).goal).toEqual({ ...clear, revision: 3 })
+  await expect(change(0, first)).rejects.toMatchObject({ code: 'aborted' })
+  expect(await snapshot()).toEqual(original)
+  expect((await load(6)).plan).toEqual(before.plan)
 })

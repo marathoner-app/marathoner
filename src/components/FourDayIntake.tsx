@@ -9,11 +9,13 @@ export interface FourDayIntakeValues {
 }
 
 export default function FourDayIntake({
+  initial,
   onCompare,
   onEdit,
   accountToday,
   personal,
 }: {
+  initial?: FourDayIntakeValues;
   accountToday?: string;
   personal?: { available: readonly string[]; weekly: number; race: string | null; longest: number };
   onCompare: (values: FourDayIntakeValues) => void;
@@ -21,6 +23,8 @@ export default function FourDayIntake({
 }) {
   const [example, setExample] = useState(false);
   const [revision, setRevision] = useState(0);
+  const prior = initial?.fit;
+  const seconds = prior?.elapsedSecondsPerMile;
   const compareFive = personal?.available.includes("wednesday");
   const accountMode = accountToday !== undefined;
   const today = accountToday ?? new Date().toLocaleDateString("en-CA");
@@ -94,12 +98,12 @@ export default function FourDayIntake({
                     min={personal ? "0.01" : "0"}
                     step="any"
                     required
-                    defaultValue={example ? [6, 6, 6, 14][index] : ""}
+                    defaultValue={prior?.usualMiles[index] ?? (example ? [6, 6, 6, 14][index] : "")}
                   />
                 </label>
                 <label>
                   {day} limit (minutes, optional){" "}
-                  <input type="number" name={day + " limit"} min="0" step="any" />
+                  <input type="number" name={day + " limit"} defaultValue={prior?.dayLimitsMinutes[index] ?? ""} min="0" step="any" />
                 </label>
               </div>
             ))}
@@ -120,7 +124,7 @@ export default function FourDayIntake({
                 min="0"
                 step="any"
                 required
-                defaultValue={personal?.weekly ?? (example ? 35 : "")}
+                defaultValue={prior?.repeatableWeeklyMiles ?? personal?.weekly ?? (example ? 35 : "")}
               />
             </label>
             <label>
@@ -131,7 +135,7 @@ export default function FourDayIntake({
                 min="0"
                 step="any"
                 required
-                max={personal?.longest} defaultValue={example ? 14 : ""}
+                max={personal?.longest} defaultValue={prior?.repeatableLongRunMiles ?? (example ? 14 : "")}
               />
             </label>
             <label>
@@ -142,12 +146,12 @@ export default function FourDayIntake({
                 min="0"
                 step="any"
                 required
-                defaultValue={example ? 7 : ""}
+                defaultValue={prior?.repeatableEasyRunMiles ?? (example ? 7 : "")}
               />
             </label>
           </div>
           {compareFive && <label>Wednesday limit (minutes, optional)
-            <input type="number" name="Wednesday limit" min="0" max="1440" />
+            <input type="number" name="Wednesday limit" defaultValue={initial?.wednesdayLimit ?? ""} min="0" max="1440" />
             <small>Only used when comparing a fifth day.</small>
           </label>}
           {!personal && <label>
@@ -155,7 +159,7 @@ export default function FourDayIntake({
             weekly long run.
           </label>}
           <label>
-            <input type="checkbox" name="spacing" defaultChecked={example} /> These four days,
+            <input type="checkbox" name="spacing" defaultChecked={prior?.spacingConfirmed ?? example} /> These four days,
             including Saturday followed by Sunday, are familiar and recoverable for me.
           </label>
         </fieldset>
@@ -169,7 +173,7 @@ export default function FourDayIntake({
                 type="date"
                 required
                 min={accountMode ? today : undefined}
-                defaultValue={example && !accountMode ? "2027-01-04" : today}
+                defaultValue={prior?.earliestStartDate ?? (example && !accountMode ? "2027-01-04" : today)}
               />
             </label>
             <label>
@@ -178,7 +182,7 @@ export default function FourDayIntake({
                 name="race"
                 type="date"
                 required
-                defaultValue={personal?.race ?? (example ? exampleRaceDate() : "")}
+                defaultValue={initial?.raceDate ?? personal?.race ?? (example ? exampleRaceDate() : "")}
               />
             </label>
             <label>
@@ -188,7 +192,7 @@ export default function FourDayIntake({
                 type="text"
                 placeholder="10:00"
                 pattern="[0-9]+:[0-5][0-9]"
-                defaultValue={example ? "10:00" : ""}
+                defaultValue={seconds ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : example ? "10:00" : ""}
               />
             </label>
           </div>

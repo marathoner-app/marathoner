@@ -259,13 +259,30 @@ export async function checkMarathonChoice(page: Page, days: 3 | 4) {
     await see(entry).toContainText("No compatible four-day opening");
     await see(button("Review three days")).toBeVisible();
     await see(entry).toContainText("70 min needed, 60 min available");
+    const goal = entry.getByRole("region", { name: "Future plan goal" });
+    await button("Set a future marathon goal").click();
+    await button("Save future goal").click();
+    await see(goal).toContainText("Goal saved");
+    await page.reload();
+    await button("Review my starting week").click();
+    await see(goal).toContainText("70 min needed, 60 min available");
+    await see(goal).toContainText("Three-day opening");
+    await see(goal).toContainText("Four days a week");
+    expect(await goal.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await button("Review saved comparison").click();
+    await see(button("Review three days")).toBeVisible();
     await button("Edit distances and dates").click();
+    await see(entry.getByLabel(/Thursday limit/)).toHaveValue("60");
     await entry.getByLabel(/Thursday limit/).fill("");
     await button("Compare marathon plans").click();
     const four = button("Review 30 miles with a 12-mile Sunday · similar shorter runs");
     await see(four).toBeVisible();
     await see(entry).toContainText("Peak weekday 7 mi");
     await see(entry).toContainText("Long Sunday 210 min");
+    await see(goal).toContainText("fits all 20 weeks");
+    await button("Edit future goal").click();
+    await button("Save future goal").click();
+    await see(goal).toContainText("Goal saved");
     expect(await entry.locator(".marathon-openings").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await button("Review three days").click();
     await entry.getByLabel(/Longer Sunday followed/).selectOption(date(-22));
@@ -303,6 +320,14 @@ export async function checkMarathonChoice(page: Page, days: 3 | 4) {
     await clock.set(date(6));
     if (days === 4) {
       await button("Review a schedule conflict").click();
+      await see(entry).toContainText("Keep weekly mileage");
+      await see(goal).toContainText("already following");
+      await button("Edit future goal").click();
+      await button("Clear future goal").click();
+      await see(goal).toContainText("Goal cleared");
+      await page.reload();
+      await button("Review a schedule conflict").click();
+      await see(button("Set a future marathon goal")).toBeVisible();
       await see(entry).toContainText("Keep weekly mileage");
     } else {
       await button("Review my week").click();

@@ -17,6 +17,7 @@ import { createThreeDayCalendarClient, marathonTargets, ThreeDayCalendarAccountC
 import { PublishWeekContext } from "../training/usePublishedWeek";
 import { firebaseTrainingWeekTransport, firebaseWeekTransport } from "../services/firebaseWeekTransport";
 import { useTwoDayCalendarClient } from "../training/useTwoDayCalendarClient";
+import PlanGoal, { FutureGoalProvider } from "./FuturePlanGoal";
 import FourDayTraining from "./FourDayTraining";
 import FiveDayMarathonReview from "./FiveDayMarathonReview";
 import ThreeDayCalendarTrainingEntry from "./ThreeDayCalendarTrainingEntry";
@@ -42,7 +43,18 @@ export interface RunnerPathwayEntryProps {
   readonly baseWeekActive?: boolean;
 }
 
-export default function RunnerPathwayEntry({ personalMarathon, returnRuns, directPath, entryPoint, ownerId, timeZone, profile, activePlanId, baseWeekActive }: RunnerPathwayEntryProps) {
+export default function RunnerPathwayEntry(props: RunnerPathwayEntryProps) {
+  const { ownerId, profile, personalMarathon, directPath, activePlanId } = props;
+  const review = <RunnerReview {...props} />;
+  if (!profile || (!personalMarathon && directPath !== "four-days")) return review;
+  return <FutureGoalProvider key={ownerId} ownerId={ownerId} profile={profile} planId={activePlanId}>
+    {review}
+    {(directPath === "marathon" || directPath === "five-marathon") &&
+      <div className="first-base-week"><PlanGoal /></div>}
+  </FutureGoalProvider>;
+}
+
+function RunnerReview({ personalMarathon, returnRuns, directPath, entryPoint, ownerId, timeZone, profile, activePlanId, baseWeekActive }: RunnerPathwayEntryProps) {
   const id = useId();
   const baseButton = useRef<HTMLButtonElement>(null);
   const starterButton = useRef<HTMLButtonElement>(null);
@@ -84,7 +96,7 @@ export default function RunnerPathwayEntry({ personalMarathon, returnRuns, direc
       const client = createThreeDayCalendarClient(ownerId, active === "return" ? "trainingReturnWeek" : "trainingFirstBaseWeek",
         zone, active === "return" ? returnClient : baseClient, personalRaceTransport);
       return {
-        ...client, personal: true,
+        ...client, personal: true, futureGoal: <PlanGoal />,
         accept: (...args: Parameters<typeof client.accept>) => publish(() => client.accept(...args), marathonTargets),
         saveCheck: (...args: Parameters<typeof client.saveCheck>) => args[1].kind === "report"
           ? client.saveCheck(...args) : publish(() => client.saveCheck(...args), marathonTargets),
