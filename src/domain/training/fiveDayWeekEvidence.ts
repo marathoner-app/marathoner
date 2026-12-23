@@ -161,10 +161,10 @@ function latestRecords(runs: readonly CompletedRun[]) {
 
 function summarizeOuting(
   day: Weekday, date: DateOnly, plannedMiles: number,
-  runs: readonly CompletedRun[], reports: FiveDayWeekReports, planId: string | null,
+  runs: readonly CompletedRun[], reports: FiveDayWeekReports, planId: string | null, originalDate = date,
 ): FiveDayOutingEvidence {
   const report = reports[date];
-  const workoutId = developmentWeekWorkoutId(date);
+  const workoutId = developmentWeekWorkoutId(originalDate);
   const linked = planId ? runs.filter(run => run.plannedWorkoutPlanId === planId
     && run.plannedWorkoutId === workoutId) : [];
   const linkedIds = new Set<string>(linked.map(run => run.id));
@@ -215,7 +215,7 @@ export function summarizeFiveDayWeekEvidence(
 }
 
 export function summarizeScheduledFiveDays(
-  week: { startDate: DateOnly; totalMiles: number; days: readonly { date: DateOnly; day: Weekday; miles: number }[] },
+  week: { startDate: DateOnly; totalMiles: number; days: readonly { date: DateOnly; originalDate?: DateOnly; day: Weekday; miles: number }[] },
   runs: readonly CompletedRun[], reports: FiveDayWeekReports, planId: string | null, pace?: number | null,
 ): FiveDayWeekEvidence {
   const byDate = new Map(week.days.map(day => [day.date, [] as CompletedRun[]]));
@@ -234,7 +234,7 @@ export function summarizeScheduledFiveDays(
     } else {
       const report = reports[day.date];
       if (report && report.weekStart !== week.startDate) throw new Error("That report belongs to a different week.");
-      days.push(summarizeOuting(day.day, day.date, day.miles, records, reports, planId));
+      days.push(summarizeOuting(day.day, day.date, day.miles, records, reports, planId, day.originalDate));
     }
   }
   return {

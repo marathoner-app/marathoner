@@ -1,3 +1,6 @@
+import { plannedSkipNotes } from "./developmentWeekIds.js";
+import { fiveDayHold, fiveDaySchedule, validateDateChange, type FiveDayHold } from "./fiveDayAdjustments.js";
+import { isFourDayDateChange, type FourDayDateChange as DateChange } from "./fourDayDateChange.js";
 import { isDateOnly, type DateOnly } from "./dates.js";
 import { buildFiveDayMarathonCalendar } from "./fiveDayMarathonCalendar.js";
 import { evaluateFiveDayMarathonFit } from "./fiveDayMarathonFit.js";
@@ -25,6 +28,7 @@ export interface ReviewFacts {
   start: DateOnly;
   targets: { day: Weekday; miles: number }[];
   completed: number;
+  difficultDates?: DateOnly[];
   actualMiles: number;
   optionalMiles: number;
   blocked: string | null;
@@ -38,6 +42,7 @@ export interface ReviewFacts {
 
 export interface WeekReport {
   kind: "report";
+  hold?: FiveDayHold;
   week: number;
   feel: "comfortable" | "hard" | "concern";
   repeatable: boolean;
@@ -45,6 +50,7 @@ export interface WeekReport {
 }
 
 export type FiveDayRaceAction = WeekReport |
+  { kind: "date"; change: DateChange; digest: string } |
   { kind: "accept"; comparison: RaceComparison; comfortable: true; digest: string } |
   { kind: "choice"; pickups: boolean; digest: string };
 
@@ -63,6 +69,7 @@ export interface SavedFiveDayRace {
   revision: number;
   accepted: Extract<FiveDayRaceAction, { kind: "accept" }> | FourToFiveStart;
   reports: WeekReport[];
+  dateChanges?: DateChange[];
   pickups: boolean | null;
 }
 
@@ -107,19 +114,39 @@ export function isRaceAction(value: unknown): value is FiveDayRaceAction {
     return value.kind === "accept" && value.comfortable === true && isComparison(value.comparison);
   }
   if ("kind" in value && value.kind === "choice") return fields(value, ["kind", "pickups", "digest"]) && typeof value.pickups === "boolean";
-  return fields(value, ["kind", "week", "feel", "repeatable", "digest"]) && value.kind === "report" &&
+  if ("kind" in value && value.kind === "date") return fields(value, ["kind", "change", "digest"]) && isFourDayDateChange(value.change);
+  if ("hold" in value && (!fields(value.hold, ["version", "miles"]) || value.hold.version !== 1 ||
+    !Array.isArray(value.hold.miles) || value.hold.miles.length !== 5 || !Array.from(value.hold.miles).every(positive))) return false;
+  return fields(value, ["kind", "week", "feel", "repeatable", "digest", ...("hold" in value ? ["hold"] as const : [])]) && value.kind === "report" &&
     typeof value.week === "number" && Number.isInteger(value.week) && value.week >= 1 && value.week <= 19 &&
     typeof value.repeatable === "boolean" && (value.feel === "comfortable" || value.feel === "hard" || value.feel === "concern");
 }
 
 export function decodeRace(value: unknown): SavedFiveDayRace {
-  if (!fields(value, ["version", "revision", "accepted", "reports", "pickups"]) || value.version !== fiveDayVersion ||
+  const edited = !!value && typeof value === "object" && "dateChanges" in value;
+  const changes = edited ? value.dateChanges : [];
+  if (!Array.isArray(changes) || changes.length > 76 || !changes.every(isFourDayDateChange) ||
+      !fields(value, ["version", "revision", "accepted", "reports", "pickups", ...(edited ? ["dateChanges"] as const : [])]) || value.version !== fiveDayVersion ||
       !(isFourToFiveStart(value.accepted) || (isRaceAction(value.accepted) && value.accepted.kind === "accept")) ||
       !buildFiveDayMarathonCalendar(value.accepted.comparison.raceDate) ||
       !Array.isArray(value.reports) || !value.reports.every((r, i) => isRaceAction(r) && r.kind === "report" && r.week === i + 1) ||
       !(value.pickups === null || typeof value.pickups === "boolean" && value.reports.length > 0) ||
-      value.revision !== 1 + value.reports.length + Number(value.pickups !== null)) throw new Error("Invalid five-day race record.");
-  return { version: value.version, revision: value.revision, accepted: value.accepted, reports: value.reports, pickups: value.pickups };
+      value.revision !== 1 + value.reports.length + Number(value.pickups !== null) + changes.length) throw new Error("Invalid five-day race record.");
+  const plan: SavedFiveDayRace = { version: value.version, revision: value.revision, accepted: value.accepted, reports: value.reports, pickups: value.pickups };
+  for (const change of changes) {
+    validateDateChange(plan, change);
+    plan.dateChanges = [...(plan.dateChanges ?? []), change];
+  }
+  for (const report of plan.reports) {
+    if (!report.hold) continue;
+    // A later skip may have removed a run that was originally held.
+    const before = { ...plan, reports: plan.reports.slice(0, report.week - 1) };
+    const target = fiveDaySchedule(before)[report.week];
+    const expected = fiveDayHold({ ...before, dateChanges: changes.filter(c => c.date < target.startDate) }, report.week);
+    if (report.feel !== "hard" || !expected || !report.hold.miles.every((m, i) =>
+      m === expected.decision.miles[i] || (target.runs[i].skipped && m === target.runs[i].miles))) throw new Error("Invalid five-day hold.");
+  }
+  return plan;
 }
 
 export function compareFiveDayRace(facts: ReviewFacts, input: RaceComparison, today: DateOnly) {
@@ -149,6 +176,7 @@ export function compareFiveDayRace(facts: ReviewFacts, input: RaceComparison, to
 export function pendingPickups(plan: SavedFiveDayRace, today: DateOnly) {
   const first = plan.reports[0];
   const tuesday = buildFiveDayMarathonCalendar(plan.accepted.comparison.raceDate)!.weeks[1].workouts[0].date;
+  if (plan.dateChanges?.some(change => change.kind === "skip" && change.date < addDays(tuesday, 6))) return false;
   return plan.pickups === null && plan.reports.length === 1 && first.feel === "comfortable" && first.repeatable && today < tuesday;
 }
 
@@ -165,6 +193,11 @@ export function decideRace(review: RaceReview, action: FiveDayRaceAction, today:
     if (reasons.length) throw new Error(reasons[0]);
     return { version: fiveDayVersion, revision: 1, accepted: action, reports: [], pickups: null };
   }
+  if (action.kind === "date") {
+    if (!plan || action.change.date <= today) throw new Error("Choose a future easy run.");
+    validateDateChange(plan, action.change);
+    return { ...plan, revision: plan.revision + 1, dateChanges: [...(plan.dateChanges ?? []), action.change] };
+  }
   if (!plan || today < addDays(facts.start, 6)) throw new Error("Wait for the last outing of the week.");
   if (action.kind === "choice") {
     if (!pendingPickups(plan, today) || action.pickups && (facts.blocked || facts.digest !== plan.reports[0].digest)) {
@@ -173,19 +206,25 @@ export function decideRace(review: RaceReview, action: FiveDayRaceAction, today:
     return { ...plan, revision: plan.revision + 1, pickups: action.pickups };
   }
   if (action.week !== plan.reports.length + 1 || pendingPickups(plan, today)) throw new Error("Review the current week.");
+  if (action.hold) {
+    const offer = fiveDayHold(plan, action.week);
+    if (action.feel !== "hard" || (facts.difficultDates?.length ?? 0) < 2 || !offer || today >= offer.target.runs[0].date ||
+        !action.hold.miles.every((m, i) => m === offer.decision.miles[i])) throw new Error("Reopen Training Check to review this week.");
+  }
   return { ...plan, revision: plan.revision + 1, reports: [...plan.reports, action] };
 }
 
 export const pickupNotes = `Inside your four miles, try ${fiveDayEffortDraft.repetitions} × ${fiveDayEffortDraft.seconds} seconds. ${fiveDayEffortDraft.cue} ${fiveDayEffortDraft.instructions}`;
 
 export function fiveDayRaceOutings(plan: SavedFiveDayRace) {
-  const calendar = buildFiveDayMarathonCalendar(plan.accepted.comparison.raceDate)!;
-  return calendar.weeks.flatMap(week => week.workouts.map(run => {
-    const faster = plan.pickups && run.week === 2 && run.day === "tuesday";
+  return fiveDaySchedule(plan).flatMap(week => week.runs.map(run => {
+    const faster = run.faster;
     return {
+      ...(run.date !== run.originalDate ? { originalDate: run.originalDate } : {}),
+      ...(run.skipped ? { skipped: true } : {}),
       date: run.date, kind: "run" as const, purpose: faster ? "intervals" as const : run.kind,
       targetDistance: run.kind === "race" ? createDistanceMeters(42195) : milesToMeters(run.miles),
-      notes: faster ? pickupNotes : run.kind === "race" ? "Marathon." : "Run at an easy effort.",
+      notes: run.skipped ? plannedSkipNotes : faster ? pickupNotes : run.kind === "race" ? "Marathon." : "Run at an easy effort.",
     };
   }));
 }

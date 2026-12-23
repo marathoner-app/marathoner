@@ -672,9 +672,34 @@ checks that opening against the saved profile, the runner’s repeatable
 distances and the most recent approved five-day base week. It supports the
 Sunday calendar immediately following that week. A later race needs more
 base training. On acceptance, the original plan is archived and all earlier
-run links remain intact. Weekly reports through week 19 preserve the schedule.
+run links remain intact. Saving a weekly report alone preserves the schedule.
 The first report can lead to an optional change to the second Tuesday only.
 The runner can stay all easy through race day.
+
+**Travel and recovery in the five-day emulator (#1037).** These are
+provisional product choices for this calendar. They have no independent
+methodology approval.
+
+- The runner can plan a skip for an upcoming easy run before race week.
+  Plan shows the skip and excludes it from required runs and mileage.
+  A planned skip in either opening week prevents a new pickup invitation.
+  A pickup already chosen stays on Tuesday.
+- A Thursday easy run can move to Friday with confirmation that the runner
+  has time and accepts the spacing through Sunday. Friday must be free,
+  fit any saved limit and fall at least three weeks before the race. This
+  keeps the longest scheduled streak at three days. Protect long runs,
+  pickups and race week. Reuse the original workout ID on the new date.
+- In the weekly review, require a hard-week answer, at least two linked
+  efforts harder than expected and known effort for each remaining
+  completed prescription. An unconfirmed distance, a shortened or missing
+  outing, ambiguous links or reported pain prevents the mileage offer.
+  Optional miles and planned skips cannot supply evidence of difficulty.
+- Before next Tuesday, preview capping each increase at the corresponding
+  completed slot’s distance. Leave skipped slots and already shorter runs
+  alone. Show the dates, changed distances, new total and next review.
+  Apply the version 1 hold only with explicit approval. Keep later weeks
+  unchanged. This rehearsal excludes the introductory week, planned
+  recovery weeks, the week 17 peak, taper and race week from replacement.
 
 The [four-to-five comparison](internal-plan-rehearsal.md#compare-four-days-with-a-fifth-day-on-the-same-mileage)
 also reaches this calendar from a four-day profile or completed base week.

@@ -72,9 +72,22 @@ export async function checkFiveDayMarathon(page: Page, completeSetup: () => Prom
     await button("Plan").click();
     await see(page.getByLabel("Training week", { exact: true }).locator("option")).toHaveCount(20);
 
+    await clock.set(date(7));
+    await button("Review my week").click();
+    const select = race.getByLabel("Which run can’t you make?");
+    await select.selectOption(date(10));
+    await see(button("Move this run")).toBeDisabled();
+    await button("Back to Home").click();
+    await button("Review my week").click();
+    await see(select).toHaveValue("");
+    await select.selectOption(date(10));
+    await race.getByLabel(/I have time on Friday/).check();
+    await button("Move this run").click();
+    await see(page.getByRole("dialog", { name: "Training Check" })).toHaveCount(0);
     await clock.set(date(13));
     await button("Track").click();
-    await logOutings(page, "development-five-day-marathon", outings(7, [4, 2, 6, 6, 12]));
+    await logOutings(page, "development-five-day-marathon", outings(7, [4, 2, 6, 6, 12]).map(day =>
+      day.date === date(10) ? { ...day, originalDate: day.date, date: date(11) } : day));
     await button("Home").click();
     await button("Review my week").click();
     await see(race).toContainText("5/5 prescribed runs · 30 recorded miles · 0 optional miles");
@@ -92,6 +105,43 @@ export async function checkFiveDayMarathon(page: Page, completeSetup: () => Prom
     const tuesday = page.locator(".plan-container").getByRole("button").filter({has: page.locator('time[datetime="' + date(15) + '"]')});
     await see(tuesday).toContainText("4 mi");
     await see(tuesday).toContainText(/interval/i);
+
+    await clock.set(date(14));
+    await button("Review my week").click();
+    await see(select.locator('option[value="' + date(15) + '"]')).toHaveCount(0);
+    await select.selectOption(date(19));
+    await button("Preview skipping this run").click();
+    await see(race).toContainText("30 → 24 mi");
+    await button("Confirm planned skip").click();
+    await see(page.getByRole("dialog", { name: "Training Check" })).toHaveCount(0);
+    await clock.set(date(20));
+    await button("Track").click();
+    await logOutings(page, "development-five-day-marathon", outings(14, [4, 2, 6, 6, 12])
+      .filter(day => day.date !== date(19)).map(day => ({
+        ...day, perceivedEffort: [date(17), date(20)].includes(day.date) ? "harder_than_expected" : "about_right",
+      })));
+    await button("Home").click();
+    await button("Review my week").click();
+    await see(race).toContainText("4/4 prescribed runs · 24 recorded miles");
+    await see(race).toContainText("1 planned skip");
+    await race.getByLabel("How did this week feel?").selectOption("comfortable");
+    await race.getByLabel("Could you repeat this week?").selectOption("yes");
+    await see(race.getByLabel("Easier week preview")).toHaveCount(0);
+    await race.getByLabel("How did this week feel?").selectOption("hard");
+    await race.getByLabel("Could you repeat this week?").selectOption("no");
+    await see(race.getByLabel("Easier week preview")).toContainText("32 to 30 mi");
+    await button("Save report and ease next week").click();
+    await see(page.getByRole("dialog", { name: "Training Check" })).toHaveCount(0);
+    await page.reload();
+    await button("Plan").click();
+    const weeks = page.getByLabel("Training week", { exact: true });
+    await weeks.selectOption("3");
+    const plan = page.locator(".plan-container");
+    const run = (n: number) => plan.getByRole("button").filter({has: page.locator('time[datetime="' + date(n) + '"]')});
+    await see(run(23)).toContainText("2 mi");
+    await see(run(27)).toContainText("12 mi");
+    await weeks.selectOption("4");
+    await see(run(34)).toContainText("10 mi");
   } finally {
     await clock.close();
   }
