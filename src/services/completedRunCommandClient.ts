@@ -2,6 +2,7 @@ import {
   createRunCompletionCommand,
   createRunDeletionCommand,
   createRunUpdateCommand,
+  type RunUpdateInput,
   isRunCompletionDuplicateResult,
   isRunCommandStaleRevisionResult,
   type CompletedRunStaleRevisionResult,
@@ -45,7 +46,7 @@ export interface RunUpdateSubmission {
   commandId: string
   completedRunId: CompletedRunId
   expectedCompletedRunUpdatedAt: UtcDateTime
-  input: CompletedRunCommandInputV1
+  input: RunUpdateInput
 }
 
 type SharedRunCommandFailureResult =

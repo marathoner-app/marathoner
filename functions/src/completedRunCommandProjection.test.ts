@@ -475,6 +475,21 @@ describe('completed-run command projection', () => {
 })
 
 describe('completed-run update projection', () => {
+  it.each(['garmin_connect', 'apple_health'] as const)('keeps %s measurements when assessing an existing link', importProvider => {
+    const run: CompletedRun = { ...completedRun(), importProvider, reportedOrigin: 'garmin' }
+    const options = updateOptions({ loadedRun: run })
+    const envelope = createRunUpdateCommand('update-assessment-0001', {
+      ...options.envelope.command,
+      input: { ...options.envelope.command.input, workoutAssessment: 'shortened', distance: createDistanceMeters(1) },
+    })
+    const decision = projectRunUpdate({ ...options, envelope })
+    if (!decision.ok) throw new Error('Expected a matched update.')
+    expect(decision.projection.updatedRun.entity).toMatchObject({
+      importProvider, workoutAssessment: 'shortened', distance: run.distance, duration: run.duration,
+      plannedWorkoutId: workoutId, startedAt: run.startedAt,
+    })
+  })
+
   it('preserves server-owned import provenance while adding runner context', () => {
     const importedRun: CompletedRun = {
       ...completedRun(),

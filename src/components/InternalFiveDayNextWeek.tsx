@@ -1,3 +1,4 @@
+import { assessmentLabels } from "../domain/training/workoutOutcome";
 import { OptionalRunChoices, OptionalSummary } from "./FiveDayOptionalRuns";
 import { optionalConflicts, type OptionalDays } from "../domain/training/fiveDayOptional";
 import { addDays } from "../domain/training/rehearsalWeekCalendar";
@@ -57,7 +58,7 @@ export function ActiveFiveDayNextWeek({ saved }: { saved: SavedFiveDayNextWeek }
         <thead><tr><th scope="col">Outing</th><th scope="col">Planned</th><th scope="col">Recorded</th><th scope="col">Check-in</th></tr></thead>
         <tbody>{evidence.days.map(day => {
           const skip = answers.skips[day.date];
-          const outcome = day.status === "skipped" ? "Skipped" : day.creditedRunId ? "Completed" : "Unreported";
+          const outcome = day.workoutAssessment ? assessmentLabels[day.workoutAssessment] : day.status === "skipped" ? "Skipped" : day.creditedRunId ? "Completed" : "Unreported";
           return <tr key={day.date}><th scope="row"><time dateTime={day.date}>{dateText(day.date)}</time></th>
             <td>{day.plannedMiles} mi</td><td>{miles.format(day.recordedMiles)} mi</td>
             <td>{outcome}{skip && ` · ${skipReasons[skip.reason]} · ${skip.affectsNextWeek ? "Continues next week" : "This week only"}`}

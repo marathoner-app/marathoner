@@ -113,6 +113,7 @@ export interface CreateCompletedRunInput {
 }
 
 export interface UpdateCompletedRunInput {
+  readonly workoutAssessment?: CompletedRun["workoutAssessment"];
   readonly plannedWorkoutPlanId?: TrainingPlanId | null;
   readonly plannedWorkoutId?: PlannedWorkoutId | null;
   readonly shoeId?: ShoeId | null;

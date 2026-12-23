@@ -222,6 +222,11 @@ export function validateCompletedRun(run: CompletedRun): ValidationIssue[] {
     ...validateTimestamps(run),
   ];
 
+  if (run.workoutAssessment !== undefined && (!run.plannedWorkoutId || !run.plannedWorkoutPlanId ||
+    !["as_planned", "shortened"].includes(run.workoutAssessment))) {
+    issues.push({ field: "workoutAssessment", message: "Assess only a matched workout." });
+  }
+
   if (run.distance <= 0) {
     issues.push({ field: "distance", message: "Completed run distance must be positive." });
   }

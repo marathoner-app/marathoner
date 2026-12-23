@@ -1,6 +1,7 @@
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { fitsFiveDayTrainingStart } from "../domain/training/fiveDayAccountWeek";
-import type { UserProfile, PlannedWorkout, CompletedRun } from "../domain/training/types";
+import { linkedRun, workoutResult } from "../domain/training/workoutOutcome";
+import type { WorkoutAssessment, UserProfile, PlannedWorkout, CompletedRun } from "../domain/training/types";
 import { dateOnlyInTimeZone, type DateOnly } from "../domain/training/dates";
 
 export type RunnerReviewPath = "first-runs" | "two-days" | "return" | "base" | "marathon" | "five-days" | "five-marathon" | "four-days" | "seven-days";
@@ -27,16 +28,19 @@ export function runnerReviewPath(profile: UserProfile, planId: string | null, ba
 
 export function weeklyReviewEvidence(owner: string, planId: string | null, workouts: readonly PlannedWorkout[], runs: readonly CompletedRun[]) {
   const outings = workouts.filter(w => w.userId === owner && w.planId === planId && w.kind !== "rest");
+  const assessments = new Map<DateOnly, WorkoutAssessment | "matched">();
   const linkedMinutes = new Map<DateOnly, number>();
   for (const outing of outings) {
-    if (outing.status !== "completed") continue;
-    const matches = runs.filter(r => r.userId === owner && r.plannedWorkoutPlanId === planId && r.plannedWorkoutId === outing.id);
-    if (matches.length !== 1) continue;
-    const run = matches[0];
+    const run = linkedRun(outing, runs);
+    if (!run) continue;
+    const result = workoutResult(outing, run, "mile");
+    if (result && (run.workoutAssessment || !result.outcome)) {
+      assessments.set(outing.scheduledDate, run.workoutAssessment ?? "matched");
+    }
     if (dateOnlyInTimeZone(new Date(run.startedAt), run.timeZone) === outing.scheduledDate) {
       linkedMinutes.set(outing.scheduledDate, run.duration / 60);
     }
   }
   const lastDate = outings.map(w => w.scheduledDate).sort().at(-1);
-  return { linkedMinutes, lastDate };
+  return { linkedMinutes, lastDate, assessments };
 }

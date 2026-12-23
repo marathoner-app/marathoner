@@ -29,7 +29,8 @@ function hold(evidence: FiveDayWeekEvidence, consistent: boolean) {
   if (!consistent) return 'Check your saved routine. Your current frequency needs review before changing the schedule.'
   if (evidence.days.some(day => {
     const run = day.candidates.find(r => r.runId === day.creditedRunId)
-    return !run || day.needsReview || Math.round(run.miles * 100) < day.plannedMiles * 100
+    return !run || day.needsReview || day.workoutAssessment === 'shortened' ||
+      (!day.workoutAssessment && Math.round(run.miles * 100) < day.plannedMiles * 100)
   })) return 'Check the five prescribed distances and their matches in Track. Optional miles still count toward your total.'
   return null
 }

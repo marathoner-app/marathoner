@@ -1,3 +1,4 @@
+import { WeekReview, type ReviewProps } from "./WorkoutReview";
 import TrainingCheckEntry from "./TrainingCheckEntry";
 import TrainingCheckGraphic from "./TrainingCheckGraphic";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -23,6 +24,7 @@ import "./ClosedBetaAdaptationSurface.css";
 
 interface ClosedBetaAdaptationSurfaceProps {
   readonly manifest: ClosedBetaProvisionalMethodologyManifest | null;
+  readonly review?: ReviewProps;
   readonly pathway?: ReactNode;
   readonly activePlanState: ActivePlanState | null;
   readonly workouts: readonly PlannedWorkout[];
@@ -73,6 +75,7 @@ function TrainingCheckInputs() {
 
 export default function ClosedBetaAdaptationSurface({
   manifest,
+  review,
   pathway,
   activePlanState,
   workouts,
@@ -320,6 +323,9 @@ export default function ClosedBetaAdaptationSurface({
               )}
             </div>
 
+            {review && activePlanState && trigger && experienceCanClose &&
+              <WeekReview {...review} end={trigger.evaluationDate} runs={runs}
+                workouts={workouts.filter(w => w.userId === activePlanState.userId && w.planId === activePlanState.activePlanId)} />}
             {reviewingRecommendation && (
               <div className="closed-beta-adaptation-review">
                 <RecommendationDecisionSurface />

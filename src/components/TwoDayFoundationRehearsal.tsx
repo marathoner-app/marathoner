@@ -33,7 +33,7 @@ const rhythms = {
 };
 const outcomes = {
   completed: "Completed as planned",
-  partial: "Did a shorter outing",
+  partial: "Shortened",
   skipped: "Missed this outing",
   unknown: "Unsure",
 };
@@ -192,6 +192,13 @@ function WeekForm({
             </p>
             {saved.week.workouts.map(({ date, minutes }) => {
               const logged = evidence?.linkedMinutes.get(date);
+              const assessment = evidence?.assessments?.get(date);
+              if (assessment) {
+                const status = assessment === "matched" ? "unknown" : assessment === "shortened" ? "partial" : "completed";
+                return <p key={date}>{showDate(date)} · {assessment === "matched" ? "Review the match above" : outcomes[status]}
+                  <input type="hidden" name={date} value={status} />
+                </p>;
+              }
               const completed = logged !== undefined && logged >= minutes;
               const answer = <Options name={date} initial={completed ? "completed" : ""}
                 label={showDate(date) + " · " + minutes + " min"} choices={outcomes} />;

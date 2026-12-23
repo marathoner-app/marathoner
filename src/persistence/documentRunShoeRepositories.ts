@@ -1,3 +1,4 @@
+import { assessmentForMatch } from "../domain/training/workoutOutcome";
 import {
   createCompletedRunId,
   createDistanceMeters,
@@ -361,6 +362,9 @@ class DocumentCompletedRunRepository implements CompletedRunRepository {
         );
         const updated: CompletedRun = {
           ...existing,
+          workoutAssessment: assessmentForMatch(existing,
+            changes.plannedWorkoutPlanId === undefined ? existing.plannedWorkoutPlanId : changes.plannedWorkoutPlanId,
+            changes.plannedWorkoutId === undefined ? existing.plannedWorkoutId : changes.plannedWorkoutId, changes.workoutAssessment),
           plannedWorkoutPlanId:
             changes.plannedWorkoutPlanId === null
               ? undefined

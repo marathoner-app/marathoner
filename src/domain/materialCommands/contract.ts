@@ -19,7 +19,7 @@ import {
   type PlanGenerationInputV1,
   type PlanGenerationResultV1,
 } from '../training/planGeneration.js'
-import type { PerceivedEffort } from '../training/types.js'
+import type { PerceivedEffort, WorkoutAssessment } from '../training/types.js'
 import type {
   DistanceMeters,
   DurationSeconds,
@@ -156,13 +156,17 @@ export interface RunCompletionCommandEnvelope
   }
 }
 
+export interface RunUpdateInput extends CompletedRunCommandInputV1 {
+  workoutAssessment?: WorkoutAssessment
+}
+
 export interface RunUpdateCommandEnvelope extends MaterialCommandEnvelopeBase {
   command: {
     type: typeof RUN_UPDATE_COMMAND_TYPE
     schemaVersion: typeof RUN_UPDATE_COMMAND_SCHEMA_VERSION
     completedRunId: CompletedRunId
     expectedCompletedRunUpdatedAt: UtcDateTime
-    input: CompletedRunCommandInputV1
+    input: RunUpdateInput
   }
 }
 
@@ -771,6 +775,15 @@ function isOptionalFieldValid(
   return !(key in value) || predicate(value[key])
 }
 
+function isRunUpdateInput(value: unknown): value is RunUpdateInput {
+  if (typeof value !== 'object' || !value || !('workoutAssessment' in value)) {
+    return isCompletedRunCommandInput(value)
+  }
+  const { workoutAssessment, ...input } = value
+  return (workoutAssessment === 'shortened' || workoutAssessment === 'as_planned')
+    && isCompletedRunCommandInput(input) && input.plannedWorkout !== null
+}
+
 function isCompletedRunCommandInput(
   value: unknown,
 ): value is CompletedRunCommandInputV1 {
@@ -1220,7 +1233,7 @@ export function parseMaterialCommand(value: unknown): ParsedMaterialCommand {
     if (
       !isCompletedRunIdValue(command.completedRunId) ||
       !isUtcDateTime(command.expectedCompletedRunUpdatedAt) ||
-      !isCompletedRunCommandInput(command.input)
+      !isRunUpdateInput(command.input)
     ) {
       return {
         ok: false,
@@ -2014,7 +2027,7 @@ export function createRunUpdateCommand(
   options: {
     completedRunId: CompletedRunId
     expectedCompletedRunUpdatedAt: UtcDateTime
-    input: CompletedRunCommandInputV1
+    input: RunUpdateInput
   },
 ): RunUpdateCommandEnvelope {
   const compactInput = compactCompletedRunCommandInput(options.input)
@@ -2028,7 +2041,8 @@ export function createRunUpdateCommand(
       completedRunId: options.completedRunId,
       expectedCompletedRunUpdatedAt:
         options.expectedCompletedRunUpdatedAt,
-      input: compactInput,
+      input: options.input.workoutAssessment === undefined ? compactInput
+        : { ...compactInput, workoutAssessment: options.input.workoutAssessment },
     },
   })
   if (!parsed.ok) throw new Error(parsed.result.message)

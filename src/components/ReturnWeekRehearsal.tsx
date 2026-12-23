@@ -35,7 +35,7 @@ const answers = { yes: "Yes", no: "No", unknown: "Unsure" };
 const safety = { clear: "No", concern: "Yes", unknown: "Unsure" };
 const outcomes = {
   completed: "Completed as planned",
-  partial: "Did part of the outing",
+  partial: "Shortened",
   travel_miss: "Missed for travel",
   missed: "Missed for another reason",
   unknown: "Unsure",
@@ -263,13 +263,28 @@ function CheckIn({
   const evidence = useTrainingCheck();
   const remaining = saved.week.workouts.filter((w) => !w.credited);
   const target = remaining[0].minutes;
-  const [results, setResults] = useState<Record<string, Check["results"][number]["status"]>>(() => Object.fromEntries(remaining.filter(w => (evidence?.linkedMinutes.get(w.date) ?? 0) >= w.minutes).map(w => [w.date, "completed"])));
+  const [reported, setResults] = useState<Record<string, Check["results"][number]["status"]>>({});
+  const results = { ...reported };
+  for (const { date, minutes } of remaining) {
+    const assessment = evidence?.assessments?.get(date);
+    if (assessment === "matched") delete results[date];
+    else if (assessment === "shortened") results[date] = "partial";
+    else if (assessment === "as_planned" || (!reported[date] && (evidence?.linkedMinutes.get(date) ?? 0) >= minutes)) results[date] = "completed";
+  }
   const [feeling, setFeeling] = useState<Check["feeling"] | "">("");
   const [choice, setChoice] = useState<Check["choice"]["kind"] | "">("");
   const [reportedSafety, setReportedSafety] = useState<Check["safety"] | "">("");
   const [repeatAnswer, setRepeatAnswer] = useState("");
   // Keep the exact evidence reviewed, even if a sync arrives while the form is open.
-  const [linked] = useState(() => new Map(remaining.map(({ date }) => [date, linkedRun(runs, date)])));
+  const [original] = useState(() => new Map(remaining.map(({ date }) => [date, linkedRun(runs, date)])));
+  const linked = new Map(original);
+  for (const [date, run] of original) {
+    const current = linkedRun(runs, date);
+    // A runner-confirmed assessment also advances the run version checked on approval.
+    if (run && current && current.id === run.id && current.workoutAssessment !== run.workoutAssessment &&
+        current.duration === run.duration && current.distance === run.distance && current.startedAt === run.startedAt &&
+        current.unusualPain === run.unusualPain && current.perceivedEffort === run.perceivedEffort) linked.set(date, current);
+  }
   const datedResults = remaining.map(({ date }) => {
     const run = linked.get(date);
     return { date, status: results[date] || "unknown", ...(run && { recordedRun: recordedRun(run) }) };
@@ -341,9 +356,10 @@ function CheckIn({
             {logged && <span>From Track · {Number((logged.duration / 60).toFixed(1))} min logged</span>}
             <select
               name={date}
+              disabled={evidence?.assessments?.has(date)}
               value={results[date] ?? ""}
               onChange={(e) =>
-                setResults({ ...results, [date]: e.target.value as keyof typeof outcomes })
+                setResults({ ...reported, [date]: e.target.value as keyof typeof outcomes })
               }
               required
             >

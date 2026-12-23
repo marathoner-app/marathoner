@@ -2,7 +2,7 @@ import { acceptWeekWithDelayedCalendar } from "./acceptWeekWithDelayedCalendar";
 import { expect, type Page } from "@playwright/test";
 import { installTrainingClock } from "./trainingClock";
 
-export async function checkTwoDayTravelWeek(page: Page) {
+export async function checkTwoDayTravelWeek(page: Page, shortened = false) {
   const see = expect.configure({ timeout: 15_000 });
   const clock = await installTrainingClock(page);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -51,16 +51,37 @@ export async function checkTwoDayTravelWeek(page: Page) {
     await scheduled.selectOption({ label: "2026-11-03: Walk/run" });
     const originalWorkout = await scheduled.inputValue();
     await log.getByLabel("Distance (miles)", { exact: true }).fill("2");
-    await log.getByLabel("Elapsed time minutes").fill("25");
+    await log.getByLabel("Elapsed time minutes").fill(shortened ? "18" : "25");
     await see(log.getByLabel("Running shoes").getByRole("option", { name: /Everyday shoes/ })).toBeAttached();
     await log.getByLabel("Running shoes").selectOption({ index: 1 });
     await log.getByLabel("Did pain or unusual symptoms affect this run?").selectOption("no");
     await log.getByRole("button", { name: "Log Run", exact: true }).click();
     await see(button("Edit run from 2026-11-03")).toBeVisible();
 
+    if (shortened) {
+      const match = page.locator(".workout-review summary");
+      await see(match).toContainText("18 of 25 min · Matched");
+      await button("Shortened").click();
+      await see(match).toContainText("18 of 25 min · Shortened");
+    }
     await clock.set("2026-11-06");
     await see(homeDate).toHaveAttribute("datetime", "2026-11-06");
     await button("Review my week").click();
+    if (shortened) {
+      const summary = page.getByRole("region", { name: "Matched workouts" });
+      await see(summary).toContainText("1 shortened, 1 no report");
+      await see(routine).toContainText("Tuesday, Nov 3 · Shortened");
+      await see(routine.getByLabel(/Tuesday, Nov 3/)).toHaveCount(0);
+      await see(routine.getByLabel(/Friday, Nov 6/)).toHaveValue("");
+      await summary.locator("summary").click();
+      await button("As planned").click();
+      await see(routine).toContainText("Tuesday, Nov 3 · Completed as planned");
+      await page.reload();
+      await button("Plan").click();
+      await see(page.locator(".plan-container")).toContainText("18 of 25 min");
+      await see(page.locator(".plan-container")).toContainText("As planned");
+      return;
+    }
     await see(routine.getByText(/Tuesday, Nov 3 · 25 min logged/)).toBeVisible();
     await see(routine.getByLabel(/Tuesday, Nov 3/)).toHaveValue("completed");
     await see(routine.getByLabel(/Friday, Nov 6/)).toHaveValue("");

@@ -686,6 +686,8 @@ export function completedRunToDocument(run: CompletedRun): Record<string, unknow
     document.shoeId = run.shoeId;
   }
 
+  if (run.workoutAssessment !== undefined) document.workoutAssessment = run.workoutAssessment;
+
   if (run.perceivedEffort !== undefined) {
     document.perceivedEffort = run.perceivedEffort;
   }
@@ -756,6 +758,8 @@ export function completedRunFromDocument(
       maximumHeartRateBpm === undefined
         ? undefined
         : createHeartRateBpm(maximumHeartRateBpm),
+    workoutAssessment: data.workoutAssessment === undefined ? undefined
+      : readEnum(data, "workoutAssessment", ["as_planned", "shortened"]),
     perceivedEffort:
       perceivedEffort === undefined
         ? undefined

@@ -1,3 +1,5 @@
+import { linkedRun, weekOutcomes, workoutResult } from "../domain/training/workoutOutcome";
+import type { CompletedRun } from "../domain/training/types";
 import { isOptionalFiveDayRun } from "../domain/training/developmentWeekIds";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -12,6 +14,7 @@ import {
 } from "../domain/training";
 
 type CalendarProps = {
+  readonly runs?: readonly CompletedRun[];
   readonly plan: TrainingPlan | null;
   readonly workouts: readonly PlannedWorkout[];
   readonly distanceUnit: DistanceUnit;
@@ -134,6 +137,7 @@ function workoutStatusMark(workout: PlannedWorkout): string {
 
 export default function Calendar({
   plan,
+  runs = [],
   workouts,
   distanceUnit,
   initialDate,
@@ -227,11 +231,21 @@ export default function Calendar({
     new Set(weekWorkouts.map((workout) => formatLabel(workout.phase))),
   );
   const phaseSummary = phases.length > 0 ? phases.join(" / ") : "Not scheduled";
+  function resultFor(workout: PlannedWorkout) {
+    const run = linkedRun(workout, runs);
+    return run && workoutResult(workout, run, distanceUnit);
+  }
+  const selectedResult = selectedWorkout && resultFor(selectedWorkout);
+  const showOutcomes = trainingWorkouts.some(workout => {
+    const result = resultFor(workout);
+    return result && result.outcome !== "as_planned";
+  });
   const progressSummary =
     weekWorkouts.length === 0
       ? "No workouts scheduled"
       : trainingWorkouts.length === 0
       ? "Rest week"
+      : showOutcomes ? weekOutcomes(trainingWorkouts, runs, distanceUnit)
       : `${completedWorkoutCount} of ${trainingWorkouts.length} workouts complete`;
 
   return (
@@ -313,8 +327,10 @@ export default function Calendar({
         <p className="training-empty-state">No workouts are scheduled this week.</p>
       ) : (
         <ol className="plan-grid" aria-label={`Workouts for week ${selectedWeek}`}>
-          {weekWorkouts.map((workout) => (
-            <li key={workout.id}>
+          {weekWorkouts.map((workout) => {
+            const result = resultFor(workout);
+            const full = !result || result.outcome === "as_planned";
+            return <li key={workout.id}>
               <button
                 type="button"
                 className={`plan-day ${workoutColorClass(workout)} ${workout.status}`}
@@ -340,15 +356,15 @@ export default function Calendar({
                   <span className="plan-day-workout">{workoutLabel(workout)}</span>
                   {workout.kind !== "rest" && (
                     <span className="plan-day-meta">
-                      {workoutTarget(workout, distanceUnit) ?? "No training target"}
+                      {result?.comparison ?? workoutTarget(workout, distanceUnit) ?? "No training target"}
                     </span>
                   )}
                 </span>
                 <span className={`plan-day-status ${workout.status}`}>
                   <span className="plan-day-status-mark" aria-hidden="true">
-                    {workoutStatusMark(workout)}
+                    {full ? workoutStatusMark(workout) : "•"}
                   </span>
-                  <span>{workoutStatusLabel(workout)}</span>
+                  <span>{result?.label ?? workoutStatusLabel(workout)}</span>
                 </span>
                 <span className="plan-day-open" aria-hidden="true">
                   <svg className="plan-chevron" viewBox="0 0 24 24" focusable="false">
@@ -356,8 +372,8 @@ export default function Calendar({
                   </svg>
                 </span>
               </button>
-            </li>
-          ))}
+            </li>;
+          })}
         </ol>
       )}
       </div>
@@ -426,6 +442,8 @@ export default function Calendar({
               ) : (
                 <p className="plan-workout-missing-target">No training target</p>
               ))}
+            {selectedResult && <p>{selectedResult.comparison} recorded. {selectedResult.outcome !== "as_planned" &&
+              "Your schedule hasn’t changed. Review this match in Track."}</p>}
             {selectedWorkout.notes && (
               <div className="plan-workout-notes">
                 <h4>Workout notes</h4>
@@ -438,7 +456,7 @@ export default function Calendar({
             >
               <div>
                 <dt>Status</dt>
-                <dd>{workoutStatusLabel(selectedWorkout)}</dd>
+                <dd>{selectedResult?.label ?? workoutStatusLabel(selectedWorkout)}</dd>
               </div>
               <div>
                 <dt>Phase</dt>
