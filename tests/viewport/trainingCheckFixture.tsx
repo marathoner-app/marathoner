@@ -45,15 +45,17 @@ const run = {
   plannedWorkoutId: workoutId,
   startedAt: "2026-11-09T18:00:00.000Z",
 } as CompletedRun;
-const mode = new URLSearchParams(window.location.search).get("mode");
+const search = new URLSearchParams(window.location.search);
+const mode = search.get("mode");
+const reason = search.get("reason") ?? "on_track";
 const client: ClosedBetaAdaptationRecommendationClient = {
   generate:
     mode === "result"
       ? async (command) => ({
           status: "no_change" as const,
           commandId: command.commandId,
-          reasonCode: "ADAPT-NO-CHANGE",
-          explanationKey: "adaptation.no_change",
+          reasonCode: "ADAPT-NO-CHANGE-" + reason.toUpperCase().replace(/_/g, "-"),
+          explanationKey: "adaptation.no_change." + reason,
         })
       : () => new Promise<never>(() => undefined),
 };

@@ -1,3 +1,9 @@
+import manifestText from "virtual:closed-beta-provisional-methodology-manifest";
+import type {
+  ClosedBetaAdaptationRecommendationCommand,
+  ClosedBetaAdaptationRecommendationResult,
+} from "../domain/recommendations/closedBetaAdaptationRecommendation";
+import type { AdaptationDecision } from "../domain/training/adaptationEvaluation";
 import type {
   GuidanceArtifactVersion,
   GuidanceReviewEvidenceV1,
@@ -23,6 +29,77 @@ const draftContentVersion = createGuidanceArtifactVersion(
   "beta-guidance@0.1.0-draft",
 );
 
+type NoChangeDecision = Extract<AdaptationDecision, `no_change_${string}`>;
+type Explanation = { readonly title: string; readonly message: string };
+
+const unchanged = {
+  title: "Your schedule hasn’t changed",
+  message: "The check returned no change, but the reason is unavailable. Your workout dates and targets are the same. There’s nothing to approve.",
+};
+
+// These are explanations of confirmed decisions, never rules for choosing one.
+const noChangeExplanations = {
+  no_change_recovery_already_scheduled: {
+    title: "Your plan already makes room for recovery",
+    message: "Next week already limits your training load. Your workouts stay as scheduled. If you skipped a run, there’s no extra run to make up.",
+  },
+  no_change_insufficient_pattern: {
+    title: "More effort ratings would help",
+    message: "Fewer than four recent planned runs have effort ratings. That’s too little to see a pattern. Your schedule stays the same. You can add how each run felt in Track.",
+  },
+  no_change_single_hard_effort: {
+    title: "One run felt harder than expected",
+    message: "Only one of your last four ratings was hard. One hard run alone doesn’t call for a change. Your next workouts stay as scheduled.",
+  },
+  no_change_wait_for_week_completion: {
+    title: "This week is still in progress",
+    message: "You skipped two runs and still have a workout pending. The rest of the week stays as scheduled, with no make-up runs added. Record how the remaining workouts went before checking again.",
+  },
+  no_change_do_not_stack: {
+    title: "No make-up run needed",
+    message: "The check found no suitable way to reschedule the skipped training. Leave it off the calendar instead of doubling up. Your next workout stays the same.",
+  },
+  no_change_on_track: {
+    title: "Your training is on track",
+    message: "Your recent runs and effort ratings didn’t point to a change. Your workouts stay as scheduled. There’s nothing else to do.",
+  },
+} satisfies Record<NoChangeDecision, Explanation>;
+
+export function resolveNoChangeExplanation(
+  result: Extract<ClosedBetaAdaptationRecommendationResult, { status: "no_change" }>,
+  command: ClosedBetaAdaptationRecommendationCommand,
+  manifest: ClosedBetaProvisionalMethodologyManifest | null,
+): Explanation {
+  if (import.meta.env.PROD && manifestText === null) return unchanged;
+  if (
+    !manifest ||
+    manifest.reviewState !== "provisional_unreviewed" ||
+    manifest.publicationState !== "closed_beta_only" ||
+    manifest.firebaseEnvironment !== "beta" ||
+    manifest.manifestVersion !== command.manifestVersion ||
+    command.commandId !== result.commandId ||
+    // The build verifies every artifact digest for this versioned set.
+    manifest.manifestVersion !== "closed-beta-provisional-methodology@0.2.0"
+  ) return unchanged;
+
+  const versions = Object.fromEntries(manifest.artifacts.map(({ kind, version }) => [kind, version]));
+  if (
+    !DRAFT_ARTIFACT_VERSION_PATTERN.test(versions.plan) ||
+    !DRAFT_ARTIFACT_VERSION_PATTERN.test(versions.adaptation) ||
+    versions.adaptation !== command.adaptationArtifactVersion ||
+    versions.guidance !== draftContentVersion
+  ) return unchanged;
+
+  for (const [decision, explanation] of Object.entries(noChangeExplanations)) {
+    const reason = decision.slice("no_change_".length);
+    if (
+      result.reasonCode === "ADAPT-NO-CHANGE-" + reason.toUpperCase().replace(/_/g, "-") &&
+      result.explanationKey === "adaptation.no_change." + reason
+    ) return explanation;
+  }
+  return unchanged;
+}
+
 export interface RecommendationDecisionContentKey {
   readonly action: RecommendationAction;
   readonly reasonCode: string;
@@ -37,7 +114,7 @@ export interface VersionedRecommendationDecisionContent {
   readonly requiredReviewerRoles: readonly GuidanceReviewerRole[];
   readonly reviewEvidence?: GuidanceReviewEvidenceV1;
   readonly key: RecommendationDecisionContentKey;
-  readonly model: Omit<RecommendationDecisionReviewModel, "contentState">;
+  readonly model: Omit<RecommendationDecisionReviewModel, "contentState" | "changes">;
 }
 
 export const productionRecommendationDecisionContent:

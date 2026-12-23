@@ -220,7 +220,7 @@ export function SignedInHomeFixture() {
                     runs={[recentRun]}
                     client={{ generate: async (command) => ({
                       status: "no_change", commandId: command.commandId,
-                      reasonCode: "ADAPT-NO-CHANGE", explanationKey: "adaptation.no_change",
+                      reasonCode: "ADAPT-NO-CHANGE-ON-TRACK", explanationKey: "adaptation.no_change.on_track",
                     }) }}
                   />
                 </RecommendationEvidenceContext.Provider>

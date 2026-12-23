@@ -60,6 +60,7 @@
   background: var(--app-subtle-surface);
 }
 
+.recommendation-review-changes h3,
 .recommendation-review-narrative h3,
 .recommendation-review-choice h3,
 .recommendation-review-outcome h3 {
@@ -71,6 +72,19 @@
 .recommendation-review-choice p,
 .recommendation-review-outcome p {
   margin-top: 0.4rem;
+}
+
+.recommendation-review-changes {
+  margin-top: 1rem;
+}
+
+.recommendation-review-changes ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .recommendation-review-choice {

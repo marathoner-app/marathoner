@@ -14,6 +14,7 @@ import type {
   CompletedRun,
   PlannedWorkout,
 } from "../domain/training/types";
+import { resolveNoChangeExplanation } from "../recommendations/recommendationDecisionReviewContent";
 import { useRecommendationEvidence } from "../recommendations/useRecommendationEvidence";
 import type { ClosedBetaAdaptationRecommendationClient } from "../services/closedBetaAdaptationRecommendationClient";
 import { firebaseClosedBetaAdaptationRecommendationClient } from "../services/firebaseClosedBetaAdaptationRecommendationClient";
@@ -242,9 +243,9 @@ export default function ClosedBetaAdaptationSurface({
       experienceMessage =
         "The recommendation was saved. Marathoner is waiting for the server-confirmed review to appear; your plan is still unchanged.";
     } else if (result.status === "no_change") {
-      experienceTitle = "Your current plan still fits";
-      experienceMessage =
-        "The current beta rules did not find a supported change for this training pattern. Nothing was changed.";
+      const explanation = resolveNoChangeExplanation(result, visibleGenerationState.command, manifest);
+      experienceTitle = explanation.title;
+      experienceMessage = explanation.message;
     } else if (result.status === "retryable_error") {
       experienceTitle = "The training check is temporarily unavailable";
       experienceMessage =
@@ -298,6 +299,7 @@ export default function ClosedBetaAdaptationSurface({
             <div
               className="closed-beta-adaptation-experience-intro"
               role={reviewingRecommendation ? undefined : experienceRole}
+              aria-atomic={reviewingRecommendation ? undefined : true}
               aria-live={
                 !reviewingRecommendation && experienceRole === "status"
                   ? "polite"
@@ -315,7 +317,7 @@ export default function ClosedBetaAdaptationSurface({
               <div className="closed-beta-adaptation-experience-message">
                 <p>{experienceMessage}</p>
               </div>
-              {!reviewingRecommendation && <TrainingCheckInputs />}
+              {!reviewingRecommendation && visibleGenerationState.kind === "submitting" && <TrainingCheckInputs />}
               {visibleGenerationState.kind === "submitting" && (
                 <p className="closed-beta-adaptation-assurance">
                   Your plan stays unchanged while this check finishes.

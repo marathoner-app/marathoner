@@ -5,9 +5,10 @@ import {
   type GuidanceReviewState,
 } from "../domain/guidance";
 import type { RecommendationEvidenceV2 } from "../domain/recommendations";
-import { createUtcDateTime } from "../domain/training";
+import { createPlannedWorkoutId, createDateOnly, createUtcDateTime } from "../domain/training";
 import { closedBetaMethodologyManifestFixture } from "../test/closedBetaMethodologyManifest";
 import {
+  resolveNoChangeExplanation,
   createDraftRecommendationDecisionContent,
   productionRecommendationDecisionContent,
   resolveClosedBetaRecommendationDecisionReviewModel,
@@ -374,5 +375,61 @@ describe("resolveClosedBetaRecommendationDecisionReviewModel", () => {
         ),
       }),
     ).toBeNull();
+  });
+});
+
+describe("resolveNoChangeExplanation", () => {
+  const command = {
+    schemaVersion: 1, commandId: "confirmed-check-0001",
+    manifestVersion: closedBetaMethodologyManifestFixture.manifestVersion,
+    adaptationArtifactVersion: "beta-adaptation@0.3.0-draft",
+    triggerWorkoutId: createPlannedWorkoutId("check-workout"),
+    evaluationDate: createDateOnly("2026-11-09"),
+    confirmedRescheduleTargetDate: null,
+  } as const;
+  const result = {
+    status: "no_change", commandId: command.commandId,
+    reasonCode: "ADAPT-NO-CHANGE-ON-TRACK",
+    explanationKey: "adaptation.no_change.on_track",
+  } as const;
+
+  it.each([
+    { explanationKey: "adaptation.no_change.insufficient_pattern" },
+    { reasonCode: "ADAPT-NO-CHANGE-DO-NOT-STACK" },
+    { explanationKey: "unknown" },
+    { commandId: "another-check" },
+  ])("stays neutral for a mismatched result %j", patch => {
+    const copy = resolveNoChangeExplanation({ ...result, ...patch }, command, closedBetaMethodologyManifestFixture);
+    expect(copy.title).toBe("Your schedule hasn’t changed");
+    expect(copy.message).toContain("reason is unavailable");
+    expect(copy.message).not.toMatch(/ADAPT-|adaptation\.|on track|unknown/);
+  });
+
+  it.each(["adaptation", "guidance", "plan"])("requires the %s artifact", kind => {
+    const manifest = {
+      ...closedBetaMethodologyManifestFixture,
+      artifacts: closedBetaMethodologyManifestFixture.artifacts.filter(item => item.kind !== kind),
+    };
+    expect(resolveNoChangeExplanation(result, command, manifest).message).toContain("reason is unavailable");
+  });
+
+  it("requires the requested adaptation version and matching draft guidance", () => {
+    const manifest = closedBetaMethodologyManifestFixture;
+    expect(resolveNoChangeExplanation(result, {
+      ...command, adaptationArtifactVersion: "another@1.0.0-draft",
+    }, manifest).message).toContain("reason is unavailable");
+    expect(resolveNoChangeExplanation(result, command, {
+      ...manifest, artifacts: manifest.artifacts.map(item => item.kind === "guidance"
+        ? { ...item, version: "beta-guidance@9.0.0-draft" } : item),
+    }).message).toContain("reason is unavailable");
+    const future = { ...manifest, manifestVersion: "closed-beta-provisional-methodology@9.0.0" };
+    expect(resolveNoChangeExplanation(result, { ...command, manifestVersion: future.manifestVersion },
+      future).message).toContain("reason is unavailable");
+  });
+
+  it("withholds draft explanations without the original manifest", () => {
+    expect(resolveNoChangeExplanation(result, command, null).message).toContain("reason is unavailable");
+    expect(resolveNoChangeExplanation(result, { ...command, manifestVersion: "older" },
+      closedBetaMethodologyManifestFixture).message).toContain("reason is unavailable");
   });
 });

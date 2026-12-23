@@ -11,6 +11,7 @@ export interface RecommendationDecisionReviewModel {
   readonly meaning: string;
   readonly recommendation: string;
   readonly impact: string;
+  readonly changes?: readonly string[];
   readonly contentState: "internal_preview" | "provisional" | "reviewed";
 }
 
@@ -118,6 +119,15 @@ export default function RecommendationDecisionReview({
           <p>{model.impact}</p>
         </li>
       </ol>
+
+      {model.changes && (
+        <section className="recommendation-review-changes">
+          <h3>What would change</h3>
+          <ul>
+            {model.changes.map(change => <li key={change}>{change}</li>)}
+          </ul>
+        </section>
+      )}
 
       <div className="recommendation-review-choice">
         <h3>Your choice</h3>
