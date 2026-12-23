@@ -128,6 +128,12 @@ function calendarStart(input: ThreeDayCalendarInput): DateOnly | null {
   return isDateOnly(start) && isDateOnly(date.toISOString().split("T")[0]) ? start : null;
 }
 
+export function threeDayWeekPhase(week: number): ThreeDayCalendarWeek["phase"] | undefined {
+  const long = schedule[week - 1]?.[1];
+  if (long === undefined) return undefined;
+  return long === "race" ? "race" : week >= 18 ? "taper" : long === "familiar" ? "lighter" : "building";
+}
+
 function makeWeek(input: ThreeDayCalendarInput, start: DateOnly, index: number): ThreeDayCalendarWeek {
   const [growingMinutes, long] = schedule[index];
   const week = index + 1;
@@ -152,7 +158,7 @@ function makeWeek(input: ThreeDayCalendarInput, start: DateOnly, index: number):
         minutes: long === "familiar" ? Math.round(input.familiarLongMinutes * 60) / 60 : long,
         measured: input.cutoffMinutes !== null && measuredWeeks.has(week) };
     });
-  const phase = raceWeek ? "race" : week >= 18 ? "taper" : long === "familiar" ? "lighter" : "building";
+  const phase = threeDayWeekPhase(week)!;
   return { week, startDate, workouts, phase,
     totalMinutes: workouts.reduce((total, run) => total + (run.minutes ?? 0), 0) };
 }

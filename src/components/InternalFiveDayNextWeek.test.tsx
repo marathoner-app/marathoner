@@ -100,6 +100,7 @@ describe("next week from the full Training Check", () => {
     expect(preview).toBeDisabled();
     await user.selectOptions(impact, "false");
     await user.click(preview);
+    expect(screen.getByText(/Skipped this week · Wednesday/)).toHaveTextContent("without adding make-up miles");
     expect(screen.queryByRole("button", { name: "Accept the 26-mile week" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Repeat the 25-mile week" }));
     expect(await screen.findByRole("table", { name: "Active practice week" })).toHaveTextContent("25 mi");

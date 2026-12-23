@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -12,6 +12,8 @@ import {
   type PlannedWorkout,
   type TrainingPlan,
 } from "../domain/training";
+import { workoutPurpose } from "../domain/guidance/workoutPurpose";
+import Calendar from "./Calendar";
 import NextWorkoutSummary from "./NextWorkoutSummary";
 
 const userId = createUserId("runner-1");
@@ -167,4 +169,34 @@ describe("NextWorkoutSummary", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/First Marathon Journey/)).toBeInTheDocument();
   });
+});
+
+it("keeps the open Plan detail and Home in sync as the accepted workout changes", async () => {
+  const user = userEvent.setup();
+  const view = (workout: PlannedWorkout) => {
+    const explain = (item: PlannedWorkout) => workoutPurpose(plan, [workout], item);
+    return <>
+      <NextWorkoutSummary plan={plan} workout={workout} distanceUnit="kilometer"
+        explainWorkout={explain} onOpenPlan={() => undefined} />
+      <Calendar plan={plan} workouts={[workout]} distanceUnit="kilometer" explainWorkout={explain} />
+    </>;
+  };
+  const { rerender } = render(view(run));
+  const trigger = screen.getByRole("button", { name: /Easy run/ });
+  trigger.focus();
+  await user.keyboard("{Enter}");
+  const dialog = screen.getByRole("dialog");
+  const easy = "This easy run builds a routine you can repeat from week to week.";
+  expect(dialog).toHaveAccessibleDescription(easy);
+  expect(screen.getAllByText(easy)).toHaveLength(2);
+
+  rerender(view({ ...run, purpose: "long", targetDistance: createDistanceMeters(8_000) }));
+  expect(screen.queryByText(easy)).not.toBeInTheDocument();
+  expect(dialog).toHaveAccessibleDescription(/endurance run/);
+  expect(screen.getAllByText(/endurance run/)).toHaveLength(2);
+  expect(within(dialog).getByText("8 km")).toBeVisible();
+  expect(within(screen.getByRole("region", { name: "Long run" })).getByText("Target distance").nextElementSibling).toHaveTextContent("8 km");
+  await user.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+  expect(screen.getByText(/endurance run/)).toBeVisible();
 });

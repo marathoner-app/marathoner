@@ -1,3 +1,4 @@
+import type { ExplainWorkout } from "../domain/guidance/workoutPurpose";
 import type { WeekUpdate } from "../training/usePublishedWeek";
 import { useId } from "react";
 import {
@@ -9,6 +10,7 @@ import {
 } from "../domain/training";
 
 type NextWorkoutSummaryProps = {
+  readonly explainWorkout?: ExplainWorkout;
   readonly weekUpdate?: WeekUpdate;
   readonly onRefreshCalendar?: () => void;
   readonly plan: TrainingPlan | null;
@@ -76,6 +78,7 @@ function workoutTarget(
 }
 
 export default function NextWorkoutSummary({
+  explainWorkout,
   weekUpdate,
   onRefreshCalendar,
   plan,
@@ -129,6 +132,7 @@ export default function NextWorkoutSummary({
   }
 
   const target = workoutTarget(workout, distanceUnit);
+  const purpose = explainWorkout?.(workout);
 
   return (
     <section className="next-workout-summary" aria-labelledby={titleId}>
@@ -158,6 +162,7 @@ export default function NextWorkoutSummary({
           )}
         </dl>
       )}
+      {purpose && <p className="next-workout-purpose">{purpose}</p>}
       {extras}
       <button type="button" onClick={onOpenPlan}>
         Open Plan

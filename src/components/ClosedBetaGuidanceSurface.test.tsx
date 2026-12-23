@@ -38,11 +38,13 @@ describe("ClosedBetaGuidanceSurface", () => {
   it("loads normalized guidance and persists dismissal through the client", async () => {
     const user = userEvent.setup();
     const guidanceClient = client();
+    const onResult = vi.fn();
     render(
       <ClosedBetaGuidanceSurface
         ownerId="beta-runner"
         activeTriggerCodes={["EASY-WORKOUT-UPCOMING"]}
         safetyState="none_reported"
+        onResult={onResult}
         client={guidanceClient}
       />,
     );
@@ -52,6 +54,7 @@ describe("ClosedBetaGuidanceSurface", () => {
         name: "Keep easy running conversational",
       }),
     ).toBeInTheDocument();
+    expect(onResult).toHaveBeenLastCalledWith(expect.objectContaining({ status: "available" }));
     await user.click(screen.getByRole("button", { name: "Dismiss guidance" }));
     await waitFor(() => expect(screen.queryByText("Pinned participant guidance.")).not.toBeInTheDocument());
     expect(guidanceClient.dismiss).toHaveBeenCalledWith({

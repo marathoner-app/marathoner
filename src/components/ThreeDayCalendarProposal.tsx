@@ -141,7 +141,8 @@ export default function ThreeDayCalendarProposal({ block, today, savedRevision, 
           </ul>}
           {exceptions && !exceptions.conflicts.length && (
             <div>
-              <p>Your two easy outings can trade days in just the affected weeks. The other weeks and your longer day stay as planned.</p>
+              <p>The longer easy outing can move from {displayDay(growingDay)} to {displayDay(fixedDay)}.
+                The shorter one takes its place. This keeps the same weekly minutes and protects your {displayDay(longDay)} outing.</p>
               <button type="button" disabled={saving} onClick={() => setSwappedWeeks(affectedWeeks)}>
                 Swap easy outings in {affectedWeeks.length === 1 ? "week" : "weeks"} {affectedWeeks.join(", ")} only
               </button>

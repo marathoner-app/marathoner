@@ -116,6 +116,8 @@ describe("full three-day marathon proposal", () => {
     const user = await open();
     setDate("2027-06-23");
     await user.type(screen.getByLabelText(/Monday training limit/), "50");
+    expect(screen.getByText(/longer easy outing can move from Monday to Friday/))
+      .toHaveTextContent(/same weekly minutes and protects your Wednesday outing/);
     const localSwap = screen.getByRole("button", { name: "Swap easy outings in weeks 15, 17 only" });
     const recurring = screen.getByRole("button", { name: "Compare Friday as my growing day" });
     expect(localSwap.compareDocumentPosition(recurring) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

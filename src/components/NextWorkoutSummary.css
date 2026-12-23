@@ -155,3 +155,14 @@
 .next-workout-summary .next-workout-target + button {
   margin-top: 0;
 }
+
+.next-workout-summary .next-workout-purpose {
+  max-width: 48ch;
+  margin-top: 0.75rem;
+  color: #dbe5ff;
+  overflow-wrap: anywhere;
+}
+
+.next-workout-summary .next-workout-target + .next-workout-purpose {
+  margin-top: -0.5rem;
+}

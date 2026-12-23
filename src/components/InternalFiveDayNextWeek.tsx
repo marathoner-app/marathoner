@@ -188,10 +188,14 @@ export default function InternalFiveDayNextWeek({ allowOptional, raceReview, cli
     {preview && check.repeat && !conflicts.length && <section aria-label="Next week preview">
       <h4>Week of {dateText(check.repeat.startDate)}</h4>
       <p>Current schedule {check.repeat.previousTotalMiles} mi{paceLabel(check.repeat)}</p>
+      {missed.length > 0 && <p>
+        Skipped this week · {missed.map(day => dateText(day.date)).join(", ")}.
+        Next week keeps your usual distances without adding make-up miles.
+      </p>}
       {check.increase ? check.increase.days.map(day => {
         const previous = check.repeat?.days.find(run => run.day === day.day);
         return previous && previous.miles !== day.miles && <p key={day.date}><strong>{dateText(day.date)} · {previous.miles} → {day.miles} mi</strong>. Your other runs keep their distances.</p>;
-      }) : <p>Repeat the same distances on your usual days.</p>}
+      }) : missed.length === 0 && <p>Repeat the same distances on your usual days.</p>}
       <OptionalSummary start={start} selection={optionalDays} required={check.repeat.totalMiles} increase={check.increase?.totalMiles} />
       <details open={!direct}><summary>Compare the full week</summary><Schedule repeat={check.repeat} increase={check.increase} /></details>
       {canCompare && <button type="button" onClick={() => setComparing(true)}>Compare a marathon date</button>}

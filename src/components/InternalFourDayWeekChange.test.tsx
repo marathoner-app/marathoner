@@ -46,6 +46,19 @@ describe("internal four-day Training Check", () => {
     expect(pace).toHaveValue("11:00");
   });
 
+  it("explains which runs trade distances to preserve the chosen Sunday", async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(<InternalFourDayWeekChange {...props} priority="longRun" onApply={onApply} />);
+    fireEvent.change(screen.getByLabelText("Thursday time limit (minutes)"), { target: { value: "60" } });
+    fireEvent.change(screen.getByLabelText("Tuesday comfortable easy distance (miles)"), { target: { value: "7" } });
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: /Preview this week/ }));
+    expect(screen.getByText(/Your priority is Sunday’s 14 miles/)).toHaveTextContent("Tuesday and Thursday trade distances");
+    await user.click(screen.getByRole("button", { name: "Keep current week" }));
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
   it("invalidates stale previews and applies the reviewed week only on explicit acceptance", async () => {
     const user = userEvent.setup();
     const onApply = vi.fn();
@@ -57,6 +70,7 @@ describe("internal four-day Training Check", () => {
     const preview = screen.getByRole("button", { name: "Preview this week’s change" });
     await user.click(preview);
     const totals = () => within(screen.getByRole("row", { name: /Weekly total/ }));
+    expect(screen.getByText(/33-mile week won’t fit/)).toHaveTextContent("keeps 32 miles, including Sunday’s 14 miles");
     expect(totals().getByText("32 mi")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Keep current week" }));
     expect(onApply).not.toHaveBeenCalled();
@@ -69,6 +83,7 @@ describe("internal four-day Training Check", () => {
     );
     expect(screen.queryByRole("button", { name: /Apply this week/ })).toBeNull();
     await user.click(preview);
+    expect(screen.getByText(/Moving miles between Tuesday and Thursday/)).toHaveTextContent("keeps your 33-mile week");
     expect(totals().getAllByText("33 mi")).toHaveLength(2);
     expect(onApply).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Apply this week in rehearsal" }));

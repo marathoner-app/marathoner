@@ -1,3 +1,4 @@
+import type { ExplainWorkout } from "../domain/guidance/workoutPurpose";
 import { formatDate, formatDistance, formatDuration } from "./workoutFormatting";
 import { linkedRun, weekOutcomes, workoutResult } from "../domain/training/workoutOutcome";
 import type { CompletedRun } from "../domain/training/types";
@@ -12,6 +13,7 @@ import {
 } from "../domain/training";
 
 type CalendarProps = {
+  readonly explainWorkout?: ExplainWorkout;
   readonly runs?: readonly CompletedRun[];
   readonly plan: TrainingPlan | null;
   readonly workouts: readonly PlannedWorkout[];
@@ -99,14 +101,18 @@ function workoutStatusMark(workout: PlannedWorkout): string {
 }
 
 export default function Calendar({
+  explainWorkout,
   plan,
   runs = [],
   workouts,
   distanceUnit,
   initialDate,
 }: CalendarProps) {
-  const [selectedWorkout, setSelectedWorkout] =
-    useState<PlannedWorkout | null>(null);
+  const [selectedId, setSelectedId] = useState<PlannedWorkout["id"] | null>(null);
+  const selectedWorkout = selectedId === null ? null : workouts.find(item =>
+    item.id === selectedId && item.planId === plan?.id && item.userId === plan.userId
+  ) ?? null;
+  const purpose = selectedWorkout && explainWorkout?.(selectedWorkout);
   const [selectedWeek, setSelectedWeek] = useState(1);
   const workoutDialogHeadingRef = useRef<HTMLHeadingElement>(null);
   const workoutDialogCloseRef = useRef<HTMLButtonElement>(null);
@@ -130,21 +136,23 @@ export default function Calendar({
 
   useEffect(() => {
     setSelectedWeek(initialWeek);
-    setSelectedWorkout(null);
+    setSelectedId(null);
   }, [initialWeek, plan?.id]);
 
   useEffect(() => {
-    if (selectedWorkout !== null) {
+    if (selectedWorkout?.id) {
       workoutDialogHeadingRef.current?.focus();
       return;
     }
 
+    // A removed workout must stay closed if it returns in a later snapshot.
+    setSelectedId(null);
     if (workoutTriggerRef.current?.isConnected) {
       workoutTriggerRef.current.focus();
     }
-  }, [selectedWorkout]);
+  }, [selectedWorkout?.id]);
 
-  const closeWorkoutDetails = () => setSelectedWorkout(null);
+  const closeWorkoutDetails = () => setSelectedId(null);
 
   if (plan === null) {
     return (
@@ -299,7 +307,7 @@ export default function Calendar({
                 className={`plan-day ${workoutColorClass(workout)} ${workout.status}`}
                 onClick={(event) => {
                   workoutTriggerRef.current = event.currentTarget;
-                  setSelectedWorkout(workout);
+                  setSelectedId(workout.id);
                 }}
               >
                 <span className="plan-day-date">
@@ -363,6 +371,7 @@ export default function Calendar({
             role="dialog"
             aria-modal="true"
             aria-labelledby="workout-detail-title"
+            aria-describedby={purpose ? "workout-detail-purpose" : undefined}
             onClick={(event) => event.stopPropagation()}
           >
             <h3
@@ -405,6 +414,7 @@ export default function Calendar({
               ) : (
                 <p className="plan-workout-missing-target">No training target</p>
               ))}
+            {purpose && <p id="workout-detail-purpose">{purpose}</p>}
             {selectedResult && <p>{selectedResult.comparison} recorded. {selectedResult.outcome !== "as_planned" &&
               "Your schedule hasn’t changed. Review this match in Track."}</p>}
             {selectedWorkout.notes && (

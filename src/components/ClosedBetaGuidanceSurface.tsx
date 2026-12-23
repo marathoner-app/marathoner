@@ -18,6 +18,7 @@ interface ClosedBetaGuidanceSurfaceProps {
   readonly emergencySignals?: readonly string[];
   readonly otherConcerningOrPersistentSymptoms?: boolean;
   readonly client?: ClosedBetaGuidanceClient;
+  readonly onResult?: (result: ClosedBetaGuidanceResult | null) => void;
   readonly onResolvedChange?: (resolved: boolean) => void;
 }
 
@@ -50,6 +51,7 @@ export default function ClosedBetaGuidanceSurface({
   emergencySignals = [],
   otherConcerningOrPersistentSymptoms = false,
   client = firebaseClosedBetaGuidanceClient,
+  onResult,
   onResolvedChange,
 }: ClosedBetaGuidanceSurfaceProps) {
   const requestKey = useMemo(
@@ -79,11 +81,13 @@ export default function ClosedBetaGuidanceSurface({
       otherConcerningOrPersistentSymptoms: boolean;
     };
     let active = true;
+    onResult?.(null);
     if (showLoading) setState({ kind: "loading" });
     void client
       .get(request)
       .then((result) => {
         if (!active) return;
+        onResult?.(result);
         hasResolvedRequest.current = true;
         if (result.status === "available") {
           setState({
@@ -110,7 +114,7 @@ export default function ClosedBetaGuidanceSurface({
     return () => {
       active = false;
     };
-  }, [client, requestKey]);
+  }, [client, onResult, requestKey]);
 
   useEffect(() => {
     const ownerChanged = resolvedOwnerId.current !== ownerId;
@@ -155,6 +159,7 @@ export default function ClosedBetaGuidanceSurface({
       if (result.status === "dismissed") {
         setState({ kind: "hidden" });
       } else {
+        onResult?.(null);
         setState({
           ...state,
           cardState: {

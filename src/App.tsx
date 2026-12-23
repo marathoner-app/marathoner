@@ -1,3 +1,5 @@
+import { workoutPurpose, workoutPurposeAvailable, type ExplainWorkout } from "./domain/guidance/workoutPurpose";
+import type { ClosedBetaGuidanceResult } from "./domain/guidance/closedBetaGuidance";
 import { isTestFlightRunnerAccount } from "./domain/training/testFlightRunnerAccounts";
 import {
   lazy,
@@ -637,6 +639,13 @@ function TrainingScreens({
   const [guidanceResolved, setGuidanceResolved] = useState(
     closedBetaMethodologyManifest === null,
   );
+  const [guidanceResult, setGuidanceResult] = useState<ClosedBetaGuidanceResult | null>(null);
+  const explainWorkout: ExplainWorkout | undefined =
+    training.status === "current" && secondaryTrainingReady && onboardingComplete &&
+    !sessionPlanProjection && !weekUpdate && !latestRun?.unusualPain &&
+    workoutPurposeAvailable(closedBetaMethodologyManifest, guidanceResult)
+      ? workout => workoutPurpose(planSurfaceData.activePlan, planSurfaceData.workouts, workout)
+      : undefined;
   const [guidanceRetryToken, setGuidanceRetryToken] = useState(0);
   const [initialStartupComplete, setInitialStartupComplete] = useState(false);
   const initialHomeSnapshotReady =
@@ -840,6 +849,7 @@ function TrainingScreens({
             </Suspense>
           )}
           <NextWorkoutSummary
+            explainWorkout={explainWorkout}
             weekUpdate={weekUpdate}
             onRefreshCalendar={calendarDelayed ? () => void training.reload() : undefined}
             plan={planSurfaceData.activePlan}
@@ -876,6 +886,7 @@ function TrainingScreens({
                   otherConcerningOrPersistentSymptoms={
                     latestRun?.unusualPain === true
                   }
+                  onResult={setGuidanceResult}
                   onResolvedChange={setGuidanceResolved}
                 />
               </Suspense>
@@ -955,6 +966,7 @@ function TrainingScreens({
             aria-label={activeSectionDetails.title}
           >
             <SectionContent
+              explainWorkout={explainWorkout}
               fiveDayWeek={fiveDayWeek}
               section={activeSection}
               showSynchronizationNotice={showSynchronizationNotice}
@@ -1012,6 +1024,7 @@ function TrainingScreens({
 }
 
 type SectionContentProps = {
+  explainWorkout?: ExplainWorkout;
   fiveDayWeek?: ReactNode;
   section: Section;
   showSynchronizationNotice: boolean;
@@ -1024,6 +1037,7 @@ type SectionContentProps = {
 };
 
 function SectionContent({
+  explainWorkout,
   fiveDayWeek,
   section,
   showSynchronizationNotice,
@@ -1130,6 +1144,7 @@ function SectionContent({
             </Suspense>
           ) : (
             <Calendar
+              explainWorkout={explainWorkout}
               plan={planSurfaceData.activePlan}
               runs={training.runs}
               workouts={planSurfaceData.workouts}
