@@ -312,3 +312,74 @@ it('keeps future goals separate from base approvals, linked runs and other accou
   expect(await snapshot()).toEqual(original)
   expect((await load(6)).plan).toEqual(before.plan)
 })
+
+it.each(['weeklyMiles', 'longRun'] as const)('keeps a one-off date decision across reload and later edits for %s', async priority => {
+  const { load, save, workouts, log, owner } = await setup()
+  const workout = (offset: number) => workouts.doc(developmentWeekWorkoutId(date(offset)))
+  await execute(await save(0, { ...opening(priority), unavailable: [date(9)] }))
+  const move: PersonalDecision = { kind: 'move', date: date(1), to: date(2), confirmed: true }
+  const skip: PersonalDecision = { kind: 'skip', date: date(3) }
+  const request = await save(0, move)
+  const stale = await save(0, skip)
+  const before = await workouts.get()
+  const approved = await execute(request)
+  expect(await execute(request)).toEqual(approved)
+  await expect(execute(stale)).rejects.toThrow()
+  await expect(execute(await save(0, move))).rejects.toThrow()
+  await expect(execute(await save(0, { ...move, date: date(8), to: date(9) }))).rejects.toThrow()
+  const after = await workouts.get()
+  expect(after.size).toBe(80)
+  for (const [i, doc] of after.docs.entries()) {
+    if (doc.id === workout(1).id) expect(doc.data()).toMatchObject({
+      scheduledDate: date(2), targetDistanceMeters: milesToMeters(6), purpose: 'easy', status: 'planned',
+    })
+    else expect(doc.data()).toEqual(before.docs[i].data())
+  }
+  const run = await log(ids.fourMarathon, 2, 6)
+  await run.update({ plannedWorkoutId: workout(1).id })
+  await workout(1).update({ status: 'completed' })
+  await execute(await save(2, skip))
+  expect((await workout(3).get()).data()).toMatchObject({ status: 'skipped', scheduledDate: date(3) })
+  expect((await workout(1).get()).get('status')).toBe('completed')
+  expect((await workout(6).get()).get('targetDistanceMeters')).toBe(milesToMeters(12))
+  expect((await workout(8).get()).get('scheduledDate')).toBe(date(8))
+  const change: PersonalDecision = { kind: 'apply', weekNumber: 6, minuteLimits: [70, 60, 60, 140],
+    comfortableEasyMiles: [priority === 'weeklyMiles' ? 7 : 6, 6, 6], feelsRecovered: true, secondsPerMile: 600,
+    proposedMiles: [priority === 'weeklyMiles' ? 7 : 6, 6, 6, 14] }
+  await execute(await save(2, change))
+  const later = { ...move, date: date(36), to: date(37) }
+  await execute(await save(2, later))
+  await expect(execute(await save(2, change))).rejects.toThrow(/already has a date change/)
+  expect((await workout(36).get()).get('targetDistanceMeters')).toBe(milesToMeters(change.proposedMiles[0]))
+  expect((await load(3)).plan).toMatchObject({ revision: 5, dateChanges: [move, skip, later], unavailable: [date(9)] })
+  expect((await owner.collection('planState').doc('active').get()).get('activePlanRevision')).toBe(5)
+})
+
+it('rechecks the active revision, neighbors, activity, holds and protected dates before an advance change', async () => {
+  const { owner, save, workouts, log } = await setup()
+  await execute(await save(0, opening('weeklyMiles')))
+  const move: PersonalDecision = { kind: 'move', date: date(1), to: date(2), confirmed: true }
+  const state = owner.collection('planState').doc('active')
+  const stale = await save(0, move)
+  await state.update({ activePlanRevision: 2 })
+  await expect(execute(stale)).rejects.toThrow(/changed/)
+  await expect(execute(await save(1, move))).rejects.toThrow(/future/)
+  for (const offset of [6, 134, 139]) {
+    await expect(execute(await save(0, { kind: 'skip', date: date(offset) }))).rejects.toThrow()
+  }
+  const request = await save(0, move)
+  const thursday = workouts.doc(developmentWeekWorkoutId(date(3)))
+  await thursday.update({ scheduledDate: date(2) })
+  await expect(execute(request)).rejects.toThrow(/week changed/)
+  await thursday.update({ scheduledDate: date(3) })
+  for (const offset of [1, 2, 8]) {
+    const link = await log(ids.fourMarathon, offset, 6)
+    if (offset === 8) await link.update({ plannedWorkoutId: developmentWeekWorkoutId(date(1)) })
+    await expect(execute(request)).rejects.toThrow(/already recorded/)
+    await link.delete()
+  }
+  const recent = await log(ids.fourMarathon, 0, 6)
+  await recent.update({ unusualPain: true })
+  await expect(execute(await save(0, move))).rejects.toThrow(/symptoms/)
+  expect((await state.get()).get('activePlanRevision')).toBe(2)
+})

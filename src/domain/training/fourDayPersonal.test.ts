@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createDateOnly } from "./dates";
+import { nextFourDayPlan } from "./fourDayAccountPlan";
 import type { FourDayFitInput } from "./fourDayFit";
 import {
-  baseIssue, baseOutings, baseStart, calendarDays, patternIssue, personalComparison, rhythmEstablished,
+  baseIssue, baseOutings, baseStart, calendarDays, decodePersonalFourDay, personalVersion, patternIssue, personalComparison, rhythmEstablished,
   type BaseChoice, type FourDayFacts,
 } from "./fourDayPersonal";
 
@@ -66,4 +67,17 @@ describe("personal four-day schedule", () => {
     }
     expect(personalComparison(facts, fit, race, answers, [today]).recommended).toHaveLength(2);
   });
+});
+
+it("reads legacy plans and rejects impossible saved date changes", () => {
+  const legacy = { version: personalVersion, revision: 1, base: null,
+    race: nextFourDayPlan(null, { kind: "accept", opening: "30/12", split: "similar", raceDate: race,
+      priority: "longRun", fit }, today) };
+  expect(decodePersonalFourDay(legacy)).toEqual(legacy);
+  const move = { kind: "move", date: "2027-01-05", to: "2027-01-06", confirmed: true };
+  const saved = { ...legacy, revision: 2, dateChanges: [move], unavailable: [] };
+  expect(decodePersonalFourDay(saved)).toEqual(saved);
+  expect(() => decodePersonalFourDay({ ...saved, unavailable: [move.to] })).toThrow();
+  expect(() => decodePersonalFourDay({ ...saved, revision: 3, dateChanges: [move, move] })).toThrow();
+  expect(() => decodePersonalFourDay({ ...saved, dateChanges: [{ kind: "skip", date: race }] })).toThrow();
 });

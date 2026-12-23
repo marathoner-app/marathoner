@@ -2,7 +2,7 @@ import type { ExplainWorkout } from "../domain/guidance/workoutPurpose";
 import { formatDate, formatDistance, formatDuration } from "./workoutFormatting";
 import { linkedRun, weekOutcomes, workoutResult } from "../domain/training/workoutOutcome";
 import type { CompletedRun } from "../domain/training/types";
-import { isOptionalFiveDayRun } from "../domain/training/developmentWeekIds";
+import { isOptionalFiveDayRun, isPlannedSkip } from "../domain/training/developmentWeekIds";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createDistanceMeters,
@@ -84,6 +84,7 @@ function workoutTarget(
 }
 
 function workoutStatusLabel(workout: PlannedWorkout): string {
+  if (isPlannedSkip(workout)) return "Planned skip";
   if (workout.status === "planned") return "Scheduled";
   return formatLabel(workout.status);
 }
@@ -180,7 +181,7 @@ export default function Calendar({
     .sort((left, right) =>
       left.scheduledDate.localeCompare(right.scheduledDate),
     );
-  const requiredWorkouts = weekWorkouts.filter(workout => !isOptionalFiveDayRun(workout));
+  const requiredWorkouts = weekWorkouts.filter(workout => !isOptionalFiveDayRun(workout) && !isPlannedSkip(workout));
   const targetDistance = requiredWorkouts.reduce(
     (total, workout) =>
       total +

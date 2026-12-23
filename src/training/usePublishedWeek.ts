@@ -7,7 +7,7 @@ import type { TrainingDataContextValue } from "./TrainingDataContext";
 export interface PublishedWeek {
   planId: TrainingPlanId;
   phase: "base_building" | "learn_to_run" | "marathon_training";
-  outings: readonly { date: DateOnly; kind: "run" | "walk_run"; meters?: number; seconds?: number; notes?: string }[];
+  outings: readonly { date: DateOnly; originalDate?: DateOnly; skipped?: boolean; kind: "run" | "walk_run"; meters?: number; seconds?: number; notes?: string }[];
 }
 
 export type WeekUpdate = "saving" | "saved" | null;
@@ -35,7 +35,8 @@ export function usePublishedWeek(training: TrainingDataContextValue) {
   const ready = pending !== null && pending !== "saving" && training.profile !== null
     && training.plans.some(plan => plan.status === "active" && plan.id === pending.planId)
     && pending.outings.every(outing => training.workouts.some(workout =>
-      workout.planId === pending.planId && workout.id === developmentWeekWorkoutId(outing.date)
+      workout.planId === pending.planId && workout.id === developmentWeekWorkoutId(outing.originalDate ?? outing.date)
+      && (!outing.skipped || workout.status === "skipped")
       && workout.scheduledDate === outing.date && workout.phase === pending.phase && workout.kind === outing.kind
       && (outing.notes === undefined || workout.notes === outing.notes)
       && workout.targetDistance === outing.meters && workout.targetDuration === outing.seconds));

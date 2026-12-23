@@ -171,3 +171,16 @@ describe("selectImportedRunWorkoutMatch", () => {
     ).toEqual({ kind: "not_matched", reason });
   });
 });
+
+it("matches the moved day rather than the original workout ID date and ignores planned skips", () => {
+  const moved = workout("outing-2026-11-17", { scheduledDate: createDateOnly("2026-11-18"), purpose: "easy" });
+  function match(day: string, scheduled: PlannedWorkout) {
+    return selectImportedRunWorkoutMatch({
+      run: importedRun({ startedAt: createUtcDateTime(day + "T16:00:00.000Z") }),
+      plans: [plan()], workouts: [scheduled],
+    });
+  }
+  expect(match("2026-11-17", moved).kind).toBe("not_matched");
+  expect(match("2026-11-18", moved)).toEqual({ kind: "matched", workout: moved });
+  expect(match("2026-11-18", { ...moved, status: "skipped" }).kind).toBe("not_matched");
+});

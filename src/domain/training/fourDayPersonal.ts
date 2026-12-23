@@ -1,6 +1,7 @@
 import { createDateOnly, isDateOnly, type DateOnly } from "./dates.js";
 import { decodeSavedFourDayPlan, isFourDayMutation, restoreFourDayCalendar, type FourDayMutation, type SavedFourDayPlan } from "./fourDayAccountPlan.js";
 import { fourDayCalendars, type FourRuns } from "./fourDayCalendar.js";
+import { checkDateChange, isFourDayDateChange, type FourDayDateChange } from "./fourDayDateChange.js";
 import { evaluateFourDayPlans, type FourDayFitInput } from "./fourDayFit.js";
 import { addDays, isWeekday, scheduleWeekdays } from "./rehearsalWeekCalendar.js";
 import type { Weekday } from "./types.js";
@@ -28,6 +29,7 @@ export interface BaseChoice {
   donor: Weekday | null;
 }
 export type PersonalDecision =
+  | FourDayDateChange
   | BaseChoice
   | { kind: "race"; choice: Extract<FourDayMutation, {kind: "accept"}>; unavailable: DateOnly[]; history: HistoryAnswer[] }
   | Extract<FourDayMutation, {kind: "apply"}>;
@@ -36,6 +38,8 @@ export interface PersonalFourDay {
   revision: number;
   base: BaseChoice | null;
   race: SavedFourDayPlan | null;
+  unavailable?: DateOnly[];
+  dateChanges?: FourDayDateChange[];
 }
 
 function validBase(value: unknown): value is BaseChoice {
@@ -49,6 +53,7 @@ function validBase(value: unknown): value is BaseChoice {
 
 export function isPersonalDecision(value: unknown): value is PersonalDecision {
   if (!value || typeof value !== "object" || !("kind" in value)) return false;
+  if (isFourDayDateChange(value)) return true;
   if (value.kind === "apply") return isFourDayMutation(value);
   if (value.kind === "base") return validBase(value);
   return value.kind === "race" && Object.keys(value).length === 4 &&
@@ -63,8 +68,28 @@ export function decodePersonalFourDay(input: unknown): PersonalFourDay {
       !("revision" in input) || typeof input.revision !== "number" || !Number.isSafeInteger(input.revision) || input.revision < 1 ||
       !("base" in input) || !(input.base === null || validBase(input.base)) || !("race" in input) ||
       (!input.race && !input.base)) throw new Error("Invalid personal calendar.");
-  return { version: personalVersion, revision: input.revision, base: input.base,
-    race: input.race === null ? null : decodeSavedFourDayPlan(input.race) };
+  const race = input.race === null ? null : decodeSavedFourDayPlan(input.race);
+  const plan: PersonalFourDay = { version: personalVersion, revision: input.revision, base: input.base, race };
+  if ("unavailable" in input || "dateChanges" in input) {
+    const unavailable = "unavailable" in input ? input.unavailable : [];
+    const changes = "dateChanges" in input ? input.dateChanges : [];
+    if (!race || !Array.isArray(unavailable) || unavailable.length > 140 || !Array.from(unavailable).every(isDateOnly) ||
+        !Array.isArray(changes) || changes.length > 19 * 3 || changes.length + race.revision > input.revision ||
+        !Array.from(changes).every(isFourDayDateChange)) {
+      throw new Error("Invalid date choices.");
+    }
+    const calendar = restoreFourDayCalendar(race);
+    if (calendar.weeks.some(week => week.dates.some(date => unavailable.includes(date)))) {
+      throw new Error("The accepted calendar includes an unavailable date.");
+    }
+    plan.unavailable = unavailable;
+    plan.dateChanges = [];
+    for (const change of changes) {
+      checkDateChange(calendar, change, plan.dateChanges, unavailable);
+      plan.dateChanges.push(change);
+    }
+  }
+  return plan;
 }
 
 export function patternIssue(facts: FourDayFacts) {

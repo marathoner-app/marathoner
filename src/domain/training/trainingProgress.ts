@@ -1,6 +1,6 @@
 import { calculateTotalDistance, getRunLocalDate } from "./calculations";
 import type { DateOnly } from "./dates";
-import { isOptionalFiveDayRun } from "./developmentWeekIds";
+import { isOptionalFiveDayRun, isPlannedSkip } from "./developmentWeekIds";
 import { addDays } from "./rehearsalWeekCalendar";
 import type { CompletedRun, PlannedWorkout, TrainingPlan } from "./types";
 import type { DistanceUnit } from "./units";
@@ -49,7 +49,8 @@ export function trainingProgress(
   const outcomes = scheduled.map(workout => {
     const run = linkedRun(workout, runs);
     const result = run && workoutResult(workout, run, unit);
-    const label = workout.status === "skipped" ? "skipped"
+    const label = isPlannedSkip(workout) ? "planned skip"
+      : workout.status === "skipped" ? "skipped"
       : result?.outcome === "shortened" ? "shortened"
       : result?.outcome === "as_planned" ? "as planned"
       : "unconfirmed";

@@ -15,7 +15,7 @@ function periodLabel({ start, end }: TrainingProgress["current"]) {
 }
 
 function planCounts(outcomes: TrainingProgress["outcomes"]) {
-  return ["as planned", "shortened", "skipped", "unconfirmed"].flatMap(label => {
+  return ["as planned", "shortened", "planned skip", "skipped", "unconfirmed"].flatMap(label => {
     const count = outcomes.filter(item => item.label === label).length;
     return count ? [count + " " + label] : [];
   }).join(" · ");

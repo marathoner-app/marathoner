@@ -2,13 +2,14 @@ import { createHash } from 'node:crypto'
 import { HttpsError } from 'firebase-functions/v2/https'
 import type { DocumentReference, Transaction } from 'firebase-admin/firestore'
 import { canonicalJson } from '../../src/domain/materialCommands/contract.js'
-import { createDateOnly, dateOnlyInTimeZone, isDateOnly, isIanaTimeZone } from '../../src/domain/training/dates.js'
-import { developmentWeekPlanIds as ids, developmentWeekWorkoutId } from '../../src/domain/training/developmentWeekIds.js'
-import { nextFourDayPlan, type SavedFourDayPlan } from '../../src/domain/training/fourDayAccountPlan.js'
+import { createDateOnly, dateOnlyInTimeZone, isDateOnly, isIanaTimeZone, type DateOnly } from '../../src/domain/training/dates.js'
+import { developmentWeekPlanIds as ids, developmentWeekWorkoutId, plannedSkipNotes } from '../../src/domain/training/developmentWeekIds.js'
+import { nextFourDayPlan, restoreFourDayCalendar, type SavedFourDayPlan } from '../../src/domain/training/fourDayAccountPlan.js'
 import {
   baseIssue, baseOutings, decodePersonalFourDay, fourDayOutings, isPersonalDecision, personalComparison, patternIssue,
   personalVersion, withinLimits, type FourDayFacts, type PersonalDecision, type PersonalFourDay,
 } from '../../src/domain/training/fourDayPersonal.js'
+import { checkDateChange, datedOuting, type FourDayDateChange } from '../../src/domain/training/fourDayDateChange.js'
 import { addDays, isWeekday, scheduleWeekdays } from '../../src/domain/training/rehearsalWeekCalendar.js'
 import { METERS_PER_MILE } from '../../src/domain/training/units.js'
 import { plannedWorkoutFromAdminDocument } from './firestoreCompletedRunDocuments.js'
@@ -67,7 +68,8 @@ export async function readFourDayFacts(tx: Transaction, owner: DocumentReference
       : runs.some(run => run.unusualPain) ? 'Pause and follow up on the symptoms you recorded before changing your training.'
       : null,
   }
-  const digest = createHash('sha256').update(canonicalJson([facts, profile.timeZone, runs.map(run =>
+  const activeRevision = current?.race ? (await tx.get(owner.collection('planState').doc('active'))).get('activePlanRevision') : null
+  const digest = createHash('sha256').update(canonicalJson([facts, profile.timeZone, activeRevision ?? null, runs.map(run =>
     [run.id, run.updatedAt, run.distance, run.plannedWorkoutPlanId ?? null, run.plannedWorkoutId ?? null])])).digest('hex')
   return { ...facts, digest }
 }
@@ -96,6 +98,42 @@ async function applyChange(tx: Transaction, owner: DocumentReference, now: Date,
   store.advanceRevision()
 }
 
+async function applyDateChange(tx: Transaction, owner: DocumentReference, now: Date, race: SavedFourDayPlan,
+  changes: FourDayDateChange[], unavailable: DateOnly[], decision: FourDayDateChange) {
+  const { week } = checkDateChange(restoreFourDayCalendar(race), decision, changes, unavailable)
+  const store = await openMarathonPlan(tx, owner, now, ids.fourMarathon, ids.fourMarathon)
+  const monday = addDays(createDateOnly(week.dates[0]), -1)
+  const id = developmentWeekWorkoutId(decision.date)
+  const [scheduled, linked, runs] = await Promise.all([
+    tx.get(store.workouts.where('scheduledDate', '>=', monday).where('scheduledDate', '<=', week.dates[3])),
+    tx.get(owner.collection('runs').where('plannedWorkoutId', '==', id)),
+    readWeekRuns(tx, owner, monday),
+  ])
+  if (linked.docs.some(doc => doc.get('plannedWorkoutPlanId') === ids.fourMarathon) || runs.some(run => {
+    const date = dateOnlyInTimeZone(new Date(run.startedAt), run.timeZone)
+    return date === decision.date || (decision.kind === 'move' && date === decision.to)
+  })) stop('A run is already recorded. Review Track before changing this workout.')
+
+  // Validate the whole week before changing one document. Another day may
+  // already be complete, but a new or displaced neighbor can invalidate spacing.
+  const expected = fourDayOutings(race).filter(run => run.week === week.number)
+  if (scheduled.size !== expected.length) stop('Your week changed. Reopen Plan.')
+  for (const run of expected) {
+    const slot = datedOuting(run.date, changes)
+    const doc = scheduled.docs.find(item => item.id === developmentWeekWorkoutId(run.date))
+    const saved = doc && plannedWorkoutFromAdminDocument(doc.id, doc.data())
+    if (!saved || saved.userId !== owner.id || saved.planId !== ids.fourMarathon ||
+        saved.scheduledDate !== slot.date || saved.phase !== 'marathon_training' || saved.kind !== 'run' ||
+        saved.purpose !== run.purpose || saved.targetDistance !== run.targetDistance || saved.targetDuration !== undefined ||
+        (slot.skipped ? saved.status !== 'skipped' || saved.notes !== plannedSkipNotes : saved.status === 'skipped') ||
+        (run.date === decision.date && saved.status !== 'planned')) stop('Your week changed. Reopen Plan.')
+  }
+  const fields = decision.kind === 'move' ? { scheduledDate: decision.to } : { status: 'skipped', notes: plannedSkipNotes }
+  tx.update(store.workouts.doc(id), { ...fields, updatedAt: store.timestamp })
+  tx.update(store.plan, { updatedAt: store.timestamp })
+  store.advanceRevision()
+}
+
 async function approve(tx: Transaction, owner: DocumentReference, now: Date, previous: PersonalFourDay | null,
   facts: FourDayFacts, decision: PersonalDecision): Promise<PersonalFourDay> {
   if (facts.hold) stop(facts.hold)
@@ -119,14 +157,23 @@ async function approve(tx: Transaction, owner: DocumentReference, now: Date, pre
     const race = nextFourDayPlan(null, choice, facts.today)
     const store = await openMarathonPlan(tx, owner, now, ids.fourMarathon, base ? ids.fourBase : null)
     await store.start('Four-day marathon', addDays(createDateOnly(race.raceDate), -139), fourDayOutings(race))
-    return { version: personalVersion, revision, base, race }
+    return { version: personalVersion, revision, base, race, unavailable, dateChanges: [] }
   }
-  if (!previous?.race || patternIssue(facts) || !withinLimits(previous.race, decision.minuteLimits, decision.proposedMiles, decision.secondsPerMile)) {
+  if (!previous?.race || patternIssue(facts)) stop('Review your accepted calendar and available days.')
+  const changes = previous.dateChanges ?? []
+  if (decision.kind !== 'apply') {
+    if (decision.date <= facts.today) stop('Choose a future workout.')
+    await applyDateChange(tx, owner, now, previous.race, changes, previous.unavailable ?? [], decision)
+    return { ...previous, revision, dateChanges: [...changes, decision] }
+  }
+  const week = restoreFourDayCalendar(previous.race).weeks.find(w => w.number === decision.weekNumber)
+  if (changes.some(edit => week?.dates.includes(edit.date))) stop('This week already has a date change.')
+  if (!withinLimits(previous.race, decision.minuteLimits, decision.proposedMiles, decision.secondsPerMile)) {
     stop('Review the accepted calendar and its time limits.')
   }
   const race = nextFourDayPlan(previous.race, decision, facts.today)
   await applyChange(tx, owner, now, previous.race, race, decision.weekNumber)
-  return { version: personalVersion, revision, base, race }
+  return { ...previous, revision, race }
 }
 
 export async function executeFourDayTraining(call: RehearsalPlanCall) {
