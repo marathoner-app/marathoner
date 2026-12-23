@@ -1,3 +1,4 @@
+import { WorkoutReview } from "./WorkoutReview";
 import { isOptionalFiveDayRun } from "../domain/training/developmentWeekIds";
 import {
   useEffect,
@@ -1316,7 +1317,7 @@ export default function ShoeTracker({
                             Imported from {importSource}
                           </p>
                         )}
-                        {isImported && matchedWorkout && (
+                        {matchedWorkout && (
                           <p className="imported-run-match">
                             Matched to {matchedWorkout.scheduledDate}: {workoutName(
                               matchedWorkout,
@@ -1334,6 +1335,8 @@ export default function ShoeTracker({
                           {run.averageHeartRateBpm !== undefined && <div><dt>Average heart rate</dt><dd>{run.averageHeartRateBpm} bpm</dd></div>}
                           {run.maximumHeartRateBpm !== undefined && <div><dt>Maximum heart rate</dt><dd>{run.maximumHeartRateBpm} bpm</dd></div>}
                         </dl>
+                        {matchedWorkout && <WorkoutReview key={matchedWorkout.id} workout={matchedWorkout} run={run}
+                          unit={distanceUnit} update={onUpdateRun} disabled={pending} />}
                         {renderFeedback({ kind: "run", id: run.id })}
                         {run.notes !== undefined && (
                           <p className="run-notes"><strong>Notes:</strong> {run.notes}</p>

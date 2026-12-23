@@ -1,4 +1,5 @@
-import { useTrainingCheck } from "./trainingCheckContext";
+import { assessmentLabels } from "../domain/training/workoutOutcome";
+import { assessmentKey, useTrainingCheck } from "./trainingCheckContext";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { DateOnly } from "../domain/training/dates";
 import { fiveDayReviewMiles as miles, type FiveDayOutingEvidence, type FiveDayWeekMutation } from "../domain/training/fiveDayWeekEvidence";
@@ -98,7 +99,7 @@ function ReviewOuting(props: OutingProps) {
             onClick={() => save({kind: "confirm", weekStart, date, runId: run.runId})}>Use this run for {name}</button>
           : <span>Linked to another planned workout</span>}
       </li>)}</ul>}
-      {outing.status !== "skipped" && <button type="button" onClick={() => save({kind: "skip", weekStart, date})}>Mark {name} as skipped</button>}
+      {!outing.workoutAssessment && outing.status !== "skipped" && <button type="button" onClick={() => save({kind: "skip", weekStart, date})}>Mark {name} as skipped</button>}
       {outing.creditedFromTrack && <p>Track linked this run to the scheduled workout.</p>}
       {creditedRunId && <p>Changing the match also clears this outing’s effort and recovery reports.</p>}
       {!outing.creditedFromTrack && (outing.status !== "unreported" || outing.needsReview) && <button type="button"
@@ -112,8 +113,14 @@ function EvidenceDetails({ evidence, save, busy, selectedDate, selectDate, allow
   evidence: Snapshot; save: Save; busy: boolean; allowsWeekReport: boolean; selectedDate: DateOnly | null; selectDate: (date: DateOnly | null) => void;
 }) {
   const direct = Boolean(useTrainingCheck());
+  const waiting = (day: FiveDayOutingEvidence) => {
+    const run = day.candidates.find(candidate => candidate.runId === day.creditedRunId);
+    return !day.workoutAssessment && day.creditedFromTrack && run && miles.format(run.miles) !== miles.format(day.plannedMiles)
+      && run.miles < day.plannedMiles;
+  };
+  const pendingCount = evidence.days.filter(waiting).length;
   return <>
-    <p><strong>{evidence.requiredCompleted}/{evidence.days.length} prescribed runs completed</strong></p>
+    <p><strong>{evidence.requiredCompleted - pendingCount}/{evidence.days.length} prescribed runs completed</strong></p>
     <p>{miles.format(evidence.actualMiles)} recorded miles, including {miles.format(evidence.optionalMiles)} optional miles.</p>
     <p>{allowsWeekReport ? "Confirm the prescribed outings. You can report how the week felt once below and open any outing to record an exception." : "Choose an outing to review its recorded runs and report how it felt."}</p>
     <details open={!direct || evidence.days.some(day => day.needsReview || day.status === "unreported")}><summary>Review individual outings</summary>
@@ -130,7 +137,7 @@ function EvidenceDetails({ evidence, save, busy, selectedDate, selectDate, allow
             <time dateTime={outing.date}>{dateText(outing.date)}</time>
           </th>
           <td>{miles.format(outing.plannedMiles)} mi</td><td>{miles.format(outing.recordedMiles)} mi</td>
-          <td>{outcomes[outing.status]}{pending && <small>{pending}</small>}</td>
+          <td>{waiting(outing) ? "Matched" : outing.workoutAssessment ? assessmentLabels[outing.workoutAssessment] : outcomes[outing.status]}{pending && <small>{pending}</small>}</td>
         </tr>
           {selected && <tr><td colSpan={4} id={editorId}>
             <ReviewOuting outing={outing} weekStart={evidence.weekStart} save={save} busy={busy} draft={draft} setDraft={setDraft} />
@@ -159,6 +166,8 @@ export default function InternalFiveDayWeekCheck({ client, weekStart, renderDeci
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const editing = busy || draft !== null;
+  // The linked run can be reassessed without changing the weekly report revision.
+  const answers = assessmentKey(shared);
   useEffect(() => {
     if (!open) return;
     let current = true;
@@ -170,7 +179,7 @@ export default function InternalFiveDayWeekCheck({ client, weekStart, renderDeci
       if (current) setState({status: "error", message: "Could not load this account’s weekly activity. Try refreshing."});
     });
     return () => { current = false; };
-  }, [open, attempt, client, weekStart]);
+  }, [open, attempt, client, weekStart, answers]);
   function refresh() {
     shared?.reportUnconfirmedSave?.(false);
     setDraft(null);

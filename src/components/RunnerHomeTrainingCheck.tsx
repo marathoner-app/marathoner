@@ -1,3 +1,4 @@
+import { WeekReview } from "./WorkoutReview";
 import { lazy, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { dateOnlyInTimeZone, type DateOnly } from "../domain/training/dates";
 import { isTwoDayTestFlightAccount } from "../domain/training/testFlightRunnerAccounts";
@@ -45,7 +46,7 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
     window.addEventListener("focus", refresh);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
-  const { lastDate, linkedMinutes } = useMemo(() => weeklyReviewEvidence(ownerId, plan?.id ?? null, training.workouts, training.runs),
+  const { lastDate, linkedMinutes, assessments } = useMemo(() => weeklyReviewEvidence(ownerId, plan?.id ?? null, training.workouts, training.runs),
     [ownerId, plan?.id, training.workouts, training.runs]);
   if (!profile) return fallback;
   const base = training.workouts.some(w => w.planId === plan?.id && w.phase === "base_building" && w.scheduledDate === lastDate);
@@ -71,13 +72,20 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
     const adjusting = scheduling && !practiceOnly;
     const due = adjusting ? Boolean(lastDate && today < addDays(lastDate, -12))
       : review ? Boolean(review.due && today >= review.due) : !plan || Boolean(lastDate && today >= lastDate);
+    const reviewEnd = review?.due ?? lastDate;
+    const reviewWeek = !practice && plan && !adjusting ? (end: DateOnly) =>
+      <WeekReview unit={profile.preferredDistanceUnit ?? "mile"} update={training.updateRun} disabled={!ready || !training.canWrite}
+        end={end} runs={training.runs} workouts={training.workouts.filter(w => w.userId === ownerId && w.planId === plan.id)} />
+      : undefined;
     const check = <PathwayTrainingCheck
           startAfterSetup={!reviewing && ready ? startAfterSetup : undefined}
           backLabel={practiceOnly ? "Back to Plan" : "Back to Home"} onDismiss={refresh}
           title={adjusting ? "Need to adjust a week?" : reviewing ? "How did your week go?" : "Your first training week"}
           copy={adjusting ? "Compare one week around a busy day. The rest of your plan stays the same." : practice ? "Practice calendar · " + cues[path] : plan ? cues[path] : "Review a week built around your starting point and the days you can run."}
           action={adjusting ? "Review a schedule conflict" : reviewing ? "Review my week" : "Review my starting week"} available={due && !updating && (path !== "five-days" || fiveDayReviewAvailable)} reviewKey={path + "/" + (review?.due ?? lastDate ?? "start") + (fourDays ? "/" + (training.activePlanState?.activePlanRevision ?? 0) : "")}
-          evidence={{ days: profile.availableTrainingDays ?? [], linkedMinutes: practice ? new Map() : linkedMinutes }}>
+          evidence={{ days: profile.availableTrainingDays ?? [], linkedMinutes: practice ? new Map() : linkedMinutes,
+            assessments: practice ? undefined : assessments, reviewWeek }}>
+          {path !== "marathon" && reviewEnd && reviewWeek?.(reviewEnd)}
           {/* The five- and seven-day forms announce their own saving status. */}
           {!ready && !(updating && (path === "five-days" || path === "seven-days")) && <div role="status">{updating ? "Saving your week…" : "Waiting for your current training week…"}
             {!updating && <button type="button" onClick={() => void training.reload()}>Retry loading training</button>}</div>}

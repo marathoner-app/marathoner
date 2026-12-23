@@ -4,7 +4,7 @@ import { maintenanceFit, maintenanceOutings, type SevenDayChoice, type SevenDayR
 import { milesToMeters } from "../domain/training/units";
 import { loadMaintenance, saveMaintenance } from "../services/sevenDayMaintenanceClient";
 import { PublishWeekContext } from "../training/usePublishedWeek";
-import { TrainingCheckContext, useTrainingCheck } from "./trainingCheckContext";
+import { assessmentKey, TrainingCheckContext, useTrainingCheck } from "./trainingCheckContext";
 import "./FirstBaseWeekRehearsal.css";
 import "./InternalFiveDayAccountWeek.css";
 
@@ -16,6 +16,8 @@ function Review({ review, fiveDays, busy, accept }: {
 }) {
   const check = useTrainingCheck();
   const { plan, start, digest } = review;
+  const shortened = plan ? maintenanceOutings(plan.accepted.start).filter(run =>
+    review.completed.includes(run.day) && check?.assessments?.get(run.date) === "shortened").length : 0;
   const [compare, setCompare] = useState(false);
   const [choice, setChoice] = useState<SevenDayChoice>({
     start, digest, confirmed: false, recovery: null, missedForTravel: false,
@@ -35,7 +37,7 @@ function Review({ review, fiveDays, busy, accept }: {
     <fieldset className="five-day-start" disabled={busy}>
       <legend>{plan ? "Your week in Track" : "Keep your seven days"}</legend>
       {plan ? <>
-        <p><strong>{review.completed.length}/7 runs completed · {review.actualMiles} mi recorded</strong></p>
+        <p><strong>{shortened ? `${review.completed.length - shortened} as planned, ${shortened} shortened` : `${review.completed.length}/7 runs completed`} · {review.actualMiles} mi recorded</strong></p>
         {missed.length > 0 && <p>Missing in Track · {missed.map(dayName).join(", ")}. Check your log first. No catch-up miles.</p>}
         {missed.length === 1 && <label><input type="checkbox" checked={choice.missedForTravel}
           onChange={e => setChoice({ ...choice, missedForTravel: e.target.checked })} /> I missed this run for travel.</label>}
@@ -96,6 +98,7 @@ function Review({ review, fiveDays, busy, accept }: {
 export default function SevenDayTraining({ ownerId, fiveDays }: { ownerId: string; fiveDays: ReactNode }) {
   const publish = useContext(PublishWeekContext);
   const check = useTrainingCheck();
+  const assessments = assessmentKey(check);
   const [attempt, setAttempt] = useState(0);
   const [review, setReview] = useState<SevenDayReview>();
   const [error, setError] = useState("");
@@ -106,7 +109,7 @@ export default function SevenDayTraining({ ownerId, fiveDays }: { ownerId: strin
     loadMaintenance(ownerId).then(data => { if (active) setReview(data); },
       () => { if (active) setError("Couldn’t load your week."); });
     return () => { active = false; };
-  }, [ownerId, attempt]);
+  }, [ownerId, attempt, assessments]);
 
   async function save(choice: SevenDayChoice) {
     if (!review || saving.current) return;
@@ -131,5 +134,5 @@ export default function SevenDayTraining({ ownerId, fiveDays }: { ownerId: strin
     }}>Reload review</button>
   </div>;
   if (!review) return <p role="status">Loading your routine…</p>;
-  return <Review review={review} fiveDays={fiveDays} busy={busy} accept={choice => void save(choice)} />;
+  return <Review key={review.digest} review={review} fiveDays={fiveDays} busy={busy} accept={choice => void save(choice)} />;
 }

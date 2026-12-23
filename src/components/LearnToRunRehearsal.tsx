@@ -289,8 +289,13 @@ function CheckIn({
   onCancel: () => void;
 }) {
   const evidence = useTrainingCheck();
-  const allLinked = current.week.workouts.every(({ date }) => (evidence?.linkedMinutes.get(date) ?? 0) * 60 >= current.week.totalSeconds);
-  const [completion, setCompletion] = useState<LearnToRunFeedback["completion"] | "">(allLinked ? "all" : "");
+  const allLinked = current.week.workouts.every(({ date }) => {
+    const answer = evidence?.assessments?.get(date);
+    return answer ? answer === "as_planned" : (evidence?.linkedMinutes.get(date) ?? 0) * 60 >= current.week.totalSeconds;
+  });
+  const shortened = current.week.workouts.some(({ date }) => evidence?.assessments?.get(date) === "shortened");
+  const [chosenCompletion, setCompletion] = useState<LearnToRunFeedback["completion"] | "">();
+  const completion = chosenCompletion ?? (allLinked ? "all" : shortened ? "incomplete" : "");
   const [feeling, setFeeling] = useState<LearnToRunFeedback["feeling"] | "">("");
   const [repeatable, setRepeatable] = useState("");
   const [safety, setSafety] = useState<LearnToRunFeedback["safety"] | "">("");

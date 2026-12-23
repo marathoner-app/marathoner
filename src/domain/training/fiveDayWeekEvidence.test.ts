@@ -51,6 +51,31 @@ function confirmAll(records: readonly CompletedRun[]) {
 }
 
 describe("Training Check for the full approved five-day week", () => {
+  it("credits the linked activity once and keeps a shortened outing separate from a missed or full one", () => {
+    const runs = required.map(({ run, date }) => ({ ...run, plannedWorkoutPlanId: developmentWeekPlanIds.fiveDay,
+      plannedWorkoutId: developmentWeekWorkoutId(date) }));
+    const early: CompletedRun = { ...runs[4], distance: milesToMeters(6), workoutAssessment: "shortened",
+      importProvider: "garmin_connect", updatedAt: createUtcDateTime("2027-01-17T14:00:00Z") };
+    const feedback = apply(training, runs, {}, { weekStart, date: required[4].date, kind: "feedback",
+      runId: early.id, effort: "manageable", recovery: "recovered" });
+    const evidence = summarize(training, [...runs, early, runs[4]], feedback);
+    expect(evidence.actualMiles).toBeCloseTo(22, 2);
+    expect(evidence.requiredCompleted).toBe(4);
+    expect(evidence.days[4]).toMatchObject({ creditedRunId: early.id, workoutAssessment: "shortened",
+      effort: "manageable", recovery: "recovered" });
+    const answers = { ...initialFiveDayNextWeekAnswers, weekFeel: "comfortable", wouldRepeat: true,
+      growDay: "tuesday", spacingWorks: true } as const;
+    const choice = evaluateFiveDayNextWeek(evidence, answers);
+    expect(choice.repeat).not.toBeNull();
+    expect(choice.increase).toBeNull();
+    const corrected = summarize(training, [...runs, { ...early, workoutAssessment: "as_planned" }], feedback);
+    expect(corrected.requiredCompleted).toBe(5);
+    expect(corrected.actualMiles).toBe(evidence.actualMiles);
+    expect(evaluateFiveDayNextWeek(corrected, answers).repeat).not.toBeNull();
+    const pain = summarize(training, [...runs, { ...early, unusualPain: true }], feedback);
+    expect(evaluateFiveDayNextWeek(pain, answers).repeat).toBeNull();
+  });
+
   it.each([
     [0, false, 5, 30],
     [1, false, 5, 32],

@@ -26,6 +26,28 @@ When a completed run references a planned workout, it retains both the plan ID
 and workout ID. Workouts are stored beneath plans, so this pair identifies the
 workout directly without searching every plan.
 
+## Matched workouts and shortened outings
+
+Track records the actual distance and duration once. A workout marked
+`completed` with a completion guard has a linked activity. The optional
+`workoutAssessment` on that run records the runner’s answer about this match.
+Only the runner can choose `shortened` or `as_planned`. The run update transaction
+checks the owner, existing link, guard and versions. Unlinking or moving the
+run clears the answer. Editing the same activity preserves it. Imports retain
+provider measurements. A retry uses the original command receipt.
+
+Existing links keep their credit without a migration. For a unique match,
+meeting the prescribed time or distance counts, including a recovery target.
+A difference at the displayed mileage precision invites review and leaves the
+link intact. Neither a short measurement nor a missing record establishes a
+miss. An explicitly skipped workout stays separate from an unanswered one.
+Optional runs add actual miles but do not increase the required workout count.
+
+Training Check uses the answer alongside the recorded amounts. A shortened
+outing counts toward actuals and is separate from full completions. Prior
+reports and safety answers remain available. The answer does not schedule
+make-up work or authorize a change to future targets.
+
 ## Canonical representations
 
 | Concept | Domain representation | Reason |

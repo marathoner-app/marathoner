@@ -4,7 +4,7 @@ import { developmentWeekPlanIds, developmentWeekWorkoutId } from "./developmentW
 import { startingMiles, restoreFiveDayAccountWeek, type SavedFiveDayAccountWeek } from "./fiveDayAccountWeek.js";
 import { isCompletedRunIdValue } from "./identifiers.js";
 import { addDays } from "./rehearsalWeekCalendar.js";
-import type { CompletedRun, PerceivedEffort, Weekday } from "./types.js";
+import type { CompletedRun, PerceivedEffort, Weekday, WorkoutAssessment } from "./types.js";
 import { METERS_PER_MILE } from "./units.js";
 
 // Keep credited activity distances and target comparisons at the precision shown in Training Check.
@@ -49,6 +49,7 @@ export interface FiveDayOutingEvidence extends Feedback {
   readonly recordedMiles: number;
   readonly candidates: readonly (RecordedOuting & { readonly eligible: boolean })[];
   readonly creditedRunId: string | null;
+  readonly workoutAssessment?: WorkoutAssessment;
   /** A durable Track link credited this outing without a separate Training Check report. */
   readonly creditedFromTrack?: true;
   readonly needsReview: boolean;
@@ -182,12 +183,14 @@ function summarizeOuting(
       && other.resolution.runId === runId);
     if (!assignedElsewhere) credited = candidates.find(run => run.runId === runId);
   }
+  const assessment = linked.find(run => run.id === credited?.runId)?.workoutAssessment;
   const effort = credited ? report?.effort ?? null : null;
   let status: FiveDayOutingEvidence["status"] = "unreported";
   if (report?.resolution.kind === "skipped") status = "skipped";
   if (credited) status = effort === "unusually_hard" ? "completed_unusually_hard" : "completed";
   return {
     day, date, plannedMiles, recordedMiles: sumMiles(runs), candidates, creditedRunId: credited?.runId ?? null,
+    ...(assessment && { workoutAssessment: assessment }),
     ...(!report && credited ? { creditedFromTrack: true as const } : {}),
     needsReview: confirmed !== null && !credited, status, effort, recovery: credited ? report?.recovery ?? null : null,
   };
@@ -237,7 +240,7 @@ export function summarizeScheduledFiveDays(
   return {
     ...(pace === undefined ? {} : { elapsedMinutesPerMile: pace }),
     weekStart: week.startDate, plannedWeekMiles: week.totalMiles, goalWeeklyMiles: 30,
-    days, requiredCompleted: days.filter(day => day.creditedRunId !== null).length,
+    days, requiredCompleted: days.filter(day => day.creditedRunId !== null && day.workoutAssessment !== "shortened").length,
     actualMiles: sumMiles(Array.from(byDate.values()).flat()), optionalMiles: optionalMeters / METERS_PER_MILE, optionalRuns: optionalRuns.sort(compareOutings),
   };
 }
@@ -298,6 +301,8 @@ export function isOutingFeedbackEvidence(value: Record<string, unknown>, date: D
   if (typeof value.needsReview !== "boolean" || !isEffort(value.effort) || !isRecovery(value.recovery)
     || !Array.isArray(value.candidates) || !value.candidates.every(entry => isRecordedOuting(entry)
       && entry.date === date && "eligible" in entry && typeof entry.eligible === "boolean")) return false;
+  if (value.workoutAssessment !== undefined && (value.creditedRunId === null ||
+    (value.workoutAssessment !== "shortened" && value.workoutAssessment !== "as_planned"))) return false;
   if (value.creditedFromTrack !== undefined && (value.creditedFromTrack !== true || value.creditedRunId === null
     || value.effort !== null || value.recovery !== null)) return false;
   if (value.creditedRunId === null) {
@@ -340,7 +345,7 @@ function isWeekEvidence(value: unknown): value is FiveDayWeekEvidence {
     const recordedMeters = countOutings(row.candidates, [date]);
     if (recordedMeters === null || recordedMeters !== Math.round(row.recordedMiles * METERS_PER_MILE)) return false;
     meters += recordedMeters;
-    if (row.creditedRunId !== null) completed++;
+    if (row.creditedRunId !== null && row.workoutAssessment !== "shortened") completed++;
   }
   return value.requiredCompleted === completed && meters === Math.round(value.actualMiles * METERS_PER_MILE);
 }

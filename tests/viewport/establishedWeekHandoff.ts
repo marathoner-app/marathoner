@@ -34,7 +34,7 @@ async function approveLastWeek(email: string) {
   } finally { await deleteApp(app); }
 }
 
-export async function checkEstablishedWeekHandoff(page: Page) {
+async function prepareElapsedWeek(page: Page) {
   const see = expect.configure({ timeout: 15_000 });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await see(page.getByRole("table", { name: "Your five-day starting schedule" })).toBeVisible();
@@ -53,6 +53,47 @@ export async function checkEstablishedWeekHandoff(page: Page) {
   await page.getByLabel("Shoe name", {exact: true}).fill("Everyday shoes");
   await button("Add shoe").click();
   await page.getByRole("link", { name: "Return to logging" }).click();
+  return { week, today, required };
+}
+
+export async function checkShortenedRun(page: Page) {
+  const see = expect.configure({ timeout: 15_000 });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const { required } = await prepareElapsedWeek(page);
+  await logOutings(page, "development-five-day", required.map((day, i) => i === 4 ? { ...day, miles: 6 } : day));
+  await see(page.locator(".workout-review summary")).toContainText("6 of 9 mi · Matched");
+  await button("Home").click();
+  await button("Review my week").click();
+  const summary = page.getByRole("region", { name: "Matched workouts" });
+  await see(summary).toContainText("4 as planned, 1 matched");
+  await button("Shortened").click();
+  await see(summary).toContainText("4 as planned, 1 shortened");
+  const review = page.getByRole("region", { name: "Weekly Training Check" });
+  await see(review).toContainText("4/5 prescribed runs completed");
+  await see(review).toContainText("22 recorded miles");
+  await page.reload();
+  await button("Plan").click();
+  const plan = page.locator(".plan-container");
+  await see(plan).toContainText("4 as planned, 1 shortened");
+  await see(plan.getByRole("button", { name: /6 of 9 mi.*Shortened/ })).toBeVisible();
+  await button("Track").click();
+  const match = page.locator(".workout-review summary").filter({ hasText: "6 of 9 mi" });
+  await see(match).toContainText("Shortened");
+  await match.click();
+  await button("As planned").click();
+  await see(match).toContainText("As planned");
+  await page.reload();
+  await button("Home").click();
+  await button("Review my week").click();
+  await see(review).toContainText("5/5 prescribed runs completed");
+  await see(review).toContainText("22 recorded miles");
+  await see(summary).toContainText("5 as planned");
+}
+
+export async function checkEstablishedWeekHandoff(page: Page) {
+  const see = expect.configure({ timeout: 15_000 });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const { week, today, required } = await prepareElapsedWeek(page);
   const form = page.getByRole("form", {name: "Log a completed run"});
   await logOutings(page, "development-five-day", [{ date: week.startDate, miles: 2, optional: true }, ...required]);
   await button("Home").click();

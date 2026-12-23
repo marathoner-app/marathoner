@@ -1,3 +1,4 @@
+import { useTrainingCheck } from "./trainingCheckContext";
 import { formatTrainingMinutes } from "../domain/training/trainingMinutes";
 import { useEffect, useId, useRef, useState } from "react";
 import type { DateOnly } from "../domain/training/dates";
@@ -25,10 +26,12 @@ function CalendarDates({ taper, race, today }: { taper: DateOnly; race: DateOnly
 }
 
 function FinalOuting({ outing }: { outing: Extract<RemainingCalendarComparison, { status: "terminal" }>["finalOuting"] }) {
+  const minutes = useTrainingCheck()?.linkedMinutes.get(outing.date);
   const reports = {
     comfortable: `You reported completing all ${outing.targetMinutes} minutes comfortably.`,
     difficult: `You reported completing all ${outing.targetMinutes} minutes. It felt unusually hard and counts as completed.`,
-    partial: "You reported completing part of this outing. The actual minutes are unknown.",
+    partial: minutes === undefined ? "You reported completing part of this outing. The actual minutes are unknown."
+      : `Shortened · ${formatTrainingMinutes(minutes)} of ${outing.targetMinutes} min logged.`,
     travel_miss: "You reported missing this outing for travel.",
     missed: "You reported missing this outing.",
     unknown: "You have not reported the outcome of this outing.",

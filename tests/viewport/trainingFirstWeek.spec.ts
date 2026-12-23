@@ -7,7 +7,7 @@ import { checkReturnCalendar } from "./returnCalendar";
 import { checkTwoDayTravelWeek } from "./twoDayTravelWeek";
 import { acceptWeekWithDelayedCalendar, setCalendarDelivery } from "./acceptWeekWithDelayedCalendar";
 import { checkRunWalkBaseHandoff } from "./runWalkBaseHandoff";
-import { checkEstablishedWeekHandoff } from "./establishedWeekHandoff";
+import { checkEstablishedWeekHandoff, checkShortenedRun } from "./establishedWeekHandoff";
 import { expect, test, type Page } from "@playwright/test";
 import { prepareFiveDayEmulatorRunner } from "../../scripts/prepare-five-day-emulator-runner.mjs";
 import { checkBeginnerJourney } from "./undatedRunnerJourneys";
@@ -135,6 +135,12 @@ test("five-day marathon from personal setup through the first Training Check", a
   await checkFiveDayMarathon(page, () => completeEstablishedProfile(page, "12"));
 });
 
+test("a shortened match survives reload and correction without logging twice", async ({page}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await completeEstablishedProfile(page);
+  await checkShortenedRun(page);
+});
+
 test("an established runner logs a full elapsed week and approves the next week in the everyday app", async ({page}) => {
   await completeEstablishedProfile(page);
   await checkEstablishedWeekHandoff(page);
@@ -144,6 +150,11 @@ test("a beginner logs three weeks from first setup through the first base-week c
   await page.setViewportSize({ width: 390, height: 844 });
   test.setTimeout(180_000);
   await checkRunWalkBaseHandoff(page);
+});
+
+test("a shortened timed run can be corrected while the unlogged outing stays unanswered", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkTwoDayTravelWeek(page, true);
 });
 
 test("a two-day runner logs one outing, misses one for travel and keeps their usual week", async ({page}) => {

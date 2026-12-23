@@ -169,7 +169,7 @@ function missingChecks(evidence: FiveDayWeekEvidence, answers: FiveDayNextWeekAn
       else if (skip.affectsNextWeek) reasons.push(`The reason you skipped ${day} still affects next week. Revisit that day's schedule before accepting it.`);
     } else {
       const credited = outing.candidates.find(run => run.runId === outing.creditedRunId);
-      if (credited && credited.miles < outing.plannedMiles && formatMiles.format(credited.miles) !== formatMiles.format(outing.plannedMiles)) {
+      if (!outing.workoutAssessment && credited && credited.miles < outing.plannedMiles && formatMiles.format(credited.miles) !== formatMiles.format(outing.plannedMiles)) {
         reasons.push(`Your credited ${day} run covered ${formatMiles.format(credited.miles)} of ${outing.plannedMiles} planned miles. Review the distance you can comfortably repeat on that day before planning next week.`);
       }
       if (outing.recovery === "still_recovering" || (outing.effort === "unusually_hard" && !outing.recovery)) {
@@ -217,7 +217,9 @@ export function evaluateFiveDayNextWeek(evidence: FiveDayWeekEvidence, answers: 
   reasons.push(...optionalConflicts(repeat.startDate, answers.optionalDays, pace ?? null));
   reasons.push(...scheduleConflicts(repeat, answers));
   if (reasons.length) return { repeat: null, increase: null, reasons };
-  if (evidence.requiredCompleted < 5) {
+  if (evidence.days.some(day => day.workoutAssessment === "shortened")) {
+    reasons.push("You shortened a run. Your recorded miles count. You can review a repeat week without adding the remaining miles.");
+  } else if (evidence.requiredCompleted < 5) {
     reasons.push(`You completed ${evidence.requiredCompleted} of five prescribed runs. Your ${formatMiles.format(evidence.actualMiles)} recorded miles include ${formatMiles.format(evidence.optionalMiles)} optional miles. You can repeat the ${total}-mile week.`);
   }
   if (answers.weekFeel === "hard" || evidence.days.some(day => day.effort === "unusually_hard")) {

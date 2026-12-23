@@ -22,7 +22,7 @@ type Outcome = BaseWeekCheckAction["results"][number]["outcome"];
 const outcomes: Record<Outcome, string> = {
   comfortable: "Completed comfortably",
   difficult: "Completed, but felt unusually hard",
-  partial: "Did part of the outing",
+  partial: "Shortened",
   travel_miss: "Missed for travel",
   missed: "Missed for another reason",
   unknown: "Unsure",
@@ -142,11 +142,11 @@ interface CheckFormProps {
 }
 
 export function BaseWeekCheckForm({ savedRevision, opening, block, today, review, cancel, onReviewRoutine }: CheckFormProps) {
-  const recorded = useTrainingCheck()?.linkedMinutes;
+  const { linkedMinutes: recorded, assessments } = useTrainingCheck() ?? {};
   const account = useThreeDayCalendarAccount();
   const personal = account?.personal;
   const [compareRace, setCompareRace] = useState(false);
-  const [byDate, setByDate] = useState<Partial<Record<DateOnly, Outcome>>>({});
+  const [answers, setByDate] = useState<Partial<Record<DateOnly, Outcome>>>({});
   const [safety, setSafety] = useState<BaseWeekCheckAction["safety"] | "">("");
   const [choice, setChoice] = useState<BaseWeekCheckAction["choice"] | "">("");
   const [repeat, setRepeat] = useState("");
@@ -154,6 +154,10 @@ export function BaseWeekCheckForm({ savedRevision, opening, block, today, review
   const [optIn, setOptIn] = useState(false);
   const compareTarget = Boolean(block?.secondDayTargetMinutes) || optIn;
   const week = block?.week ?? opening;
+  const byDate: Partial<Record<DateOnly, Outcome>> = { ...answers };
+  for (const { date } of week.workouts) {
+    if (!answers[date] && assessments?.get(date) === "shortened") byDate[date] = "partial";
+  }
   const longer = week.workouts.find((outing) => outing.longer)!;
   const results = week.workouts.map(({ date }) => ({ date, outcome: byDate[date] ?? "unknown" }));
   const safetyHold = safety === "concern" || safety === "unknown";
@@ -254,7 +258,7 @@ export function BaseWeekCheckForm({ savedRevision, opening, block, today, review
             <select
               value={byDate[date] ?? ""}
               onChange={({ target }) => {
-                setByDate({ ...byDate, [date]: target.value as Outcome });
+                setByDate({ ...answers, [date]: target.value as Outcome });
                 clearChoice();
               }}
             >

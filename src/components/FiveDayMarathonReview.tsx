@@ -1,3 +1,4 @@
+import { assessmentKey, useTrainingCheck } from "./trainingCheckContext";
 import { useContext, useEffect, useRef, useState } from "react";
 import { isDateOnly, type DateOnly } from "../domain/training/dates";
 import {
@@ -163,6 +164,7 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
 }
 
 export default function FiveDayMarathonReview({ ownerId, today, answers }: { answers?: FiveDayNextWeekAnswers; ownerId: string; today: DateOnly }) {
+  const assessments = assessmentKey(useTrainingCheck());
   const publish = useContext(PublishWeekContext);
   const [attempt, setAttempt] = useState(0);
   const [review, setReview] = useState<RaceReview>();
@@ -175,7 +177,7 @@ export default function FiveDayMarathonReview({ ownerId, today, answers }: { ans
     loadFiveDayRace(ownerId).then(data => { if (active) setReview(data); },
       () => { if (active) setError("Couldn’t load your current schedule."); });
     return () => { active = false; };
-  }, [ownerId, attempt]);
+  }, [ownerId, attempt, assessments]);
 
   async function save(action: FiveDayRaceAction) {
     if (!review || saving.current) return;

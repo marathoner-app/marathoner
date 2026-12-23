@@ -13,7 +13,7 @@ import { displayOutingDuration, displayCalendarDate } from "./threeDayCalendarLa
 
 const outcomes: Record<ThreeDayTrainingOutcome, string> = {
   unknown: "Not reported", comfortable: "Completed as planned, comfortable",
-  difficult: "Completed as planned, unusually hard", partial: "Completed part of the outing",
+  difficult: "Completed as planned, unusually hard", partial: "Shortened",
   travel_miss: "Missed for travel", missed: "Missed for another reason",
 };
 
@@ -21,13 +21,17 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
   week: ThreeDayCalendarWeek; saved?: ThreeDayTrainingReport; state: ThreeDayTrainingState; today: DateOnly;
   calendar: SavedThreeDayCalendar; busy: boolean; resultHeading: RefObject<HTMLHeadingElement>; submit: (action: ThreeDayTrainingAction) => void;
 }) {
-  const logged = useTrainingCheck()?.linkedMinutes;
+  const { linkedMinutes: logged, assessments } = useTrainingCheck() ?? {};
   const askAboutRecovery = needsThreeDayRecoveryCheck(state, week.week);
-  const [report, setReport] = useState<ThreeDayTrainingReport>(() => ({
+  const [draft, setReport] = useState<ThreeDayTrainingReport>(() => ({
     week: week.week, safety: saved?.safety ?? "unknown",
     results: saved?.results ?? week.workouts.map(({ date }) => ({ date, outcome: "unknown" })),
     ...(askAboutRecovery && saved?.recovered !== undefined ? { recovered: saved.recovered } : {}),
   }));
+  const report: ThreeDayTrainingReport = saved ? draft : {
+    ...draft, results: draft.results.map(row => row.outcome === "unknown" && assessments?.get(row.date) === "shortened"
+      ? { ...row, outcome: "partial" } : row),
+  };
   const [showPreview, setShowPreview] = useState(Boolean(saved));
   const matchesSaved = saved?.safety === report.safety && (!askAboutRecovery || saved.recovered === report.recovered) &&
     report.results.every(row => saved.results.some(previous => previous.date === row.date && previous.outcome === row.outcome));
@@ -57,7 +61,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
           {logged?.has(run.date) && <small>From Track · {formatTrainingMinutes(logged.get(run.date)!)} min logged</small>}
           <select aria-label={`Outcome for ${date}`} aria-describedby={`${id}${run.date}-minutes ${id}${run.date}-role`} disabled={run.date > today}
             value={report.results.find(row => row.date === run.date)?.outcome ?? "unknown"}
-            onChange={event => change({ ...report, results: report.results.map(row => row.date === run.date ? {
+            onChange={event => change({ ...draft, results: draft.results.map(row => row.date === run.date ? {
               ...row, outcome: event.target.value as ThreeDayTrainingOutcome,
             } : row) })}>
             {Object.entries(outcomes).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
@@ -65,7 +69,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
         </label>;
       })}
       <label>Any pain or unusual symptoms?
-        <select value={report.safety} onChange={event => change({ ...report, safety: event.target.value as ThreeDayTrainingReport["safety"] })}>
+        <select value={report.safety} onChange={event => change({ ...draft, safety: event.target.value as ThreeDayTrainingReport["safety"] })}>
           <option value="unknown">Not reported</option>
           <option value="clear">No concerns</option>
           <option value="concern">Yes, I have a concern</option>
@@ -73,7 +77,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
       </label>
       {askAboutRecovery && <label>Do you feel back to your usual running?
         <select value={report.recovered === undefined ? "" : report.recovered ? "yes" : "no"} onChange={event => {
-          const next = { ...report };
+          const next = { ...draft };
           if (event.target.value) next.recovered = event.target.value === "yes"; else delete next.recovered;
           change(next);
         }}>
@@ -130,7 +134,8 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
 }) {
   const eligible = state.calendar.weeks.filter(week => week.phase !== "race" && week.startDate <= today);
   const [choice, setChoice] = useState<number | null>(null);
-  const direct = Boolean(useTrainingCheck());
+  const check = useTrainingCheck();
+  const direct = Boolean(check);
   const next = direct ? nextThreeDayReview(calendar.input, state, today) : undefined;
   const week = eligible.find(w => w.week === (choice ?? next?.week)) ?? eligible.at(-1);
   const [busy, setBusy] = useState(false);
@@ -167,6 +172,7 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
           {eligible.map(w => <option key={w.week} value={w.week}>Week {w.week} · {displayCalendarDate(w.startDate)}{state.reports.some(r => r.week === w.week) ? " · Saved report" : ""}</option>)}
         </select>
       </label>
+      {check?.reviewWeek?.(week.workouts[week.workouts.length - 1].date)}
       <WeeklyReport key={`${week.week}-${calendar.revision}-${today}`} week={week} saved={state.reports.find(r => r.week === week.week)}
         state={state} calendar={calendar} today={today} busy={busy} resultHeading={resultHeading} submit={action => void submit(action)} />
     </>}

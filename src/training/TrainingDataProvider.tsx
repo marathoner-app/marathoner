@@ -1,3 +1,4 @@
+import { assessmentForMatch } from "../domain/training/workoutOutcome";
 import {
   useCallback,
   useEffect,
@@ -244,6 +245,7 @@ function updatedRun(
 
   return {
     id: prior.id,
+    workoutAssessment: assessmentForMatch(prior, plannedWorkoutPlanId, plannedWorkoutId, changes.workoutAssessment),
     userId: prior.userId,
     ...(plannedWorkoutPlanId === undefined ? {} : { plannedWorkoutPlanId }),
     ...(plannedWorkoutId === undefined ? {} : { plannedWorkoutId }),
@@ -935,6 +937,7 @@ export default function TrainingDataProvider({
           timeZone: projected.timeZone,
           distance: projected.distance,
           duration: projected.duration,
+          workoutAssessment: changes.workoutAssessment,
           perceivedEffort: projected.perceivedEffort,
           unusualPain: projected.unusualPain,
           notes: projected.notes,

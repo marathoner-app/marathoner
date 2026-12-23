@@ -720,6 +720,7 @@ function TrainingScreens({
             closedBetaMethodologyManifest !== null && (
               <ClosedBetaAdaptationSurface
                 manifest={closedBetaMethodologyManifest}
+                review={{ unit: training.profile?.preferredDistanceUnit ?? "mile", update: training.updateRun, disabled: !training.canWrite }}
                 activePlanState={training.activePlanState}
                 workouts={training.workouts}
                 runs={training.runs}
@@ -1130,6 +1131,7 @@ function SectionContent({
           ) : (
             <Calendar
               plan={planSurfaceData.activePlan}
+              runs={training.runs}
               workouts={planSurfaceData.workouts}
               distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
               initialDate={nextPlanWorkout?.scheduledDate}

@@ -2,10 +2,14 @@ import { deleteApp, initializeApp } from 'firebase-admin/app'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
+import { createPlannedWorkoutId, createTrainingPlanId } from '../../src/domain/training/identifiers.js'
+import { completedRunFromAdminDocument } from './firestoreCompletedRunDocuments.js'
+import { FirestoreRunUpdateStore } from './firestoreRunUpdateStore.js'
 import { createProviderActivityId } from '../../src/domain/activityImport/contract.js'
 import {
   createActivityImportCommand,
   createRunDeletionCommand,
+  createRunUpdateCommand,
   type ActivityImportCommandEventV1,
 } from '../../src/domain/materialCommands/contract.js'
 import {
@@ -16,6 +20,7 @@ import {
   createDistanceMeters,
   createDurationSeconds,
   createHeartRateBpm,
+  milesToMeters,
 } from '../../src/domain/training/units.js'
 import { FirestoreActivityImportStore } from './firestoreActivityImportStore.js'
 import { FirestoreMaterialCommandStore } from './firestoreMaterialCommandStore.js'
@@ -362,6 +367,42 @@ describe('Firestore activity-import persistence', () => {
       completedRunId: 'imported-run-1',
       commandId: command.commandId,
     })
+  })
+
+  it('keeps one six-mile record and one assessment after matching and late delivery through the other provider', async () => {
+    const planId = createTrainingPlanId(await seedPlan({
+      workouts: [{ id: 'long', targetDistanceMeters: milesToMeters(8) }, { id: 'other', targetDistanceMeters: milesToMeters(8) }],
+    }))
+    const workoutId = createPlannedWorkoutId('long')
+    const workout = database.doc(`users/${ownerId}/plans/${planId}/workouts/${workoutId}`)
+    const collection = database.collection(`users/${ownerId}/runs`)
+    const ref = collection.doc('imported-run-1')
+    const distanceMeters = milesToMeters(6)
+    const event = garminEvent({ distanceMeters })
+    await store().commit({ ownerId, envelope: createActivityImportCommand('import-six-mile-activity', event) })
+    expect((await ref.get()).data()).not.toHaveProperty('plannedWorkoutId')
+    const updates = new FirestoreRunUpdateStore(database, { now: () => now })
+    for (const step of ['link', 'assess'] as const) {
+      now = new Date(now.getTime() + 1000)
+      const run = completedRunFromAdminDocument(ref.id, (await ref.get()).data())!
+      const envelope = createRunUpdateCommand('six-mile-workout-' + step, {
+        completedRunId: run.id, expectedCompletedRunUpdatedAt: run.updatedAt,
+        input: {
+          plannedWorkout: { planId, workoutId, expectedUpdatedAt: createUtcDateTime((await workout.get()).get('updatedAt').toDate().toISOString()) },
+          startedAt: run.startedAt, timeZone: run.timeZone, distance: run.distance, duration: run.duration,
+          ...(step === 'assess' && { workoutAssessment: 'shortened' as const }),
+        },
+      })
+      expect(await updates.commit({ envelope, ownerId })).toMatchObject({ kind: 'updated' })
+    }
+    const duplicate = appleHealthGarminEvent('apple-six-mile-activity', { changes: { distanceMeters } })
+    await store().commit({ ownerId, envelope: createActivityImportCommand('import-duplicate-of-six-mile', duplicate) })
+    expect((await collection.get()).size).toBe(1)
+    expect((await ref.get()).data()).toMatchObject({
+      plannedWorkoutId: workoutId, workoutAssessment: 'shortened', distanceMeters, averageHeartRateBpm: 151,
+    })
+    expect((await workout.get()).get('targetDistanceMeters')).toBe(milesToMeters(8))
+    expect((await workout.collection('completionState').doc('current').get()).get('completedRunId')).toBe(ref.id)
   })
 
   it('keeps a materially short imported run unplanned', async () => {

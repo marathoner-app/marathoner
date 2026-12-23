@@ -180,6 +180,7 @@ function runUpdateCommand(
   completion: RunCompletionReceiptResult | RunUpdateReceiptResult,
   options: {
     durationSeconds?: number
+    workoutAssessment?: 'shortened' | 'as_planned'
     plannedWorkout?: {
       planId: typeof runPlanId
       workoutId: typeof runWorkoutId
@@ -207,6 +208,7 @@ function runUpdateCommand(
     completedRunId: completion.completedRunId,
     expectedCompletedRunUpdatedAt: completion.completedRunUpdatedAt,
     input: {
+      workoutAssessment: options.workoutAssessment,
       plannedWorkout:
         options.plannedWorkout === undefined
           ? currentAssociation
@@ -1629,6 +1631,30 @@ describe('material-command emulator boundary', () => {
     await expect(database.doc(collisionPath).get()).resolves.toEqual(
       expect.objectContaining({ exists: true }),
     )
+  })
+
+  it('assesses once, corrects without changing the match, and forgets the answer on unlink', async () => {
+    await seedWorkout()
+    await signInOwner()
+    const completion = requireRunCompletionReceipt((await submit(runCompletionCommand('complete-before-assessment', {
+      plannedWorkout: { planId: runPlanId, workoutId: runWorkoutId, expectedUpdatedAt: workoutUpdatedAt },
+    }))).data)
+    const ref = database.doc(`users/${ownerId}/runs/${completion.completedRunId}`)
+    const assessment = runUpdateCommand('assess-run-shortened', completion, { workoutAssessment: 'shortened' })
+    const first = requireRunUpdateReceipt((await submit(assessment)).data)
+    expect((await submit(assessment)).data).toEqual(first)
+    expect((await ref.get()).data()).toMatchObject({ workoutAssessment: 'shortened', distanceMeters: 5000 })
+    const after = { ...completion, completedRunUpdatedAt: first.completedRunUpdatedAt }
+    const edit = requireRunUpdateReceipt((await submit(runUpdateCommand('edit-assessed-run', after))).data)
+    expect((await ref.get()).get('workoutAssessment')).toBe('shortened')
+    const corrected = requireRunUpdateReceipt((await submit(runUpdateCommand('correct-assessed-run',
+      { ...completion, completedRunUpdatedAt: edit.completedRunUpdatedAt }, { workoutAssessment: 'as_planned' }))).data)
+    expect((await submit(assessment)).data).toEqual(first)
+    expect((await ref.get()).data()).toMatchObject({ workoutAssessment: 'as_planned', plannedWorkoutId: runWorkoutId })
+    requireRunUpdateReceipt((await submit(runUpdateCommand('unlink-assessed-run', corrected, { plannedWorkout: null }))).data)
+    expect((await ref.get()).data()).not.toHaveProperty('workoutAssessment')
+    expect((await database.doc(workoutPath()).get()).get('status')).toBe('planned')
+    expect((await database.collection(`users/${ownerId}/runs`).get()).size).toBe(1)
   })
 
   it('updates a run without disturbing its retained workout association and replays the receipt', async () => {

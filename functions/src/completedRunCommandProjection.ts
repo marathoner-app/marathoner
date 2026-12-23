@@ -1,3 +1,4 @@
+import { assessmentForMatch } from '../../src/domain/training/workoutOutcome.js'
 import {
   isRunCompletionCommandEnvelope,
   isRunDeletionCommandEnvelope,
@@ -758,7 +759,9 @@ function projectUpdatedRun(
 ): CompletedRun {
   const input = envelope.command.input
   const imported = prior.importProvider !== undefined
+  const assessment = assessmentForMatch(prior, input.plannedWorkout?.planId, input.plannedWorkout?.workoutId, input.workoutAssessment)
   const run: CompletedRun = {
+    ...(assessment === undefined ? {} : { workoutAssessment: assessment }),
     id: prior.id,
     userId: ownerId,
     ...(input.plannedWorkout === null
@@ -864,6 +867,11 @@ export function projectRunUpdate(
     previousAssociation,
     nextAssociation,
   )
+
+  if (envelope.command.input.workoutAssessment !== undefined && !retainsAssociation) {
+    return { ok: false, result: validationResult(envelope.commandId, 'invalid-run-update',
+      'Confirm the workout match before assessing it.') }
+  }
 
   let previousState: {
     readonly workout: PlannedWorkout

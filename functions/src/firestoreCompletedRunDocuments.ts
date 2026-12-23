@@ -289,6 +289,9 @@ export function completedRunFromAdminDocument(
     ...(maximumHeartRateBpm === undefined
       ? {}
       : { maximumHeartRateBpm: createHeartRateBpm(maximumHeartRateBpm) }),
+    ...(data.workoutAssessment === undefined ? {} : {
+      workoutAssessment: readEnum(data, 'workoutAssessment', ['as_planned', 'shortened']),
+    }),
     ...(perceivedEffort === undefined
       ? {}
       : {
@@ -368,6 +371,7 @@ export function completedRunAdminDocument(run: CompletedRun): DocumentData {
     ...(run.maximumHeartRateBpm === undefined
       ? {}
       : { maximumHeartRateBpm: run.maximumHeartRateBpm }),
+    ...(run.workoutAssessment === undefined ? {} : { workoutAssessment: run.workoutAssessment }),
     ...(run.perceivedEffort === undefined
       ? {}
       : { perceivedEffort: run.perceivedEffort }),

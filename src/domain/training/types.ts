@@ -150,11 +150,15 @@ export type PerceivedEffort =
   | "harder_than_expected"
   | "much_harder_than_expected";
 
+export type WorkoutAssessment = "as_planned" | "shortened";
+
 export interface CompletedRun extends EntityTimestamps {
   readonly id: CompletedRunId;
   readonly userId: UserId;
   readonly plannedWorkoutPlanId?: TrainingPlanId;
   readonly plannedWorkoutId?: PlannedWorkoutId;
+  /** Runner's answer about this match, independent of provider measurements and effort. */
+  readonly workoutAssessment?: WorkoutAssessment;
   readonly shoeId?: ShoeId;
   readonly startedAt: UtcDateTime;
   readonly timeZone: IanaTimeZone;
