@@ -34,6 +34,21 @@ function account(choice: number, input = fixture) {
 }
 
 describe("remaining calendar after an approved longer-outing choice", () => {
+  it("keeps approved travel dates and minutes when comparing the next longer outing", () => {
+    const a = account(75);
+    const [tuesday, thursday] = a.state().calendar.weeks[8].workouts;
+    const friday = addDays(thursday.date, 1);
+    a.submit({ kind: "date", version: 1, change: { kind: "move", date: thursday.date, to: friday, confirmed: true } }, 6);
+    a.submit({ kind: "date", version: 1, change: { kind: "skip", date: tuesday.date } }, 6);
+    a.report(7);
+    a.report(8, "comfortable", { recovered: true });
+    const result = compare(fixture, a.state(), a.end(8));
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.remaining[0].workouts[0].skipped).toBe(true);
+    expect(result.remaining[0].workouts[1].date).toBe(friday);
+    expect(result.slots[0]).toMatchObject({ originalWeekTotal: 180, stepMinutes: 95, stepWeekTotal: 140 });
+  });
+
   it("reopens a pending choice on Home and advances after the runner approves it", () => {
     const a = account(75);
     a.report(7);

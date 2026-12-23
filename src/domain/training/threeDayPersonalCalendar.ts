@@ -1,3 +1,5 @@
+import type { RunWorkout, WalkRunWorkout } from "./types.js";
+import { threeDaySkipNotes } from "./developmentWeekIds.js";
 import type { BaseBlockState } from "./baseBlock.js";
 import type { DateOnly } from "./dates.js";
 import { addDays } from "./rehearsalWeekCalendar.js";
@@ -22,23 +24,29 @@ export function threeDayStartHold(last: DateOnly, input: ThreeDayCalendarInput, 
   return null;
 }
 
+type CalendarOuting = { date: DateOnly; originalDate?: DateOnly; skipped?: boolean; notes: string } & (
+  Pick<RunWorkout, "kind" | "purpose" | "targetDistance" | "targetDuration"> |
+  Pick<WalkRunWorkout, "kind" | "targetDuration"> & { targetDistance?: never }
+);
+
 /** The save and the client waiting for calendar delivery must agree down to the second. */
-export function personalThreeDayOutings(saved: SavedThreeDayCalendar) {
+export function personalThreeDayOutings(saved: SavedThreeDayCalendar): CalendarOuting[] {
   const { calendar } = replayThreeDayTraining(saved.input, saved.trainingChecks ?? []);
   const rhythm = saved.mode.kind === "run_walk"
     ? `Run ${saved.mode.runSeconds} seconds, then walk ${saved.mode.walkSeconds} seconds. Repeat at an easy effort.`
     : "Run at an easy effort.";
   return calendar.weeks.flatMap(week => week.workouts.map(run => {
     const date = run.date;
+    const slot = { date, ...(run.originalDate && { originalDate: run.originalDate }), ...(run.skipped && { skipped: true }) };
     if (run.role === "race") return {
-      date, kind: "run" as const, purpose: "race" as const, targetDistance: createDistanceMeters(42_195),
+      ...slot, kind: "run" as const, purpose: "race" as const, targetDistance: createDistanceMeters(42_195),
       notes: "Marathon. " + rhythm,
     };
     const targetDuration = createDurationSeconds(Math.round(run.minutes! * 60));
-    const notes = (run.role === "long" ? "Longer day. " : "") + rhythm +
+    const notes = run.skipped ? threeDaySkipNotes : (run.role === "long" ? "Longer day. " : "") + rhythm +
       (run.measured ? " Record distance and elapsed time including walks and stops for your cutoff comparison." : "");
     return saved.mode.kind === "run_walk"
-      ? { date, kind: "walk_run" as const, targetDuration, notes }
-      : { date, kind: "run" as const, purpose: run.role === "long" ? "long" as const : "easy" as const, targetDuration, notes };
+      ? { ...slot, kind: "walk_run" as const, targetDuration, notes }
+      : { ...slot, kind: "run" as const, purpose: run.role === "long" ? "long" as const : "easy" as const, targetDuration, notes };
   }));
 }

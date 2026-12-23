@@ -1,3 +1,4 @@
+import ThreeDayDateReview from "./ThreeDayDateReview";
 import { useTrainingCheck } from "./trainingCheckContext";
 import { formatTrainingMinutes } from "../domain/training/trainingMinutes";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
@@ -12,8 +13,8 @@ import type { ThreeDayCalendarAccount } from "../services/threeDayCalendarClient
 import { displayOutingDuration, displayCalendarDate } from "./threeDayCalendarLabels";
 
 const outcomes: Record<ThreeDayTrainingOutcome, string> = {
-  unknown: "Not reported", comfortable: "Completed as planned, comfortable",
-  difficult: "Completed as planned, unusually hard", partial: "Shortened",
+  planned_skip: "Planned skip", unknown: "Not reported", comfortable: "Done, comfortable",
+  difficult: "Done, unusually hard", partial: "Shortened",
   travel_miss: "Missed for travel", missed: "Missed for another reason",
 };
 
@@ -25,11 +26,12 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
   const askAboutRecovery = needsThreeDayRecoveryCheck(state, week.week);
   const [draft, setReport] = useState<ThreeDayTrainingReport>(() => ({
     week: week.week, safety: saved?.safety ?? "unknown",
-    results: saved?.results ?? week.workouts.map(({ date }) => ({ date, outcome: "unknown" })),
+    results: saved?.results ?? week.workouts.map(({ date, skipped }) => ({ date, outcome: skipped ? "planned_skip" : "unknown" })),
     ...(askAboutRecovery && saved?.recovered !== undefined ? { recovered: saved.recovered } : {}),
   }));
   const report: ThreeDayTrainingReport = saved ? draft : {
     ...draft, results: draft.results.map(row => {
+      if (row.outcome === "planned_skip") return row;
       const assessment = assessments?.get(row.date);
       if (assessment === "shortened") return { ...row, outcome: "partial" };
       if (assessment === "matched" || (assessment === "as_planned" && row.outcome === "partial")) {
@@ -61,6 +63,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
       <p>Report each required outing against the minutes on your calendar. An unreported outing stays unknown.</p>
       {week.workouts.map(run => {
         const date = displayCalendarDate(run.date);
+        if (run.skipped) return <p key={run.date}>{date} · Planned skip. No make-up minutes.</p>;
         const assessment = saved ? undefined : assessments?.get(run.date);
         return <label key={run.date}>
           <span>{date} · <span id={id + run.date + "-minutes"}>{displayOutingDuration(run.minutes)}</span></span>
@@ -71,7 +74,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
             onChange={event => change({ ...draft, results: draft.results.map(row => row.date === run.date ? {
               ...row, outcome: event.target.value as ThreeDayTrainingOutcome,
             } : row) })}>
-            {Object.entries(outcomes).filter(([value]) => assessment !== "as_planned" ||
+            {Object.entries(outcomes).filter(([value]) => value !== "planned_skip").filter(([value]) => assessment !== "as_planned" ||
               ["comfortable", "difficult", "unknown"].includes(value)).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
           </select>
         </label>;
@@ -97,7 +100,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
     </fieldset>
     {preview && <section aria-label="Weekly check result" aria-live="polite">
       <h5 ref={resultHeading} tabIndex={-1}>{matchesSaved ? "Saved weekly report" : "Weekly report preview"}</h5>
-      <p><strong>{preview.completed} of 3 required outings completed as planned.</strong> {preview.unknown} unreported.</p>
+      <p><strong>{preview.completed} of {week.workouts.filter(run => !run.skipped).length} required outings completed as planned.</strong> {preview.unknown} unreported.</p>
       <p>{preview.reason.replace(/\b\d{4}-\d{2}-\d{2}\b/g, displayCalendarDate)}</p>
       {preview.familiar?.minutes != null && <p>The familiar outing on {displayCalendarDate(preview.familiar.date)} stays at {formatTrainingMinutes(preview.familiar.minutes)} minutes.</p>}
       {proposal && target && <div>
@@ -155,7 +158,7 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
     if (notice) resultHeading.current?.focus();
   }, [notice]);
   const receipt = useRef<{ key: string; id: string } | null>(null);
-  const changes = state.reviews.flatMap(({ action, reviewDate }) => action.kind === "report" ? [] : [{ ...action, reviewDate }]);
+  const changes = state.reviews.flatMap(({ action, reviewDate }) => "targetDate" in action ? [{ ...action, reviewDate }] : []);
   async function submit(action: ThreeDayTrainingAction) {
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setNotice(""); setFailed(false);
@@ -164,17 +167,23 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
     try {
       const next = await client.saveCheck(calendar.revision, action, receipt.current.id);
       onSaved(next);
-      setNotice(action.kind === "report" ? "Weekly report saved. Your schedule is unchanged." : "Change saved. Your calendar now shows the duration you chose.");
+      setNotice(action.kind === "date" ? "Schedule saved." : action.kind === "report" ? "Weekly report saved. Your schedule is unchanged." : "Change saved. Your calendar now shows the duration you chose.");
     } catch {
       setFailed(true);
     } finally {
       inFlight.current = false; setBusy(false);
     }
   }
+  const early = client.personal && next && today < next.workouts[2].date;
+  const dates = client.personal && <ThreeDayDateReview key={calendar.revision} input={calendar.input} state={state}
+    today={today} busy={busy} save={action => void submit(action)} />;
   return <section aria-label="Marathon Training Check">
     <h4>Marathon Training Check</h4>
     <p>{calendar.mode.kind === "run_walk" ? `Your outings include ${calendar.mode.runSeconds} seconds running and ${calendar.mode.walkSeconds} seconds walking.` : "Use your usual continuous running rhythm."}</p>
-    {!week ? <p>Your first check-in opens in week 1, starting {displayCalendarDate(state.calendar.weeks[0].startDate)}.</p> : <>
+    {early && !notice ? <>
+      <p>Check in after your outing on {displayCalendarDate(next.workouts[2].date)}.</p>
+      {dates}
+    </> : !week ? <p>Your first check-in opens in week 1, starting {displayCalendarDate(state.calendar.weeks[0].startDate)}.</p> : <>
       <label>Training week
         <select value={week.week} disabled={busy} onChange={event => { setChoice(Number(event.target.value)); setFailed(false); setNotice(""); }}>
           {eligible.map(w => <option key={w.week} value={w.week}>Week {w.week} · {displayCalendarDate(w.startDate)}{state.reports.some(r => r.week === w.week) ? " · Saved report" : ""}</option>)}
@@ -184,6 +193,7 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
       <WeeklyReport key={`${week.week}-${calendar.revision}-${today}`} week={week} saved={state.reports.find(r => r.week === week.week)}
         state={state} calendar={calendar} today={today} busy={busy} resultHeading={resultHeading} submit={action => void submit(action)} />
     </>}
+    {dates && !early && next && next.week < 19 && <details><summary>Adjust an upcoming date</summary>{dates}</details>}
     {changes.length > 0 && <div><h5>Saved calendar changes</h5>
       <ul aria-label="Saved calendar changes">{changes.map(change => <li key={change.targetDate}>
         {displayCalendarDate(change.targetDate)} · {change.minutes} min · Approved {displayCalendarDate(change.reviewDate)}

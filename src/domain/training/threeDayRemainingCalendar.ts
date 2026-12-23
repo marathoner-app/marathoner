@@ -62,6 +62,7 @@ function missingEvidence(week: ThreeDayCalendarWeek, report?: ThreeDayTrainingRe
   const outcomes = week.workouts.map(run => report.results.find(result => result.date === run.date)?.outcome);
   if (outcomes.includes("difficult")) return `A completed outing in ${which} felt unusually hard. It counts toward completion. Hold off on a new target and review recovery.`;
   if (outcomes.some(outcome => outcome === undefined || outcome === "unknown")) return `An outing in ${which} is still unreported. More evidence is needed for a longer target.`;
+  if (outcomes.includes("planned_skip")) return `The planned skip in ${which} needs no make-up minutes. We need a full comfortable week before comparing longer targets.`;
   if (!outcomes.every(outcome => outcome === "comfortable")) return `The three scheduled outings in ${which} were not all completed comfortably. There are no make-up minutes to add.`;
   return null;
 }
@@ -77,9 +78,9 @@ export function compareThreeDayRemainingCalendar(
 ): RemainingCalendarComparison {
   const firstResumption = state.reviews.findIndex(({ action }) => action.kind === "resume");
   const choiceReview = firstResumption < 0 ? undefined : state.reviews.slice(firstResumption).reverse().find(
-    ({ action }) => legacyReplay ? action.kind === "resume" : action.kind !== "report");
+    ({ action }) => legacyReplay ? action.kind === "resume" : "targetDate" in action);
   const choice = choiceReview?.action;
-  if (!choiceReview || !choice || choice.kind === "report" || !isDateOnly(input.raceDate) || !isDateOnly(today)) {
+  if (!choiceReview || !choice || !("targetDate" in choice) || !isDateOnly(input.raceDate) || !isDateOnly(today)) {
     return { status: "unavailable", reason: "A dated calendar and a saved choice after the first repeat are needed for this comparison." };
   }
   const selected = { date: choice.targetDate, minutes: choice.minutes };
@@ -88,12 +89,14 @@ export function compareThreeDayRemainingCalendar(
   const lighter = chosenWeek && state.calendar.weeks[chosenWeek.week];
   const familiar = longOuting(lighter);
   const original = evaluateThreeDayCalendar(input);
-  const remaining = original.weeks.slice(lighter?.week ?? original.weeks.length);
+  // Use the accepted easy dates and skips. Only the progression of long
+  // durations below comes from the original plan.
+  const remaining = state.calendar.weeks.slice(lighter?.week ?? state.calendar.weeks.length);
   const building = remaining.filter(week => week.phase === "building");
   const next = longOuting(building[0]);
   const futureWeek = building.find(week => {
     const run = longOuting(week);
-    return run && run.date > today && !state.reviews.some(({ action }) => action.kind !== "report" && action.targetDate === run.date);
+    return run && run.date > today && !state.reviews.some(({ action }) => "targetDate" in action && action.targetDate === run.date);
   });
   const futureOuting = longOuting(futureWeek);
   const waiting = (reason: string): RemainingCalendarComparison => ({ status: "waiting", selected, reason,
@@ -132,7 +135,7 @@ export function compareThreeDayRemainingCalendar(
   if (concern) {
     return waiting("There is a reported safety concern. Pause training and follow up before choosing another longer outing.");
   }
-  if (state.reviews.some(({ action }) => action.kind !== "report" && action.targetDate >= next.date)) {
+  if (state.reviews.some(({ action }) => "targetDate" in action && action.targetDate >= next.date)) {
     return waiting("A later outing has an approved change. Use the saved calendar to see its target.");
   }
   if (next.date <= today) {

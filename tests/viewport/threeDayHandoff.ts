@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { addDays } from "../../src/domain/training/rehearsalWeekCalendar";
 import type { PersonalBase } from "../fixtures/personalThreeDayBase";
+import { logOutings } from "./establishedWeekHandoff";
 import { installTrainingClock } from "./trainingClock";
 
 export async function checkMarathonHandoff(page: Page, email: string, source: PersonalBase) {
@@ -12,6 +13,9 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
   const plan = page.locator(".plan-container");
   const trainingWeek = plan.getByLabel("Training week", { exact: true });
   try {
+    // Create the profile before the fictional base block. Saving a default
+    // shoe later must not set updatedAt earlier than the profile's createdAt.
+    await clock.set("2025-03-05");
     await page.getByRole("radio", { name: source === "trainingReturnWeek" ?
       "I am returning after time away" : "My running has been inconsistent" }).check();
     await page.getByRole("spinbutton", { name: /current week/ }).fill("6");
@@ -65,11 +69,66 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
     await planned.selectOption({ label: first + ": Walk/run" });
     await see(planned).toHaveValue("development-three-day-marathon/outing-" + first);
 
-    if (source !== "trainingReturnWeek") return;
+    const check = page.getByRole("region", { name: "Marathon Training Check" });
+    const select = check.getByLabel("Which outing can’t you make?");
+    const dialog = page.getByRole("dialog", { name: "Training Check" });
+    await clock.set(start);
+    await button("Review my week").click();
+    await see(check.getByLabel(/Outcome for/)).toHaveCount(0);
+    await see(check).toContainText("180 seconds running and 60 seconds walking");
+    const thursday = addDays(start, 3);
+    const friday = addDays(start, 4);
+    await select.selectOption(thursday);
+    await see(button("Move this outing")).toBeDisabled();
+    await button("Back to Home").click();
+    await button("Review my week").click();
+    await see(select).toHaveValue("");
+    await select.selectOption(thursday);
+    await check.getByLabel(/I have time and feel recovered/).check();
+    await button("Move this outing").click();
+    await see(dialog).toBeHidden();
+    await clock.set(friday);
+    await see(home).toHaveAttribute("datetime", friday);
+    await button("Plan").click();
+    const planOuting = (date: string) => plan.getByRole("button").filter({ has: page.locator('time[datetime="' + date + '"]') });
+    await see(planOuting(friday)).toBeVisible();
+    await see(planOuting(thursday)).toHaveCount(0);
+    await button("Track").click();
+    await planned.selectOption({ label: friday + ": Walk/run" });
+    await see(planned).toHaveValue("development-three-day-marathon/outing-" + thursday);
+    if (source === "trainingFirstBaseWeek") {
+      await page.getByRole("link", { name: "Add shoes", exact: true }).click();
+      await page.getByLabel("Shoe name", { exact: true }).fill("Everyday shoes");
+      await button("Add shoe").click();
+      await page.getByRole("link", { name: "Return to logging" }).click();
+      await logOutings(page, "development-three-day-marathon", [{ date: friday, originalDate: thursday, miles: 3 }]);
+      await clock.set(addDays(start, 6));
+      await button("Review my week").click();
+      await see(check).toContainText("From Track · 33 min logged");
+      const outcomes = check.getByRole("combobox", { name: /^Outcome for/ });
+      for (let i = 0; i < 3; i++) await outcomes.nth(i).selectOption("comfortable");
+      await check.getByLabel(/Any pain/).selectOption("clear");
+      await button("Preview Training Check").click();
+      await see(check).toContainText("3 of 3 required outings");
+      await button("Save weekly report").click();
+      await see(check).toContainText("Weekly report saved");
+      await see(button("Apply this change")).toHaveCount(0);
+      return;
+    }
+    await clock.set(addDays(start, 5));
+    await button("Review my week").click();
+    await select.selectOption(addDays(start, 15));
+    await button("Preview skipping this outing").click();
+    await see(check).toContainText("140 to 110 minutes");
+    await button("Confirm planned skip").click();
+    await see(dialog).toBeHidden();
+    await page.reload();
+    await button("Plan").click();
+    await trainingWeek.selectOption("3");
+    await see(planOuting(addDays(start, 15))).toContainText("Planned skip");
     for (let week = 1; week <= 4; week++) {
       await clock.set(addDays(start, week * 7 - 1));
       await button("Review my week").click();
-      const check = page.getByRole("region", { name: "Marathon Training Check" });
       await see(check.getByRole("combobox", { name: "Training week", exact: true })).toHaveValue(String(week));
       if (week === 1) {
         await see(home).toHaveAttribute("datetime", addDays(start, 6));
@@ -83,15 +142,21 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
         await see(button("Set a future marathon goal")).toBeVisible();
       }
       const ratings = check.getByRole("combobox", { name: /^Outcome for/ });
-      for (let index = 0; index < 3; index++) {
-        await ratings.nth(index).selectOption(week === 3 && index === 2 ? "difficult" : "comfortable");
+      if (week === 3) await see(check).toContainText("Planned skip");
+      const count = week === 3 ? 2 : 3;
+      await see(ratings).toHaveCount(count);
+      for (let index = 0; index < count; index++) {
+        await ratings.nth(index).selectOption(week === 3 ? "difficult" : "comfortable");
       }
       await check.getByLabel(/Any pain/).selectOption("clear");
       if (week === 4) await check.getByLabel(/Do you feel back/).selectOption("yes");
       await button("Preview Training Check").click();
       await button("Save weekly report").click();
       await see(check).toContainText("Weekly report saved");
-      if (week === 3) await see(button("Apply this change")).toHaveCount(0);
+      if (week === 3) {
+        await see(check).toContainText("2 of 2 required outings");
+        await see(button("Apply this change")).toHaveCount(0);
+      }
     }
     await see(page.getByRole("region", { name: "Weekly check result" })).toContainText("Suggested repeat 60 min");
     await button("Apply this change").click();

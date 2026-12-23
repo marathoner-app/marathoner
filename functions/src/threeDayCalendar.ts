@@ -54,6 +54,7 @@ export function executeThreeDayCalendar(call: RehearsalPlanCall) {
     fallbackTimeZone: mutation => mutation.deviceTimeZone,
     async next(current, mutation, today, readSource) {
       if ('action' in mutation) {
+        if (mutation.action.kind === 'date' && !training) throw new Error('Choose your active personal calendar.')
         if (!current) throw new Error('Accept a race calendar before recording a training check-in.')
         return applyThreeDayCalendarCheck(current, mutation.action, today)
       }
