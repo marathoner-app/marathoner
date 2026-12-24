@@ -918,6 +918,16 @@ repeatable. Check the following cases before saving.
 The rehearsal covers a single follow-up. It does not prescribe subsequent
 progressions or calculate a pace from a time goal.
 
+#### Repeat the easy split or keep the scheduled build (#1051)
+
+Start from four days. Split Tuesday with Wednesday, complete week one,
+confirm five days felt manageable and keep every run easy. Finish all
+five runs again in week two and confirm the week felt comfortable and
+repeatable. Compare Wednesday (3 or 2 miles) and Sunday (13 or 12).
+Keep the scheduled 32 miles or approve 30 easy miles. Reload Plan and
+check both distances. Week four stays at 26. A pickup introduction is a
+separate alternative, never part of the approved easy repeat.
+
 #### Start later and compare measured efforts (#1043, #1044)
 
 1. Save a comfortable week with an optional 4:00 goal, two comparable

@@ -204,7 +204,7 @@ export async function checkSplitCallable(page: Page) {
   await expect(home).toHaveAttribute("datetime", addDays(firstMonday, 1), { timeout: 15_000 });
 }
 
-export async function checkFifthDay(page: Page, late = false) {
+export async function checkFifthDay(page: Page, late = false, easy?: 30 | 32) {
   const see = expect.configure({ timeout: 15_000 });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const date = (n: number) => addDays(createDateOnly("2026-01-05"), n);
@@ -301,6 +301,26 @@ export async function checkFifthDay(page: Page, late = false) {
     const pickups = check.getByLabel("How did Tuesday’s four pickups feel?");
     const repeat = check.getByLabel("Could you comfortably repeat the pickups?");
     const offer = check.getByRole("article", { name: "Pickup preview" });
+    if (easy) {
+      const comparison = check.getByRole("article", { name: "Compare easy weeks" });
+      await see(comparison).toContainText("3 mi scheduled or 2 mi to repeat");
+      await see(comparison).toContainText("13 mi scheduled or 12 mi to repeat");
+      await button(easy === 30 ? "Save and repeat 30 easy miles" : "Save and keep 32 miles easy").click();
+      if (easy === 32) {
+        await see(check).toContainText("Report saved. Your schedule is unchanged.");
+        await button("Back to Home").click();
+      }
+      await see(page.getByRole("dialog", { name: "Training Check" })).toHaveCount(0);
+      await page.reload();
+      await button("Plan").click();
+      await week.selectOption("3");
+      await see(plan).toContainText(easy + " mi");
+      await see(outing(16)).toContainText(easy === 30 ? "2 mi" : "3 mi");
+      await see(outing(20)).toContainText(easy === 30 ? "12 mi" : "13 mi");
+      await week.selectOption("4");
+      await see(plan).toContainText("26 mi");
+      return;
+    }
     if (late) {
       await see(pickups).toHaveCount(0);
       await references.click();

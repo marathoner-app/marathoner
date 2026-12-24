@@ -175,7 +175,7 @@ export function decodeRace(value: unknown): SavedFiveDayRace {
     const before = { ...plan, reports: plan.reports.slice(0, report.week - 1) };
     const target = fiveDaySchedule(before)[report.week];
     const expected = fiveDayHold({ ...before, dateChanges: changes.filter(c => c.date < target.startDate) }, report.week);
-    if (report.feel !== "hard" || !expected || !report.hold.miles.every((m, i) =>
+    if ((report.feel !== "hard" && !splitRepeat(before, report)) || !expected || !report.hold.miles.every((m, i) =>
       m === expected.decision.miles[i] || (target.runs[i].skipped && m === target.runs[i].miles))) throw new Error("Invalid five-day hold.");
   }
   return plan;
@@ -257,6 +257,24 @@ export function pickupPreview(plan: SavedFiveDayRace, facts: ReviewFacts, report
   return { count, source, target } as const;
 }
 
+// A runner can keep the accepted build or repeat the easy split. This
+// decision never introduces faster work or changes the recovery week.
+function splitRepeat(plan: SavedFiveDayRace, report: WeekReport) {
+  return plan.accepted.kind === "split" && plan.pickups === false && plan.reports.length === 1 &&
+    plan.reports[0].feel === "comfortable" && plan.reports[0].repeatable &&
+    report.week === 2 && report.feel === "comfortable" && report.repeatable && !report.intro && !report.pickup;
+}
+
+export function splitRepeatPreview(plan: SavedFiveDayRace, facts: ReviewFacts, report: WeekReport, today: DateOnly) {
+  if (!splitRepeat(plan, report) || facts.blocked || facts.pickupEvidence !== "verified" ||
+      facts.completed !== 5 || facts.targets.length !== 5) return null;
+  const source = fiveDaySchedule(plan)[1];
+  const offer = fiveDayHold(plan, 2);
+  if (!offer || source.startDate !== facts.start || today < source.runs[4].date || today >= offer.target.runs[0].date ||
+      source.runs.some(run => run.skipped) || offer.target.runs.some(run => run.skipped)) return null;
+  return offer;
+}
+
 export function decideRace(review: RaceReview, action: FiveDayRaceAction, today: DateOnly): SavedFiveDayRace {
   const { facts, plan } = review;
   if (action.digest !== facts.digest) throw new Error("Your activity or routine changed. Reopen Training Check.");
@@ -288,8 +306,9 @@ export function decideRace(review: RaceReview, action: FiveDayRaceAction, today:
     throw new Error("Review Tuesday’s pickups and the next week again.");
   }
   if (action.hold) {
-    const offer = fiveDayHold(plan, action.week);
-    if (action.feel !== "hard" || (facts.difficultDates?.length ?? 0) < 2 || !offer || today >= offer.target.runs[0].date ||
+    const offer = action.feel === "hard" && (facts.difficultDates?.length ?? 0) >= 2
+      ? fiveDayHold(plan, action.week) : splitRepeatPreview(plan, facts, action, today);
+    if (!offer || today >= offer.target.runs[0].date ||
         !action.hold.miles.every((m, i) => m === offer.decision.miles[i])) throw new Error("Reopen Training Check to review this week.");
   }
   return { ...plan, revision: plan.revision + 1, reports: [...plan.reports, action] };

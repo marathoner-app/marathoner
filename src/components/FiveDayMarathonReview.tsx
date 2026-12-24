@@ -6,7 +6,7 @@ import { assessmentKey, useTrainingCheck } from "./trainingCheckContext";
 import { useContext, useEffect, useRef, useState } from "react";
 import { isDateOnly, type DateOnly } from "../domain/training/dates";
 import {
-  compareFiveDayRace, reviewFirstPickups, pendingPickups, pickupNotes, pickupPreview, reviewNumber, type PickupFeedback,
+  compareFiveDayRace, splitRepeatPreview, reviewFirstPickups, pendingPickups, pickupNotes, pickupPreview, reviewNumber, type PickupFeedback,
   type FiveDayRaceAction, type RaceComparison, type RaceReview, type ReviewFacts, type WeekReport,
 } from "../domain/training/fiveDayPersonalCalendar";
 import type { FiveDayMarathonCalendar } from "../domain/training/fiveDayMarathonCalendar";
@@ -164,6 +164,7 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
     ...(reviewPickup && pickup && { pickup }),
     ...(edited && feel !== "concern" && { pacing: edited }),
   } : null;
+  const easyRepeat = plan && report && splitRepeatPreview(plan, facts, report, today);
   const preview = plan && report && pickupPreview(plan, facts, report, today);
   const end = addDays(facts.start, 6);
   const early = plan && today < end;
@@ -233,6 +234,13 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
       </>}
       {feel !== "concern" && <FiveDayPaceContext value={pacing} today={today} onChange={setEdited} />}
       {!valid && <p role="status">Check your goal and pace references before saving.</p>}
+      {easyRepeat && report && <article className="marathon-opening" aria-label="Compare easy weeks">
+        <h4>Keep 32 miles or repeat 30?</h4>
+        <p>Five days felt manageable. Week 3 adds a mile to each of these runs. Both choices stay easy.</p>
+        {easyRepeat.changes.map(c => <p key={c.date}>{label(c.date)} · {c.before} mi scheduled or {c.after} mi to repeat</p>)}
+        <p>Check in on {label(easyRepeat.target.runs[4].date)}. Your lighter week stays in place.</p>
+        <button type="button" onClick={() => save({ ...report, hold: easyRepeat.decision })}>Save and repeat 30 easy miles</button>
+      </article>}
       {preview && report ? <PickupOffer context={pacing} preview={preview} report={report} save={save} /> : offer && report ? <article className="marathon-opening" aria-label="Easier week preview">
         <h4>Try {offer.total} miles next week?</h4>
         <p>These runs felt harder than expected.</p>
@@ -244,7 +252,7 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
       </article> : <p>{reviewPickup ? "Saving your report keeps next week easy. Logged miles alone don’t tell us how the pickups felt."
         : "Saving your report leaves all workouts in place."}</p>}
       <button type="button" disabled={!report} onClick={() => report && save(report)}>
-        {preview && preview.count !== 4 ? `Save and keep ${preview.target.total} miles easy` : offer ? "Save report and keep my schedule" : "Save weekly report"}
+        {easyRepeat ? "Save and keep 32 miles easy" : preview && preview.count !== 4 ? `Save and keep ${preview.target.total} miles easy` : offer ? "Save report and keep my schedule" : "Save weekly report"}
       </button>
     </>}
     {plan && !pending && reviewNumber(plan, today) < 19 && <details><summary>Adjust an upcoming date</summary>{dates}</details>}

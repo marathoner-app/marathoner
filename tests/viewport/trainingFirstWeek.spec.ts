@@ -116,6 +116,14 @@ test("a four-day runner tries a fifth day and reviews recovery before choosing p
   await checkFifthDay(page);
 });
 
+for (const miles of [30, 32] as const) {
+  test("a fifth-day split keeps week three easy at " + miles + " miles", async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkFifthDay(page, true, miles);
+  });
+}
+
 test("a runner tries a fifth day, opts in later and keeps recovery easy", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });

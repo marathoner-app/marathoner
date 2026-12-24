@@ -204,6 +204,26 @@ describe("a later introduction to faster work", () => {
     return { plan: previous, facts: evidence, action, today: date(7 * n + 6) };
   };
 
+  it("offers an easy repeat only after the verified split, separate from introducing pickups", () => {
+    const review = at(2);
+    const split = { ...review.plan, accepted: { kind: "split" as const, comparison, digest,
+      sourceRevision: 0, earliestStartDate: date(0), history: Array(4).fill("usual"), usualMiles: [6, 6, 6, 12] as const } };
+    const decision = { ...report, week: 2, hold: fiveDayHold(split, 2)!.decision };
+    const next = decideRace({ ...review, plan: split }, decision, review.today);
+    const weeks = fiveDaySchedule(decodeRace(next));
+    expect(weeks.slice(0, 4).map(w => w.total)).toEqual([30, 30, 30, 26]);
+    expect(weeks[2].runs.every(r => !r.faster)).toBe(true);
+    expect(() => decideRace({ ...review, plan: next }, decision, review.today)).toThrow();
+    expect(() => decideRace(review, decision, review.today)).toThrow();
+    for (const change of [{ completed: 4 }, { blocked: "pain" }, { pickupEvidence: undefined }]) {
+      expect(() => decideRace({ plan: split, facts: { ...review.facts, ...change } }, decision, review.today)).toThrow();
+    }
+    for (const change of [{ repeatable: false }, { feel: "concern" as const }, { intro: { version: 1 as const } },
+      { hold: { version: 1 as const, miles: [4, 3, 6, 6, 11] } }]) {
+      expect(() => decideRace({ ...review, plan: split }, { ...decision, ...change }, review.today)).toThrow();
+    }
+  });
+
   it("offers only consecutive build weeks and never rewrites a lighter week, peak or taper", () => {
     for (let n = 2; n < 20; n++) {
       const review = at(n);
