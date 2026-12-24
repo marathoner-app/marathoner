@@ -106,13 +106,26 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
       await button("Review my week").click();
       await see(check).toContainText("From Track · 33 min logged");
       const outcomes = check.getByRole("combobox", { name: /^Outcome for/ });
-      for (let i = 0; i < 3; i++) await outcomes.nth(i).selectOption("comfortable");
+      for (let i = 0; i < 3; i++) await outcomes.nth(i).selectOption(i === 1 ? "changed_rhythm" : "comfortable");
       await check.getByLabel(/Any pain/).selectOption("clear");
       await button("Preview Training Check").click();
       await see(check).toContainText("3 of 3 required outings");
       await button("Save weekly report").click();
       await see(check).toContainText("Weekly report saved");
       await see(button("Apply this change")).toHaveCount(0);
+      await see(check).toContainText("Keep your run/walk intervals");
+      await clock.set(addDays(start, 139));
+      await button("Review my week").click();
+      await see(check.getByRole("combobox", { name: "Training week", exact: true })).toHaveValue("20");
+      for (let i = 0; i < 3; i++) await outcomes.nth(i).selectOption(i === 2 ? "finished" : "comfortable");
+      await check.getByLabel(/Any pain/).selectOption("clear");
+      await button("Preview Training Check").click();
+      await see(check).toContainText("Walk breaks count in full");
+      await button("Save weekly report").click();
+      await see(check).toContainText("Training block closed");
+      await page.reload();
+      await button("Plan").click();
+      await see(trainingWeek.locator("option")).toHaveCount(20);
       return;
     }
     await clock.set(addDays(start, 5));

@@ -75,7 +75,10 @@ export async function checkTwoDayTravelWeek(page: Page, shortened = false) {
       await see(routine.getByLabel(/Friday, Nov 6/)).toHaveValue("");
       await summary.locator("summary").click();
       await button("As planned").click();
-      await see(routine).toContainText("Tuesday, Nov 3 · Completed as planned");
+      const corrected = routine.getByRole("combobox", { name: /Tuesday, Nov 3/ });
+      await see(corrected).toHaveValue("completed");
+      await see(corrected.locator("option:checked")).toHaveText("Completed as planned");
+      await see(routine.getByLabel(/Friday, Nov 6/)).toHaveValue("");
       await page.reload();
       await button("Plan").click();
       await see(page.locator(".plan-container")).toContainText("18 of 25 min");
@@ -102,7 +105,7 @@ export async function checkTwoDayTravelWeek(page: Page, shortened = false) {
     await button("Preview next week").click();
     await see(preview.getByText("Same days and minutes next week.")).toBeVisible();
     await preview.getByText("See next week’s schedule").click();
-    await see(preview).toContainText("1 of 2 outings completed as planned");
+    await see(preview).toContainText("1 of 2 outings completed.");
     await see(preview).toContainText(/180 seconds running and 60 seconds walking/);
     await see(homeDate).toHaveAttribute("datetime", "2026-11-06");
     await acceptWeekWithDelayedCalendar(page, accept, "internalTwoDayFoundation", "2026-11-10");

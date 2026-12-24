@@ -259,3 +259,28 @@ describe("Training Check on the runner’s saved calendar", () => {
     expect(await screen.findByText(/once you accept a three-day marathon calendar/)).toBeVisible();
   });
 });
+
+it("credits changed walk breaks without treating them as following the prescription", async () => {
+  const { view } = practice("2027-01-03");
+  render(view);
+  await report(userEvent.setup(), "changed_rhythm");
+  expect(result()).toHaveTextContent("3 of 3 required outings completed.");
+  expect(result()).toHaveTextContent("Keep your run/walk intervals");
+  expect(applyButton()).toBeNull();
+});
+
+it.each(["finished", "partial", "missed"] as const)("closes the calendar after a %s race result and restores it", async outcome => {
+  const { view, account } = practice("2027-05-16");
+  const screenView = render(view);
+  const user = userEvent.setup();
+  await report(user, outcome);
+  expect(result()).toHaveTextContent(outcome === "finished" ? "3 of 3" : "2 of 3");
+  expect(result()).toHaveTextContent("No new plan starts.");
+  await user.click(byButton("Save weekly report"));
+  expect(await screen.findByText("Training block closed")).toBeVisible();
+  screenView.unmount();
+  render(view);
+  expect(await screen.findByText("Training block closed")).toBeVisible();
+  expect(screen.getAllByRole("combobox", { name: /^Outcome for / })[2]).toHaveValue(outcome);
+  expect(account.saveCheck).toHaveBeenCalledTimes(1);
+});

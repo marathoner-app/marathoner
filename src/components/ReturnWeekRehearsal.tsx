@@ -269,7 +269,7 @@ function CheckIn({
     const assessment = evidence?.assessments?.get(date);
     if (assessment === "matched") delete results[date];
     else if (assessment === "shortened") results[date] = "partial";
-    else if (assessment === "as_planned" || (!reported[date] && (evidence?.linkedMinutes.get(date) ?? 0) >= minutes)) results[date] = "completed";
+    else if ((assessment === "as_planned" && reported[date] !== "changed_rhythm") || (!reported[date] && (evidence?.linkedMinutes.get(date) ?? 0) >= minutes)) results[date] = "completed";
   }
   const [feeling, setFeeling] = useState<Check["feeling"] | "">("");
   const [choice, setChoice] = useState<Check["choice"]["kind"] | "">("");
@@ -356,17 +356,19 @@ function CheckIn({
             {logged && <span>From Track · {Number((logged.duration / 60).toFixed(1))} min logged</span>}
             <select
               name={date}
-              disabled={evidence?.assessments?.has(date)}
+              disabled={evidence?.assessments?.has(date) && !(saved.mode.kind === "run_walk" && evidence.assessments.get(date) === "as_planned")}
               value={results[date] ?? ""}
               onChange={(e) =>
-                setResults({ ...reported, [date]: e.target.value as keyof typeof outcomes })
+                setResults({ ...reported, [date]: e.target.value as Check["results"][number]["status"] })
               }
               required
             >
-              {options(outcomes)}
+              {evidence?.assessments?.get(date) === "as_planned" ? <option value="completed">Completed as planned</option> : options(outcomes)}
+              {saved.mode.kind === "run_walk" && <option value="changed_rhythm">Completed with different walk breaks</option>}
             </select>
           </label>;
         })}
+        {datedResults.some(row => row.status === "changed_rhythm") && <p>The time counts. Repeat your usual intervals comfortably before adding minutes.</p>}
         {allMissed ? (
           <p>No outings to rate for these dates.</p>
         ) : (

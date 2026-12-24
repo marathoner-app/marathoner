@@ -4,7 +4,7 @@ import { evaluateThreeDayCalendar, THREE_DAY_CALENDAR_VERSION, type ThreeDayCale
 import { decodeSavedThreeDayCalendar, applyThreeDayCalendarCheck } from "./threeDayCalendarAccount";
 import { compareThreeDayRemainingCalendar } from "./threeDayRemainingCalendar";
 import {
-  applyThreeDayTrainingAction as apply, isThreeDayTrainingAction, needsThreeDayRecoveryCheck,
+  applyThreeDayTrainingAction as apply, nextThreeDayReview, isThreeDayTrainingAction, needsThreeDayRecoveryCheck,
   previewThreeDayTrainingCheck as preview, replayThreeDayTraining as replay, THREE_DAY_CHECK_VERSION,
   type ThreeDayTrainingAction, type ThreeDayTrainingOutcome, type ThreeDayTrainingReport, type ThreeDayTrainingReview,
 } from "./threeDayTrainingCheck";
@@ -410,5 +410,40 @@ describe("planning travel on a personal three-day calendar", () => {
     expect(replay(input, approved).calendar.weeks[4].workouts[2]).toMatchObject({ minutes: 60, measured: true });
     const after = save(approved, report(5));
     expect(preview(input, after, report(6, "comfortable", { recovered: true }), dateAt(6)).resumption?.stepMinutes).toBe(75);
+  });
+});
+
+describe("race week and the accepted rhythm", () => {
+  it.each([{ kind: "continuous" }, { kind: "run_walk", runSeconds: 90, walkSeconds: 60 }] as const)(
+    "preserves the chosen mode across a full calendar and closes on the actual race", mode => {
+      let plan = decodeSavedThreeDayCalendar({ revision: 1, version: THREE_DAY_CALENDAR_VERSION, mode,
+        acceptedOn: "2026-12-27", longerDate: "2026-12-20", lighterDate: "2026-12-27", source: "returnWeek",
+        sourceRevision: 30, input });
+      if (mode.kind === "continuous") {
+        expect(() => applyThreeDayCalendarCheck(plan, { kind: "report", report: report(1, "changed_rhythm") }, dateAt(1))).toThrow();
+      }
+      for (let n = 1; n < 20; n++) {
+        plan = applyThreeDayCalendarCheck(plan, { kind: "report", report: report(n) }, dateAt(n));
+      }
+      expect(nextThreeDayReview(input, replay(input, plan.trainingChecks), dateAt(19))?.week).toBe(20);
+      const finish = report(20, "comfortable", { results: weeks[19].workouts.map(run => ({
+        date: run.date, outcome: run.role === "race" ? "finished" : "comfortable",
+      })) });
+      const before = replay(input, plan.trainingChecks);
+      expect(preview(input, plan.trainingChecks!, finish, dateAt(20)).completed).toBe(3);
+      const saved = applyThreeDayCalendarCheck(plan, { kind: "report", report: finish }, dateAt(20));
+      expect(decodeSavedThreeDayCalendar(saved).mode).toEqual(mode);
+      const closed = replay(input, saved.trainingChecks);
+      expect(nextThreeDayReview(input, closed, dateAt(20))).toBeUndefined();
+      expect(closed.calendar).toEqual(before.calendar);
+      expect(() => save(closed.reviews, report(19, "partial"), dateAt(20))).toThrow(/closed/);
+    });
+
+  it("keeps changed intervals out of longer-day progression", () => {
+    const first = save([], report(1, "changed_rhythm"));
+    const lighter = save(first, report(2));
+    const result = preview(input, lighter, travel, dateAt(3));
+    expect(result.proposal).toBeNull();
+    expect(preview(input, [], report(1, "finished"), dateAt(1)).canSave).toBe(false);
   });
 });

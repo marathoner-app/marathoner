@@ -459,3 +459,17 @@ describe("learn-to-run storage boundaries", () => {
       expect(() => decodeSavedLearnToRun({ ...p, ...patch })).toThrow();
   });
 });
+
+it.each([null, { runSeconds: 90, walkSeconds: 60 }])("counts time separately from a changed rhythm with %j", rhythm => {
+  let plan = opening({ ...start, rhythm });
+  const { runSeconds, walkSeconds } = plan.week;
+  const changed = check({ ...allComfortable, changedIntervals: [plan.week.workouts[0].date] });
+  plan = preview(plan, changed, plan.week.workouts[2].date);
+  expect(plan.history).toEqual(["other"]);
+  expect(plan.week).toMatchObject({ runSeconds, walkSeconds });
+  expect(evaluateLearnToRun(plan, changed, plan.week.workouts[2].date).kind).toBe("hold");
+  plan = preview(plan, check(), plan.week.workouts[2].date);
+  expect(plan.baseCheckAvailable).toBe(false);
+  plan = preview(plan, check(), plan.week.workouts[2].date);
+  expect(plan.baseCheckAvailable).toBe(true);
+});

@@ -30,7 +30,7 @@ export type ReturnChoice =
       readonly ready: boolean | null;
     };
 type Safety = FirstBaseWeekInput["safety"];
-type Status = "completed" | "partial" | "travel_miss" | "missed" | "unknown";
+type Status = "changed_rhythm" | "completed" | "partial" | "travel_miss" | "missed" | "unknown";
 interface CommonFeedback {
   readonly repeatable: boolean | null;
   readonly safety: Safety;
@@ -143,7 +143,7 @@ function isResult(value: unknown): value is Check["results"][number] {
     (fields(value, ["date", "status"]) ||
       (fields(value, ["date", "status", "recordedRun"]) && validEvidence(value.recordedRun))) &&
     isDateOnly(value.date) &&
-    ["completed", "partial", "travel_miss", "missed", "unknown"].some(
+    ["changed_rhythm", "completed", "partial", "travel_miss", "missed", "unknown"].some(
       (status) => value.status === status,
     )
   );
@@ -294,7 +294,9 @@ export function evaluateReturnWeek(
     return hold(
       "Confirm what happened on each date, including any outings you completed without a watch.",
     );
-  const ran = action.results.some((r) => r.status === "completed" || r.status === "partial");
+  if (current.mode.kind !== "run_walk" && action.results.some(r => r.status === "changed_rhythm"))
+    return hold("Check the outcomes for your continuous runs.");
+  const ran = action.results.some((r) => r.status === "completed" || r.status === "partial" || r.status === "changed_rhythm");
   if (ran && action.feeling === "unknown")
     return hold("Share how the return outings felt before changing the week.");
   if (action.repeatable !== true)

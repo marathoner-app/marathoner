@@ -19,7 +19,7 @@ export interface BridgeLongCycle {
   readonly phase: "long" | "familiar";
   readonly familiarMinutes: number;
   readonly lastComfortableLongMinutes: number;
-  readonly lastLongOutcome: "comfortable" | "difficult" | "travel_miss" | null;
+  readonly lastLongOutcome: "changed_rhythm" | "comfortable" | "difficult" | "travel_miss" | null;
 }
 
 export interface CompletionBridge {
@@ -66,6 +66,13 @@ export function evaluateBridgeCheck(
   const history = bridge.days.find((item) => item.day === day)!;
   const exceptions = action.results.filter((result) => result.outcome !== "comfortable");
   const cycle = bridge.longCycle;
+  if (exceptions.length && exceptions.every(row => row.outcome === "changed_rhythm")) {
+    if (cycle?.phase === "long") {
+      if (choice !== "return_bridge_familiar") return { kind: "hold", reason: "Keep the familiar week after your longer outing." };
+      return previewBaseWeek(week, action, today, day, cycle.familiarMinutes);
+    }
+    if (choice === "repeat") return previewBaseWeek(week, action, today, day, outing.minutes);
+  }
   if (choice === "return_bridge_familiar") {
     if (cycle?.phase !== "long") return { kind: "hold", reason: "Review your scheduled longer outing first." };
     if (exceptions.some(({ date, outcome }) => date !== outing.date || (outcome !== "travel_miss" && outcome !== "difficult"))) {
@@ -140,7 +147,7 @@ export function nextBridgeLongCycle(
   if (cycle.phase === "familiar") return { ...cycle, phase: "long" };
   // A replayed long-slot decision already passed the all-dates check.
   const outcome = check.action.results.find((run) => run.date === longer.date)!.outcome;
-  if (outcome !== "comfortable" && outcome !== "travel_miss" && outcome !== "difficult") {
+  if (outcome !== "changed_rhythm" && outcome !== "comfortable" && outcome !== "travel_miss" && outcome !== "difficult") {
     throw new Error("The longer outing's outcome needs review.");
   }
   // Holding the long slot at its familiar time to focus on an easy day does not

@@ -21,6 +21,7 @@ import MinutesAndMiles from "./MinutesAndMiles";
 type Outcome = BaseWeekCheckAction["results"][number]["outcome"];
 const outcomes: Record<Outcome, string> = {
   comfortable: "Completed comfortably",
+  changed_rhythm: "Completed with different walk breaks",
   difficult: "Completed, but felt unusually hard",
   partial: "Shortened",
   travel_miss: "Missed for travel",
@@ -251,6 +252,8 @@ export function BaseWeekCheckForm({ savedRevision, opening, block, today, review
       {block && !safetyHold && !Object.values(byDate).some(Boolean) && account?.futureGoal}
       <fieldset>
         <legend>Your three outings</legend>
+        {week.mode.kind === "run_walk" && <p>Run {week.mode.runSeconds} sec, walk {week.mode.walkSeconds} sec.
+          If your breaks changed, the full outing still counts. Repeat your rhythm comfortably before adding time.</p>}
         {extendedOuting && !bridge && <p>
           How did the full {formatTrainingMinutes(extendedOuting.minutes)} minutes on {dayName(extendedOuting.day)} feel?
         </p>}
@@ -266,8 +269,9 @@ export function BaseWeekCheckForm({ savedRevision, opening, block, today, review
               }}
             >
               <option value="">{assessments?.get(date) === "matched" ? "Review the match above" : "Choose an outcome"}</option>
-              {Object.entries(outcomes).filter(([value]) => assessments?.get(date) !== "as_planned" ||
-                ["comfortable", "difficult", "unknown"].includes(value)).map(([value, label]) => (
+              {Object.entries(outcomes).filter(([value]) => value !== "changed_rhythm" || week.mode.kind === "run_walk")
+                .filter(([value]) => assessments?.get(date) !== "as_planned" ||
+                ["comfortable", "changed_rhythm", "difficult", "unknown"].includes(value)).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>

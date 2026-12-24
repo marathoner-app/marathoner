@@ -28,6 +28,7 @@ export interface LearnToRunStart {
 }
 
 export interface LearnToRunFeedback {
+  readonly changedIntervals?: readonly DateOnly[];
   readonly completion: "all" | "travel_miss" | "incomplete" | "none" | "unknown";
   readonly feeling: "comfortable" | "difficult" | "unknown";
   readonly repeatable: boolean | null;
@@ -120,7 +121,11 @@ function isStart(value: unknown): value is LearnToRunStart {
 
 function isFeedback(value: unknown): value is LearnToRunFeedback {
   return (
-    fields(value, ["completion", "feeling", "repeatable", "safety"]) &&
+    fields(value, ["completion", "feeling", "repeatable", "safety",
+      ...(value && typeof value === "object" && "changedIntervals" in value ? ["changedIntervals"] : [])]) &&
+    (!("changedIntervals" in value) || (Array.isArray(value.changedIntervals) &&
+      value.changedIntervals.length > 0 && value.changedIntervals.length <= 3 &&
+      new Set(value.changedIntervals).size === value.changedIntervals.length && value.changedIntervals.every(isDateOnly))) &&
     ["all", "travel_miss", "incomplete", "none", "unknown"].some(
       (option) => option === value.completion,
     ) &&
@@ -328,6 +333,9 @@ export function evaluateLearnToRun(
       "There are no outings to assess yet. After the last scheduled day, you can choose new dates for the same routine.",
     );
   }
+  if (feedback.changedIntervals?.some(date => !week.workouts.some(run => run.date === date))) {
+    return hold("Review the dates when your intervals changed.");
+  }
   const needsEase = feedback.feeling === "difficult" || feedback.repeatable === false;
   if (
     feedback.safety === "unknown" ||
@@ -355,7 +363,7 @@ export function evaluateLearnToRun(
   }
 
   const outcome: History =
-    needsEase || feedback.completion === "incomplete"
+    needsEase || feedback.changedIntervals?.length || feedback.completion === "incomplete"
       ? "other"
       : feedback.completion === "all"
         ? "comfortable"

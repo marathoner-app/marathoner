@@ -27,7 +27,7 @@ export interface TwoDayOuting {
 type DatedOuting = TwoDayOuting & { readonly date: DateOnly };
 type OutingResult = {
   readonly date: DateOnly;
-  readonly status: "completed" | "partial" | "skipped" | "unknown";
+  readonly status: "changed_rhythm" | "completed" | "partial" | "skipped" | "unknown";
 };
 
 export type TwoDayFoundationAction =
@@ -111,7 +111,7 @@ function isResult(value: unknown): value is OutingResult {
   return (
     fields(value, ["date", "status"]) &&
     isDateOnly(value.date) &&
-    (value.status === "completed" ||
+    (value.status === "changed_rhythm" || value.status === "completed" ||
       value.status === "partial" ||
       value.status === "skipped" ||
       value.status === "unknown")
@@ -221,7 +221,9 @@ export function evaluateTwoDayFoundation(
     return hold(
       "Mark what happened on each date. A missing run log can still be an outing you completed.",
     );
-  const completed = action.results.filter(({ status }) => status === "completed").length;
+  if (week.rhythm.kind !== "intervals" && action.results.some(row => row.status === "changed_rhythm"))
+    return hold("Review the rhythm you chose for these outings.");
+  const completed = action.results.filter(({ status }) => status === "completed" || status === "changed_rhythm").length;
   if (action.results.every(({ status }) => status === "skipped") && today === week.workouts[1].date)
     return hold(
       "Today is still a scheduled running day. If you skip both outings, you can choose fresh dates tomorrow.",

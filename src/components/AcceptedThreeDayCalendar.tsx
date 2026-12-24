@@ -25,7 +25,8 @@ export default function AcceptedThreeDayCalendar({ accepted, today, client, onSa
     <p>Your race is {displayCalendarDate(input.raceDate!)}. {client.personal
       ? "Your workouts are in Plan and Track." : "This calendar is saved separately from your base training."}</p>
     <ThreeDayTrainingCheck calendar={accepted} state={state} today={today} client={client} onSaved={onSaved} reload={reload} />
-    <ThreeDayRemainingCalendar accepted={accepted} state={state} today={today} client={client} onSaved={onSaved} reload={reload} />
+    {!state.reports.some(report => report.week === 20) &&
+      <ThreeDayRemainingCalendar accepted={accepted} state={state} today={today} client={client} onSaved={onSaved} reload={reload} />}
     <details open={!direct}><summary>See your full marathon schedule</summary>
     <p>{displayDay(input.fixedDay)} is your short easy day, {displayDay(input.growingDay)} is your growing easy day and {displayDay(input.longDay)} is your longer day.</p>
     {Object.entries(input.dayLimitsMinutes).map(([day, minutes]) => <p key={day}>{displayDay(day as Weekday)} training limit · {minutes} min</p>)}

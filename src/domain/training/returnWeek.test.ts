@@ -324,3 +324,11 @@ describe("returning from three weeks of travel", () => {
     expect(evaluateReturnWeek(opening, check(opening), date("9999-12-30")).kind).toBe("hold");
   });
 });
+
+it("holds a return increase when the runner needed different breaks", () => {
+  const results = check(opening).results.map(row => ({ ...row, status: "changed_rhythm" as const }));
+  expect(evaluateReturnWeek(opening, check(opening, { results }), end(opening)).kind).toBe("hold");
+  const repeated = next(opening, { results, choice: { kind: "repeat" } });
+  expect(repeated.mode).toEqual(opening.mode);
+  expect(repeated.history).not.toContain("comfortable_full");
+});

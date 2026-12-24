@@ -8,6 +8,7 @@ import { latestOpeningPair, summarizeOpeningWeek } from "../domain/training/thre
 
 const showDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const longOutcome = {
+  changed_rhythm: "completed with different walk breaks",
   comfortable: "completed comfortably", difficult: "unusually hard", partial: "partly completed",
   travel_miss: "missed for travel", missed: "missed", unknown: "unconfirmed",
 };

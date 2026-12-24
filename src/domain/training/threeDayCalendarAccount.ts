@@ -38,6 +38,13 @@ export function earliestThreeDayCalendarStart(block: BaseBlockState, today: Date
   return today > afterBase ? today : afterBase;
 }
 
+function checkRhythm(mode: SavedThreeDayCalendar["mode"], action: ThreeDayTrainingAction) {
+  if (mode.kind !== "run_walk" && action.kind === "report" &&
+      action.report.results.some(row => row.outcome === "changed_rhythm")) {
+    throw new Error("Review your continuous running schedule.");
+  }
+}
+
 export function decodeSavedThreeDayCalendar(value: unknown): SavedThreeDayCalendar {
   if (!value || typeof value !== "object") throw new Error("The saved race calendar is unreadable.");
   const record = value as Record<string, unknown>;
@@ -61,6 +68,7 @@ export function decodeSavedThreeDayCalendar(value: unknown): SavedThreeDayCalend
       throw new Error("The saved race calendar check-ins need review.");
     }
     trainingChecks = replayThreeDayTraining(record.input, record.trainingChecks).reviews;
+    for (const check of trainingChecks) checkRhythm(record.mode, check.action);
     if (trainingChecks.some(check => check.reviewDate < acceptedOn)) {
       throw new Error("The training check-in predates the accepted race calendar.");
     }
@@ -122,6 +130,7 @@ export function acceptThreeDayCalendar(
 /** The original acceptance stays immutable. Each dated check or approved change advances one revision. */
 export function applyThreeDayCalendarCheck(saved: SavedThreeDayCalendar, action: ThreeDayTrainingAction, today: DateOnly): SavedThreeDayCalendar {
   if (today < saved.acceptedOn) throw new Error("The check-in cannot predate the calendar acceptance.");
+  checkRhythm(saved.mode, action);
   const trainingChecks = applyThreeDayTrainingAction(saved.input, saved.trainingChecks ?? [], action, today);
   return { ...saved, revision: saved.revision + 1, trainingChecks };
 }
