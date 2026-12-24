@@ -8,7 +8,7 @@ import type { Weekday } from "./types.js";
 export const BASE_WEEK_CHECK_VERSION = "base-week-check@1";
 export type BaseWeekOpening = Pick<FirstBaseWeek, "mode" | "workouts">;
 
-const outcomes = ["comfortable", "difficult", "partial", "travel_miss", "missed", "unknown"] as const;
+const outcomes = ["changed_rhythm", "comfortable", "difficult", "partial", "travel_miss", "missed", "unknown"] as const;
 type Outcome = typeof outcomes[number];
 
 export interface BaseWeekCheckAction {
@@ -99,6 +99,12 @@ export function baseWeekEvidenceHold(
   if (today > addDays(workouts[0].date, 7)) {
     return "The following week has already started. Review your more recent outings in Runner Setup.";
   }
+  if (action.results.some(row => row.outcome === "changed_rhythm")) {
+    if (opening.mode.kind !== "run_walk") return "Review the outcomes for your continuous runs.";
+    if (action.choice !== "repeat" && action.choice !== "return_bridge_familiar") {
+      return "Your full outings count. Repeat your usual intervals comfortably before adding time.";
+    }
+  }
   const byDate = new Map(action.results.map(({ date, outcome }) => [date, outcome]));
   if (workouts.some((run) => !byDate.has(run.date))) {
     return "Report one outcome for each date in your saved base week.";
@@ -121,6 +127,12 @@ export function evaluateBaseWeekCheck(
     return hold("Review your base-building progress before changing a second day.");
   }
   const { workouts } = opening;
+  if (action.choice === "repeat" && action.repeatable &&
+      action.results.some(row => row.outcome === "changed_rhythm") &&
+      action.results.every(row => row.outcome === "comfortable" || row.outcome === "changed_rhythm")) {
+    const longer = workouts.find(run => run.longer)!;
+    return previewBaseWeek(opening, action, today, longer.day, longer.minutes);
+  }
   const byDate = new Map(action.results.map(({ date, outcome }) => [date, outcome]));
   const longer = workouts.find((run) => run.longer)!;
   const easierMinutes = familiarLongerMinutes ?? longer.usualMinutes;

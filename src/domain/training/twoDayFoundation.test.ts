@@ -248,3 +248,12 @@ describe("stored weeks", () => {
     expect(evaluateTwoDayFoundation(null, start, createDateOnly("9999-12-26")).kind).toBe("hold");
   });
 });
+
+it("credits both outings and keeps the intervals after different walk breaks", () => {
+  const rhythm = { kind: "intervals", runSeconds: 90, walkSeconds: 60 } as const;
+  const plan = preview(null, { ...start, rhythm });
+  const result = preview(plan, check("changed_rhythm"), lastDay);
+  expect(result.lastCompletedCount).toBe(2);
+  expect(result.week.rhythm).toEqual(rhythm);
+  expect(evaluateTwoDayFoundation(opening, check("changed_rhythm"), lastDay).kind).toBe("hold");
+});

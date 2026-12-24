@@ -166,3 +166,11 @@ describe("the check-in after the first base week", () => {
     ]) expect(() => decodeBaseWeekCheck(opening, invalid)).toThrow();
   });
 });
+
+it("repeats the full week without treating changed intervals as readiness for an increase", () => {
+  const changed = input(opening, ["comfortable", "changed_rhythm", "comfortable"], "repeat");
+  const saved = preview(opening, changed);
+  expect(saved.week.workouts.map(run => run.minutes)).toEqual(opening.workouts.map(run => run.minutes));
+  expect(evaluateBaseWeekCheck(opening, { ...changed, choice: "build" }, end).kind).toBe("hold");
+  expect(evaluateBaseWeekCheck({ ...opening, mode: { kind: "continuous" } }, changed, end).kind).toBe("hold");
+});

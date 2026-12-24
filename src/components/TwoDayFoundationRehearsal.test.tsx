@@ -118,11 +118,11 @@ describe("two familiar easy runs", () => {
     await check(user, "partial", "completed");
     await user.click(button("Preview next week"));
     expect(screen.getByRole("region", { name: "Two-run week preview" })).toHaveTextContent(
-      "1 of 2 outings completed as planned",
+      "1 of 2 outings completed.",
     );
     await user.click(button("Accept this week"));
     expect(await screen.findByRole("region", { name: "Saved two-run week" })).toHaveTextContent(
-      "1 of 2 outings completed as planned",
+      "1 of 2 outings completed.",
     );
     expect(client.save).toHaveBeenCalledWith(
       1,

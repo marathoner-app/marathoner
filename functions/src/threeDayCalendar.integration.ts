@@ -461,3 +461,20 @@ it('keeps the original walk/run link on a one-week move and guards the planned s
   expect((await workouts.get()).docs.filter(stable).map(doc => doc.data())).toEqual(initial.docs.filter(stable).map(doc => doc.data()))
   expect((await owner.collection('planState').doc('active').get()).get('activePlanRevision')).toBe(4)
 })
+
+it.each(['finished', 'partial', 'missed'] as const)('persists one %s marathon result and leaves the schedule intact', async outcome => {
+  const { execute, load, request, input } = await fixture('firstBaseWeek')
+  const accepted = await execute(request)
+  const week = evaluateThreeDayCalendar(input).weeks[19]
+  const race = week.workouts.find(run => run.role === 'race')!
+  const report: ThreeDayTrainingReport = { week: 20, safety: 'clear',
+    results: week.workouts.map(run => ({ date: run.date, outcome: run === race ? outcome : 'comfortable' })) }
+  const command = { action: 'save', expectedOwnerId: request.expectedOwnerId, requestId: randomUUID(), expectedRevision: 1,
+    mutation: { version: THREE_DAY_CHECK_VERSION, deviceTimeZone: 'UTC', action: { kind: 'report', report } } }
+  await expect(execute(command, addDays(race.date, -1))).rejects.toMatchObject({ code: 'invalid-argument' })
+  const saved = await execute(command, race.date)
+  expect(await execute(command, race.date)).toEqual(saved)
+  const result = await execute(load, race.date)
+  expect(result.plan).toMatchObject({ revision: 2, input: accepted.plan!.input, mode: accepted.plan!.mode })
+  expect(result.plan?.trainingChecks?.[0].action).toEqual(command.mutation.action)
+})

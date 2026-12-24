@@ -412,6 +412,18 @@ this rehearsal.
 
 ### Check training against an accepted three-day calendar
 
+For #1045, check a week with different walk breaks during a completed outing.
+In learn-to-run, mark its date under **Different walk breaks?** and verify
+the next week retains the intervals. In base training, select the outcome
+for a completed outing with different breaks. Verify the same durations can
+repeat without an increase. In week one of the three-day plan, change the
+outcome on the moved Friday. Expect three completions and no new target.
+
+Advance the local clock to the event and review the two easy outings and
+the race separately. Save a finish and reload. The report should close
+the block and Plan should still have its 20 weeks. Rehearse partial and
+missed results on separate calendars. Neither should earn a finish.
+
 For a **personal calendar in the local emulator**, try both ways in from base
 building (learn-to-run and return after time away). Before the weekly review is due,
 open **Review my week** on Home. On review day, use **Adjust an upcoming date**.

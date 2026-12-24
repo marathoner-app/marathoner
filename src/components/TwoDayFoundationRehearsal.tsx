@@ -131,7 +131,7 @@ function WeekForm({
     if (saved) {
       const results = saved.week.workouts.map(({ date }) => ({
         date,
-        status: selected(data, date, outcomes) ?? "unknown",
+        status: data.get(date) === "changed_rhythm" ? "changed_rhythm" as const : selected(data, date, outcomes) ?? "unknown",
       }));
       const shorterOutings = saved.week.workouts.map(({ day }) => ({
         day,
@@ -193,6 +193,10 @@ function WeekForm({
             {saved.week.workouts.map(({ date, minutes }) => {
               const logged = evidence?.linkedMinutes.get(date);
               const assessment = evidence?.assessments?.get(date);
+              if (saved.week.rhythm.kind === "intervals" && assessment === "as_planned") {
+                return <Options key={date} name={date} label={showDate(date) + " · " + minutes + " min"}
+                  initial="completed" choices={{ completed: outcomes.completed, changed_rhythm: "Completed with different walk breaks" }} />;
+              }
               if (assessment) {
                 const status = assessment === "matched" ? "unknown" : assessment === "shortened" ? "partial" : "completed";
                 return <p key={date}>{showDate(date)} · {assessment === "matched" ? "Review the match above" : outcomes[status]}
@@ -201,7 +205,8 @@ function WeekForm({
               }
               const completed = logged !== undefined && logged >= minutes;
               const answer = <Options name={date} initial={completed ? "completed" : ""}
-                label={showDate(date) + " · " + minutes + " min"} choices={outcomes} />;
+                label={showDate(date) + " · " + minutes + " min"} choices={saved.week.rhythm.kind === "intervals"
+                  ? { ...outcomes, changed_rhythm: "Completed with different walk breaks" } : outcomes} />;
               return completed ? <details key={date}>
                 <summary>{showDate(date)} · {Math.round(logged)} min logged · Edit</summary>
                 {answer}
@@ -306,13 +311,13 @@ export default function TwoDayFoundationRehearsal({ today, client }: Props) {
         <>
           {preview && plan.lastCompletedCount !== null && (
             <p>
-              {plan.lastCompletedCount} of 2 outings completed as planned. Here are the next dates
+              {plan.lastCompletedCount} of 2 outings completed{plan.week.rhythm.kind === "intervals" ? "" : " as planned"}. Here are the next dates
               for your routine.
             </p>
           )}
           <Schedule plan={plan} />
           {!preview && plan.lastCompletedCount !== null && (
-            <p>Last check-in · {plan.lastCompletedCount} of 2 outings completed as planned.</p>
+            <p>Last check-in · {plan.lastCompletedCount} of 2 outings completed{plan.week.rhythm.kind === "intervals" ? "" : " as planned"}.</p>
           )}
         </>
       )}

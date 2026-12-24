@@ -270,6 +270,8 @@ function Intake({ profile, onReview }: { profile?: RunnerStartingPoint | null; o
 function weekChange(action: Extract<LearnToRunAction, { kind: "check" }>): string {
   if (action.choice === "easier")
     return "Each outing has one fewer repetition. Your run and walk intervals stay familiar.";
+  if (action.feedback.changedIntervals?.length)
+    return "Your outings count. Repeat the planned intervals comfortably before moving on to base building.";
   if (action.feedback.completion === "travel_miss")
     return "Repeat the same outings on your usual days. The missed outing adds no extra time to this week.";
   if (action.feedback.completion === "incomplete")
@@ -294,6 +296,7 @@ function CheckIn({
     return answer ? answer === "as_planned" : (evidence?.linkedMinutes.get(date) ?? 0) * 60 >= current.week.totalSeconds;
   });
   const shortened = current.week.workouts.some(({ date }) => evidence?.assessments?.get(date) === "shortened");
+  const [changedIntervals, setChangedIntervals] = useState<DateOnly[]>([]);
   const [chosenCompletion, setCompletion] = useState<LearnToRunFeedback["completion"] | "">();
   const pending = current.week.workouts.some(({ date }) => evidence?.assessments?.get(date) === "matched");
   const completion = shortened ? "incomplete" : pending ? "" : chosenCompletion ?? (allLinked ? "all" : "");
@@ -327,6 +330,7 @@ function CheckIn({
             setFeeling("");
             setRepeatable("");
           }
+          setChangedIntervals([]);
           setCompletion(value);
         }}
         choices={[
@@ -337,6 +341,15 @@ function CheckIn({
           ["unknown", "Unsure"],
         ]}
       />
+      </details>}
+      {attempted && <details>
+        <summary>Different walk breaks?{changedIntervals.length ? " · " + changedIntervals.length + " changed" : ""}</summary>
+        <p>Check each day you changed your {current.week.runSeconds} sec run / {current.week.walkSeconds} sec walk rhythm. The time still counts.</p>
+        {current.week.workouts.map(({ date }) => <label key={date}>
+          <input type="checkbox" checked={changedIntervals.includes(date)}
+            onChange={e => setChangedIntervals(e.target.checked ? [...changedIntervals, date] : changedIntervals.filter(d => d !== date))} />
+          {shortDate(date)}
+        </label>)}
       </details>}
       {restart && (
         <fieldset>
@@ -412,6 +425,7 @@ function CheckIn({
                     kind: "check",
                     feedback: {
                       completion: completion || "unknown",
+                      ...(changedIntervals.length && { changedIntervals }),
                       feeling: feeling || "unknown",
                       repeatable: repeatable === "" ? null : repeatable === "yes",
                       safety: safety || "unknown",

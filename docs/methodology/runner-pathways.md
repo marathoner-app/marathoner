@@ -1455,6 +1455,23 @@ outcomes](https://doi.org/10.1186/s13102-016-0052-y).
 
 #### Training Check after calendar acceptance
 
+**Completion and rhythm (#1045).** Finishing the time with different walk
+breaks earns full outing credit. The runner can identify the affected dates.
+Two-day and return check-ins count the outing separately from following
+the intervals. Learn-to-run keeps the chosen or suggested intervals and waits for comfortable
+weeks at that rhythm. A base week can repeat at the same durations, or return
+to the familiar outing after a longer turn. An outing with different intervals
+cannot establish a longer target, a comfortable opening pair or continuous
+running ability. A report of pain takes precedence.
+
+On the three-day calendar, the race replaces the longer outing in week 20.
+On or after race day, record a finish, a partial race or a missed start.
+A finish with walk breaks counts in full. The two easy outings have their own
+results. A partial race or missed start earns no finish credit. After saving,
+the review sequence ends. The calendar, chosen mode, earlier reports and
+existing runs remain available. Reporting a result neither creates an activity
+in Track nor starts another plan.
+
 Each report describes three dated outings on the runner's accepted schedule. A completed
 but unusually hard outing earns the same completion credit as a comfortable one. The
 shorter outing in a lighter week earns full credit for its prescribed duration. A blank

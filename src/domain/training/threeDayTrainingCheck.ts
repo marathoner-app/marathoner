@@ -9,7 +9,7 @@ import {
 
 const FIRST_CHECK_VERSION = "three-day-training-check@1";
 export const THREE_DAY_CHECK_VERSION = "three-day-training-check@2";
-const outcomes = ["comfortable", "difficult", "partial", "travel_miss", "missed", "planned_skip", "unknown"] as const;
+const outcomes = ["finished", "changed_rhythm", "comfortable", "difficult", "partial", "travel_miss", "missed", "planned_skip", "unknown"] as const;
 export type ThreeDayTrainingOutcome = typeof outcomes[number];
 export interface ThreeDayTrainingReport {
   readonly week: number;
@@ -56,7 +56,7 @@ function trainingWeek(value: unknown): value is number {
 function isReport(value: unknown): value is ThreeDayTrainingReport {
   const keys = ["week", "results", "safety"];
   if (value && typeof value === "object" && "recovered" in value) keys.push("recovered");
-  return fields(value, keys) && trainingWeek(value.week) &&
+  return fields(value, keys) && (trainingWeek(value.week) || value.week === 20) &&
     (value.safety === "clear" || value.safety === "concern" || value.safety === "unknown") &&
     (!("recovered" in value) || typeof value.recovered === "boolean") &&
     Array.isArray(value.results) && value.results.length === 3 &&
@@ -94,6 +94,13 @@ function reportProblem(state: ThreeDayTrainingState, report: ThreeDayTrainingRep
   const week = state.calendar.weeks[report.week - 1];
   if (!week || !week.workouts.every(run => Boolean(resultOn(report, run)))) {
     return "Report one outcome for each of the three accepted workout dates.";
+  }
+  const race = week.workouts.find(run => run.role === "race");
+  if (week.workouts.some(run => run !== race && resultOn(report, run) === "finished")) {
+    return "Only the marathon can be marked finished.";
+  }
+  if (race && (today < race.date || !["finished", "partial", "missed"].includes(resultOn(report, race)!))) {
+    return "After the event, record a finish, a partial race or a missed start.";
   }
   if (week.workouts.some(run => Boolean(run.skipped) !== (resultOn(report, run) === "planned_skip"))) {
     return "Only an approved skip can be left out of the required outings.";
@@ -179,14 +186,21 @@ function evaluateReport(state: ThreeDayTrainingState, report: ThreeDayTrainingRe
     const rows = report.results.filter(row => row.date === run.date);
     return run.date <= today && rows.length === 1 ? rows[0].outcome : "unknown";
   }) : ["unknown", "unknown", "unknown"];
-  const completed = dated.filter(outcome => outcome === "comfortable" || outcome === "difficult").length;
+  const completed = dated.filter(outcome => outcome === "comfortable" || outcome === "difficult" ||
+    outcome === "changed_rhythm" || outcome === "finished").length;
   const unknown = dated.filter(outcome => outcome === "unknown").length;
   const initial = { canSave: !problem && !sameReport(reportOn(state, report.week), report), completed, unknown,
     familiar: null, proposal: null, resumption: null };
   if (problem) return { ...initial, canSave: false, reason: problem };
-  const run = longRun(week)!;
   if (report.safety === "concern") return { ...initial, reason: "Pause running and follow up on the pain or unusual symptoms you reported before planning another outing." };
   if (report.safety !== "clear") return { ...initial, reason: "Confirm the safety check before considering a calendar change." };
+  if (week.phase === "race") {
+    const outcome = resultOn(report, week.workouts.find(run => run.role === "race")!);
+    const message = outcome === "finished" ? "Marathon finished. Walk breaks count in full." :
+      outcome === "partial" ? "Partial race recorded. The distance you covered counts." : "Missed start recorded. No make-up running.";
+    return { ...initial, reason: message + " This closes the training block. No new plan starts." };
+  }
+  const run = longRun(week)!;
   const following = state.calendar.weeks[report.week];
   const familiar = following?.phase === "lighter" ? longRun(following) ?? null : null;
   const base = { ...initial, familiar };
@@ -195,6 +209,9 @@ function evaluateReport(state: ThreeDayTrainingState, report: ThreeDayTrainingRe
     return { ...base, reason: familiar
       ? `You completed the difficult outing. Keep the calendar unchanged and check how your recovery feels after the lighter outing on ${familiar.date}.`
       : "You completed the difficult outing. Review how you are recovering before increasing training." };
+  }
+  if (report.results.some(row => row.outcome === "changed_rhythm")) {
+    return { ...base, reason: "The full outing counts. Keep your run/walk intervals and check how they feel before adding time." };
   }
   const ordinaryComfortable = supportsRecovery(week, report);
   const travel = week.phase === "building" && ordinaryComfortable && resultOn(report, run) === "travel_miss";
@@ -301,6 +318,9 @@ function validatedChange(state: ThreeDayTrainingState, input: ThreeDayCalendarIn
 
 function apply(state: ThreeDayTrainingState, input: ThreeDayCalendarInput, review: ThreeDayTrainingReview): ThreeDayTrainingState {
   const { action, reviewDate } = review;
+  if (reportOn(state, 20) && (action.kind !== "report" || action.report.week !== 20)) {
+    throw new Error("This training block is closed.");
+  }
   const previous = state.reviews.at(-1);
   const legacy = review.version === FIRST_CHECK_VERSION;
   if (!isDateOnly(reviewDate) || (previous?.reviewDate ?? "") > reviewDate ||
@@ -344,6 +364,9 @@ export function replayThreeDayTraining(input: ThreeDayCalendarInput, history: un
 
 // Both the Home prompt and the form must reopen an unanswered choice, even after the weekly report was saved.
 export function nextThreeDayReview(input: ThreeDayCalendarInput, state: ThreeDayTrainingState, today: DateOnly) {
+  if (reportOn(state, 20)) return undefined;
+  const race = state.calendar.weeks[19];
+  if (today >= race.workouts[2].date) return race;
   const remaining = compareThreeDayRemainingCalendar(input, state, today);
   if (remaining.status === "ready") return remaining.baseWeek;
   const pending = [...state.reports].reverse().find(report => {
@@ -351,7 +374,7 @@ export function nextThreeDayReview(input: ThreeDayCalendarInput, state: ThreeDay
     return preview.proposal || preview.resumption;
   });
   if (pending) return state.calendar.weeks.find(week => week.week === pending.week);
-  return state.calendar.weeks.find(week => week.phase !== "race" && !state.reports.some(r => r.week === week.week));
+  return state.calendar.weeks.find(week => !state.reports.some(r => r.week === week.week));
 }
 
 export function previewThreeDayTrainingCheck(input: ThreeDayCalendarInput, history: readonly ThreeDayTrainingReview[],

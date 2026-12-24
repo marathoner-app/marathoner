@@ -102,7 +102,7 @@ export async function checkTwoDayTravelWeek(page: Page, shortened = false) {
     await button("Preview next week").click();
     await see(preview.getByText("Same days and minutes next week.")).toBeVisible();
     await preview.getByText("See next week’s schedule").click();
-    await see(preview).toContainText("1 of 2 outings completed as planned");
+    await see(preview).toContainText("1 of 2 outings completed.");
     await see(preview).toContainText(/180 seconds running and 60 seconds walking/);
     await see(homeDate).toHaveAttribute("datetime", "2026-11-06");
     await acceptWeekWithDelayedCalendar(page, accept, "internalTwoDayFoundation", "2026-11-10");

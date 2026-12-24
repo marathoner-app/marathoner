@@ -62,6 +62,7 @@ function missingEvidence(week: ThreeDayCalendarWeek, report?: ThreeDayTrainingRe
   const outcomes = week.workouts.map(run => report.results.find(result => result.date === run.date)?.outcome);
   if (outcomes.includes("difficult")) return `A completed outing in ${which} felt unusually hard. It counts toward completion. Hold off on a new target and review recovery.`;
   if (outcomes.some(outcome => outcome === undefined || outcome === "unknown")) return `An outing in ${which} is still unreported. More evidence is needed for a longer target.`;
+  if (outcomes.includes("changed_rhythm")) return `Your outings in ${which} count. Repeat the planned rhythm comfortably before adding time.`;
   if (outcomes.includes("planned_skip")) return `The planned skip in ${which} needs no make-up minutes. We need a full comfortable week before comparing longer targets.`;
   if (!outcomes.every(outcome => outcome === "comfortable")) return `The three scheduled outings in ${which} were not all completed comfortably. There are no make-up minutes to add.`;
   return null;

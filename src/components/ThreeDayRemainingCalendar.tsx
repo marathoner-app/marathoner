@@ -28,6 +28,8 @@ function CalendarDates({ taper, race, today }: { taper: DateOnly; race: DateOnly
 function FinalOuting({ outing }: { outing: Extract<RemainingCalendarComparison, { status: "terminal" }>["finalOuting"] }) {
   const minutes = useTrainingCheck()?.linkedMinutes.get(outing.date);
   const reports = {
+    changed_rhythm: "You completed the outing with different walk breaks.",
+    finished: "You finished the marathon.",
     comfortable: `You reported completing all ${outing.targetMinutes} minutes comfortably.`,
     difficult: `You reported completing all ${outing.targetMinutes} minutes. It felt unusually hard and counts as completed.`,
     partial: minutes === undefined ? "You reported completing part of this outing. The actual minutes are unknown."
