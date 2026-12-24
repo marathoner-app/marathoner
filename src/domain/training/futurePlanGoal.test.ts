@@ -52,3 +52,17 @@ describe("future plan goals", () => {
     expect(() => decodeGoal({ target: "five", comparison })).toThrow();
   });
 });
+
+it("retains reviewed distances without carrying a higher-week confirmation or grandfathering a travel gap", () => {
+  const weeks = ["2025-12-14", "2025-12-21", "2025-12-28", "2026-01-04"].map((date, index) => ({
+    date: createDateOnly(date), miles: [34, 26, 35, 35][index], longMiles: index === 1 ? 8 : 14,
+  }));
+  const review = { ...comparison, weeks };
+  const record = { revision: 1, target: "four", comparison: review };
+  const current = { ...facts, history: weeks.map(w => ({ ...w, completedLong: false })) };
+  expect(currentComparison(decodeGoal(record), current, 1)).toEqual(review);
+  expect(() => decodeGoal({ ...record, comparison: { ...review, confirmedOpening: [7, 7, 7, 14] } })).toThrow();
+  const prior = decodeGoal({ ...record, comparison: { ...comparison, history: ["usual", "usual", "travel", "usual"] } });
+  expect(currentComparison(prior, current, 1)).toBeNull();
+  expect(prior.target).toBe("four");
+});

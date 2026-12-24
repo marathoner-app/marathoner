@@ -56,6 +56,19 @@ export async function checkFourDayTraining(page: Page, priority: "longRun" | "we
     }
     await see(review).toContainText("Build a comfortable weekly long run first");
     await history.last().selectOption("usual");
+    if (priority === "longRun") {
+      await history.nth(1).selectOption("usual");
+      await history.nth(2).selectOption("travel");
+      await see(review).toContainText("two comfortable usual long runs");
+      await see(button("Compare a marathon date")).toHaveCount(0);
+      await history.nth(2).selectOption("recovery");
+      for (const [i, miles] of [30, 32, 26, 32].entries()) {
+        const row = review.locator("details").filter({ hasText: "Weekly total" }).nth(i);
+        await row.locator("summary").click();
+        await row.getByLabel(/Weekly total/).fill(String(miles));
+        await row.getByLabel(/Sunday distance/).fill(i === 2 ? "8" : "14");
+      }
+    }
     await button("Compare a marathon date").click();
     for (const day of ["Tuesday", "Thursday", "Saturday", "Sunday"]) {
       await review.getByLabel(day + " miles").fill(day === "Sunday" ? "14" : "6");
@@ -76,6 +89,12 @@ export async function checkFourDayTraining(page: Page, priority: "longRun" | "we
     await button("Edit distances and dates").click();
     await button("Remove " + date(36)).click();
     await button("Compare marathon plans").click();
+    if (priority === "longRun") {
+      const higher = button("Review 35 miles with a 14-mile Sunday · similar shorter runs");
+      await see(higher).toHaveCount(0);
+      await button("I can repeat 35 miles (7/7/7/14)").click();
+      await see(higher).toBeVisible();
+    }
     await button("Review 30 miles with a 12-mile Sunday · similar shorter runs").click();
     await see(review.getByRole("table", { name: "Opening and busiest training weeks" })).toContainText("39 mi");
     await see(review).toContainText("longest training run is 20 mi");

@@ -1,7 +1,8 @@
 import { buildFiveDayMarathonCalendar } from "./fiveDayMarathonCalendar.js";
 import { evaluateFiveDayMarathonFit } from "./fiveDayMarathonFit.js";
 import type { FourToFiveStart } from "./fiveDayPersonalCalendar.js";
-import { patternIssue, rhythmEstablished, type FourDayFacts } from "./fourDayPersonal.js";
+import { recentLoad, trackWeeks, weekIssue } from "./fourDayHistory.js";
+import { patternIssue, type FourDayFacts } from "./fourDayPersonal.js";
 
 // Reverse the authored Wednesday split to check the familiar week. A different
 // distribution needs its own comparison before promising unchanged distances.
@@ -15,7 +16,10 @@ export function compareFourToFive(facts: FourDayFacts, request: FourToFiveStart)
     return { reasons: ["The fifth run is on Wednesday. Keep your four days if Wednesday is unavailable."] };
   }
   if (!calendar) return { reasons: ["The five-day calendar needs a Sunday race."] };
-  if (!rhythmEstablished(history) || !comparison.weeklyLongRun) {
+  const weeks = request.weeks ?? trackWeeks(facts);
+  const problem = weekIssue(facts, history, weeks);
+  if (problem) return { reasons: [problem] };
+  if (!comparison.weeklyLongRun) {
     return { reasons: ["Build a comfortable weekly long run before adding a fifth day."] };
   }
   const [tue, wed, thu, sat, sun] = calendar.weeks[0].workouts;
@@ -29,7 +33,9 @@ export function compareFourToFive(facts: FourDayFacts, request: FourToFiveStart)
   const earliest = earliestStartDate > facts.today ? earliestStartDate : facts.today;
   const reasons: string[] = [];
   if (calendar.startDate < earliest) reasons.push("There isn’t time for the full 20 weeks before this race.");
-  if (facts.weekly < calendar.weeks[0].trainingMiles || facts.longest < sun.miles) {
+  const { long, high } = recentLoad(weeks, history);
+  if (Math.min(facts.weekly, high ?? Infinity) < calendar.weeks[0].trainingMiles ||
+      Math.min(facts.longest, long ?? Infinity) < sun.miles) {
     reasons.push("Your saved weekly or long-run distance is below the opening week. Keep building your base.");
   }
   const { findings } = evaluateFiveDayMarathonFit(calendar, {

@@ -6,6 +6,7 @@ import { buildFiveDayMarathonCalendar } from "./fiveDayMarathonCalendar.js";
 import { evaluateFiveDayMarathonFit } from "./fiveDayMarathonFit.js";
 import { fiveDayEffortDraft } from "./fiveDayTrainingCheck.js";
 import { addDays, isWeekday } from "./rehearsalWeekCalendar.js";
+import { validWeeks, type RecentWeek } from "./fourDayHistory.js";
 import type { FourRuns } from "./fourDayCalendar.js";
 import type { Weekday } from "./types.js";
 import { createDistanceMeters, milesToMeters } from "./units.js";
@@ -68,6 +69,7 @@ export interface FourToFiveStart {
   comparison: RaceComparison;
   usualMiles: FourRuns;
   history: string[];
+  weeks?: RecentWeek[];
   earliestStartDate: DateOnly;
   sourceRevision: number;
   digest: string;
@@ -106,7 +108,9 @@ function isComparison(input: unknown): input is RaceComparison {
 }
 
 export function isFourToFiveStart(value: unknown): value is FourToFiveStart {
-  return fields(value, ["kind", "comparison", "usualMiles", "history", "earliestStartDate", "sourceRevision", "digest"]) &&
+  const hasWeeks = Boolean(value && typeof value === "object" && "weeks" in value);
+  return fields(value, ["kind", "comparison", "usualMiles", "history", "earliestStartDate", "sourceRevision", "digest",
+    ...(hasWeeks ? ["weeks"] as const : [])]) && (!hasWeeks || validWeeks(value.weeks)) &&
     value.kind === "split" && isComparison(value.comparison) && isDateOnly(value.earliestStartDate) &&
     Array.isArray(value.usualMiles) && value.usualMiles.length === 4 && Array.from(value.usualMiles).every(positive) &&
     Array.isArray(value.history) && value.history.length === 4 &&

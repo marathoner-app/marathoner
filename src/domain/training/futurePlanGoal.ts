@@ -1,7 +1,8 @@
 import { isDateOnly, type DateOnly } from "./dates.js";
 import { isFourDayFitInput } from "./fourDayAccountPlan.js";
 import type { FourDayFitInput, FourDayFitResult } from "./fourDayFit.js";
-import { calendarDays, rhythmEstablished, type FourDayFacts, type HistoryAnswer } from "./fourDayPersonal.js";
+import { recordedRhythm, trackWeeks, validWeeks, weekIssue, type RecentWeek } from "./fourDayHistory.js";
+import { calendarDays, type FourDayFacts, type HistoryAnswer } from "./fourDayPersonal.js";
 import type { Weekday } from "./types.js";
 
 export type GoalTarget = "four" | "five";
@@ -11,6 +12,7 @@ export interface GoalComparison {
   digest: string;
   sourceRevision: number;
   history: HistoryAnswer[];
+  weeks?: RecentWeek[];
   unavailable: DateOnly[];
   fit: FourDayFitInput;
   raceDate: DateOnly;
@@ -26,11 +28,11 @@ export interface SavedGoal extends FuturePlanGoal {
 }
 
 function isComparison(value: unknown): value is GoalComparison {
-  if (!value || typeof value !== "object" || Object.keys(value).length !== 7) return false;
+  if (!value || typeof value !== "object" || Object.keys(value).length !== ("weeks" in value ? 8 : 7)) return false;
   const c = value as Record<string, unknown>;
   return typeof c.digest === "string" && /^[a-f0-9]{64}$/.test(c.digest) &&
     typeof c.sourceRevision === "number" && Number.isSafeInteger(c.sourceRevision) && c.sourceRevision >= 0 &&
-    Array.isArray(c.history) && rhythmEstablished(c.history) &&
+    Array.isArray(c.history) && recordedRhythm(c.history) && (!("weeks" in c) || validWeeks(c.weeks)) &&
     Array.isArray(c.unavailable) && c.unavailable.length <= 140 && Array.from(c.unavailable).every(isDateOnly) &&
     isFourDayFitInput(c.fit) && isDateOnly(c.raceDate) &&
     (c.wednesdayLimit === null || typeof c.wednesdayLimit === "number" && Number.isInteger(c.wednesdayLimit) &&
@@ -57,7 +59,8 @@ export function decodeGoal(value: unknown): SavedGoal {
 
 export function currentComparison(saved: SavedGoal | null, facts: FourDayFacts, revision: number) {
   const c = saved?.comparison;
-  return c && !facts.hold && c.sourceRevision === revision && c.digest === facts.digest ? c : null;
+  return c && !facts.hold && c.sourceRevision === revision && c.digest === facts.digest &&
+    !weekIssue(facts, c.history, c.weeks ?? trackWeeks(facts)) ? c : null;
 }
 
 export function goalMilestone(target: GoalTarget, available: readonly Weekday[], longDay?: Weekday, frequency?: number) {

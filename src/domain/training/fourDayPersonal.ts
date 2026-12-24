@@ -1,3 +1,6 @@
+import { recentLoad, rhythmEstablished, trackWeeks, validWeeks, weekIssue, type RecentWeek } from "./fourDayHistory.js";
+import type { FourDayOption } from "./fourDayFit.js";
+export { rhythmEstablished } from "./fourDayHistory.js";
 import { createDateOnly, isDateOnly, type DateOnly } from "./dates.js";
 import { decodeSavedFourDayPlan, isFourDayMutation, restoreFourDayCalendar, type FourDayMutation, type SavedFourDayPlan } from "./fourDayAccountPlan.js";
 import { fourDayCalendars, type FourRuns } from "./fourDayCalendar.js";
@@ -34,7 +37,7 @@ export type PersonalDecision =
   | FourDayHold
   | FourDayDateChange
   | BaseChoice
-  | { kind: "race"; choice: Extract<FourDayMutation, {kind: "accept"}>; unavailable: DateOnly[]; history: HistoryAnswer[] }
+  | { kind: "race"; choice: Extract<FourDayMutation, {kind: "accept"}>; unavailable: DateOnly[]; history: HistoryAnswer[]; weeks?: RecentWeek[]; confirmedOpening?: FourRuns }
   | Extract<FourDayMutation, {kind: "apply"}>;
 export interface PersonalFourDay {
   version: typeof personalVersion;
@@ -44,6 +47,7 @@ export interface PersonalFourDay {
   unavailable?: DateOnly[];
   dateChanges?: FourDayDateChange[];
   holds?: FourDayHold[];
+  intake?: { history: HistoryAnswer[]; weeks: RecentWeek[] };
 }
 
 function validBase(value: unknown): value is BaseChoice {
@@ -60,7 +64,11 @@ export function isPersonalDecision(value: unknown): value is PersonalDecision {
   if (isFourDayHold(value) || isFourDayDateChange(value)) return true;
   if (value.kind === "apply") return isFourDayMutation(value);
   if (value.kind === "base") return validBase(value);
-  return value.kind === "race" && Object.keys(value).length === 4 &&
+  return value.kind === "race" &&
+    Object.keys(value).length === 4 + Number("weeks" in value) + Number("confirmedOpening" in value) &&
+    (!("weeks" in value) || validWeeks(value.weeks)) &&
+    (!("confirmedOpening" in value) || (Array.isArray(value.confirmedOpening) && value.confirmedOpening.length === 4 &&
+      Array.from(value.confirmedOpening).every(n => typeof n === "number" && Number.isFinite(n) && n > 0))) &&
     "choice" in value && isFourDayMutation(value.choice) && value.choice.kind === "accept" &&
     "unavailable" in value && Array.isArray(value.unavailable) && value.unavailable.length <= 140 && Array.from(value.unavailable).every(isDateOnly) &&
     "history" in value && Array.isArray(value.history) && value.history.length === 4 &&
@@ -93,6 +101,13 @@ export function decodePersonalFourDay(input: unknown): PersonalFourDay {
       plan.dateChanges.push(change);
     }
   }
+  if ("intake" in input) {
+    const review = input.intake;
+    if (!race || !review || typeof review !== "object" || Object.keys(review).length !== 2 ||
+        !("history" in review) || !Array.isArray(review.history) || !rhythmEstablished(review.history) ||
+        !("weeks" in review) || !validWeeks(review.weeks)) throw new Error("Invalid opening history.");
+    plan.intake = { history: review.history, weeks: review.weeks };
+  }
   if ("holds" in input) {
     const holds = input.holds;
     if (!race || !Array.isArray(holds) || holds.length > 16 ||
@@ -111,31 +126,38 @@ export function patternIssue(facts: FourDayFacts) {
   return null;
 }
 
-export function rhythmEstablished(answers: readonly string[]) {
-  if (answers.length !== 4 || !Array.from(answers).every(a => ["usual", "recovery", "travel"].includes(a))) return false;
-  // Travel stays a miss. Count a previously established rhythm only after a comfortable return.
-  return answers.filter(a => a === "travel").length <= 1 && answers[3] !== "travel" && answers.includes("usual");
-}
-
 export function personalComparison(facts: FourDayFacts, fit: FourDayFitInput, race: string,
-  history: readonly string[], unavailable: readonly string[]) {
+  history: readonly string[], unavailable: readonly string[], weeks = trackWeeks(facts),
+  confirmations: readonly FourRuns[] = []) {
   const issue = patternIssue(facts);
   const calendars = fourDayCalendars(race);
   const errors: string[] = [];
   if (issue) errors.push(issue);
   if (facts.hold) errors.push(facts.hold);
   if (!calendars.length) errors.push("This draft covers Sunday races only. Keep your race date and continue base training.");
-  if (!issue && (!rhythmEstablished(history) || !fit.weeklyRhythmConfirmed)) {
-    errors.push("Build a weekly long run first. Try a small shift from a shorter outing while keeping the same total.");
-  }
+  const problem = weekIssue(facts, history, weeks);
+  if (!issue && (problem || !fit.weeklyRhythmConfirmed)) errors.push(problem ?? "Confirm your weekly long run first.");
   if (!fit.spacingConfirmed) errors.push("Check whether Saturday followed by Sunday leaves enough recovery time.");
   if (fit.usualMiles.some(m => m <= 0)) errors.push("Enter your usual distance on each of the four days.");
-  if (errors.length) return { inputIssues: errors, recommended: [], alternatives: [], unavailable: [] };
-  return evaluateFourDayPlans(calendars, {
+  const pending: FourDayOption[] = [];
+  if (errors.length) return { inputIssues: errors, recommended: [], alternatives: [], unavailable: [], pending };
+  const { high, long } = recentLoad(weeks, history);
+  const checked = {
     ...fit,
     earliestStartDate: fit.earliestStartDate > facts.today ? fit.earliestStartDate : facts.today,
-    repeatableLongRunMiles: Math.min(facts.longest, fit.repeatableLongRunMiles),
-  }, unavailable);
+    repeatableLongRunMiles: Math.min(facts.longest, fit.repeatableLongRunMiles, long ?? Infinity),
+  };
+  const result = evaluateFourDayPlans(calendars, checked, unavailable);
+  if (high !== null) {
+    for (const option of [...result.recommended, ...result.alternatives]) {
+      const miles = option.calendar.weeks[0].miles;
+      if (miles.reduce((a, b) => a + b, 0) > high &&
+          !confirmations.some(row => miles.every((m, i) => m === row[i]))) pending.push(option);
+    }
+  }
+  // Rank the remaining plans again. A pending option must never displace a usable one.
+  const available = calendars.filter(calendar => !pending.some(o => o.calendar === calendar));
+  return { ...(pending.length ? evaluateFourDayPlans(available, checked, unavailable) : result), pending };
 }
 
 export function baseStart(today: DateOnly, days: Weekday[]) {
