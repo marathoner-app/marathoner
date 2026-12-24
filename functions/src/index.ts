@@ -68,6 +68,7 @@ import {
   INTERNAL_ADAPTATION_RECOMMENDATIONS_ENABLED_PARAM,
   shouldEnableInternalAdaptationRecommendations,
 } from './internalAdaptationRecommendationActivation.js'
+import { executeFoundingTraining } from './foundingTraining.js'
 import { executeTestFlightRunnerWeek } from './testFlightRunnerWeek.js'
 import { accountPlanStorageEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 import { executeTwoDayFoundation } from './twoDayFoundation.js'
@@ -427,6 +428,14 @@ function rehearsalPlanCallable<Plan>(
     }),
   )
 }
+
+export const foundingTraining = onCall({ enforceAppCheck: true, invoker: 'public' }, request =>
+  executeFoundingTraining({
+    database, ownerId: request.auth?.uid ?? null, data: request.data, projectId: gcloudProject.value(),
+    appId: request.app?.appId, verifiedEmail: request.auth?.token.email_verified === true,
+    manifest: closedBetaMethodologyManifest,
+  }),
+)
 
 export const testFlightRunnerWeek = onCall({ enforceAppCheck: true, invoker: 'public' }, async request => {
   const ownerId = request.auth?.uid ?? null

@@ -35,7 +35,17 @@ describe("Home Training Check", () => {
     expect(runnerReviewPath(profile, developmentWeekPlanIds.returning, true, true, false)).toBeNull();
     expect(runnerReviewPath({...profile, experienceLevel: "returning"}, null, false, false, false)).toBe("return");
   });
-  it("offers personal four-day training only in development and respects an existing calendar", () => {
+  it("uses the established routine even when the runner has more free days", () => {
+    const usual = { ...profile, experienceLevel: "consistent" as const,
+      availableTrainingDays: ["tuesday", "thursday", "saturday", "sunday"] as const };
+    for (const [count, path] of [[2, "two-days"], [3, "base"]] as const) {
+      const runner = { ...usual, currentRunningFrequencyDaysPerWeek: count };
+      expect(runnerReviewPath(runner, null, false, false, false, true)).toBe(path);
+      expect(runnerReviewPath(runner, null, false, true, false, true)).toBeNull();
+      expect(runnerReviewPath(runner, developmentWeekPlanIds.learnToRun, false, false, false, true)).toBe("first-runs");
+    }
+  });
+  it("offers personal four-day training in full calendar builds and respects an existing calendar", () => {
     const four = { ...profile, experienceLevel: "consistent" as const, currentRunningFrequencyDaysPerWeek: 4 };
     for (const id of [null, developmentWeekPlanIds.fourBase, developmentWeekPlanIds.fourMarathon]) {
       expect(runnerReviewPath(four, id, false, false, false)).toBe("four-days");
@@ -43,7 +53,7 @@ describe("Home Training Check", () => {
     }
     expect(runnerReviewPath(four, developmentWeekPlanIds.fiveDay, false, false, false)).toBe("five-days");
   });
-  it("keeps maintenance local and requires seven usual days even when all are available", () => {
+  it("gates maintenance on the full calendar and requires seven usual days even when all are available", () => {
     const seven = { ...profile, experienceLevel: "consistent" as const, currentRunningFrequencyDaysPerWeek: 7,
       availableTrainingDays: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const };
     expect(runnerReviewPath(seven, null, false, false, false, true)).toBe("seven-days");

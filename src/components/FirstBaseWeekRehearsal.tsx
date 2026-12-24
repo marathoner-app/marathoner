@@ -18,7 +18,7 @@ import {
   type FirstBaseWeekHistory,
   type FirstBaseWeekInput,
 } from "../domain/training/firstBaseWeek";
-import type { Weekday } from "../domain/training/types";
+import type { UserProfile, Weekday } from "../domain/training/types";
 import type { FirstBaseWeekClient, SavedFirstBaseWeek } from "../services/firstBaseWeekClient";
 import MinutesAndMiles from "./MinutesAndMiles";
 import { BaseWeekCheckForm, BaseWeekFollowUpSchedule } from "./BaseWeekCheck";
@@ -87,7 +87,7 @@ function draftFrom(input?: FirstBaseWeekInput, useHistory = false): Draft {
   };
 }
 
-export type FirstBaseWeekEntry = Omit<FirstBaseWeekSource, "weeks"> & { routine: LearnToRunBaseHandoff };
+export type FirstBaseWeekEntry = Omit<Extract<FirstBaseWeekSource, { starterRevision: number }>, "weeks"> & { routine: LearnToRunBaseHandoff };
 
 function draftFromStarter({ routine }: FirstBaseWeekEntry): Draft {
   return {
@@ -114,6 +114,7 @@ interface Props {
   client?: FirstBaseWeekClient;
   initialInput?: FirstBaseWeekInput;
   starterEntry?: FirstBaseWeekEntry;
+  reportedRoutine?: Pick<UserProfile, "availableTrainingDays" | "preferredLongRunDay">;
   onOpenStarter?: () => void;
   onOpenReturnWeek?: () => void;
 }
@@ -229,14 +230,23 @@ function acceptedBaseCalendar(saved: SavedFirstBaseWeek): PublishedWeek {
   return {
     planId: developmentWeekPlanIds.learnToRun, phase: "base_building",
     outings: week.workouts.map(({ date, minutes }) => ({
-      date, kind, seconds: baseOutingDurationSeconds(minutes),
+      date, kind, seconds: saved.source && "kind" in saved.source ? Math.round(minutes * 60) : baseOutingDurationSeconds(minutes),
     })),
   };
 }
 
-export default function FirstBaseWeekRehearsal({ entryPoint, today, client, initialInput, starterEntry: entry, onOpenStarter, onOpenReturnWeek }: Props) {
+export default function FirstBaseWeekRehearsal({ entryPoint, today, client, initialInput, reportedRoutine, starterEntry: entry, onOpenStarter, onOpenReturnWeek }: Props) {
   const publishWeek = useContext(PublishWeekContext);
-  const [draft, setDraft] = useState(() => entry ? draftFromStarter(entry) : draftFrom(initialInput, true));
+  const [draft, setDraft] = useState(() => {
+    if (entry) return draftFromStarter(entry);
+    const draft = draftFrom(initialInput, true);
+    const days = reportedRoutine?.availableTrainingDays;
+    if (days?.length === 3) {
+      draft.minutes = Object.fromEntries(days.map(day => [day, ""]));
+      draft.longerDay = reportedRoutine?.preferredLongRunDay ?? "";
+    }
+    return draft;
+  });
   const [reviewDate, setReviewDate] = useState(today);
   const [saved, setSaved] = useState<SavedFirstBaseWeek | null>(null);
   const [review, setReview] = useState<Review | null>(null);
@@ -327,7 +337,8 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
       input,
       decision: evaluateFirstBaseWeek(input, firstBaseWeekStart(reviewDate)),
       ...(entry ? { source: { starterRevision: entry.starterRevision, weeks: entry.routine.weeks,
-        ...(entry.pendingCheck ? { pendingCheck: entry.pendingCheck } : {}) } } : {}),
+        ...(entry.pendingCheck ? { pendingCheck: entry.pendingCheck } : {}) } }
+        : reportedRoutine ? { source: { kind: "reported" as const } } : {}),
     });
   }
 
@@ -339,8 +350,8 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
     if (!review || review.decision.kind !== "preview" || saving.current || storageError) return;
     if (review.source && review.date !== today) {
       setReview(null);
-      setNeedsStarterReview(true);
-      setStorageError("The date changed. Reopen your run/walk check-in to review the current dates.");
+      setNeedsStarterReview("starterRevision" in review.source);
+      setStorageError("The date changed. Reopen Training Check to review the current dates.");
       return;
     }
     saving.current = true;
@@ -366,7 +377,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
     } catch (error) {
       if (review.source && error instanceof Error && "code" in error &&
         (error.code === "functions/aborted" || error.code === "functions/failed-precondition" || error.code === "functions/invalid-argument")) {
-        setNeedsStarterReview(true);
+        setNeedsStarterReview("starterRevision" in review.source);
         setStorageError(error.message);
       } else {
         setStorageError(error instanceof Error && error.message.includes("check-in date")
@@ -412,7 +423,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
         previewLabel="Next base week preview"
         previewTitle={() => "Your next base week"}
         form={({ saved: record, review, cancel }) => record && (<>
-          {record.source && <p>Check in on the easy training between your two walking periods.</p>}
+          {record.source && "starterRevision" in record.source && <p>Check in on the easy training between your two walking periods.</p>}
           <BaseWeekCheckForm
             savedRevision={record.source ? record.revision : undefined}
             today={today}
@@ -430,9 +441,9 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
             <>
               {block ? <>
                 <BaseWeekFollowUpSchedule block={block} today={today} savedRevision={preview || sessionOnly ? undefined : record.revision} />
-                {record.source && <p>Add your usual {learnToRunBookendMinutes}-minute warm-up walk and {learnToRunBookendMinutes}-minute cool-down walk to each outing.</p>}
-              </> : <WeekSchedule week={record.week} fromStarter={!!record.source} />}
-              {record.source && !preview && <details><summary>Your run/walk check-ins</summary><WeekHistory weeks={record.source.weeks} /></details>}
+                {record.source && "starterRevision" in record.source && <p>Add your usual {learnToRunBookendMinutes}-minute warm-up walk and {learnToRunBookendMinutes}-minute cool-down walk to each outing.</p>}
+              </> : <WeekSchedule week={record.week} fromStarter={!!record.source && "starterRevision" in record.source} />}
+              {record.source && "starterRevision" in record.source && !preview && <details><summary>Your run/walk check-ins</summary><WeekHistory weeks={record.source.weeks} /></details>}
               {!preview && (
                 <p>{client && !sessionOnly ? record.source ? "Your week is active on Home, Plan and Track." : "Saved to your rehearsal account." : "Accepted for this preview session."}</p>
               )}
@@ -487,7 +498,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
           >
             Reload saved week
           </button>}
-          {!saved && !review && !needsStarterReview && (
+          {!reportedRoutine && !entry && !saved && !review && !needsStarterReview && (
             <button
               type="button"
               onClick={() => {
@@ -527,7 +538,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
               {review.decision.qualifyingWeeks} of your recent weeks count toward the two-week checkpoint.
             </p>
             {review.decision.kind === "preview" ? (
-              <WeekSchedule week={review.decision.week} fromStarter={!!review.source} />
+              <WeekSchedule week={review.decision.week} fromStarter={!!review.source && "starterRevision" in review.source} />
             ) : (
               <p>{holdCopy[review.decision.reason]}</p>
             )}
@@ -539,7 +550,7 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
             )}
             <details>
               <summary>How your weeks counted</summary>
-              <WeekHistory weeks={review.source?.weeks ?? historyRanges.map((range, i) => ({ ...range, outcome: review.input.weeks[i] }))} />
+              <WeekHistory weeks={review.source && "weeks" in review.source ? review.source.weeks : historyRanges.map((range, i) => ({ ...range, outcome: review.input.weeks[i] }))} />
             </details>
             {review.decision.kind === "preview" && (
               <button

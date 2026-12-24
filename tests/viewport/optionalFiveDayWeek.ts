@@ -78,6 +78,25 @@ export async function checkOptionalFiveDayWeek(page: Page, setup: () => Promise<
     await button("Edit run from 2026-01-11").click();
     const edit = page.getByRole("form", { name: "Edit run from 2026-01-11" });
     await see(edit.getByLabel("Planned workout")).toHaveValue("development-five-day/outing-2026-01-11");
+    if (process.env.TRAINING_TEST_BUILD) {
+      // A runner may stay in base building. The second review must not reuse the opening activity.
+      await clock.set("2026-01-18");
+      await button("Track").click();
+      await logOutings(page, "development-five-day", [13, 14, 15, 17, 18].map((day, i) => ({
+        date: "2026-01-" + day, miles: [6, 4, 6, 5, 9][i],
+      })));
+      await button("Home").click();
+      await button("Review my week").click();
+      await see(review).toContainText("5/5 prescribed runs completed");
+      await see(review).toContainText("30 recorded miles");
+      await review.getByLabel("How did the week feel?").selectOption("comfortable");
+      await review.getByLabel("Could you repeat these five days?").selectOption("true");
+      await button("Preview next week").click();
+      await button("Repeat the 30-mile week").click();
+      await see(home.locator("time")).toHaveAttribute("datetime", "2026-01-20");
+      await page.reload();
+      await see(home.locator("time")).toHaveAttribute("datetime", "2026-01-20");
+    }
   } finally {
     await clock.close();
   }

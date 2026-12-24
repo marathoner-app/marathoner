@@ -704,7 +704,7 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
           <h2>Your saved run/walk week</h2>
           <Schedule week={saved.week} />
           <p>{isActive ? "This week is active on Home, Plan and Track."
-            : client ? "Saved to your rehearsal account." : "Accepted for this preview session."}</p>
+            : client ? "Your run/walk week is saved." : "Accepted for this preview session."}</p>
           {canActivate && <button type="button" onClick={() => review({ kind: "activate" })}>
             Review this week for Home, Plan and Track
           </button>}

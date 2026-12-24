@@ -13,7 +13,7 @@ import { METERS_PER_MILE, milesToMeters } from '../../src/domain/training/units.
 import { readWeekRuns } from './fiveDayWeekEvidence.js'
 import { plannedWorkoutFromAdminDocument } from './firestoreCompletedRunDocuments.js'
 import { publishDevelopmentWeek } from './publishDevelopmentWeek.js'
-import { checkRehearsalSave, readRehearsalRecord, trainingWeekScope, withRehearsalAccount, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { checkRehearsalSave, readRehearsalRecord, trainingWeekScope, withRehearsalAccount, personalCalendarEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 const planId = developmentWeekPlanIds.sevenDay
 function stop(message: string): never {
@@ -67,7 +67,7 @@ async function reviewWeek(tx: Transaction, owner: DocumentReference, plan: Seven
 
 export async function executeSevenDayMaintenance(call: RehearsalPlanCall) {
   const scope = trainingWeekScope(call)
-  if (!scope.training || !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
+  if (!scope.training || !personalCalendarEnabled(call)) {
     throw new HttpsError('permission-denied', 'Use the local training calendar.')
   }
   return withRehearsalAccount<SevenDayChoice, { plan: SevenDayPlan } | SevenDayReview>(

@@ -10,7 +10,7 @@ import { isThreeDayTrainingVersion, isThreeDayTrainingAction, type ThreeDayTrain
 import { acceptThreeDayCalendar, applyThreeDayCalendarCheck, decodeSavedThreeDayCalendar, isThreeDaySource, type ThreeDaySource } from '../../src/domain/training/threeDayCalendarAccount.js'
 import { personalCalendarHold } from '../../src/domain/training/threeDayPersonalCalendar.js'
 import { publishThreeDayCalendar } from './publishThreeDayCalendar.js'
-import { executeRehearsalPlan, trainingWeekScope, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { executeRehearsalPlan, trainingWeekScope, personalCalendarEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 interface Accept {
   version: typeof THREE_DAY_CALENDAR_VERSION
@@ -39,7 +39,7 @@ function isMutation(value: unknown): value is Accept | Check {
 
 export function executeThreeDayCalendar(call: RehearsalPlanCall) {
   const { training, request } = trainingWeekScope(call)
-  if (training && !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
+  if (training && !personalCalendarEnabled(call)) {
     throw new HttpsError('permission-denied', 'Personal marathon calendars require the local emulator.')
   }
   const data = request.data

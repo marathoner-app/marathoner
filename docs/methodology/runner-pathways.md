@@ -265,9 +265,17 @@ before the app considers progression. This pathway covers adult recreational
 training. Clinical return-to-running and other groups outside the current
 scope need their own decisions.
 
-## What the current engine actually does
+## Personal training in the founding beta candidate
 
-The active plan family requires eight consistent weeks, about 25 miles per
+The [release checklist and supported starts](../mobile/founding-training.md)
+describe the new personal calendars. These run separately from the older
+four-run plan family below. The rollout requires the server, the operator's
+versioned path selection and a matching client. A merged branch alone does
+not change an installed app or enable personal training for live accounts.
+
+## Existing four-run plan family
+
+The original plan family requires eight consistent weeks, about 25 miles per
 week, four running days, a recent long run of about nine miles, an exact
 race date 18–22 whole weeks from the plan start, and a specific pattern of
 weekdays. Its 18-week core can follow up to four lead-in weeks. Those weeks

@@ -1,4 +1,4 @@
-import type { Firestore } from 'firebase-admin/firestore'
+import type { Firestore, Transaction } from 'firebase-admin/firestore'
 
 import { isApprovedBetaMembership } from './approvedBetaMembership.js'
 import {
@@ -22,6 +22,7 @@ export class FirestoreClosedBetaMethodologyEligibilityStore {
 
   async evaluate(
     request: ClosedBetaMethodologyEligibilityRequest,
+    transaction?: Transaction,
   ): Promise<ClosedBetaMethodologyEligibilityDecision> {
     if (
       request.ownerId === null ||
@@ -38,7 +39,7 @@ export class FirestoreClosedBetaMethodologyEligibilityStore {
     }
 
     const ownerId = request.ownerId
-    return this.database.runTransaction(async (transaction) => {
+    const evaluate = async (transaction: Transaction) => {
       const [membership, control, consent] = await Promise.all([
         transaction.get(
           this.database.doc(`betaMemberships/${ownerId}`),
@@ -71,6 +72,7 @@ export class FirestoreClosedBetaMethodologyEligibilityStore {
         manifest: this.manifest,
         consent: consentEligibility,
       })
-    })
+    }
+    return transaction ? evaluate(transaction) : this.database.runTransaction(evaluate)
   }
 }

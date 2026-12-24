@@ -187,7 +187,7 @@ describe("next week from the full Training Check", () => {
     await user.click(screen.getByRole("button", { name: "Accept the 26-mile week" }));
     expect(await screen.findByRole("table", { name: "Active training week" })).toHaveTextContent("5 mi · 55 min");
     expect(nextWeekClient.save).toHaveBeenCalledWith(expect.objectContaining({ elapsedMinutesPerMile: null }),
-      expect.objectContaining({ timeLimitMinutes: 55, elapsedMinutesForFourMiles: 44 }), "increase", expect.any(String));
+      expect.objectContaining({ timeLimitMinutes: 55, elapsedMinutesForFourMiles: 44 }), "increase", expect.any(String), undefined);
   });
 
   it("keeps the individual recovery check visible even when the overall report is comfortable", async () => {

@@ -174,7 +174,7 @@ export default function InternalFiveDayWeekCheck({ client, weekStart, renderDeci
     void client.load().then(evidence => {
       if (!current) return;
       setState(evidence && evidence.weekStart === weekStart ? {status: "ready", evidence}
-        : {status: "error", message: "Could not find the approved week. Reopen your saved practice week."});
+        : {status: "error", message: "Could not find the approved week. Reopen your saved week."});
     }).catch(() => {
       if (current) setState({status: "error", message: "Could not load this account’s weekly activity. Try refreshing."});
     });

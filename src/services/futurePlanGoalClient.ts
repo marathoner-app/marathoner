@@ -2,7 +2,7 @@ import { canonicalJson } from "../domain/materialCommands/contract";
 import { decodeGoal, type FuturePlanGoal } from "../domain/training/futurePlanGoal";
 import { firebaseTrainingWeekTransport } from "./firebaseWeekTransport";
 
-const transport = firebaseTrainingWeekTransport<object>("internalFuturePlanGoal");
+const transport = firebaseTrainingWeekTransport<object>("futureGoal");
 
 export async function requestGoal(ownerId: string, change?: { expectedRevision: number; mutation: FuturePlanGoal }) {
   function checkOwner() {

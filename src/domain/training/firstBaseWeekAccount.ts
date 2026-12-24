@@ -19,7 +19,7 @@ import {
   type FirstBaseWeekInput,
 } from "./firstBaseWeek.js";
 
-export interface FirstBaseWeekSource {
+export type FirstBaseWeekSource = { readonly kind: "reported" } | {
   readonly starterRevision: number;
   /** Included when the runner chose base building directly from a pending check-in. */
   readonly pendingCheck?: Extract<LearnToRunAction, { kind: "check" }>;
@@ -27,6 +27,7 @@ export interface FirstBaseWeekSource {
 }
 
 function isFirstBaseWeekSource(value: unknown): value is FirstBaseWeekSource {
+  if (value && typeof value === "object" && Object.keys(value).length === 1 && "kind" in value) return value.kind === "reported";
   if (!value || typeof value !== "object" || !("starterRevision" in value) || !("weeks" in value)) return false;
   const pending = "pendingCheck" in value;
   return Object.keys(value).length === (pending ? 3 : 2)
@@ -60,7 +61,8 @@ export function isFirstBaseWeekAcceptance(value: unknown): value is FirstBaseWee
     isFirstBaseWeekInput(fields.input) &&
     ("source" in fields
       ? isFirstBaseWeekSource(fields.source) &&
-        canonicalJson(fields.input.weeks) === canonicalJson(fields.source.weeks.map(week => week.outcome))
+        ("kind" in fields.source ? fields.input.weeks.length === 3
+          : canonicalJson(fields.input.weeks) === canonicalJson(fields.source.weeks.map(week => week.outcome)))
       : fields.input.weeks.length === 3)
   );
 }

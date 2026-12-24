@@ -18,7 +18,7 @@ import { plannedWorkoutFromAdminDocument } from './firestoreCompletedRunDocument
 import { readWeekRuns } from './fiveDayWeekEvidence.js'
 import { openMarathonPlan } from './marathonPlanStore.js'
 import { publishDevelopmentWeek } from './publishDevelopmentWeek.js'
-import { checkRehearsalSave, readRehearsalRecord, trainingWeekScope, withRehearsalAccount, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { checkRehearsalSave, readRehearsalRecord, trainingWeekScope, withRehearsalAccount, personalCalendarEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 type Request = { decision: PersonalDecision; digest: string }
 function valid(input: unknown): input is Request {
@@ -204,7 +204,7 @@ async function approve(tx: Transaction, owner: DocumentReference, now: Date, pre
 
 export async function executeFourDayTraining(call: RehearsalPlanCall) {
   const scope = trainingWeekScope(call)
-  if (!scope.training || !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
+  if (!scope.training || !personalCalendarEnabled(call)) {
     throw new HttpsError('permission-denied', 'Use a local personal calendar.')
   }
   return withRehearsalAccount<Request, { plan: PersonalFourDay | null; facts?: FourDayFacts }>(

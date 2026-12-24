@@ -19,7 +19,7 @@ export async function prepareFiveDayTrackEmulator(store) {
 }
 
 // Dedicated, disposable demo accounts. Both services must be on loopback.
-export async function prepareFiveDayEmulatorRunner() {
+export async function prepareFiveDayEmulatorRunner(verified = false) {
   if (process.env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9099' ||
       !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
     throw new Error('Start the local Auth and Firestore emulators and supply their loopback addresses.')
@@ -28,7 +28,7 @@ export async function prepareFiveDayEmulatorRunner() {
   const app = initializeApp({ projectId: 'demo-marathoner' }, 'prepare-five-day-' + runner)
   try {
     const { uid } = await getAuth(app).createUser({
-      email: `five-day-${runner}@example.test`, password: 'local-five-day-practice',
+      emailVerified: verified, email: `five-day-${runner}@example.test`, password: 'local-five-day-practice',
     })
     const store = getFirestore(app)
     await prepareFiveDayTrackEmulator(store)

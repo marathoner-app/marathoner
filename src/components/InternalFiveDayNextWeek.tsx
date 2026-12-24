@@ -73,7 +73,8 @@ export function ActiveFiveDayNextWeek({ saved }: { saved: SavedFiveDayNextWeek }
 
 type SkipDraft = { reason?: SkipReason; affectsNextWeek?: boolean };
 
-export default function InternalFiveDayNextWeek({ allowOptional, raceReview, client, evidence, onAccepted, reload, editingOuting, today }: {
+export default function InternalFiveDayNextWeek({ previousRevision, allowOptional, raceReview, client, evidence, onAccepted, reload, editingOuting, today }: {
+  previousRevision?: number;
   allowOptional?: boolean;
   raceReview?: ((answers: FiveDayNextWeekAnswers) => ReactNode) | null;
   client: FiveDayNextWeekClient; evidence: FiveDayWeekEvidenceSnapshot;
@@ -120,7 +121,7 @@ export default function InternalFiveDayNextWeek({ allowOptional, raceReview, cli
     saving.current = true;
     setBusy(true);
     try {
-      onAccepted(await client.save(evidence, answers, choice, crypto.randomUUID()));
+      onAccepted(await client.save(evidence, answers, choice, crypto.randomUUID(), previousRevision));
     } catch (err) {
       shared?.reportUnconfirmedSave?.(true);
       const stale = err instanceof Error && "code" in err && err.code === "functions/aborted";

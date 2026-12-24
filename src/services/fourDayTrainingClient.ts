@@ -2,7 +2,7 @@ import { decodePersonalFourDay, type FourDayFacts, type PersonalDecision, type P
 import { isDateOnly } from "../domain/training/dates";
 import { firebaseTrainingWeekTransport } from "./firebaseWeekTransport";
 
-const transport = firebaseTrainingWeekTransport<object>("internalFourDayTraining");
+const transport = firebaseTrainingWeekTransport<object>("fourDay");
 export type FourDayReview = { facts: FourDayFacts; plan: PersonalFourDay | null };
 
 async function request(ownerId: string, data: object) {

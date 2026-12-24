@@ -7,7 +7,7 @@ import { decodeFiveDayWeekEvidence, type FiveDayWeekEvidence } from "../domain/t
 type ReviewedEvidence = FiveDayWeekEvidence & { readonly revision: number };
 
 export interface SavedFiveDayNextWeek {
-  readonly revision: 1;
+  readonly revision: number;
   readonly evidence: ReviewedEvidence;
   readonly answers: FiveDayNextWeekAnswers;
   readonly choice: FiveDayNextWeekChoice;
@@ -31,7 +31,7 @@ export function isFiveDayNextWeekApproval(value: unknown): value is FiveDayNextW
 }
 
 export function decodeSavedFiveDayNextWeek(value: unknown): SavedFiveDayNextWeek {
-  if (!value || typeof value !== "object" || !("revision" in value) || value.revision !== 1
+  if (!value || typeof value !== "object" || !("revision" in value) || typeof value.revision !== "number" || !Number.isSafeInteger(value.revision) || value.revision < 1
     || !("evidence" in value) || !value.evidence || typeof value.evidence !== "object"
     || !("revision" in value.evidence) || typeof value.evidence.revision !== "number"
     || !Number.isSafeInteger(value.evidence.revision) || value.evidence.revision < 0
@@ -44,12 +44,14 @@ export function decodeSavedFiveDayNextWeek(value: unknown): SavedFiveDayNextWeek
   const evidence = { ...decodeFiveDayWeekEvidence(facts), revision };
   // Restore the approved v1 calendar rather than running future adaptation rules on historical evidence.
   const { week, choice, answers } = value;
-  if (week.sourceWeekStart !== evidence.weekStart || week.choice !== choice || week.previousTotalMiles !== evidence.plannedWeekMiles ||
+  if ((value.revision > 1 && week.version !== "five-day-next-week@2") ||
+    week.days.some(row => row.previousMiles !== (evidence.days.find(d => d.day === row.day)?.plannedMiles ?? 0)) ||
+    week.sourceWeekStart !== evidence.weekStart || week.choice !== choice || week.previousTotalMiles !== evidence.plannedWeekMiles ||
     (evidence.elapsedMinutesPerMile === undefined && answers.elapsedMinutesForFourMiles !== undefined) ||
     week.optionalDays?.monday !== answers.optionalDays?.monday || week.optionalDays?.friday !== answers.optionalDays?.friday ||
     week.elapsedMinutesPerMile !== fiveDayDecisionPace(evidence, answers) ||
     (choice === "increase" && !week.days.some(day => day.miles > day.previousMiles && day.day === answers.growDay))) {
     throw new Error("The saved dates or distances differ from the approved week.");
   }
-  return { revision: 1, evidence, answers: value.answers, choice: value.choice, week: value.week };
+  return { revision: value.revision, evidence, answers: value.answers, choice: value.choice, week: value.week };
 }

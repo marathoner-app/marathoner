@@ -6,10 +6,10 @@ import {
 import { firebaseWeekTransport, firebaseTrainingWeekTransport } from "./firebaseWeekTransport";
 
 const transport = firebaseWeekTransport<TwoDayFoundationRequest>(
-  "internalTwoDayFoundation",
+  "twoDay",
 );
 
-const trainingTransport = firebaseTrainingWeekTransport<TwoDayFoundationRequest>("internalTwoDayFoundation");
+const trainingTransport = firebaseTrainingWeekTransport<TwoDayFoundationRequest>("twoDay");
 
 export function createFirebaseTwoDayFoundationClient(
   ownerId: string,

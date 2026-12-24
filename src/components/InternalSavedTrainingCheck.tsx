@@ -11,8 +11,8 @@ import { createFirebaseReturnWeekClient } from "../services/firebaseReturnWeekCl
 import { createThreeDayCalendarClient, type ThreeDayCalendarRequest } from "../services/threeDayCalendarClient";
 import { firebaseTrainingWeekTransport, firebaseWeekTransport } from "../services/firebaseWeekTransport";
 
-const calendarTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
-const personalTransport = firebaseTrainingWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
+const calendarTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("threeDay");
+const personalTransport = firebaseTrainingWeekTransport<ThreeDayCalendarRequest>("threeDay");
 type Review = { path: "five-marathon" | "marathon" | "return" | "base"; due: DateOnly | undefined };
 type Result = { kind: "ready"; review?: Review } | { kind: "error" };
 
@@ -53,7 +53,7 @@ export default function InternalSavedTrainingCheck({ fiveDayRace, personalMarath
     return () => { current = false; };
   }, [enabled, ownerId, zone, today, attempt, personalMarathon, fiveDayRace]);
   if (!enabled) return children();
-  if (result?.kind === "error") return <div role="alert">Couldn’t load your development account’s training check.
+  if (result?.kind === "error") return <div role="alert">Couldn’t load your Training Check.
     <button type="button" onClick={() => { setResult(undefined); setAttempt(n => n + 1); }}>Try again</button>
   </div>;
   return result ? children(result.review, () => setAttempt(n => n + 1)) : null;

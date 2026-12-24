@@ -1,3 +1,4 @@
+import { foundingBeta, pairedTestFlight } from "../training/runnerBuild";
 import { OptionalRunChoices, OptionalSummary } from "./FiveDayOptionalRuns";
 import MinutesAndMiles from "./MinutesAndMiles";
 import { optionalConflicts, type OptionalDays } from "../domain/training/fiveDayOptional";
@@ -23,7 +24,8 @@ import "./InternalPlanProposalRehearsal.css";
 import "./FirstBaseWeekRehearsal.css";
 import "./InternalFiveDayAccountWeek.css";
 
-const FiveDayMarathonReview = import.meta.env.MODE === "internal-plan-rehearsal"
+const customerBuild = foundingBeta || pairedTestFlight;
+const FiveDayMarathonReview = foundingBeta || import.meta.env.MODE === "internal-plan-rehearsal"
   ? lazy(() => import("./FiveDayMarathonReview")) : null;
 
 interface Props {
@@ -180,7 +182,11 @@ function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceCl
   const [attempt, setAttempt] = useState(0);
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
+  const showPersonalStart = trainingProfile && !activePlanId && fitsFiveDayTrainingStart(trainingProfile, 24);
+  const fiveDayActive = activePlanId === developmentWeekPlanIds.fiveDay;
+  const loadWeek = !foundingBeta || Boolean(showPersonalStart || fiveDayActive);
   useEffect(() => {
+    if (!loadWeek) return;
     let current = true;
     void client.load().then(async week => {
       const nextWeek = week?.accepted && nextWeekClient ? await nextWeekClient.load() : null;
@@ -189,7 +195,7 @@ function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceCl
       if (current) setState({ status: "error", message: "Could not load your saved week. Check your connection and try again." });
     });
     return () => { current = false; };
-  }, [client, nextWeekClient, attempt]);
+  }, [client, nextWeekClient, attempt, loadWeek]);
   function reload() {
     setState({ status: "loading" });
     setAttempt(a => a + 1);
@@ -215,7 +221,7 @@ function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceCl
   }
   const saved = state.status === "ready" ? state.week : null;
   const week = saved ? restoreFiveDayAccountWeek(saved) : null;
-  const credit = import.meta.env.MODE !== "ios-beta" && saved && saved.version !== "five-day-training-start@1" ? evaluateFiveDayAccountWednesday(saved, initialFeedback).credit : null;
+  const credit = !customerBuild && saved && saved.version !== "five-day-training-start@1" ? evaluateFiveDayAccountWednesday(saved, initialFeedback).credit : null;
   const openingActivity = saved && week && credit && <details><summary>Opening week’s practice activity</summary>
     <p>Week of {dateText(saved.openingStartDate)}. The example runner completed {credit.requiredCompleted}/{credit.requiredTotal} required runs
       and logged {credit.actualMiles} actual miles, including {credit.optionalMiles} optional miles.</p>
@@ -226,8 +232,7 @@ function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceCl
       return <li key={date}><time dateTime={date}>{dateText(date)}</time> · {report.actualMiles} mi · {optional ? "Optional" : "Required"} · {report.outcome}</li>;
     })}</ul>
   </details>;
-  const personal = import.meta.env.MODE === "ios-beta" || trainingProfile !== undefined;
-  const showPersonalStart = trainingProfile && !activePlanId && fitsFiveDayTrainingStart(trainingProfile, 24);
+  const personal = customerBuild || trainingProfile !== undefined;
   const startingWeek = state.status === "ready" && !saved && showPersonalStart && (
     <FiveDayStart allowOptional={allowOptional} allowMarathon={allowMarathon} profile={trainingProfile} busy={busy} save={mutation => void save(mutation)} />
   );
@@ -238,13 +243,21 @@ function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceCl
     </section>, true);
   }
   const liveWeek = saved?.version === "five-day-training-start@1";
-  const fiveDayActive = activePlanId === developmentWeekPlanIds.fiveDay;
   const raceReview = allowMarathon && FiveDayMarathonReview && liveWeek && fiveDayActive && trainingProfile && surface === "home"
     ? (answers: FiveDayNextWeekAnswers) => <FiveDayMarathonReview answers={answers} ownerId={ownerId} today={dateOnlyInTimeZone(new Date(), trainingProfile.timeZone)} /> : null;
+  const current = state.status === "ready" && foundingBeta && liveWeek ? state.nextWeek : null;
+  const reviewStart = current?.week.startDate ?? week?.startDate;
+  const weeklyCheck = surface === "home" && reviewStart && evidenceClient && <InternalFiveDayWeekCheck
+    key={reviewStart} weekStart={reviewStart} client={evidenceClient}
+    renderDecision={nextWeekClient && ((evidence, editingOuting) => <InternalFiveDayNextWeek
+      previousRevision={current?.revision} allowOptional={allowOptional} raceReview={raceReview}
+      client={nextWeekClient} evidence={evidence} editingOuting={editingOuting}
+      today={liveWeek && trainingProfile ? dateOnlyInTimeZone(new Date(), trainingProfile.timeZone) : undefined}
+      reload={reload} onAccepted={nextWeek => setState({ status: "ready", week: saved, nextWeek })} />)} />;
   const hidePanel = personal && ((activePlanId && !fiveDayActive) || (!saved && !showPersonalStart && !fiveDayActive)
     || (surface === "plan" && (liveWeek || fiveDayActive)));
-  const panel = hidePanel ? null : <section className={import.meta.env.MODE === "ios-beta" ? "five-day-account-week" : "internal-plan-rehearsal five-day-account-week"} aria-label={(import.meta.env.MODE === "ios-beta" || (personal && (!saved || liveWeek))) ? "Five-day training" : "Saved five-day rehearsal"}>
-    {(import.meta.env.MODE === "ios-beta" || (personal && (!saved || liveWeek))) ? <header><h2>Five-day training</h2></header> : <header><p className="internal-plan-rehearsal-eyebrow">Development account rehearsal · {surface === "home" ? "Home" : "Plan"}</p>
+  const panel = hidePanel ? null : <section className={customerBuild ? "five-day-account-week" : "internal-plan-rehearsal five-day-account-week"} aria-label={(customerBuild || (personal && (!saved || liveWeek))) ? "Five-day training" : "Saved five-day rehearsal"}>
+    {(customerBuild || (personal && (!saved || liveWeek))) ? <header><h2>Five-day training</h2></header> : <header><p className="internal-plan-rehearsal-eyebrow">Development account rehearsal · {surface === "home" ? "Home" : "Plan"}</p>
       <h2>Saved five-day rehearsal</h2></header>}
     {state.status === "loading" && <p role="status">Loading your saved week…</p>}
     {state.status === "error" && <>
@@ -259,7 +272,9 @@ function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceCl
         : <p>Start the practice week from Home when you’re ready.</p>}
     </>}
     {state.status === "ready" && state.nextWeek && <>
-      {raceReview ? <>{raceReview(state.nextWeek.answers)}<details><summary>See the preceding base week</summary>
+      {current ? <><details><summary>See the saved schedule</summary>
+        <ActiveFiveDayNextWeek saved={current} /></details>{weeklyCheck}</>
+        : raceReview ? <>{raceReview(state.nextWeek.answers)}<details><summary>See the preceding base week</summary>
         <ActiveFiveDayNextWeek saved={state.nextWeek} /></details></> : <ActiveFiveDayNextWeek saved={state.nextWeek} />}
       {openingActivity}
     </>}
@@ -274,14 +289,9 @@ function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceCl
       {openingActivity}
       {saved.accepted ? <>
         <p>{!liveWeek && "The extra mile on Wednesday is saved. "}Review the five outings to decide what comes next.</p>
-        {surface === "home" && evidenceClient && <InternalFiveDayWeekCheck
-          key={week.startDate} weekStart={week.startDate} client={evidenceClient}
-          renderDecision={nextWeekClient && ((evidence, editingOuting) => <InternalFiveDayNextWeek
-            allowOptional={allowOptional} raceReview={raceReview} client={nextWeekClient} evidence={evidence} editingOuting={editingOuting}
-            today={liveWeek && trainingProfile ? dateOnlyInTimeZone(new Date(), trainingProfile.timeZone) : undefined}
-            reload={reload} onAccepted={nextWeek => setState({ status: "ready", week: saved, nextWeek })} />)} />}
+        {weeklyCheck}
       </>
-        : import.meta.env.MODE !== "ios-beta" && surface === "home" ? <Review key={saved.revision} week={saved} busy={busy} onSave={save} />
+        : !customerBuild && surface === "home" ? <Review key={saved.revision} week={saved} busy={busy} onSave={save} />
         : <p>You can compare a change to Wednesday from Home.</p>}
     </>}
     {busy && <p role="status">Saving your week…</p>}

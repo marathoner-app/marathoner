@@ -8,11 +8,11 @@ export type { SavedFiveDayNextWeek } from "./fiveDayNextWeekDecision";
 
 export type FiveDayNextWeekRequest =
   | { action: "load"; expectedOwnerId: string }
-  | { action: "save"; expectedOwnerId: string; expectedRevision: 0; mutation: FiveDayNextWeekApproval; requestId: string };
+  | { action: "save"; expectedOwnerId: string; expectedRevision: number; mutation: FiveDayNextWeekApproval; requestId: string };
 
 export interface FiveDayNextWeekClient {
   load(): Promise<SavedFiveDayNextWeek | null>;
-  save(evidence: FiveDayWeekEvidenceSnapshot, answers: FiveDayNextWeekAnswers, choice: FiveDayNextWeekChoice, requestId: string): Promise<SavedFiveDayNextWeek>;
+  save(evidence: FiveDayWeekEvidenceSnapshot, answers: FiveDayNextWeekAnswers, choice: FiveDayNextWeekChoice, requestId: string, expectedRevision?: number): Promise<SavedFiveDayNextWeek>;
 }
 
 export function createFiveDayNextWeekClient(ownerId: string, transport: WeekTransport<FiveDayNextWeekRequest>): FiveDayNextWeekClient {
@@ -28,7 +28,7 @@ export function createFiveDayNextWeekClient(ownerId: string, transport: WeekTran
   }
   return {
     load: () => request({ action: "load", expectedOwnerId: ownerId }),
-    async save(evidence, answers, choice, requestId) {
+    async save(evidence, answers, choice, requestId, expectedRevision = 0) {
       const week = evaluateFiveDayNextWeek(evidence, answers)[choice];
       if (!week) throw new Error("Preview an available week before accepting it.");
       // Bind approval to the dated evidence AND schedule the runner saw. A new activity
@@ -36,9 +36,9 @@ export function createFiveDayNextWeekClient(ownerId: string, transport: WeekTran
       const observed = canonicalJson([evidence, week]);
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(observed));
       const reviewedDigest = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
-      const saved = await request({ action: "save", expectedOwnerId: ownerId, expectedRevision: 0,
+      const saved = await request({ action: "save", expectedOwnerId: ownerId, expectedRevision,
         mutation: { answers, choice, reviewedDigest }, requestId });
-      if (!saved || saved.choice !== choice || canonicalJson(saved.answers) !== canonicalJson(answers)
+      if (!saved || saved.revision !== expectedRevision + 1 || saved.choice !== choice || canonicalJson(saved.answers) !== canonicalJson(answers)
         || canonicalJson([saved.evidence, saved.week]) !== observed) {
         throw new Error("Could not confirm the approved week. Reopen Training Check.");
       }

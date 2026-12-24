@@ -3,12 +3,11 @@ import { HttpsError } from 'firebase-functions/v2/https'
 import { decodeGoal, isFuturePlanGoal, type FuturePlanGoal, type SavedGoal } from '../../src/domain/training/futurePlanGoal.js'
 import { decodePersonalFourDay } from '../../src/domain/training/fourDayPersonal.js'
 import { readFourDayFacts } from './fourDayTraining.js'
-import { checkRehearsalSave, readRehearsalRecord, trainingWeekScope, withRehearsalAccount, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { checkRehearsalSave, readRehearsalRecord, trainingWeekScope, withRehearsalAccount, personalCalendarEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 export async function executeFuturePlanGoal(call: RehearsalPlanCall) {
   const scope = trainingWeekScope(call)
-  if (!scope.training || process.env.GCLOUD_PROJECT !== 'demo-marathoner' ||
-      !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
+  if (!scope.training || !personalCalendarEnabled(call, true)) {
     throw new HttpsError('permission-denied', 'Future goals require the local demo.')
   }
   return withRehearsalAccount<FuturePlanGoal, { goal: SavedGoal | null }>(

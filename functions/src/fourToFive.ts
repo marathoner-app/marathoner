@@ -8,13 +8,13 @@ import {
 } from '../../src/domain/training/fiveDayPersonalCalendar.js'
 import { readFourDayFacts } from './fourDayTraining.js'
 import { openMarathonPlan } from './marathonPlanStore.js'
-import { checkRehearsalSave, readRehearsalRecord, trainingWeekScope, withRehearsalAccount, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { checkRehearsalSave, readRehearsalRecord, trainingWeekScope, withRehearsalAccount, personalCalendarEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 // A split can start with a fresh routine or replace the runner's four-day base.
 // All subsequent reports go through the ordinary five-day calendar.
 export async function executeFourToFive(call: RehearsalPlanCall) {
   const scope = trainingWeekScope(call)
-  if (!scope.training || !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
+  if (!scope.training || !personalCalendarEnabled(call)) {
     throw new HttpsError('permission-denied', 'Use the local training calendar.')
   }
   return withRehearsalAccount<FourToFiveStart, { plan: SavedFiveDayRace }>(

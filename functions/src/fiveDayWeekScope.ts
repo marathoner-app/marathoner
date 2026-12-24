@@ -1,10 +1,9 @@
 import { HttpsError } from 'firebase-functions/v2/https'
 import { decodeSavedFiveDayAccountWeek } from '../../src/domain/training/fiveDayAccountWeek.js'
-import { trainingWeekScope, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { trainingWeekScope, personalCalendarEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
-export function requireOptionalRunDemo(training: boolean) {
-  if (!training || process.env.GCLOUD_PROJECT !== 'demo-marathoner' ||
-      !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
+export function requireOptionalRunAccess(call: RehearsalPlanCall, training: boolean) {
+  if (!training || !personalCalendarEnabled(call, true)) {
     throw new HttpsError('permission-denied', 'Optional outings require the local demo.')
   }
 }

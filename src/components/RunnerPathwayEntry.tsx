@@ -26,9 +26,9 @@ import LearnToRunRehearsal from "./LearnToRunRehearsal";
 import ReturnWeekRehearsal from "./ReturnWeekRehearsal";
 import TwoDayFoundationRehearsal from "./TwoDayFoundationRehearsal";
 
-const raceTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
+const raceTransport = firebaseWeekTransport<ThreeDayCalendarRequest>("threeDay");
 
-const personalRaceTransport = firebaseTrainingWeekTransport<ThreeDayCalendarRequest>("internalThreeDayCalendar");
+const personalRaceTransport = firebaseTrainingWeekTransport<ThreeDayCalendarRequest>("threeDay");
 
 type Pathway = "first-runs" | "two-days" | "return" | "base" | "marathon" | "five-marathon" | "four-days";
 export interface RunnerPathwayEntryProps {
@@ -68,12 +68,13 @@ function RunnerReview({ personalMarathon, returnRuns, directPath, entryPoint, ow
   const [active, setActive] = useState<Pathway | null>(directPath ?? null);
   const [baseEntry, setBaseEntry] = useState<FirstBaseWeekEntry>();
   const handedOff = baseWeekActive && activePlanId === developmentWeekPlanIds.learnToRun;
-  const personalBase = Boolean(baseEntry || handedOff);
+  const reportedBase = Boolean(directPath && active === "base" && !activePlanId && !baseEntry);
+  const personalBase = Boolean(reportedBase || baseEntry || handedOff);
   const [today, setToday] = useState(() => dateOnlyInTimeZone(new Date(), zone));
   const otherPlanActive = activePlanId != null && activePlanId !== developmentWeekPlanIds.learnToRun;
   const baseClient = useMemo(
-    () => createFirebaseFirstBaseWeekClient(ownerId, deviceZone, personalBase),
-    [ownerId, deviceZone, personalBase],
+    () => createFirebaseFirstBaseWeekClient(ownerId, zone, personalBase),
+    [ownerId, zone, personalBase],
   );
   const starterClient = useMemo(
     () => createFirebaseLearnToRunClient(ownerId, zone),
@@ -215,8 +216,9 @@ function RunnerReview({ personalMarathon, returnRuns, directPath, entryPoint, ow
               today={today}
               client={baseClient}
               starterEntry={baseEntry}
+              reportedRoutine={reportedBase ? profile ?? undefined : undefined}
               onOpenStarter={() => { open("first-runs"); starterButton.current?.focus(); }}
-              onOpenReturnWeek={() => {
+              onOpenReturnWeek={directPath ? undefined : () => {
                 open("return");
                 returnButton.current?.focus();
               }}
