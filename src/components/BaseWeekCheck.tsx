@@ -570,7 +570,7 @@ export function BaseWeekFollowUpSchedule({ block, today, savedRevision }: { bloc
           </p>
         ))}
       </details>
-      <MinutesAndMiles />
+      <MinutesAndMiles unit="minutes" outings={workouts.map(({ date, minutes }) => ({ date, amount: minutes }))} />
     </>
   );
 }

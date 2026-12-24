@@ -198,7 +198,7 @@ function WeekSchedule({ week, fromStarter = false }: { week: FirstBaseWeek; from
           ? `Run ${intervalTime(mode.runSeconds)}, walk ${intervalTime(mode.walkSeconds)}. ${fromStarter ? "Use these intervals between the warm-up and cool-down walks." : "Repeat at an easy effort until each outing’s timer ends. Walk breaks count toward the total."}`
           : "Run at an easy effort until each outing’s timer ends."}
       </p>
-      <MinutesAndMiles />
+      <MinutesAndMiles unit="minutes" outings={week.workouts.map(({ date, minutes }) => ({ date, amount: minutes }))} />
     </>
   );
 }

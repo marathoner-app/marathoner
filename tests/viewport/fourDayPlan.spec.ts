@@ -7,6 +7,7 @@ test("reviews both compatible priorities and applies a change to just the select
   await page.getByRole("button", { name: "Compare four-day plans" }).click();
 
   const comparison = page.getByRole("region", { name: "Four-day plan comparison" });
+  await expect(comparison).toContainText("32 miles in your usual week · about 320 min");
   await expect(comparison.getByRole("heading", { name: "Closer to your weekly miles" })).toBeVisible();
   await expect(comparison.getByRole("heading", { name: "Keeps your usual Sunday long run" })).toBeVisible();
   await comparison.getByRole("button", { name: /Review 35 miles with a 14-mile Sunday · similar/ }).click();

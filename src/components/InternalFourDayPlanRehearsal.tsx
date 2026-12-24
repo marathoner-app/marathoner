@@ -1,4 +1,5 @@
 import { fourDayMilestone } from "../domain/training/futurePlanGoal";
+import MinutesAndMiles from "./MinutesAndMiles";
 import MarathonOpening from "./MarathonOpening";
 import PathwayTrainingCheck from "./PathwayTrainingCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -139,7 +140,12 @@ export function FourDayOptions({ comparison, reviewOption, personal }: {
     );
   }
 
+  const opening = comparison.result.recommended[0]?.calendar.weeks[0];
+  const routine = comparison.inputs.fit;
   return <>
+    {opening && <MinutesAndMiles unit="miles" familiar
+      outings={opening.dates.map((date, i) => ({ date, amount: routine.usualMiles[i] }))}
+      elapsedMinutesPerMile={routine.elapsedSecondsPerMile ? routine.elapsedSecondsPerMile / 60 : null} />}
     {comparison.result.inputIssues.map((issue) => (
       <p key={issue}>{issue}</p>
     ))}

@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import MinutesAndMiles from "./MinutesAndMiles";
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { maintenanceFit, maintenanceOutings, type SevenDayChoice, type SevenDayReview } from "../domain/training/sevenDayMaintenance";
 import { milesToMeters } from "../domain/training/units";
@@ -56,6 +57,8 @@ function Review({ review, fiveDays, busy, accept }: {
       </label>
       {choice.recovery !== "hard" && <>
         {plan && <h3>Repeat 30 miles</h3>}
+        <MinutesAndMiles unit="miles" elapsedMinutesPerMile={choice.pace}
+          outings={outings.map(({ date, miles }) => ({ date, amount: miles }))} />
         <table aria-label="Seven-day schedule">
           <thead><tr><th scope="col">Date</th><th scope="col">Run</th><th scope="col">Miles</th></tr></thead>
           <tbody>{outings.map(({ day, date, miles }) => <tr key={day}>
