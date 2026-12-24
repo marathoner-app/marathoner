@@ -75,7 +75,10 @@ export async function checkTwoDayTravelWeek(page: Page, shortened = false) {
       await see(routine.getByLabel(/Friday, Nov 6/)).toHaveValue("");
       await summary.locator("summary").click();
       await button("As planned").click();
-      await see(routine).toContainText("Tuesday, Nov 3 · Completed as planned");
+      const corrected = routine.getByRole("combobox", { name: /Tuesday, Nov 3/ });
+      await see(corrected).toHaveValue("completed");
+      await see(corrected.locator("option:checked")).toHaveText("Completed as planned");
+      await see(routine.getByLabel(/Friday, Nov 6/)).toHaveValue("");
       await page.reload();
       await button("Plan").click();
       await see(page.locator(".plan-container")).toContainText("18 of 25 min");
