@@ -81,3 +81,47 @@ it("reads legacy plans and rejects impossible saved date changes", () => {
   expect(() => decodePersonalFourDay({ ...saved, revision: 3, dateChanges: [move, move] })).toThrow();
   expect(() => decodePersonalFourDay({ ...saved, dateChanges: [{ kind: "skip", date: race }] })).toThrow();
 });
+
+describe("the four Sundays behind the opening week", () => {
+  const dates = ["2026-12-13", "2026-12-20", "2026-12-27", "2027-01-03"].map(createDateOnly);
+  function logged(long: (number | null)[], miles = [34, 35, 26, 35]) {
+    return { ...facts, history: dates.map((date, i) => ({
+      date, miles: miles[i], longMiles: long[i], completedLong: false,
+    })) };
+  }
+  const regular = ["usual", "usual", "recovery", "usual"];
+  it("keeps the actual cutback, asks about unexplained dips and separates alternating Sundays", () => {
+    const routine = logged([10, 10, 7, 10]);
+    expect(personalComparison(routine, fit, race, regular, []).recommended.map(o => o.calendar.opening)).toEqual(["30/10"]);
+    expect(personalComparison(routine, fit, race, ["usual", "usual", "", "usual"], []).recommended).toEqual([]);
+    expect(routine.history[2]).toMatchObject({ miles: 26, longMiles: 7 });
+    const alternating = logged([12, 5, 12, 5]);
+    for (const answers of [["usual", "recovery", "usual", "recovery"], Array(4).fill("usual")]) {
+      expect(personalComparison(alternating, fit, race, answers, []).recommended).toEqual([]);
+    }
+    expect(personalComparison(logged([14, 14, 8, 14]), fit, race, regular, []).recommended).toHaveLength(2);
+  });
+
+  it("needs two usual return runs and preserves travel without inventing a long outing", () => {
+    const back = logged([10, null, 10, 10], [30, 18, 30, 30]);
+    const history = ["usual", "travel", "usual", "usual"];
+    expect(personalComparison(back, fit, race, history, []).recommended[0].calendar.opening).toBe("30/10");
+    expect(back.history[1]).toMatchObject({ miles: 18, longMiles: null });
+    expect(personalComparison(logged([10, 10, null, 10]), fit, race,
+      ["usual", "usual", "travel", "usual"], []).inputIssues[0]).toContain("two comfortable");
+    expect(rhythmEstablished(["usual", "travel", "recovery", "usual"])).toBe(false);
+  });
+
+  it("asks about the exact repeatable split without overriding time or date conflicts", () => {
+    const routine = logged([14, 14, 8, 14], [30, 32, 26, 32]);
+    const review = personalComparison(routine, fit, race, regular, []);
+    expect(review.recommended.map(o => o.calendar.opening)).toEqual(["30/12"]);
+    expect(review.pending.map(o => o.calendar.opening)).toEqual(["35/14"]);
+    const approved = [[7, 7, 7, 14] as const];
+    expect(personalComparison(routine, fit, race, regular, [], undefined, approved).recommended).toHaveLength(2);
+    expect(personalComparison(routine, fit, race, regular, [], undefined, [[6, 9, 6, 14]]).pending).toHaveLength(1);
+    expect(personalComparison(routine, { ...fit, dayLimitsMinutes: [null, null, null, 180] }, race,
+      regular, [], undefined, approved).recommended).toHaveLength(0);
+    expect(personalComparison(routine, fit, race, regular, [race], undefined, approved).recommended).toHaveLength(0);
+  });
+});

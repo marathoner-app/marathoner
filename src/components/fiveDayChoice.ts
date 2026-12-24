@@ -14,7 +14,7 @@ export function fiveDayChoice(facts: FourDayFacts, history: HistoryAnswer[], inp
   });
   if (wednesdayLimit != null) limits.wednesday = wednesdayLimit;
   const choice: FourToFiveStart = {
-    kind: "split", digest: facts.digest, sourceRevision, history, usualMiles: fit.usualMiles,
+    kind: "split", ...(inputs.weeks ? { weeks: inputs.weeks } : {}), digest: facts.digest, sourceRevision, history, usualMiles: fit.usualMiles,
     earliestStartDate: createDateOnly(fit.earliestStartDate),
     comparison: {
       weekly: fit.repeatableWeeklyMiles, easy: fit.repeatableEasyRunMiles, long: fit.repeatableLongRunMiles,

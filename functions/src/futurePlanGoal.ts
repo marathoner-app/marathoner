@@ -1,3 +1,4 @@
+import { trackWeeks, weekIssue } from '../../src/domain/training/fourDayHistory.js'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { decodeGoal, isFuturePlanGoal, type FuturePlanGoal, type SavedGoal } from '../../src/domain/training/futurePlanGoal.js'
 import { decodePersonalFourDay } from '../../src/domain/training/fourDayPersonal.js'
@@ -23,7 +24,8 @@ export async function executeFuturePlanGoal(call: RehearsalPlanCall) {
       if (comparison) {
         const { record: source } = await readRehearsalRecord(tx, records.doc('trainingFourDay'), owner.id, 'plan', decodePersonalFourDay)
         const facts = await readFourDayFacts(tx, owner, source, call.now?.() ?? new Date())
-        if (source?.race || facts.hold || (source?.revision ?? 0) !== comparison.sourceRevision || facts.digest !== comparison.digest) {
+        if (weekIssue(facts, comparison.history, comparison.weeks ?? trackWeeks(facts)) ||
+            source?.race || facts.hold || (source?.revision ?? 0) !== comparison.sourceRevision || facts.digest !== comparison.digest) {
           throw new HttpsError('failed-precondition', 'Your training changed. Reopen the comparison.')
         }
       }

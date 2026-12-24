@@ -2,6 +2,7 @@ import { isDateOnly, type DateOnly } from "./dates.js";
 import { isFirstBaseRunningMode, type FirstBaseWeekInput } from "./firstBaseWeek.js";
 import { isFourDayFitInput } from "./fourDayAccountPlan.js";
 import type { FourDayFitInput } from "./fourDayFit.js";
+import { recordedRhythm } from "./fourDayHistory.js";
 import { calendarDays, patternIssue, rhythmEstablished, type FourDayFacts, type HistoryAnswer } from "./fourDayPersonal.js";
 import { evaluateThreeDayCalendar, isFamiliarLongMinutes, THREE_DAY_CALENDAR_VERSION, type ThreeDayCalendarInput } from "./threeDayCalendar.js";
 import type { SavedThreeDayCalendar } from "./threeDayCalendarAccount.js";
@@ -30,7 +31,7 @@ export function isFourToThreeStart(value: unknown): value is FourToThreeStart {
   return Object.keys(v).length === 13 && v.kind === "finish" && isFourDayFitInput(v.fit) &&
     typeof v.digest === "string" && /^[a-f0-9]{64}$/.test(v.digest) &&
     typeof v.sourceRevision === "number" && Number.isSafeInteger(v.sourceRevision) && v.sourceRevision >= 0 &&
-    Array.isArray(v.history) && rhythmEstablished(v.history) &&
+    Array.isArray(v.history) && recordedRhythm(v.history) &&
     Array.isArray(v.unavailable) && v.unavailable.length <= 140 && Array.from(v.unavailable).every(isDateOnly) &&
     isDateOnly(v.raceDate) && (v.growingDay === "tuesday" || v.growingDay === "thursday") &&
     (v.cutoffMinutes === null || (typeof v.cutoffMinutes === "number" && Number.isInteger(v.cutoffMinutes) &&

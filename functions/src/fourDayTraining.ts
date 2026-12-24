@@ -1,3 +1,4 @@
+import { trackWeeks } from '../../src/domain/training/fourDayHistory.js'
 import { createHash } from 'node:crypto'
 import { HttpsError } from 'firebase-functions/v2/https'
 import type { DocumentReference, Transaction } from 'firebase-admin/firestore'
@@ -163,15 +164,15 @@ async function approve(tx: Transaction, owner: DocumentReference, now: Date, pre
   }
   if (decision.kind === 'race') {
     if (previous?.race) stop('You already have an active race plan.')
-    const { choice, history, unavailable } = decision
-    const fit = personalComparison(facts, choice.fit, choice.raceDate, history, unavailable)
+    const { choice, history, unavailable, weeks = trackWeeks(facts), confirmedOpening } = decision
+    const fit = personalComparison(facts, choice.fit, choice.raceDate, history, unavailable, weeks, confirmedOpening ? [confirmedOpening] : [])
     if (![...fit.recommended, ...fit.alternatives].some(o => o.calendar.opening === choice.opening && o.calendar.split === choice.split)) {
       stop('This calendar no longer fits the routine or dates you reviewed.')
     }
     const race = nextFourDayPlan(null, choice, facts.today)
     const store = await openMarathonPlan(tx, owner, now, ids.fourMarathon, base ? ids.fourBase : null)
     await store.start('Four-day marathon', addDays(createDateOnly(race.raceDate), -139), fourDayOutings(race))
-    return { version: personalVersion, revision, base, race, unavailable, dateChanges: [] }
+    return { version: personalVersion, revision, base, race, unavailable, dateChanges: [], intake: { weeks, history } }
   }
   if (!previous?.race || patternIssue(facts)) stop('Review your accepted calendar and available days.')
   const changes = previous.dateChanges ?? []

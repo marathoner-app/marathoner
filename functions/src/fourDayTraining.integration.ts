@@ -463,3 +463,22 @@ it('cannot approve stale effort, missing feedback, pain, a late import or an alt
   expect((await load(6)).plan?.revision).toBe(2)
   expect((await workout(13).get()).get('targetDistanceMeters')).toBe(milesToMeters(13))
 })
+
+it('rechecks manual weeks and the exact higher opening, then replays without losing the recovery week', async () => {
+  const { load, save } = await setup()
+  const weeks = [30, 32, 26, 32].map((miles, i) => ({
+    date: date(-22 + i * 7), miles, longMiles: i === 2 ? 8 : 14,
+  }))
+  const start = opening('longRun')
+  const decision = { ...start, weeks, history: ['usual', 'usual', 'recovery', 'usual'] as const,
+    choice: { ...start.choice, opening: '35/14' as const } }
+  await expect(execute(await save(0, { ...decision, history: [...decision.history] }))).rejects.toThrow()
+  const checked = { ...decision, history: [...decision.history], confirmedOpening: [7, 7, 7, 14] as const }
+  await expect(execute(await save(0, { ...checked, confirmedOpening: [6, 9, 6, 14] }))).rejects.toThrow()
+  await expect(execute(await save(0, { ...checked, history: ['usual', 'usual', 'travel', 'usual'] }))).rejects.toThrow()
+  await expect(execute(await save(0, { ...checked, weeks: weeks.map(w => ({ ...w, date: addDays(w.date, -7) })) }))).rejects.toThrow()
+  const request = await save(0, checked)
+  const accepted = await execute(request)
+  expect(await execute(request)).toEqual(accepted)
+  expect((await load(0)).plan?.intake).toEqual({ weeks, history: checked.history })
+})

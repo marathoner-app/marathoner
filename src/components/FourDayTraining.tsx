@@ -6,10 +6,11 @@ import { recoveryCalendar, type FourDayHold } from "../domain/training/fourDayRe
 import FourDayRecoveryReview from "./FourDayRecoveryReview";
 import FourDayDateReview from "./FourDayDateReview";
 import { datedOuting, type FourDayDateChange } from "../domain/training/fourDayDateChange";
-import { trainingMiles } from "../domain/training/fourDayCalendar";
+import { recentLoad, trackWeeks, weekIssue, type RecentWeek } from "../domain/training/fourDayHistory";
+import { fourDayNames, trainingMiles, type FourRuns } from "../domain/training/fourDayCalendar";
 import type { FourDayOption } from "../domain/training/fourDayFit";
 import {
-  baseIssue, baseOutings, baseStart, fourDayOutings, patternIssue, personalComparison, rhythmEstablished,
+  baseIssue, baseOutings, baseStart, fourDayOutings, patternIssue, personalComparison,
   type BaseChoice, type FourDayFacts, type HistoryAnswer, type PersonalDecision,
 } from "../domain/training/fourDayPersonal";
 import type { FourDayPriority } from "../domain/training/fourDayWeekChange";
@@ -75,23 +76,24 @@ function BaseWeek({ facts, save }: { facts: FourDayFacts; save: Save }) {
 
 function comparisonStep(facts: FourDayFacts, review: GoalComparison, target: GoalTarget) {
   const { fit, history, raceDate, unavailable, sourceRevision } = review;
-  if (target === "four") return fourDayMilestone(personalComparison(facts, fit, raceDate, history, unavailable));
+  if (target === "four") return fourDayMilestone(personalComparison(facts, fit, raceDate, history, unavailable, review.weeks));
   const five = fiveDayChoice(facts, history, review, unavailable, sourceRevision);
   return five.reasons[0] ?? "Review recovery between the five days and confirm race day before choosing.";
 }
 
-function Compare({ facts, history, save, revision, initial }: { initial?: GoalComparison; revision: number; facts: FourDayFacts; history: HistoryAnswer[]; save: Save }) {
+function Compare({ facts, history, weeks, save, revision, initial }: { weeks: RecentWeek[]; initial?: GoalComparison; revision: number; facts: FourDayFacts; history: HistoryAnswer[]; save: Save }) {
   const [inputs, setInputs] = useState<FourDayIntakeValues | undefined>(initial);
   const [finish, setFinish] = useState(false);
   const [option, setOption] = useState<FourDayOption>();
   const [priority, setPriority] = useState<FourDayPriority | "">("");
   const [unavailable, setUnavailable] = useState<DateOnly[]>(initial?.unavailable ?? []);
   const [exception, setException] = useState("");
+  const [confirmed, confirm] = useState<FourRuns[]>([]);
   const comparison = inputs && isDateOnly(inputs.raceDate) ? {
-    digest: facts.digest, sourceRevision: revision, history, unavailable, raceDate: inputs.raceDate,
+    digest: facts.digest, sourceRevision: revision, history, weeks, unavailable, raceDate: inputs.raceDate,
     fit: inputs.fit, wednesdayLimit: inputs.wednesdayLimit ?? null,
   } : null;
-  const result = inputs && personalComparison(facts, inputs.fit, inputs.raceDate, history, unavailable);
+  const result = inputs && personalComparison(facts, inputs.fit, inputs.raceDate, history, unavailable, weeks, confirmed);
   return <>
     <div hidden={Boolean(inputs)}>
       <h3>How does your week fit?</h3>
@@ -108,7 +110,7 @@ function Compare({ facts, history, save, revision, initial }: { initial?: GoalCo
         {exception && <p>Add or clear the date before comparing.</p>}
       </details>
       <fieldset disabled={Boolean(exception)} className="four-day-workspace">
-        <FourDayIntake initial={initial} accountToday={facts.today} personal={facts} onCompare={setInputs} onEdit={() => setInputs(undefined)} />
+        <FourDayIntake initial={initial} accountToday={facts.today} personal={facts} onCompare={values => { confirm([]); setInputs(values); }} onEdit={() => setInputs(undefined)} />
       </fieldset>
     </div>
     {inputs && result && <section hidden={Boolean(option)} aria-label="Marathon plan comparison">
@@ -118,15 +120,28 @@ function Compare({ facts, history, save, revision, initial }: { initial?: GoalCo
           <FourToThreePreview facts={facts} history={history} inputs={inputs}
             sourceRevision={revision} unavailable={unavailable} expanded={finish} expand={setFinish} onAccept={save} />}
         <div hidden={finish}>
+          {result.pending.length > 0 && <section aria-label="Check the opening distances">
+            <h4>Could you repeat this week?</h4>
+            <p>Your highest usual week here was {recentLoad(weeks, history).high} miles. Confirm a full week below to include it in the comparison. Your plan stays the same.</p>
+            {result.pending.map(({ calendar }) => {
+              const first = calendar.weeks[0];
+              return <div key={calendar.opening + calendar.split}>
+                <p>{first.miles.map((m, i) => fourDayNames[i] + " " + m + " mi").join(" · ")}</p>
+                <button type="button" onClick={() => confirm([...confirmed, first.miles])}>
+                  I can repeat {trainingMiles(first)} miles ({first.miles.join("/")})
+                </button>
+              </div>;
+            })}
+          </section>}
           <FourDayOptions personal comparison={{ result, inputs }} reviewOption={choice => {
             setPriority(choice.priority ?? ""); setOption(choice);
           }} />
-          {!result.recommended.length && <p>For four days, keep your base week or review the dates and limits. Your calendar is unchanged.</p>}
+          {!result.pending.length && !result.recommended.length && <p>For four days, keep your base week or review the dates and limits. Your calendar is unchanged.</p>}
         </div>
       </div>
       {!finish && comparison && <PlanGoal comparison={comparison} next={target => comparisonStep(facts, comparison, target)} />}
       {!finish && facts.available.includes("wednesday") && !result.inputIssues.length &&
-        <FourToFivePreview facts={facts} history={history} inputs={inputs}
+        <FourToFivePreview facts={facts} history={history} inputs={{ ...inputs, weeks }}
           unavailable={unavailable} sourceRevision={revision} onAccept={save} />}
     </section>}
     {inputs && option && <section aria-label="Calendar preview">
@@ -141,7 +156,10 @@ function Compare({ facts, history, save, revision, initial }: { initial?: GoalCo
         </select></label>
       <p>Both choices keep your Sunday distance. You review each change before it goes on your calendar.</p>
       <button type="button" disabled={!priority} onClick={() => {
-        if (priority) save({ kind: "race", unavailable, history, choice: { kind: "accept", raceDate: inputs.raceDate,
+        if (priority) save({ kind: "race", unavailable, history, weeks,
+          ...(confirmed.some(row => row.every((m, i) => m === option.calendar.weeks[0].miles[i]))
+            ? { confirmedOpening: option.calendar.weeks[0].miles } : {}),
+          choice: { kind: "accept", raceDate: inputs.raceDate,
           fit: inputs.fit, opening: option.calendar.opening, split: option.calendar.split, priority } });
       }}>Accept the 20-week plan</button>
     </section>}
@@ -163,10 +181,13 @@ function Start({ facts, save, revision }: { revision: number; facts: FourDayFact
   const [step, setStep] = useState<"history" | "base" | "compare">("history");
   const [edits, setHistory] = useState<HistoryAnswer[]>();
   const history = edits ?? previous?.history ?? [];
+  const [distances, setDistances] = useState<RecentWeek[]>();
+  const weeks = distances ?? previous?.weeks ?? trackWeeks(facts);
+  const problem = weekIssue(facts, history, weeks);
   const issue = patternIssue(facts);
   if (step !== "history") return <>
     <button type="button" onClick={() => { setStep("history"); setInitial(undefined); }}>Back to my routine</button>
-    {step === "base" ? <BaseWeek facts={facts} save={save} /> : <Compare initial={initial} revision={revision} facts={facts} history={history} save={save} />}
+    {step === "base" ? <BaseWeek facts={facts} save={save} /> : <Compare weeks={weeks} initial={initial} revision={revision} facts={facts} history={history} save={save} />}
   </>;
   return <>
     <h3>Your four-day routine</h3>
@@ -176,6 +197,7 @@ function Start({ facts, save, revision }: { revision: number; facts: FourDayFact
         {savedThreeDayOpening(facts, previous)}
         <button type="button" onClick={() => {
           setInitial(previous);
+          setDistances(previous.weeks);
           setHistory(previous.history);
           setStep("compare");
         }}>Review saved comparison</button>
@@ -183,8 +205,8 @@ function Start({ facts, save, revision }: { revision: number; facts: FourDayFact
     </PlanGoal>
     {issue ? <p>{issue}</p> : previous && !edits ?
       <button type="button" onClick={() => setHistory(previous.history)}>Update my recent Sundays</button> : <>
-      <p>How did your last four Sundays go? Include runs before signup. A shorter recovery run counts as planned.</p>
-      {facts.history.map((week, i) => <label key={week.date}>Sunday {week.date}
+      <p>How did your last four Sundays go? Include runs before signup. A planned recovery run counts. Leave unknown miles blank.</p>
+      {facts.history.map((week, i) => <div key={week.date}><label>Sunday {week.date}
         {week.longMiles !== null && " · " + week.longMiles + " mi in Track"}
         {week.completedLong && " · Completed as planned"}
         <select value={history[i] ?? ""} onChange={e => {
@@ -197,13 +219,26 @@ function Start({ facts, save, revision }: { revision: number; facts: FourDayFact
           <option value="recovery">Planned shorter long run felt good</option>
           <option value="travel">Missed for travel after a regular routine</option>
           <option value="building">No weekly long run yet or still recovering</option>
-        </select></label>)}
-      {rhythmEstablished(history)
+        </select></label>
+        <details>
+          <summary>Week {weeks[i].miles ?? "?"} mi · Sunday {weeks[i].longMiles ?? "?"} mi</summary>
+          {(["miles", "longMiles"] as const).map(field => <label key={field}>
+            {field === "miles" ? "Weekly total" : "Sunday distance"} · {week.date} (mi)
+            <input type="number" inputMode="decimal" min="0" step="any" value={weeks[i][field] ?? ""}
+              onChange={event => {
+                const n = event.target.valueAsNumber;
+                setHistory(history);
+                setDistances(weeks.map((w, j) => i === j ? { ...w, [field]: Number.isFinite(n) ? n : null } : w));
+              }} />
+          </label>)}
+        </details>
+      </div>)}
+      {!problem
         ? <button type="button" onClick={() => {
-          if (previous) setInitial({ ...previous, history });
+          if (previous) setInitial({ ...previous, history, weeks });
           setStep("compare");
         }}>Compare a marathon date</button>
-        : history.filter(Boolean).length === 4 && <p>Build a comfortable weekly long run first. Keep the same total and shift a mile to Sunday when it fits.</p>}
+        : history.filter(Boolean).length === 4 && <p>{problem}</p>}
     </>}
     <button type="button" onClick={() => setStep("base")}>Preview a base week</button>
   </>;

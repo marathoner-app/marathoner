@@ -3,6 +3,7 @@ import { fourDayNames } from "../domain/training/fourDayCalendar";
 import type { FourDayFitInput } from "../domain/training/fourDayFit";
 
 export interface FourDayIntakeValues {
+  weeks?: import("../domain/training/fourDayHistory").RecentWeek[];
   raceDate: string;
   wednesdayLimit?: number | null;
   fit: FourDayFitInput;

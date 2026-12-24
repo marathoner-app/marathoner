@@ -575,6 +575,13 @@ use the local Auth, Functions and Firestore emulators only.
    pattern still being built leads to a base week. For a Saturday long
    day, try the base week directly. Move a mile from Tuesday to Saturday
    and verify 7/6/11/6 becomes 6/6/12/6 with the same 30-mile total.
+   Try 10 / travel / 10 / 10 and 10 / 10 / travel / 10. Only the first
+   has two comfortable return runs. Try 34/35/26/35 miles with 14/14/8/14
+   on Sunday and confirm the shorter run was planned. Then use
+   30/32/26/32 with the same Sundays. The 35-mile opening now needs a
+   separate confirmation for 7/7/7/14 in step 3. Verify that declining
+   to confirm still leaves the 30-mile options available. A saved goal
+   keeps the distances and asks again when reopened.
 3. For the Sunday route, enter 6/6/6/14 usual miles, 35 weekly, 14 long
    and 7 easy miles you can repeat. Confirm the weekend spacing. Choose
    a Sunday race with at least 20 full weeks available and a 10-minute

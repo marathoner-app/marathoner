@@ -144,9 +144,19 @@ uses its [pinned provisional methodology](artifacts/closed-beta-provisional-meth
   planned in recovery weeks. Two consecutive runs at the opening distance
   alone do not establish that the runner has settled into a weekly rhythm.
   For one confirmed travel miss, consider the runner's established
-  pre-trip routine alongside their return runs. If they have resumed
-  their usual weekly long run comfortably and the other entry checks pass,
-  offer the preview. Keep the travel outing recorded as missed.
+  pre-trip routine alongside their return runs. Require two comfortable
+  usual long runs in a row after the trip. A planned recovery outing
+  counts for its own week. Keep the travel outing recorded as missed.
+  In the local four-day rehearsal (#1047), one recovery Sunday in four
+  keeps the weekly rhythm. Two alternating shorter Sundays prompt a base
+  review. Keep actual miles, including lighter and travel weeks. Unknown
+  distances stay blank and the runner can supply missing history.
+  When every usual Sunday has a distance, check that a majority of them
+  cover the opening long run. This provisional comparison prevents a
+  single high value from deciding readiness. With all usual weekly totals
+  known, show an otherwise compatible opening above the highest usual
+  week separately. Ask whether those exact four distances are repeatable
+  before including it. Confirming a split never approves the calendar.
   When the history is unclear, ask about the runner's usual pattern.
 - For a four-day runner who alternates longer and shorter outings on their
   chosen day, start the bridge with their usual shorter week. Preview a
