@@ -44,7 +44,7 @@
   font-weight: 700;
 }
 
-.five-day-race :is(input[type="date"], input[type="number"], select) {
+.five-day-race :is(input[type="text"], input[type="date"], input[type="number"], select) {
   display: block;
   box-sizing: border-box;
   inline-size: 100%;

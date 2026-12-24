@@ -204,7 +204,7 @@ export async function checkSplitCallable(page: Page) {
   await expect(home).toHaveAttribute("datetime", addDays(firstMonday, 1), { timeout: 15_000 });
 }
 
-export async function checkFifthDay(page: Page) {
+export async function checkFifthDay(page: Page, late = false) {
   const see = expect.configure({ timeout: 15_000 });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const date = (n: number) => addDays(createDateOnly("2026-01-05"), n);
@@ -259,19 +259,34 @@ export async function checkFifthDay(page: Page) {
     await see(button("Add pickups to Tuesday")).toHaveCount(0);
     await check.getByLabel("How did these five days feel?").selectOption("comfortable");
     await check.getByLabel("Could you repeat this week?").selectOption("yes");
+    const references = check.getByText("Goal and pace references (optional)", { exact: true });
+    if (late) {
+      await references.click();
+      await check.getByLabel(/Marathon goal/).fill("4:00");
+      for (const [title, offset, pace] of [["First pickup", -12, "8:05"], ["Second pickup", -4, "7:50"],
+        ["Representative race", -21, "9:12"]] as const) {
+        const group = check.getByRole("group", { name: new RegExp(title) });
+        await group.getByLabel("Date").fill(date(offset));
+        await group.getByLabel("Pace per mile").fill(pace);
+      }
+      await check.getByLabel(/Both sessions felt controlled/).check();
+      await see(check).toContainText("9:12/mi");
+      await references.click();
+    }
     await button("Save weekly report").click();
     await see(button("Keep every run easy")).toBeVisible();
     await page.reload();
     await button("Review my week").click();
-    await button("Add pickups to Tuesday").click();
-    await see(page.getByRole("dialog", { name: "Training Check" })).toHaveCount(0);
+    await button(late ? "Keep every run easy" : "Add pickups to Tuesday").click();
+    if (late) await see(check).toContainText("All five runs stay easy.");
+    else await see(page.getByRole("dialog", { name: "Training Check" })).toHaveCount(0);
     await page.reload();
     await button("Plan").click();
     await week.selectOption("2");
     const plan = page.locator(".plan-container");
     const outing = (day: number) => plan.getByRole("button").filter({ has: page.locator('time[datetime="' + date(day) + '"]') });
     await see(outing(8)).toContainText("4 mi");
-    await see(outing(8)).toContainText(/interval/i);
+    await see(outing(8)).toContainText(late ? /easy/i : /interval/i);
     await see(outing(9)).toContainText("2 mi");
     await see(outing(9)).toContainText(/easy/i);
     await see(plan).toContainText("30 mi");
@@ -286,18 +301,37 @@ export async function checkFifthDay(page: Page) {
     const pickups = check.getByLabel("How did Tuesday’s four pickups feel?");
     const repeat = check.getByLabel("Could you comfortably repeat the pickups?");
     const offer = check.getByRole("article", { name: "Pickup preview" });
-    await see(offer).toHaveCount(0);
-    await pickups.selectOption("hard");
-    await repeat.selectOption("no");
-    await see(offer).toContainText("2 × 20 seconds");
-    await pickups.selectOption("controlled");
-    await see(offer).toHaveCount(0);
-    await repeat.selectOption("yes");
-    await see(offer).toContainText("5 × 20 seconds");
-    await see(offer).toContainText("90 seconds");
-    await see(button("Save and keep 32 miles easy")).toBeVisible();
-    expect(await offer.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    await button("Save and try 5 pickups at 30 miles").click();
+    if (late) {
+      await see(pickups).toHaveCount(0);
+      await references.click();
+      await see(check.getByLabel(/Marathon goal/)).toHaveValue("4:00");
+      await references.click();
+      const open = check.getByText("Try faster running", { exact: true });
+      await see(offer).toBeHidden();
+      await open.click();
+      await see(offer).toContainText("4 × 20 seconds");
+      await see(offer).toContainText("30 miles instead of 32");
+      await see(offer).toContainText("7:50–8:05/mi");
+      await see(offer).not.toContainText("9:12");
+      expect(await offer.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await open.click();
+      await see(offer).toBeHidden();
+      await open.click();
+      await button("Save and try 4 pickups at 30 miles").click();
+    } else {
+      await see(offer).toHaveCount(0);
+      await pickups.selectOption("hard");
+      await repeat.selectOption("no");
+      await see(offer).toContainText("2 × 20 seconds");
+      await pickups.selectOption("controlled");
+      await see(offer).toHaveCount(0);
+      await repeat.selectOption("yes");
+      await see(offer).toContainText("5 × 20 seconds");
+      await see(offer).toContainText("90 seconds");
+      await see(button("Save and keep 32 miles easy")).toBeVisible();
+      expect(await offer.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await button("Save and try 5 pickups at 30 miles").click();
+    }
     await see(page.getByRole("dialog", { name: "Training Check" })).toHaveCount(0);
     await page.reload();
     await button("Plan").click();
@@ -306,7 +340,24 @@ export async function checkFifthDay(page: Page) {
     await see(outing(16)).toContainText("2 mi");
     await see(outing(20)).toContainText("12 mi");
     await outing(15).click();
-    await see(page.locator(".plan-workout-notes")).toContainText("5 × 20 seconds");
+    await see(page.locator(".plan-workout-notes")).toContainText(late ? "4 × 20 seconds" : "5 × 20 seconds");
+    if (late) {
+      await see(page.locator(".plan-workout-notes")).toContainText("7:50–8:05/mi");
+      await clock.set(date(20));
+      await page.reload();
+      await button("Track").click();
+      await logOutings(page, "development-five-day-marathon", [15, 16, 17, 19, 20].map((n, i) =>
+        ({ date: date(n), miles: [4, 2, 6, 6, 12][i] })));
+      await button("Home").click();
+      await button("Review my week").click();
+      await check.getByLabel("How did these five days feel?").selectOption("comfortable");
+      await check.getByLabel("Could you repeat this week?").selectOption("yes");
+      await pickups.selectOption("controlled");
+      await repeat.selectOption("yes");
+      await see(offer).toHaveCount(0);
+      await button("Save weekly report").click();
+      await see(check).toContainText("Your schedule is unchanged.");
+    }
   } finally { await clock.close(); }
 }
 

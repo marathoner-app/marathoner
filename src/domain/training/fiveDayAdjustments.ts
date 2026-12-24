@@ -15,18 +15,19 @@ export interface FiveDayHold {
 // A Friday replacement still belongs to the Thursday slot.
 export function fiveDaySchedule(plan: SavedFiveDayRace) {
   const calendar = buildFiveDayMarathonCalendar(plan.accepted.comparison.raceDate)!;
+  let lastMiles: number[] = [];
   return calendar.weeks.map(week => {
     const previous = plan.reports[week.week - 2];
-    // A follow-up changes effort inside the same 30 miles. Use the
-    // introductory week's distances without copying its travel dates.
-    const followUp = week.week === 3 ? previous?.pickup?.approved : undefined;
-    const count = followUp ?? (plan.pickups && week.week === 2 ? fiveDayEffortDraft.repetitions : 0);
+    // Hold the last accepted distances by weekday slot, never its travel dates.
+    const count = previous?.pickup?.approved ??
+      (previous?.intro || (plan.pickups && week.week === 2) ? fiveDayEffortDraft.repetitions : 0);
     const runs = week.workouts.map((run, i) => ({
       ...run, ...datedOuting(run.date, plan.dateChanges ?? []),
-      miles: followUp ? calendar.weeks[1].workouts[i].miles : previous?.hold?.miles[i] ?? run.miles,
+      miles: count && week.week > 2 ? lastMiles[i] : previous?.hold?.miles[i] ?? run.miles,
       faster: count > 0 && run.day === "tuesday",
       pickups: run.day === "tuesday" ? count : 0,
     }));
+    lastMiles = runs.map(run => run.miles);
     return { ...week, runs, total: runs.reduce((sum, run) => sum + (run.skipped || run.kind === "race" ? 0 : run.miles), 0) };
   });
 }

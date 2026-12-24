@@ -116,6 +116,12 @@ test("a four-day runner tries a fifth day and reviews recovery before choosing p
   await checkFifthDay(page);
 });
 
+test("a runner tries a fifth day, opts in later and keeps recovery easy", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkFifthDay(page, true);
+});
+
 test("four-day base keeps a Saturday long day through the signed-in callable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await checkFourDayBase(page);
