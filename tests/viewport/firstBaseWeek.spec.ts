@@ -14,6 +14,12 @@ for (const entry of ["setup", "training-check"]) {
     }
     const schedule = await preview.getByRole("listitem").filter({ hasText: "Wednesday" }).innerText();
     await expect(preview).toContainText("Dec 9");
+    await preview.getByText("Minutes and miles", { exact: true }).click();
+    await preview.getByLabel("Easy outing distance (mi)").fill("4");
+    await preview.getByLabel("Total elapsed minutes").fill("60");
+    await expect(preview).toContainText("62 minutes scheduled · about 4.1 mi");
+    await expect(preview).toContainText("22 min · about 1.5 mi");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await preview.getByRole("button", { name: "Accept this week" }).click();
     const accepted = page.getByRole("region", { name: "Accepted first base week" });
     await expect(accepted.getByRole("listitem").filter({ hasText: "Wednesday" })).toHaveText(schedule.replace(/\s+/gu, " "), { useInnerText: true });

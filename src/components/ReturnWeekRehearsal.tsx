@@ -511,7 +511,7 @@ function Schedule({ plan }: { plan: SavedReturnWeek }) {
           ? `Keep your intervals of ${mode.runSeconds} seconds running and ${mode.walkSeconds} seconds walking.`
           : "Run at an easy effort."}
       </p>
-      {week.kind === "base" && <MinutesAndMiles />}
+      {week.kind === "base" && <MinutesAndMiles unit="minutes" outings={week.workouts.map(({ date, minutes }) => ({ date, amount: minutes }))} />}
       {week.kind === "routine" && (
         <p>
           You’ve completed {Math.min(qualifying, 2)} of 2 comfortable weeks at three 20-minute

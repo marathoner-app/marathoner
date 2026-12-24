@@ -1,4 +1,5 @@
 import { OptionalRunChoices, OptionalSummary } from "./FiveDayOptionalRuns";
+import MinutesAndMiles from "./MinutesAndMiles";
 import { optionalConflicts, type OptionalDays } from "../domain/training/fiveDayOptional";
 import { useTrainingCheck } from "./trainingCheckContext";
 import { lazy, useEffect, useRef, useState, type ReactNode } from "react";
@@ -148,6 +149,8 @@ function FiveDayStart({ profile, busy, save, allowMarathon, allowOptional }: {
       </select>
     </label>
     </>}
+    <MinutesAndMiles unit="miles" elapsedMinutesPerMile={choice.elapsedMinutesPerMile}
+      outings={week.days.filter(day => day.kind !== "off").map(({ date, miles }) => ({ date, amount: miles }))} />
     <table aria-label="Your five-day starting schedule">
       <tbody>{week.days.filter(day => day.kind !== "off").map(day => (
         <tr key={day.date}>

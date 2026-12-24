@@ -299,6 +299,15 @@ the other entry point to see it again. For a browser-only example, run
 `?entry=training-check` to try the check-in, or `?blank` to enter your own
 history. The standalone example uses session-only acceptance.
 
+### Compare your own week (#1048)
+
+Open **Minutes and miles** in the 62-minute preview. Leave the time blank
+and check that there is no distance estimate. Enter four miles in 60 elapsed
+minutes. Check about 1.5 miles on the 22-minute day. Close the comparison
+and verify the same dates and timer targets on approval. In the four-day
+32-mile example, the ten-minute elapsed pace gives about 320 minutes for
+the usual week. The same runner can still compare different openings.
+
 ## Check in after the first base week
 
 In the local first-base-week example, review and accept the sample week.

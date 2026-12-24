@@ -383,6 +383,17 @@ runner's recent easy outings, including walk breaks. If the distance is
 unknown, explain the choice using a timer and a measured route. The runner
 can continue base building with time alone.
 
+**Personal comparison in the local rehearsal (#1048).** The timer stays
+in charge of a timed base week. Enter an easy route and its total elapsed
+minutes, including pauses, to see an estimate for each date and the week.
+For example, four miles in 60 elapsed minutes means about 4.1 miles across
+20/20/22 easy minutes. Extra warm-up and cool-down walks listed separately
+stay outside this estimate. The comparison is local to the displayed week.
+Opening a mileage preview shows the distances again, with estimated time
+when the runner provided a comparable elapsed pace. The usual four-day
+routine is shown before the candidate weeks. Five- and seven-day previews
+use the proposed distances. Neither viewing nor dismissing approves edits.
+
 ### Opening weeks for internal review
 
 These examples make the proposed behavior testable before the workout tables

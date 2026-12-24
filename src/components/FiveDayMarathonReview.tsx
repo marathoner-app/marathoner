@@ -15,6 +15,7 @@ import { fiveDayReviewMiles } from "../domain/training/fiveDayWeekEvidence";
 import { addDays } from "../domain/training/rehearsalWeekCalendar";
 import { loadFiveDayRace, publishedFiveDayRace, saveFiveDayRace } from "../services/fiveDayMarathonClient";
 import { PublishWeekContext } from "../training/usePublishedWeek";
+import MinutesAndMiles from "./MinutesAndMiles";
 import "./InternalFiveDayAccountWeek.css";
 
 type Save = (action: FiveDayRaceAction) => void;
@@ -29,6 +30,8 @@ export function FiveDayCalendarPreview({ calendar, targets, pace }: {
 }) {
   const time = (miles: number) => pace ? " · about " + Math.ceil(miles * pace) + " min" : "";
   return <>
+      <MinutesAndMiles unit="miles" elapsedMinutesPerMile={pace}
+        outings={calendar.weeks[0].workouts.map(({ date, miles }) => ({ date, amount: miles }))} />
       <table aria-label="Opening week comparison">
         <thead><tr><th>Day</th><th>Current</th><th>Week 1</th></tr></thead>
         <tbody>{calendar.weeks[0].workouts.map(run => <tr key={run.date}>
