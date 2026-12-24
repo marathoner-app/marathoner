@@ -291,3 +291,38 @@ it.each([5, 2, null])('saves pickup feedback with %s approved repetitions agains
   const unchanged = (_: unknown, i: number) => ![10, 11, 14].includes(i)
   expect(after.filter(unchanged)).toEqual(before.filter(unchanged))
 })
+
+it.each([5, 9])('holds week %s distances through a later introduction and a reviewed follow-up', async week => {
+  const { load, save, log, workouts, accept } = await setup()
+  await executeFiveDayMarathon(await accept())
+  const slot = (n: number) => workouts.doc(developmentWeekWorkoutId(date(n)))
+  const report = { kind: 'report', feel: 'comfortable', repeatable: true }
+  for (let n = 1; n < week; n++) {
+    const end = n * 7 + 6
+    const digest = (await load(end)).facts!.digest
+    await executeFiveDayMarathon(save(end, n, { ...report, week: n, digest }))
+  }
+  const miles = week === 5 ? [4, 3, 6, 6, 13] : [5, 3, 7, 5, 15]
+  const offsets = [1, 2, 3, 5, 6]
+  for (const n of [week, week + 1]) {
+    const start = n * 7
+    const runs = await Promise.all(offsets.map(async (d, i) => {
+      const run = await log(ids.fiveDayMarathon, start + d, miles[i])
+      await slot(start + d).update({ status: 'completed' })
+      return run
+    }))
+    const digest = (await load(start + 6)).facts!.digest
+    const decision = n === week ? { intro: { version: 1 } }
+      : { pickup: { version: 1, feel: 'controlled', repeatable: true, approved: 5 } }
+    const request = save(start + 6, n, { ...report, week: n, digest, ...decision })
+    await runs[2].update({ unusualPain: true })
+    await expect(executeFiveDayMarathon(request)).rejects.toThrow(/changed/)
+    await runs[2].update({ unusualPain: false })
+    const result = await executeFiveDayMarathon(request)
+    expect(await executeFiveDayMarathon(request)).toEqual(result)
+    expect((await load(start + 7)).plan).toEqual(result.plan)
+    const next = await Promise.all(offsets.map(d => slot(start + 7 + d).get()))
+    expect(next.map(doc => doc.get('targetDistanceMeters'))).toEqual(miles.map(m => milesToMeters(m)))
+    expect(next[0].data()).toMatchObject({ purpose: 'intervals', notes: expect.stringContaining(n === week ? '4 × 20' : '5 × 20') })
+  }
+})

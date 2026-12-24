@@ -918,6 +918,34 @@ repeatable. Check the following cases before saving.
 The rehearsal covers a single follow-up. It does not prescribe subsequent
 progressions or calculate a pace from a time goal.
 
+#### Repeat the easy split or keep the scheduled build (#1051)
+
+Start from four days. Split Tuesday with Wednesday, complete week one,
+confirm five days felt manageable and keep every run easy. Finish all
+five runs again in week two and confirm the week felt comfortable and
+repeatable. Compare Wednesday (3 or 2 miles) and Sunday (13 or 12).
+Keep the scheduled 32 miles or approve 30 easy miles. Reload Plan and
+check both distances. Week four stays at 26. A pickup introduction is a
+separate alternative, never part of the approved easy repeat.
+
+#### Start later and compare measured efforts (#1043, #1044)
+
+1. Save a comfortable week with an optional 4:00 goal, two comparable
+   controlled 20-second session paces of 7:50 and 8:05 per mile on
+   separate recent days, and a representative race at 9:12 per mile.
+   Choose **Keep every run easy**. Reload and check Tuesday stays easy.
+2. Complete the next five outings and open **Try faster running** after
+   confirming the week felt comfortable and repeatable. Check the dated
+   30-mile alternative to 32 miles. Closing it changes nothing.
+3. Approve four pickups. Reopen Tuesday in Plan. Only the short stretches
+   have the observed 7:50–8:05 reference. The goal remains 4:00 and
+   the race pace is separate. Repeat with one session older than eight
+   weeks on Tuesday and expect guidance by feel.
+4. Save favorable feedback about week three. Week four stays easy.
+   In a separate rehearsal, start after week five. Tuesday drops from
+   five miles to four as its effort changes. Check the saved distance,
+   notes and weekly total together. Repeat after week nine at 35 miles.
+
 #### Plan around travel and review recovery
 
 In the local emulator, open **Review my week** before Sunday. Choose the

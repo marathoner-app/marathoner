@@ -94,7 +94,7 @@ async function calendarRows(tx: Transaction, owner: DocumentReference, store: Ca
 async function reviewEvidence(tx: Transaction, owner: DocumentReference, store: CalendarStore,
   plan: SavedFiveDayRace, evidence: FiveDayWeekEvidence): Promise<Pick<ReviewFacts, 'difficultDates' | 'pickupEvidence'>> {
   const dates = difficultDates(evidence)
-  const pickup = plan.pickups && plan.reports.length === 1 && evidence.days.length === 5
+  const pickup = plan.reports.length >= 1 && evidence.days.length === 5 && evidence.requiredCompleted === 5
   if (!pickup && dates.length < 2) return { difficultDates: [] }
   const rows = await calendarRows(tx, owner, store, plan, evidence.weekStart)
   if (!rows || !rows.every(({ run, matches, saved }) => {
@@ -135,7 +135,7 @@ async function applyAdjustment(tx: Transaction, owner: DocumentReference, store:
     }
     if (target.skipped !== run.skipped) tx.update(doc.ref, { status: 'skipped', notes: target.notes, updatedAt: store.timestamp })
     else if (run.date !== target.date) tx.update(doc.ref, { scheduledDate: target.date, updatedAt: store.timestamp })
-    else if (target.purpose !== run.purpose) tx.update(doc.ref, { purpose: target.purpose, notes: target.notes, updatedAt: store.timestamp })
+    else if (target.purpose !== run.purpose) tx.update(doc.ref, { purpose: target.purpose, notes: target.notes, targetDistanceMeters: target.targetDistance, updatedAt: store.timestamp })
     else if (run.targetDistance !== target.targetDistance) tx.update(doc.ref, { targetDistanceMeters: target.targetDistance, updatedAt: store.timestamp })
   }
   tx.update(store.plan, { updatedAt: store.timestamp })
@@ -189,7 +189,7 @@ export async function executeFiveDayMarathon(call: RehearsalPlanCall) {
       if (action.kind === 'accept') {
         const calendar = buildFiveDayMarathonCalendar(action.comparison.raceDate)!
         await store.start('Five-day marathon', calendar.startDate, fiveDayRaceOutings(next))
-      } else if (plan && (action.kind === 'date' || (action.kind === 'report' && (action.hold || action.pickup?.approved)))) {
+      } else if (plan && (action.kind === 'date' || (action.kind === 'report' && (action.hold || action.intro || action.pickup?.approved)))) {
         await applyAdjustment(tx, owner, store, plan, next, action)
       } else if (action.kind === 'choice' && action.pickups) {
         const target = fiveDayRaceOutings(next).find(run => run.purpose === 'intervals')!
@@ -201,7 +201,7 @@ export async function executeFiveDayMarathon(call: RehearsalPlanCall) {
             before.targetDuration !== undefined || before.notes !== 'Run at an easy effort.') {
           throw new HttpsError('failed-precondition', 'That Tuesday has changed. Reopen Plan before reviewing it.')
         }
-        tx.update(workout, { purpose: target.purpose, notes: target.notes, updatedAt: store.timestamp })
+        tx.update(workout, { purpose: target.purpose, notes: target.notes, targetDistanceMeters: target.targetDistance, updatedAt: store.timestamp })
         tx.update(store.plan, { updatedAt: store.timestamp })
         store.advanceRevision()
       }

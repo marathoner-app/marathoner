@@ -676,6 +676,27 @@ run links remain intact. Saving a weekly report alone preserves the schedule.
 The first report can lead to an optional change to the second Tuesday only.
 The runner can stay all easy through race day.
 
+**Opting in later (#1043).** If the first invitation expires or the
+runner declines, **Try faster running** remains collapsed inside eligible
+weekly reports. A later introduction needs five verified outings, a
+comfortable repeatable week and another ordinary build week ahead. The
+eligible reviews are weeks 2, 5, 6, 9, 10, 13 and 14. Keep the accepted
+distances by weekday slot, including when a Thursday moved to Friday.
+Check the new dates and time limits, protect skips and require approval
+before Tuesday. Recovery, peak, taper and race weeks stay unchanged.
+Each introduction has at most one adjacent follow-up. Ask about the
+stretches even if the next week must stay easy.
+
+**Pace references (#1044).** Store optional self-reported observations
+with the weekly report. Show the range of the two measured paces only
+for comparable controlled 20-second stretches on distinct days within
+56 days of the proposed workout. Explain which dates supplied it. A
+single observation, expired context or missing confirmation leaves
+guidance by feel. Keep a representative race pace separate and preserve
+the finish goal. Neither selects faster work. Approval fixes the evidence
+in that workout’s notes. The eight-week window is a provisional product
+decision. It has no professional validation.
+
 **After the first pickups (#1041).** On the personal five-day calendar,
 ask about the four stretches separately from the week. A linked run gives
 distance credit. It cannot tell us whether someone did the stretches or
@@ -1187,7 +1208,7 @@ either preview preserves the active revision.
 | A runner tries five scheduled days at familiar weekly mileage for the first time | Ask how the five-day rhythm felt. If the week felt too demanding or feedback is missing, keep any increase on hold. If five days feels manageable, honor the runner’s effort preference. Keep an all-easy plan easy. When the runner opts in to faster work, preview introductory stretches within a familiar easy run at the same weekly mileage. Recent runs may support a separate mileage increase under the usual progression rules. |
 | A runner chooses all easy runs and saves a four-hour goal. They revisit the plan midway through the 20 weeks. | Verify that every prescribed training run through the taper uses easy effort and that the goal and preference survive reload. A positive check-in or a new race result preserves that choice. If they later opt in, show the first changed workout for approval. Dismissing the preview keeps their all-easy schedule. |
 | A runner new to faster work logs the introductory workout in the 20-week plan | Ask how the faster stretches felt and whether they could comfortably repeat them. If they felt controlled and repeatable, preview the next gradual step for approval. If they felt too hard, offer an easier version. With only a completion record, hold the faster work at the introductory level until the runner gives feedback. |
-| A runner with a four-hour goal completes faster stretches. Later, comparable measured workouts with reported effort or a recent race result support a pace range for this session. | With only easy mileage or a completion record, give the effort cue alone. Rehearse the workout-history and race-result routes independently. For each, show the supported range, its basis and which stretches it applies to. Preserve the four-hour goal and ask how the workout felt before proposing more faster running. |
+| A runner with a four-hour goal reports a race and measured controlled stretches. | Keep the goal, show the race separately and use only the two comparable pickup sessions for the eight-week reference. Check effort and repeatability before offering any increase. |
 | Repeated measured outings at intended race effort show elapsed pace behind the published cutoff | Quantify the observed gap. Proactively offer both reassessment at the next measured outing and exploring a more generous cutoff. A change of race or plan requires the runner's approval. |
 | The runner has an approved five-day, 24-mile week and a saved goal of 30 miles per week | Ask how repeatable the recent runs felt and which day has room to grow. When the evidence, weekday limits and recovery spacing support a step, preview one gradual increase on that day. Show the old and proposed distance and weekly total. Keep the current week and goal if the runner declines or no step fits. Apply an accepted increase only once. |
 | Sessions completed as planned and current work feels repeatable | Continue the agreed block until its checkpoint. One easy outing or a completed calendar week is insufficient evidence for promotion. |

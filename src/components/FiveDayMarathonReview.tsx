@@ -1,16 +1,17 @@
+import FiveDayPaceContext from "./FiveDayPaceContext";
+import { pickupReference, savedPacing, validPacingToday, type PaceContext } from "../domain/training/fiveDayPacing";
 import FiveDayDateReview from "./FiveDayDateReview";
 import { fiveDayHold } from "../domain/training/fiveDayAdjustments";
 import { assessmentKey, useTrainingCheck } from "./trainingCheckContext";
 import { useContext, useEffect, useRef, useState } from "react";
 import { isDateOnly, type DateOnly } from "../domain/training/dates";
 import {
-  compareFiveDayRace, pendingPickups, pickupNotes, pickupPreview, reviewNumber, type PickupFeedback,
+  compareFiveDayRace, splitRepeatPreview, reviewFirstPickups, pendingPickups, pickupNotes, pickupPreview, reviewNumber, type PickupFeedback,
   type FiveDayRaceAction, type RaceComparison, type RaceReview, type ReviewFacts, type WeekReport,
 } from "../domain/training/fiveDayPersonalCalendar";
 import type { FiveDayMarathonCalendar } from "../domain/training/fiveDayMarathonCalendar";
 import type { FiveDayNextWeekAnswers } from "../domain/training/fiveDayNextWeek";
 import { fiveDayReviewMiles } from "../domain/training/fiveDayWeekEvidence";
-import { fiveDayEffortDraft } from "../domain/training/fiveDayTrainingCheck";
 import { addDays } from "../domain/training/rehearsalWeekCalendar";
 import { loadFiveDayRace, publishedFiveDayRace, saveFiveDayRace } from "../services/fiveDayMarathonClient";
 import { PublishWeekContext } from "../training/usePublishedWeek";
@@ -123,18 +124,47 @@ function RacePreview({ facts, today, save, answers }: { facts: ReviewFacts; answ
   </>;
 }
 
+function PickupOffer({ preview, report, save, context }: {
+  context: PaceContext;
+  preview: NonNullable<ReturnType<typeof pickupPreview>>; report: WeekReport; save: Save;
+}) {
+  const { count, source, target } = preview;
+  const card = <article className="marathon-opening" aria-label="Pickup preview">
+    <h4>{label(target.runs[0].date)} · {source.runs[0].miles} miles</h4>
+    <p>{count === 4 ? "Your week felt repeatable. Try short, relaxed pickups."
+      : count === 5 ? "All four felt repeatable. Try one more at the same effort."
+      : "Four felt like too much. Try two or keep the run easy."}</p>
+    <p>{count} × 20 seconds at a controlled effort. Jog easily for at least 90 seconds between. Start and finish easy.</p>
+    <p>{pickupReference(context, target.runs[0].date) || "Go by feel. No pace target."}</p>
+    <p>Week {target.week} · {source.total} miles instead of {target.total}. Only Tuesday changes effort.</p>
+    {target.runs.map((run, i) => run.miles !== source.runs[i].miles &&
+      <p key={run.date}>{label(run.date)} · {run.miles} → {source.runs[i].miles} mi</p>)}
+    <p>Review again on {label(target.runs[4].date)}. Later weeks stay the same.</p>
+    <button type="button" className="first-base-primary" onClick={() => {
+      if (count === 4) save({ ...report, intro: { version: 1 } });
+      else if (report.pickup) save({ ...report, pickup: { ...report.pickup, approved: count } });
+    }}>Save and try {count} pickups at {source.total} miles</button>
+  </article>;
+  return count === 4 ? <details><summary>Try faster running</summary>{card}</details> : card;
+}
+
 function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNextWeekAnswers; review: RaceReview; today: DateOnly; save: Save; receipt?: FiveDayRaceAction }) {
   const { plan, facts } = review;
   const [feel, setFeel] = useState<WeekReport["feel"] | "">("");
   const [repeat, setRepeat] = useState("");
   const pending = plan && pendingPickups(plan, today);
   const [pickup, setPickup] = useState<PickupFeedback>();
+  const [edited, setEdited] = useState<PaceContext>();
+  const pacing = edited ?? savedPacing(plan?.reports ?? []);
+  const valid = feel === "concern" || validPacingToday(pacing, today);
   const week = plan && reviewNumber(plan, today);
-  const reviewPickup = plan?.pickups && week === 2 && feel !== "concern";
-  const report: WeekReport | null = week && feel && (repeat || feel === "concern") ? {
+  const reviewPickup = plan && week && reviewFirstPickups(plan, week) && feel !== "concern";
+  const report: WeekReport | null = valid && week && feel && (repeat || feel === "concern") ? {
     kind: "report", week, feel, repeatable: feel !== "concern" && repeat === "yes", digest: facts.digest,
     ...(reviewPickup && pickup && { pickup }),
+    ...(edited && feel !== "concern" && { pacing: edited }),
   } : null;
+  const easyRepeat = plan && report && splitRepeatPreview(plan, facts, report, today);
   const preview = plan && report && pickupPreview(plan, facts, report, today);
   const end = addDays(facts.start, 6);
   const early = plan && today < end;
@@ -144,7 +174,7 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
     ? fiveDayHold(plan, reviewNumber(plan, today)) : null;
   const offer = hold && today < hold.target.runs[0].date ? hold : null;
   if (receipt && !pending) return <p role="status">{receipt.kind === "report"
-    ? receipt.hold || receipt.pickup?.approved ? "Updating your calendar…" : receipt.feel === "concern" ? "Report saved. Pause running and follow up on your symptoms."
+    ? receipt.hold || receipt.intro || receipt.pickup?.approved ? "Updating your calendar…" : receipt.feel === "concern" ? "Report saved. Pause running and follow up on your symptoms."
     : receipt.feel === "hard" || !receipt.repeatable
       ? "Report saved. Keep your runs easy. No extra miles or faster stretches were added."
       : "Report saved. Your schedule is unchanged."
@@ -167,6 +197,7 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
       <button type="button" onClick={() => save({ kind: "choice", pickups: false, digest: facts.digest })}>Keep every run easy</button>
       {!facts.blocked && facts.digest === plan.reports[0].digest && <>
         <p>{pickupNotes}</p>
+        <p>{pickupReference(savedPacing(plan.reports), addDays(facts.start, 8)) || "Go by feel. No pace target."}</p>
         <button type="button" onClick={() => save({ kind: "choice", pickups: true, digest: facts.digest })}>Add pickups to Tuesday</button>
       </>}
     </> : <>
@@ -201,18 +232,16 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
             </select>
           </label>}
       </>}
-      {preview && report && pickup ? <article className="marathon-opening" aria-label="Pickup preview">
-        <h4>{label(preview.target.runs[0].date)} · 4 miles</h4>
-        <p>{preview.count === 5 ? "All four felt repeatable. Try one more at the same effort."
-          : "Four felt like too much. Try two or keep the run easy."}</p>
-        <p>{preview.count} × {fiveDayEffortDraft.seconds} seconds at a controlled effort. Jog easily for at least {fiveDayEffortDraft.recoverySeconds} seconds between. Start and finish easy.</p>
-        <p>Week 3 stays at 30 miles. Wednesday stays at 2 miles and Sunday at 12.</p>
-        <p>Review again on {label(preview.target.runs[4].date)}. Later weeks stay the same.</p>
-        <button type="button" className="first-base-primary" onClick={() =>
-          save({ ...report, pickup: { ...pickup, approved: preview.count } })}>
-          Save and try {preview.count} pickups at 30 miles
-        </button>
-      </article> : offer && report ? <article className="marathon-opening" aria-label="Easier week preview">
+      {feel !== "concern" && <FiveDayPaceContext value={pacing} today={today} onChange={setEdited} />}
+      {!valid && <p role="status">Check your goal and pace references before saving.</p>}
+      {easyRepeat && report && <article className="marathon-opening" aria-label="Compare easy weeks">
+        <h4>Keep 32 miles or repeat 30?</h4>
+        <p>Five days felt manageable. Week 3 adds a mile to each of these runs. Both choices stay easy.</p>
+        {easyRepeat.changes.map(c => <p key={c.date}>{label(c.date)} · {c.before} mi scheduled or {c.after} mi to repeat</p>)}
+        <p>Check in on {label(easyRepeat.target.runs[4].date)}. Your lighter week stays in place.</p>
+        <button type="button" onClick={() => save({ ...report, hold: easyRepeat.decision })}>Save and repeat 30 easy miles</button>
+      </article>}
+      {preview && report ? <PickupOffer context={pacing} preview={preview} report={report} save={save} /> : offer && report ? <article className="marathon-opening" aria-label="Easier week preview">
         <h4>Try {offer.total} miles next week?</h4>
         <p>These runs felt harder than expected.</p>
         <p>{facts.difficultDates?.map(label).join(" · ")}</p>
@@ -223,7 +252,7 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
       </article> : <p>{reviewPickup ? "Saving your report keeps next week easy. Logged miles alone don’t tell us how the pickups felt."
         : "Saving your report leaves all workouts in place."}</p>}
       <button type="button" disabled={!report} onClick={() => report && save(report)}>
-        {preview ? "Save and keep 32 miles easy" : offer ? "Save report and keep my schedule" : "Save weekly report"}
+        {easyRepeat ? "Save and keep 32 miles easy" : preview && preview.count !== 4 ? `Save and keep ${preview.target.total} miles easy` : offer ? "Save report and keep my schedule" : "Save weekly report"}
       </button>
     </>}
     {plan && !pending && reviewNumber(plan, today) < 19 && <details><summary>Adjust an upcoming date</summary>{dates}</details>}
@@ -253,7 +282,7 @@ export default function FiveDayMarathonReview({ ownerId, today, answers }: { ans
     try {
       const id = crypto.randomUUID();
       const submit = () => saveFiveDayRace(ownerId, review.plan?.revision ?? 0, action, id);
-      const plan = action.kind === "accept" || action.kind === "date" || (action.kind === "report" && (action.hold || action.pickup?.approved)) || (action.kind === "choice" && action.pickups)
+      const plan = action.kind === "accept" || action.kind === "date" || (action.kind === "report" && (action.hold || action.intro || action.pickup?.approved)) || (action.kind === "choice" && action.pickups)
         ? await publish(submit, publishedFiveDayRace) : await submit();
       setReview({ ...review, plan });
       setReceipt(action);
