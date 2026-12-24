@@ -126,6 +126,9 @@ export async function checkFiveDayMarathon(page: Page, completeSetup: () => Prom
     await see(race).toContainText("1 planned skip");
     await race.getByLabel("How did this week feel?").selectOption("comfortable");
     await race.getByLabel("Could you repeat this week?").selectOption("yes");
+    await race.getByLabel("How did Tuesday’s four pickups feel?").selectOption("controlled");
+    await race.getByLabel("Could you comfortably repeat the pickups?").selectOption("yes");
+    await see(race.getByRole("article", { name: "Pickup preview" })).toHaveCount(0);
     await see(race.getByLabel("Easier week preview")).toHaveCount(0);
     await race.getByLabel("How did this week feel?").selectOption("hard");
     await race.getByLabel("Could you repeat this week?").selectOption("no");

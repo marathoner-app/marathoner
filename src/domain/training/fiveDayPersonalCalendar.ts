@@ -29,6 +29,7 @@ export interface ReviewFacts {
   targets: { day: Weekday; miles: number }[];
   completed: number;
   difficultDates?: DateOnly[];
+  pickupEvidence?: "verified" | "hard_tuesday";
   actualMiles: number;
   optionalMiles: number;
   blocked: string | null;
@@ -40,9 +41,17 @@ export interface ReviewFacts {
   digest: string;
 }
 
+export interface PickupFeedback {
+  version: 1;
+  feel: "controlled" | "hard" | "easy" | "partial";
+  repeatable: boolean | null;
+  approved?: 2 | 5;
+}
+
 export interface WeekReport {
   kind: "report";
   hold?: FiveDayHold;
+  pickup?: PickupFeedback;
   week: number;
   feel: "comfortable" | "hard" | "concern";
   repeatable: boolean;
@@ -106,6 +115,15 @@ export function isFourToFiveStart(value: unknown): value is FourToFiveStart {
     typeof value.digest === "string" && /^[a-f0-9]{64}$/.test(value.digest);
 }
 
+function isPickupFeedback(value: unknown): value is PickupFeedback {
+  if (!value || typeof value !== "object" ||
+      !fields(value, ["version", "feel", "repeatable", ...("approved" in value ? ["approved"] as const : [])]) ||
+      value.version !== 1 || ("approved" in value && value.approved !== 2 && value.approved !== 5)) return false;
+  if (value.feel === "easy" || value.feel === "partial") return value.repeatable === null && !("approved" in value);
+  return (value.feel === "controlled" || value.feel === "hard") &&
+    (typeof value.repeatable === "boolean" || value.repeatable === null);
+}
+
 export function isRaceAction(value: unknown): value is FiveDayRaceAction {
   if (!value || typeof value !== "object" || !("digest" in value) || typeof value.digest !== "string" ||
       !/^[a-f0-9]{64}$/.test(value.digest)) return false;
@@ -117,7 +135,9 @@ export function isRaceAction(value: unknown): value is FiveDayRaceAction {
   if ("kind" in value && value.kind === "date") return fields(value, ["kind", "change", "digest"]) && isFourDayDateChange(value.change);
   if ("hold" in value && (!fields(value.hold, ["version", "miles"]) || value.hold.version !== 1 ||
     !Array.isArray(value.hold.miles) || value.hold.miles.length !== 5 || !Array.from(value.hold.miles).every(positive))) return false;
-  return fields(value, ["kind", "week", "feel", "repeatable", "digest", ...("hold" in value ? ["hold"] as const : [])]) && value.kind === "report" &&
+  if ("pickup" in value && (!isPickupFeedback(value.pickup) || ("hold" in value && value.pickup.approved))) return false;
+  return fields(value, ["kind", "week", "feel", "repeatable", "digest", ...("hold" in value ? ["hold"] as const : []),
+    ...("pickup" in value ? ["pickup"] as const : [])]) && value.kind === "report" &&
     typeof value.week === "number" && Number.isInteger(value.week) && value.week >= 1 && value.week <= 19 &&
     typeof value.repeatable === "boolean" && (value.feel === "comfortable" || value.feel === "hard" || value.feel === "concern");
 }
@@ -138,6 +158,8 @@ export function decodeRace(value: unknown): SavedFiveDayRace {
     plan.dateChanges = [...(plan.dateChanges ?? []), change];
   }
   for (const report of plan.reports) {
+    if (report.pickup && (!plan.pickups || report.week !== 2 ||
+        (report.pickup.approved && report.pickup.approved !== pickupStep(report)))) throw new Error("Invalid pickup review.");
     if (!report.hold) continue;
     // A later skip may have removed a run that was originally held.
     const before = { ...plan, reports: plan.reports.slice(0, report.week - 1) };
@@ -184,6 +206,26 @@ export function reviewNumber(plan: SavedFiveDayRace, today: DateOnly) {
   return pendingPickups(plan, today) ? 1 : plan.reports.length + 1;
 }
 
+// Week-level comfort and the runner's own account of the stretches answer
+// different questions. A Track link alone never selects a prescription.
+function pickupStep(report: WeekReport) {
+  const feedback = report.pickup;
+  if (report.feel !== "comfortable" || !report.repeatable || !feedback || feedback.repeatable === null) return null;
+  if (feedback.feel === "hard" || !feedback.repeatable) return 2;
+  return feedback.feel === "controlled" ? 5 : null;
+}
+
+export function pickupPreview(plan: SavedFiveDayRace, facts: ReviewFacts, report: WeekReport, today: DateOnly) {
+  if (!plan.pickups || plan.reports.length !== 1 || report.week !== 2 || !facts.pickupEvidence ||
+      facts.completed !== 5 || facts.targets.length !== 5) return null;
+  const count = pickupStep(report);
+  if (!count || (facts.pickupEvidence === "hard_tuesday" ? count !== 2 : facts.blocked)) return null;
+  const [, source, target] = fiveDaySchedule(plan);
+  if (facts.start !== source.startDate || today < source.runs[4].date || today >= target.runs[0].date ||
+      source.runs.some(run => run.skipped) || target.runs.some(run => run.skipped)) return null;
+  return { count, target } as const;
+}
+
 export function decideRace(review: RaceReview, action: FiveDayRaceAction, today: DateOnly): SavedFiveDayRace {
   const { facts, plan } = review;
   if (action.digest !== facts.digest) throw new Error("Your activity or routine changed. Reopen Training Check.");
@@ -206,6 +248,10 @@ export function decideRace(review: RaceReview, action: FiveDayRaceAction, today:
     return { ...plan, revision: plan.revision + 1, pickups: action.pickups };
   }
   if (action.week !== plan.reports.length + 1 || pendingPickups(plan, today)) throw new Error("Review the current week.");
+  if (action.pickup && (!isRaceAction(action) || !plan.pickups || action.week !== 2 ||
+      (action.pickup.approved && pickupPreview(plan, facts, action, today)?.count !== action.pickup.approved))) {
+    throw new Error("Review Tuesday’s pickups and the next week again.");
+  }
   if (action.hold) {
     const offer = fiveDayHold(plan, action.week);
     if (action.feel !== "hard" || (facts.difficultDates?.length ?? 0) < 2 || !offer || today >= offer.target.runs[0].date ||
@@ -214,7 +260,10 @@ export function decideRace(review: RaceReview, action: FiveDayRaceAction, today:
   return { ...plan, revision: plan.revision + 1, reports: [...plan.reports, action] };
 }
 
-export const pickupNotes = `Inside your four miles, try ${fiveDayEffortDraft.repetitions} × ${fiveDayEffortDraft.seconds} seconds. ${fiveDayEffortDraft.cue} ${fiveDayEffortDraft.instructions}`;
+function describePickups(count: number) {
+  return `Inside your four miles, try ${count} × ${fiveDayEffortDraft.seconds} seconds. ${fiveDayEffortDraft.cue} ${fiveDayEffortDraft.instructions}`;
+}
+export const pickupNotes = describePickups(fiveDayEffortDraft.repetitions);
 
 export function fiveDayRaceOutings(plan: SavedFiveDayRace) {
   return fiveDaySchedule(plan).flatMap(week => week.runs.map(run => {
@@ -224,7 +273,7 @@ export function fiveDayRaceOutings(plan: SavedFiveDayRace) {
       ...(run.skipped ? { skipped: true } : {}),
       date: run.date, kind: "run" as const, purpose: faster ? "intervals" as const : run.kind,
       targetDistance: run.kind === "race" ? createDistanceMeters(42195) : milesToMeters(run.miles),
-      notes: run.skipped ? plannedSkipNotes : faster ? pickupNotes : run.kind === "race" ? "Marathon." : "Run at an easy effort.",
+      notes: run.skipped ? plannedSkipNotes : faster ? describePickups(run.pickups) : run.kind === "race" ? "Marathon." : "Run at an easy effort.",
     };
   }));
 }

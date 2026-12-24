@@ -676,6 +676,34 @@ run links remain intact. Saving a weekly report alone preserves the schedule.
 The first report can lead to an optional change to the second Tuesday only.
 The runner can stay all easy through race day.
 
+**After the first pickups (#1041).** On the personal five-day calendar,
+ask about the four stretches separately from the week. A linked run gives
+distance credit. It cannot tell us whether someone did the stretches or
+could comfortably repeat them. Someone who kept it easy, tried only some
+or left an answer open can save their report without adding faster work.
+
+When week two felt comfortable and repeatable, compare the original 32 easy
+miles with one of these optional 30-mile weeks. Only an explicit choice
+changes the calendar. Each version starts and finishes easy, with at least
+90 seconds of easy jogging between controlled 20-second stretches.
+
+| Runner feedback | Week 3 Tuesday, inside four miles |
+| --- | --- |
+| All four controlled and comfortably repeatable | Offer five stretches |
+| Too hard or not comfortably repeatable | Offer two stretches |
+
+Both previews keep Wednesday at two miles and Sunday at twelve. Week four
+and later targets stay in place. These repetition counts are provisional
+product choices for the emulator. Five is the owner's choice for the next
+step. Two is a smaller practice example, pending review.
+
+Require all five completed, linked prescriptions and a still-available
+Tuesday. A hard effort recorded on the pickup run itself allows only the
+reduced option with matching feedback. Other hard efforts, symptoms,
+unresolved links, shortened outings or a planned skip in week two or three
+block the offer. The separate easier-week review below remains available
+when its own conditions apply.
+
 **Travel and recovery in the five-day emulator (#1037).** These are
 provisional product choices for this calendar. They have no independent
 methodology approval.

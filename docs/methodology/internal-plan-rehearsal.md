@@ -898,6 +898,26 @@ second base week can compare from that week once it ends.
   20-second pickups inside the same four miles. Reopening restores a pending
   choice. Once Tuesday arrives, the invitation expires.
 
+#### Review the first pickups
+
+Try the personal five-day calendar or split a four-day week into five.
+Choose pickups after a comfortable opening week. Log week two in Track
+against the five prescriptions of 4, 2, 6, 6 and 12 miles. On Sunday,
+open **Review my week** and say the overall week felt comfortable and
+repeatable. Check the following cases before saving.
+
+- Leave Tuesday unanswered or say you kept it easy. Expect no pickup
+  preview. The original 32-mile week stays easy.
+- Say the four stretches were too hard and you could not repeat them.
+  Compare two stretches with keeping the easy schedule.
+- Change the answer to controlled. The repeatability answer should clear.
+  Answer yes and compare five stretches at 30 miles with 32 easy miles.
+  Approve five, reopen Plan and check Tuesday's four-mile workout notes,
+  Wednesday's two miles and Sunday's twelve. Week four stays unchanged.
+
+The rehearsal covers a single follow-up. It does not prescribe subsequent
+progressions or calculate a pace from a time goal.
+
 #### Plan around travel and review recovery
 
 In the local emulator, open **Review my week** before Sunday. Choose the
