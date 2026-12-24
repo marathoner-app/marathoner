@@ -231,3 +231,63 @@ it('counts a planned travel skip separately and keeps the next build after four 
   expect((await load(21)).facts!.targets.map(t => t.miles)).toEqual([4, 3, 6, 6, 13])
   expect((await workouts.doc(developmentWeekWorkoutId(date(19))).get()).get('status')).toBe('skipped')
 })
+
+it.each([5, 2, null])('saves pickup feedback with %s approved repetitions against current linked runs', async count => {
+  const { load, save, log, workouts, owner, accept } = await setup()
+  await executeFiveDayMarathon(await accept())
+  const slot = (n: number) => workouts.doc(developmentWeekWorkoutId(date(n)))
+  const complete = (start: number) => Promise.all([1, 2, 3, 5, 6].map(async (offset, i) => {
+    const run = await log(ids.fiveDayMarathon, start + offset, [4, 2, 6, 6, 12][i])
+    await slot(start + offset).update({ status: 'completed' })
+    return run
+  }))
+  await complete(7)
+  const digest = (await load(13)).facts!.digest
+  const report = { kind: 'report', week: 1, feel: 'comfortable', repeatable: true, digest }
+  await executeFiveDayMarathon(save(13, 1, report))
+  await executeFiveDayMarathon(save(13, 2, { kind: 'choice', pickups: true, digest }))
+  const runs = await complete(14)
+  const feedback = { version: 1, feel: count === 2 ? 'hard' : 'controlled', repeatable: count !== 2 }
+  const request = async () => save(20, 3, { ...report, week: 2, digest: (await load(20)).facts!.digest,
+    pickup: count ? { ...feedback, approved: count } : feedback })
+  const stale = await request()
+  await runs[0].update({ perceivedEffort: 'harder_than_expected' })
+  expect((await load(20)).facts?.pickupEvidence).toBe('hard_tuesday')
+  await expect(executeFiveDayMarathon(stale)).rejects.toThrow(/changed/)
+  if (count === 5) {
+    await expect(executeFiveDayMarathon(await request())).rejects.toThrow(/pickups/)
+    await runs[0].update({ perceivedEffort: 'about_right' })
+    await runs[1].update({ unusualPain: true })
+    await expect(executeFiveDayMarathon(await request())).rejects.toThrow(/pickups/)
+    await runs[1].update({ unusualPain: false })
+    const preview = await request()
+    const hidden = owner.collection('runs').doc('late-pickup')
+    await hidden.set({ plannedWorkoutId: slot(15).id, plannedWorkoutPlanId: ids.fiveDayMarathon })
+    await expect(executeFiveDayMarathon(preview)).rejects.toThrow(/pickups/)
+    await hidden.delete()
+    await slot(27).update({ status: 'completed' })
+    await expect(executeFiveDayMarathon(preview)).rejects.toThrow(/changed/)
+    expect((await slot(22).get()).get('purpose')).toBe('easy')
+    await slot(27).update({ status: 'planned' })
+  }
+  const snapshot = async () => (await workouts.get()).docs.map(d => d.data())
+  const before = await snapshot()
+  const approval = await request()
+  const result = await executeFiveDayMarathon(approval)
+  expect(await executeFiveDayMarathon(approval)).toEqual(result)
+  const restored = await load(21)
+  expect(restored.plan).toEqual(result.plan)
+  expect(restored.plan?.reports[1].pickup).toMatchObject(feedback)
+  const after = await snapshot()
+  if (!count) {
+    expect(after).toEqual(before)
+    return
+  }
+  expect((await slot(22).get()).data()).toMatchObject({ purpose: 'intervals', targetDistanceMeters: milesToMeters(4),
+    notes: expect.stringContaining(count + ' × 20 seconds') })
+  expect((await slot(23).get()).get('targetDistanceMeters')).toBe(milesToMeters(2))
+  expect((await slot(27).get()).get('targetDistanceMeters')).toBe(milesToMeters(12))
+  expect(restored.facts?.targets.map(t => t.miles)).toEqual([4, 2, 6, 6, 12])
+  const unchanged = (_: unknown, i: number) => ![10, 11, 14].includes(i)
+  expect(after.filter(unchanged)).toEqual(before.filter(unchanged))
+})

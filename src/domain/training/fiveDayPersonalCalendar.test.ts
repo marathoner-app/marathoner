@@ -135,3 +135,59 @@ it("keeps recovery, peak, taper and race weeks intact and compares against the l
   expect(fiveDaySchedule(held)[2].total).toBe(30);
   expect(fiveDaySchedule(held)[3].total).toBe(26);
 });
+
+describe("reviewing the first four pickups", () => {
+  const withPickups = decideRace({ plan: pending, facts: week }, choice, date(13));
+  const verified: ReviewFacts = { ...facts, start: date(14), pickupEvidence: "verified",
+    targets: fiveDaySchedule(withPickups)[1].runs.map(({ day, miles }) => ({ day, miles })) };
+  const review = { plan: withPickups, facts: verified };
+  const pickup = { version: 1, feel: "controlled", repeatable: true } as const;
+  const second: WeekReport = { ...report, week: 2, pickup };
+  const approve: WeekReport = { ...second, pickup: { ...pickup, approved: 5 } };
+  const easier: WeekReport = { ...second, pickup: { ...pickup, feel: "hard", repeatable: false, approved: 2 } };
+
+  it("saves a report without changing any workout when effort is unknown, partial, skipped or declined", () => {
+    for (const feedback of [undefined, pickup, { ...pickup, repeatable: null },
+      { ...pickup, feel: "partial", repeatable: null }, { ...pickup, feel: "easy", repeatable: null }] as const) {
+      const saved = decideRace(review, { ...report, week: 2, ...(feedback && { pickup: feedback }) }, date(20));
+      const restored = decodeRace(JSON.parse(JSON.stringify(saved)));
+      expect(restored.reports[1].pickup).toEqual(feedback);
+      expect(fiveDayRaceOutings(restored)).toEqual(fiveDayRaceOutings(withPickups));
+    }
+  });
+
+  it.each([approve, easier, { ...easier, pickup: { ...pickup, repeatable: false, approved: 2 as const } }])(
+    "uses only the approved version inside four miles and protects it from travel edits", action => {
+      const next = decodeRace(decideRace(review, action, date(21)));
+      const weeks = fiveDaySchedule(next);
+      expect(weeks[2].total).toBe(30);
+      expect(weeks[2].runs.map(r => r.miles)).toEqual([4, 2, 6, 6, 12]);
+      expect(weeks.slice(3)).toEqual(fiveDaySchedule(withPickups).slice(3));
+      expect(fiveDayRaceOutings(next)[10]).toMatchObject({ purpose: "intervals",
+        notes: expect.stringContaining(action.pickup!.approved + " × 20 seconds") });
+      expect(() => decideRace({ plan: next, facts: verified },
+        { kind: "date", digest, change: { kind: "skip", date: date(22) } }, date(21))).toThrow();
+    });
+
+  it("requires verified links, both answers, a future Tuesday and the exact preview", () => {
+    for (const patch of [{ pickupEvidence: undefined }, { completed: 4 }, { blocked: "pain" },
+      { pickupEvidence: "hard_tuesday" }, { start: date(7) }] as const) {
+      expect(() => decideRace({ ...review, facts: { ...verified, ...patch } }, approve, date(20))).toThrow();
+    }
+    for (const patch of [{ feel: "concern" }, { feel: "hard" }, { repeatable: false },
+      { pickup: { ...pickup, approved: 2 } }, { pickup: { ...pickup, repeatable: null, approved: 5 } }] as const) {
+      expect(() => decideRace(review, { ...approve, ...patch }, date(20))).toThrow();
+    }
+    expect(() => decideRace(review, approve, date(22))).toThrow();
+    expect(() => decideRace({ ...review, plan: { ...withPickups, pickups: false } }, second, date(20))).toThrow();
+    expect(isRaceAction({ ...approve, pickup: { ...pickup, approved: 8 } })).toBe(false);
+    expect(isRaceAction({ ...approve, pickup: { ...pickup, version: 2 } })).toBe(false);
+    expect(isRaceAction({ ...approve, hold: fiveDayHold(withPickups, 2)!.decision })).toBe(false);
+    const saved = decideRace(review, approve, date(20));
+    expect(() => decodeRace({ ...saved, reports: [report, { ...approve, repeatable: false }] })).toThrow();
+    for (const offset of [19, 23]) {
+      const changed = decideRace(review, { kind: "date", digest, change: { kind: "skip", date: date(offset) } }, date(14));
+      expect(() => decideRace({ ...review, plan: changed }, approve, date(20))).toThrow();
+    }
+  });
+});

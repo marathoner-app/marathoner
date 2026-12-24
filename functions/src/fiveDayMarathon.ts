@@ -20,10 +20,11 @@ import { readFiveDayWeekReview, readWeekRuns } from './fiveDayWeekEvidence.js'
 import { openMarathonPlan } from './marathonPlanStore.js'
 import { checkRehearsalSave, readRehearsalRecord, withRehearsalAccount, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
-function hold(evidence: FiveDayWeekEvidence, consistent: boolean) {
+function hold(evidence: FiveDayWeekEvidence, consistent: boolean, reviewedPickupId?: string) {
   const records = [...evidence.optionalRuns, ...evidence.days.flatMap(day => day.candidates)]
   if (records.some(run => run.unusualPain)) return 'Pause running and follow up on the symptoms you reported.'
-  if (records.some(run => run.recordedEffort === 'harder_than_expected' || run.recordedEffort === 'much_harder_than_expected') ||
+  if (records.some(run => run.runId !== reviewedPickupId &&
+      (run.recordedEffort === 'harder_than_expected' || run.recordedEffort === 'much_harder_than_expected')) ||
       evidence.days.some(day => day.effort === 'unusually_hard' || day.recovery === 'still_recovering')) {
     return 'Give yourself time to recover before adding a new training demand.'
   }
@@ -90,17 +91,26 @@ async function calendarRows(tx: Transaction, owner: DocumentReference, store: Ca
   return rows
 }
 
-async function recoveryDates(tx: Transaction, owner: DocumentReference, store: CalendarStore,
-  plan: SavedFiveDayRace, evidence: FiveDayWeekEvidence) {
+async function reviewEvidence(tx: Transaction, owner: DocumentReference, store: CalendarStore,
+  plan: SavedFiveDayRace, evidence: FiveDayWeekEvidence): Promise<Pick<ReviewFacts, 'difficultDates' | 'pickupEvidence'>> {
   const dates = difficultDates(evidence)
-  if (dates.length < 2) return []
+  const pickup = plan.pickups && plan.reports.length === 1 && evidence.days.length === 5
+  if (!pickup && dates.length < 2) return { difficultDates: [] }
   const rows = await calendarRows(tx, owner, store, plan, evidence.weekStart)
   if (!rows || !rows.every(({ run, matches, saved }) => {
     if (run.skipped) return matches.length === 0
     const day = evidence.days.find(day => day.date === run.date)
     return saved.status === 'completed' && matches.length === 1 && matches[0].id === day?.creditedRunId
-  })) return []
-  return dates
+  })) return { difficultDates: [] }
+  if (pickup) {
+    // Only a difficult pickup itself can allow a reduced version. Pain,
+    // incomplete distances or difficulty anywhere else still block both.
+    const tuesday = evidence.days.find(day => day.day === 'tuesday')?.creditedRunId
+    if (tuesday && !hold(evidence, true, tuesday)) {
+      return { pickupEvidence: hold(evidence, true) ? 'hard_tuesday' : 'verified', difficultDates: [] }
+    }
+  }
+  return { difficultDates: dates.length >= 2 ? dates : [] }
 }
 
 // A date change and a hold both modify the accepted calendar in place.
@@ -125,6 +135,7 @@ async function applyAdjustment(tx: Transaction, owner: DocumentReference, store:
     }
     if (target.skipped !== run.skipped) tx.update(doc.ref, { status: 'skipped', notes: target.notes, updatedAt: store.timestamp })
     else if (run.date !== target.date) tx.update(doc.ref, { scheduledDate: target.date, updatedAt: store.timestamp })
+    else if (target.purpose !== run.purpose) tx.update(doc.ref, { purpose: target.purpose, notes: target.notes, updatedAt: store.timestamp })
     else if (run.targetDistance !== target.targetDistance) tx.update(doc.ref, { targetDistanceMeters: target.targetDistance, updatedAt: store.timestamp })
   }
   tx.update(store.plan, { updatedAt: store.timestamp })
@@ -161,7 +172,7 @@ export async function executeFiveDayMarathon(call: RehearsalPlanCall) {
       const minimumFrequency = plan?.accepted.kind === 'split' ? 4 : 5
       const consistent = profile.experienceLevel === 'consistent' && profile.currentRunningFrequencyDaysPerWeek >= minimumFrequency
       const facts: ReviewFacts = {
-        ...(plan && consistent && { difficultDates: await recoveryDates(tx, owner, store, plan, evidence) }),
+        ...(plan && consistent && await reviewEvidence(tx, owner, store, plan, evidence)),
         ...routine, start: evidence.weekStart, targets: evidence.days.map(day => ({ day: day.day, miles: day.plannedMiles })),
         completed: evidence.requiredCompleted, actualMiles: evidence.actualMiles, optionalMiles: evidence.optionalMiles,
         blocked: hold(evidence, consistent),
@@ -178,7 +189,7 @@ export async function executeFiveDayMarathon(call: RehearsalPlanCall) {
       if (action.kind === 'accept') {
         const calendar = buildFiveDayMarathonCalendar(action.comparison.raceDate)!
         await store.start('Five-day marathon', calendar.startDate, fiveDayRaceOutings(next))
-      } else if (plan && (action.kind === 'date' || (action.kind === 'report' && action.hold))) {
+      } else if (plan && (action.kind === 'date' || (action.kind === 'report' && (action.hold || action.pickup?.approved)))) {
         await applyAdjustment(tx, owner, store, plan, next, action)
       } else if (action.kind === 'choice' && action.pickups) {
         const target = fiveDayRaceOutings(next).find(run => run.purpose === 'intervals')!

@@ -275,6 +275,38 @@ export async function checkFifthDay(page: Page) {
     await see(outing(9)).toContainText("2 mi");
     await see(outing(9)).toContainText(/easy/i);
     await see(plan).toContainText("30 mi");
+    await clock.set(date(13));
+    await button("Track").click();
+    await logOutings(page, "development-five-day-marathon", [8, 9, 10, 12, 13].map((n, i) =>
+      ({ date: date(n), miles: [4, 2, 6, 6, 12][i] })));
+    await button("Home").click();
+    await button("Review my week").click();
+    await check.getByLabel("How did these five days feel?").selectOption("comfortable");
+    await check.getByLabel("Could you repeat this week?").selectOption("yes");
+    const pickups = check.getByLabel("How did Tuesday’s four pickups feel?");
+    const repeat = check.getByLabel("Could you comfortably repeat the pickups?");
+    const offer = check.getByRole("article", { name: "Pickup preview" });
+    await see(offer).toHaveCount(0);
+    await pickups.selectOption("hard");
+    await repeat.selectOption("no");
+    await see(offer).toContainText("2 × 20 seconds");
+    await pickups.selectOption("controlled");
+    await see(offer).toHaveCount(0);
+    await repeat.selectOption("yes");
+    await see(offer).toContainText("5 × 20 seconds");
+    await see(offer).toContainText("90 seconds");
+    await see(button("Save and keep 32 miles easy")).toBeVisible();
+    expect(await offer.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await button("Save and try 5 pickups at 30 miles").click();
+    await see(page.getByRole("dialog", { name: "Training Check" })).toHaveCount(0);
+    await page.reload();
+    await button("Plan").click();
+    await week.selectOption("3");
+    await see(plan).toContainText("30 mi");
+    await see(outing(16)).toContainText("2 mi");
+    await see(outing(20)).toContainText("12 mi");
+    await outing(15).click();
+    await see(page.locator(".plan-workout-notes")).toContainText("5 × 20 seconds");
   } finally { await clock.close(); }
 }
 
