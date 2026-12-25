@@ -436,6 +436,17 @@
     flex: 1 1 auto;
   }
 
+  .analyze-container--desktop .analyze-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .analyze-container--desktop .analyze-page-header p {
+    margin: 0;
+  }
+
   .analyze-container--desktop .analyze-carousel {
     position: relative;
   }

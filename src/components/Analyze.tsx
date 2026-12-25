@@ -323,6 +323,7 @@ export default function Analyze({
     if (dashboardEditor === undefined) return;
     if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
+      dashboardEditor.clearMessage();
       const nextGrabbed = keyboardGrabbedWidget === id ? null : id;
       setKeyboardGrabbedWidget(nextGrabbed);
       setEditorAnnouncement(
@@ -368,6 +369,9 @@ export default function Analyze({
       <div className="analyze-container analyze-container--desktop">
         <div className="training-page-header analyze-page-header">
           <h1>Analyze</h1>
+          <p role="status" aria-live="polite">
+            {dashboardEditor.message || (dashboardEditor.isEditing && editorAnnouncement)}
+          </p>
         </div>
         <section className="analyze-carousel" aria-label="Training analysis">
           <div
@@ -423,6 +427,10 @@ export default function Analyze({
                             aria-pressed={keyboardGrabbedWidget === item.i}
                             aria-label={`Move or resize ${definition.label}`}
                             onKeyDown={(event) => handleWidgetKeyboard(event, item.i)}
+                            onBlur={() => {
+                              setKeyboardGrabbedWidget(null);
+                              setEditorAnnouncement("");
+                            }}
                           >
                             <span aria-hidden="true">⠿</span>
                           </button>
@@ -455,9 +463,6 @@ export default function Analyze({
           </div>
         </section>
         <AnalyzeDashboardDrawer editor={dashboardEditor} />
-        <p className="visually-hidden" role="status" aria-live="polite">
-          {editorAnnouncement || dashboardEditor.message}
-        </p>
       </div>
     );
   }

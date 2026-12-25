@@ -693,6 +693,13 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900]]) {
     await page.goto("tests/viewport/analyze.html?mode=dashboard&shell=1");
     const values = page.locator(".analyze-widget-content :is(.latest-run-summary, .analyze-summary) dd");
     await expect(values.first()).toBeVisible();
+    // The first React render estimates viewport height. Measure after the grid
+    // has adopted the observed frame, including the header and page insets.
+    const summary = page.locator(".analyze-widget--training-summary");
+    await expect.poll(() => summary.evaluate(widget => Math.abs(
+      widget.getBoundingClientRect().bottom -
+      widget.closest(".analyze-desktop-grid-frame")!.getBoundingClientRect().bottom,
+    ))).toBeLessThanOrEqual(2);
     const measure = () => values.evaluateAll(nodes => nodes.map(node => {
       const card = node.closest(".analyze-widget-content")!.getBoundingClientRect();
       const rect = node.getBoundingClientRect();
@@ -705,6 +712,7 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900]]) {
     await expect.poll(measure).toEqual(view);
     await page.getByRole("button", { name: "Hide Recent effort" }).click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Dashboard saved on this device." })).toBeVisible();
     await expect.poll(measure).toEqual(view);
   });
 }
