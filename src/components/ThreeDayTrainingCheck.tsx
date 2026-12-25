@@ -114,15 +114,26 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
       <h5 ref={resultHeading} tabIndex={-1}>{matchesSaved ? "Saved weekly report" : "Weekly report preview"}</h5>
       <p><strong>{preview.completed} of {week.workouts.filter(run => !run.skipped).length} required outings completed{report.results.some(row => row.outcome === "changed_rhythm") || race ? "" : " as planned"}.</strong> {preview.unknown} unreported.</p>
       {race && direct && <p>Walk breaks count in full. Recording the result closes this block.</p>}
-      <p>{preview.reason.replace(/\b\d{4}-\d{2}-\d{2}\b/g, displayCalendarDate)}</p>
-      {preview.familiar?.minutes != null && <p>The familiar outing on {displayCalendarDate(preview.familiar.date)} stays at {formatTrainingMinutes(preview.familiar.minutes)} minutes.</p>}
-      {proposal && target && <div>
-        <p>The last comfortable longer outing was {proposal.minutes} minutes on {displayCalendarDate(proposal.priorDate)}.</p>
-        <p><strong>Week {proposal.week} · {displayCalendarDate(proposal.date)}</strong>
-          <br />Current target {proposal.beforeMinutes} min · Suggested repeat {proposal.minutes} min</p>
-        <p>Week {target.week} total would change from {target.totalMinutes} to {target.totalMinutes - proposal.beforeMinutes + proposal.minutes} training minutes.
-          {" "}All other outings keep their dates and durations.</p>
-      </div>}
+      {direct && proposal && target ? <>
+        <p><strong>{displayCalendarDate(proposal.date)}</strong><br />
+          Current target {proposal.beforeMinutes} min · Suggested repeat {proposal.minutes} min</p>
+        <p>Repeat your last comfortable longer outing from {displayCalendarDate(proposal.priorDate)}.
+          Week {target.week} would go from {target.totalMinutes} to {target.totalMinutes - proposal.beforeMinutes + proposal.minutes} min. Other outings stay the same.</p>
+        <details><summary>Why repeat this outing?</summary>
+          <p>{preview.reason.replace(/\b\d{4}-\d{2}-\d{2}\b/g, displayCalendarDate)}</p>
+          {preview.familiar?.minutes != null && <p>{displayCalendarDate(preview.familiar.date)} stays at {formatTrainingMinutes(preview.familiar.minutes)} minutes.</p>}
+        </details>
+      </> : <>
+        <p>{preview.reason.replace(/\b\d{4}-\d{2}-\d{2}\b/g, displayCalendarDate)}</p>
+        {preview.familiar?.minutes != null && <p>The familiar outing on {displayCalendarDate(preview.familiar.date)} stays at {formatTrainingMinutes(preview.familiar.minutes)} minutes.</p>}
+        {proposal && target && <div>
+          <p>The last comfortable longer outing was {proposal.minutes} minutes on {displayCalendarDate(proposal.priorDate)}.</p>
+          <p><strong>Week {proposal.week} · {displayCalendarDate(proposal.date)}</strong>
+            <br />Current target {proposal.beforeMinutes} min · Suggested repeat {proposal.minutes} min</p>
+          <p>Week {target.week} total would change from {target.totalMinutes} to {target.totalMinutes - proposal.beforeMinutes + proposal.minutes} training minutes.
+            {" "}All other outings keep their dates and durations.</p>
+        </div>}
+      </>}
       {resumption && target && <div>
         <p><strong>Week {target.week} · {displayCalendarDate(resumption.date)}</strong></p>
         <p>The current target is {resumption.beforeMinutes} minutes. Your week as scheduled is {target.totalMinutes} training minutes.</p>
@@ -148,7 +159,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
         ))}
       </div>}
       {kept && <p>Your current schedule stays in place. You can revisit the suggestion while the outing is still ahead.</p>}
-      {direct && <button type="button" disabled={busy} onClick={() => setShowPreview(false)}>Edit answers</button>}
+      {direct && <button type="button" className="check-edit" disabled={busy} onClick={() => setShowPreview(false)}>Edit answers</button>}
     </section>}
   </>;
 }

@@ -222,7 +222,7 @@ export default function InternalFiveDayNextWeek({ previousRevision, allowOptiona
       <button type="button" onClick={() => void accept("repeat")}>Repeat the {check.repeat.totalMiles}-mile week</button>
       {check.increase && <button type="button" onClick={() => void accept("increase")}>Accept the {check.increase.totalMiles}-mile week</button>}
       {canCompare && <button type="button" onClick={() => setComparing(true)}>Compare a marathon date</button>}
-      <button type="button" onClick={() => {
+      <button type="button" className="check-edit" onClick={() => {
         setPreviewEvidence(null);
         if (direct) requestAnimationFrame(() => edit.current?.focus());
       }}>{direct ? "Edit answers" : "Cancel next week preview"}</button>
