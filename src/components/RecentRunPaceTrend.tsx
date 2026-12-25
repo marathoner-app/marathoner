@@ -179,7 +179,7 @@ export default function RecentRunPaceTrend({
       yAxis: {
         type: "value",
         name: unitLabel,
-        inverse: interactive && !showHeartRate,
+        inverse: !showHeartRate,
         nameTextStyle: { color: mutedColor },
         min: "dataMin",
         splitNumber: 3,
@@ -272,7 +272,7 @@ export default function RecentRunPaceTrend({
       )}
       {displayPoints.length > 0 && (
         <details className="pace-trend-data">
-          <summary>{showHeartRate ? "View heart rate data" : "View recent pace data"}</summary>
+          <summary>{showHeartRate ? "View average heart rate data" : "View recent pace data"}</summary>
           <table>
             <caption>{showHeartRate ? "Recent average heart rate" : "Recent recorded pace"}</caption>
             <thead>

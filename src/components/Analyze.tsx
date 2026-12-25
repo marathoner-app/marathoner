@@ -1,7 +1,7 @@
 import {
   lazy,
   Suspense,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -79,15 +79,14 @@ const widgetOrder: readonly AnalyzeDashboardWidgetId[] = [
 ];
 
 function useDashboardBounds() {
-  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [frame, frameRef] = useState<HTMLDivElement | null>(null);
   const [bounds, setBounds] = useState(() => ({
     width: typeof window === "undefined" ? 1024 : window.innerWidth,
     height:
       typeof window === "undefined" ? 600 : Math.max(400, window.innerHeight - 76),
   }));
 
-  useEffect(() => {
-    const frame = frameRef.current;
+  useLayoutEffect(() => {
     if (frame === null || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => {
       if (entry === undefined) return;
@@ -98,7 +97,7 @@ function useDashboardBounds() {
     });
     observer.observe(frame);
     return () => observer.disconnect();
-  }, []);
+  }, [frame]);
 
   return { frameRef, ...bounds };
 }

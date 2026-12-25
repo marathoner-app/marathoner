@@ -1277,14 +1277,6 @@
   .progress-outcomes {
     margin-top: 0.25rem;
   }
-
-  .progress-heading button span {
-    display: none;
-  }
-
-  .progress-heading button::first-letter {
-    text-transform: uppercase;
-  }
 }
 
 @media (max-width: 370px) and (max-height: 700px) {
