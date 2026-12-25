@@ -9,7 +9,7 @@ import { checkTwoDayTravelWeek } from "./twoDayTravelWeek";
 import { acceptWeekWithDelayedCalendar, setCalendarDelivery } from "./acceptWeekWithDelayedCalendar";
 import { checkRunWalkBaseHandoff } from "./runWalkBaseHandoff";
 import { checkEstablishedWeekHandoff, checkShortenedRun } from "./establishedWeekHandoff";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { prepareFiveDayEmulatorRunner } from "../../scripts/prepare-five-day-emulator-runner.mjs";
 import { checkBeginnerJourney } from "./undatedRunnerJourneys";
 
@@ -199,6 +199,13 @@ test("a two-day runner logs one outing, misses one for travel and keeps their us
   await checkTwoDayTravelWeek(page);
 });
 
+const approvalEndpoint = testingBeta ? "**/foundingTraining" : "**/internalFiveDayAccountWeek";
+function isApproval(request: Request) {
+  if (request.method() !== "POST") return false;
+  const { data } = request.postDataJSON();
+  return (testingBeta ? data.request : data)?.action === "save";
+}
+
 test("a failed approval stays unconfirmed until the runner can reload their week", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await completeEstablishedProfile(page);
@@ -206,9 +213,9 @@ test("a failed approval stays unconfirmed until the runner can reload their week
   const confirm = dialog.getByLabel(/These five days/);
   await confirm.check();
   let attempts = 0;
-  await page.route("**/internalFiveDayAccountWeek", async route => {
+  await page.route(approvalEndpoint, async route => {
     const request = route.request();
-    if (request.method() === "POST" && request.postDataJSON().data.action === "save") {
+    if (isApproval(request)) {
       attempts++;
       await route.abort("internetdisconnected");
       return;
@@ -231,9 +238,9 @@ test("losing a successful approval reply recovers the saved calendar without a s
   await dialog.getByLabel(/These five days/).check();
   const firstDate = await dialog.locator("tbody time").first().getAttribute("datetime");
   let attempts = 0;
-  await page.route("**/internalFiveDayAccountWeek", async route => {
+  await page.route(approvalEndpoint, async route => {
     const request = route.request();
-    if (request.method() !== "POST" || request.postDataJSON().data.action !== "save") {
+    if (!isApproval(request)) {
       await route.fallback();
       return;
     }
@@ -241,6 +248,10 @@ test("losing a successful approval reply recovers the saved calendar without a s
     // Hold the calendar so the runner sees the uncertain outcome before the saved dates arrive.
     await setCalendarDelivery(page, false);
     await expect(dialog.getByRole("status").filter({ hasText: /Saving/ })).toHaveCount(1);
+    if (beta) {
+      beta.dropNextSaveReply();
+      return route.fallback();
+    }
     const reply = await route.fetch();
     expect(reply.ok()).toBe(true);
     await route.abort("connectionreset");
@@ -256,6 +267,9 @@ test("losing a successful approval reply recovers the saved calendar without a s
   await page.reload();
   await expect(home.locator("time")).toHaveAttribute("datetime", firstDate!, { timeout: 15_000 });
   await expect(dialog).toHaveCount(0);
+  // Home can show the date before the full five-day calendar has reloaded.
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await expect(page.locator(".plan-container").getByText("Five-day training", { exact: true })).toBeVisible();
   expect(attempts).toBe(1);
 });
 
