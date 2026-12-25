@@ -53,6 +53,21 @@ describe("RunnerOnboarding", () => {
     expect(await findBetaBlockingAccessibilityViolations()).toEqual([]);
   });
 
+  it("focuses the missing days and clears only untouched starter zeros", async () => {
+    const user = userEvent.setup();
+    render(<RunnerOnboarding profile={null} allowTrainingFirst onSave={onSave} onClose={onClose} />);
+    await user.click(screen.getByLabelText("I am not currently running"));
+    await user.click(screen.getByRole("button", { name: "Complete setup" }));
+    expect(screen.getByRole("checkbox", { name: "Mon" })).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("available days");
+    const frequency = screen.getByRole("spinbutton", { name: /days per week/ });
+    await user.clear(frequency);
+    await user.type(frequency, "0");
+    await user.click(screen.getByLabelText("I run consistently now"));
+    expect(frequency).toHaveValue(0);
+    expect(screen.getByRole("spinbutton", { name: /current week/ })).toHaveValue(null);
+  });
+
   it("protects an unfinished start and leaves the editable running history intact", async () => {
     const user = userEvent.setup();
     render(<RunnerOnboarding profile={null} allowTrainingFirst onSave={onSave} onClose={onClose} />);
@@ -305,9 +320,9 @@ describe("RunnerOnboarding", () => {
       screen.getByText(/Enter how many consecutive weeks/i),
     ).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveFocus();
+    expect(duration).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Complete setup" }));
-    expect(screen.getByRole("alert")).toHaveFocus();
+    expect(duration).toHaveFocus();
     await user.click(duration);
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     expect(duration).toHaveFocus();

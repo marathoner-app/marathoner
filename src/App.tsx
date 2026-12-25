@@ -40,6 +40,7 @@ import {
   type GeneratedPlanResultV1,
   type UserId,
 } from "./domain/training";
+import StartingWeekFit from "./components/StartingWeekFit";
 import NextWorkoutSummary from "./components/NextWorkoutSummary";
 import RecommendationDecisionSurface from "./components/RecommendationDecisionSurface";
 import ClosedBetaAdaptationSurface from "./components/ClosedBetaAdaptationSurface";
@@ -590,6 +591,9 @@ function TrainingScreens({
           ),
     [planSurfaceData, training.profile],
   );
+  const unmatchedStart = foundingBeta && onboardingComplete && training.profile && !training.profile.targetRace &&
+    !planSurfaceData.activePlan &&
+    !runnerReviewPath(training.profile, null, false, false, false, true);
   const latestRun = useMemo(
     () =>
       [...training.runs].sort((left, right) =>
@@ -852,7 +856,11 @@ function TrainingScreens({
             </Suspense>
           )}
           {receipt && <p role="status">{receipt}</p>}
-          <NextWorkoutSummary
+          {unmatchedStart && !weekUpdate ? <section className="next-workout-summary empty">
+            <h2>Your starting point is saved</h2>
+            <p>Compare your available days with the starting schedule in Plan.</p>
+            <button type="button" onClick={() => onOpenSection("plan")}>Compare schedule</button>
+          </section> : <NextWorkoutSummary
             explainWorkout={explainWorkout}
             weekUpdate={weekUpdate}
             onRefreshCalendar={calendarDelayed ? () => void training.reload() : undefined}
@@ -863,7 +871,7 @@ function TrainingScreens({
             ) : []}
             distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
             onOpenPlan={() => onOpenSection("plan")}
-          />
+          />}
           </div>
         )}
 
@@ -1140,6 +1148,9 @@ function SectionContent({
                 Review my starting week
               </button>
             </section>
+          ) : planSurfaceData.activePlan === null && foundingBeta && training.profile &&
+              isRunnerProfileOnboardingComplete(training.profile, true) && !training.profile.targetRace ? (
+            <StartingWeekFit profile={training.profile} onEdit={onEditRunnerProfile} />
           ) : planSurfaceData.activePlan === null && PlanProposalBuilder ? (
             <Suspense
               fallback={
