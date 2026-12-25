@@ -22,6 +22,7 @@ interface Props<Action, Plan> {
   savedTitle(plan: Plan): string;
   previewTitle(plan: Plan, saved: Plan | null): string;
   form(props: WeekEditorProps<Action, Plan>): ReactNode;
+  nextWeekLabel?: string;
   changes?(before: Plan, after: Plan): ReactNode;
   summary(plan: Plan, preview: boolean): ReactNode;
   nextCheck(plan: Plan): { date: DateOnly; notice: string } | null;
@@ -132,7 +133,7 @@ export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
               disabled={saving}
               onClick={() => void accept()}
             >
-              {saving ? "Saving…" : props.practiceOnly ? "Save practice week" : "Accept this week"}
+              {saving ? "Saving…" : props.practiceOnly ? "Save practice week" : direct && saved && props.nextWeekLabel ? props.nextWeekLabel : "Accept this week"}
             </button>
             <button type="button" disabled={saving} onClick={() => setPreview(null)}>
               Edit my answers

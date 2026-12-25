@@ -28,8 +28,8 @@ export async function checkTwoDayTravelWeek(page: Page, shortened = false) {
     await routine.getByLabel("How do you usually run?").selectOption("intervals");
     await routine.getByLabel("Run interval (seconds)").fill("180");
     await routine.getByLabel("Walk interval (seconds)").fill("60");
-    await routine.getByLabel(/Could you comfortably repeat/).selectOption("yes");
-    await routine.getByLabel(/Any unusual pain/).selectOption("clear");
+    await routine.getByRole("group", { name: /Could you comfortably repeat/ }).getByRole("radio", { name: "Yes" }).check();
+    await routine.getByRole("group", { name: /Any unusual pain/ }).getByRole("radio", { name: "No", exact: true }).check();
     await button("Preview my week").click();
     const preview = routine.getByRole("region", { name: "Two-run week preview" });
     await see(preview).toContainText("50 minutes this week");
@@ -90,8 +90,8 @@ export async function checkTwoDayTravelWeek(page: Page, shortened = false) {
     await see(routine.getByLabel(/Friday, Nov 6/)).toHaveValue("");
     // Friday was missed for travel. Report it here without creating a run in Track.
     await routine.getByLabel(/Friday, Nov 6/).selectOption({ label: "Missed this outing" });
-    await routine.getByLabel(/Could you comfortably repeat/).selectOption("yes");
-    await routine.getByLabel(/Any unusual pain/).selectOption("clear");
+    await routine.getByRole("group", { name: /Could you comfortably repeat/ }).getByRole("radio", { name: "Yes" }).check();
+    await routine.getByRole("group", { name: /Any unusual pain/ }).getByRole("radio", { name: "No", exact: true }).check();
     await page.setViewportSize({width: 320, height: 700});
     const largeText = await page.addStyleTag({content: "html { font-size: 200% !important }"});
     const dialog = page.getByRole("dialog", {name: "Training Check"});
@@ -108,7 +108,7 @@ export async function checkTwoDayTravelWeek(page: Page, shortened = false) {
     await see(preview).toContainText("1 of 2 outings completed.");
     await see(preview).toContainText(/180 seconds running and 60 seconds walking/);
     await see(homeDate).toHaveAttribute("datetime", "2026-11-06");
-    await acceptWeekWithDelayedCalendar(page, accept, "internalTwoDayFoundation", "2026-11-10");
+    await acceptWeekWithDelayedCalendar(page, button("Accept next week"), "internalTwoDayFoundation", "2026-11-10");
     await page.reload();
     await see(homeDate).toHaveAttribute("datetime", "2026-11-10");
     await see(button("Review my week")).toHaveCount(0);
