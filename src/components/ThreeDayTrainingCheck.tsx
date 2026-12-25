@@ -20,6 +20,12 @@ const outcomes: Record<ThreeDayTrainingOutcome, string> = {
   travel_miss: "Missed for travel", missed: "Missed for another reason",
 };
 
+const outcomeLabels: Record<ThreeDayTrainingOutcome, string> = {
+  finished: "Finished", changed_rhythm: "Breaks changed", planned_skip: "Planned skip",
+  unknown: "Not reported", comfortable: "Comfortable", difficult: "Unusually hard",
+  partial: "Shortened", travel_miss: "Travel", missed: "Missed",
+};
+
 function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading, submit, initialDraft, onEdit }: {
   week: ThreeDayCalendarWeek; saved?: ThreeDayTrainingReport; state: ThreeDayTrainingState; today: DateOnly;
   initialDraft?: ThreeDayTrainingReport; onEdit: (draft: ThreeDayTrainingReport) => void;
@@ -68,14 +74,14 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
   const proposedChange = proposal ?? resumption;
   const target = proposedChange ? state.calendar.weeks.find(w => w.week === proposedChange.week) : null;
   return <>
-    {direct && !preview && <>
+    {direct && !preview && <div className="check-intro">
       <h4 className="check-headline">{race ? "How did race week go?" : "How did your runs go?"}</h4>
       {calendar.mode.kind === "run_walk" && <small>Run {calendar.mode.runSeconds} sec · Walk {calendar.mode.walkSeconds} sec</small>}
-    </>}
+    </div>}
     <fieldset ref={form} className={direct ? "check-outings" : undefined} hidden={Boolean(direct && preview)} disabled={busy}>
       <legend className={direct ? "check-quiet-status" : undefined}>Week {week.week} outings</legend>
       {race ? <p>Record your race result. Walk breaks count in full. This closes the block without starting another plan.</p> :
-        <p>{direct ? "Leave any unsure answers unreported." : "Report each required outing against the minutes on your calendar. An unreported outing stays unknown."}</p>}
+        !direct && <p>Report each required outing against the minutes on your calendar. An unreported outing stays unknown.</p>}
       {week.workouts.map(run => {
         const date = displayCalendarDate(run.date);
         if (run.skipped) return <p key={run.date}>{date} · Planned skip. No make-up minutes.</p>;
@@ -97,7 +103,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
               <option value="missed">Did not start</option>
             </> : Object.entries(outcomes).filter(([value]) => value !== "planned_skip" && value !== "finished" &&
               (value !== "changed_rhythm" || calendar.mode.kind === "run_walk")).filter(([value]) => assessment !== "as_planned" ||
-              ["comfortable", "changed_rhythm", "difficult", "unknown"].includes(value)).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+              ["comfortable", "changed_rhythm", "difficult", "unknown"].includes(value)).map(([value, text]) => <option key={value} value={value}>{direct && value !== "travel_miss" ? outcomeLabels[value as ThreeDayTrainingOutcome] : text}</option>)}
           </select>
         </label>;
       })}
@@ -137,13 +143,13 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
     {preview && <section className="check-decision" aria-label="Weekly check result" aria-live="polite">
       <h5 ref={resultHeading} className={direct ? "check-headline" : undefined} tabIndex={-1}>
         {direct && proposedChange ? matchesSaved ? "Choose your long run" : "Your next long run" : matchesSaved ? "Saved weekly report" : "Weekly report preview"}</h5>
-      {direct && <div className="check-tally" aria-hidden="true">{report.results.map(row =>
+      {direct && <div className="check-tally">{report.results.map(row =>
         <span key={row.date} data-outcome={row.outcome}>{displayCalendarDate(row.date).split(",")[0]}
-          <b>{row.outcome === "comfortable" || row.outcome === "difficult" || row.outcome === "finished" ? "Done" :
-            row.outcome === "unknown" ? "Open" : row.outcome === "travel_miss" ? "Travel" : outcomes[row.outcome]}</b>
+          <b>{race && row.date === week.workouts[2].date && row.outcome === "partial" ? "Did not finish" :
+            race && row.date === week.workouts[2].date && row.outcome === "missed" ? "Did not start" : outcomeLabels[row.outcome]}</b>
         </span>)}</div>}
       {direct ? <small>{preview.completed} of {week.workouts.filter(run => !run.skipped).length} completed{preview.unknown > 0 && " · " + preview.unknown + " unreported"}
-        {matchesSaved && " · Report saved"}</small> : <p><strong>{preview.completed} of {week.workouts.filter(run => !run.skipped).length} required outings completed{report.results.some(row => row.outcome === "changed_rhythm") || race ? "" : " as planned"}.</strong> {preview.unknown} unreported.</p>}
+        {matchesSaved && " · Report saved for week " + week.week}</small> : <p><strong>{preview.completed} of {week.workouts.filter(run => !run.skipped).length} required outings completed{report.results.some(row => row.outcome === "changed_rhythm") || race ? "" : " as planned"}.</strong> {preview.unknown} unreported.</p>}
       {race && direct && <p>Walk breaks count in full. Recording the result closes this block.</p>}
       {direct && proposal && target ? <>
         <div className="check-change">
