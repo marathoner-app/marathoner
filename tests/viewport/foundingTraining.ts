@@ -49,6 +49,7 @@ export async function installFoundingTraining(page: Page) {
       "weeklyCheck", "nextWeek", "fiveMarathon", "sevenDay", "futureGoal"] });
   const origin = "http://127.0.0.1:" + (process.env.TRAINING_TEST_FUNCTIONS_PORT ?? "5001");
 
+  let loseSaveReply = false;
   await page.route(origin + "/demo-marathoner/us-central1/{foundingTraining,getClosedBetaMethodologyConsent,acceptClosedBetaMethodologyConsent,getClosedBetaGuidance}", async route => {
     const request = route.request();
     if (request.method() !== "POST") return route.continue();
@@ -66,7 +67,14 @@ export async function installFoundingTraining(page: Page) {
         appId: mode === "ios-beta" ? betaIosRegistration : betaWebRegistration,
         now: () => clocks.get(page) ?? new Date(),
       });
+    // route.fetch() would bypass this local beta handler. Drop only the
+    // acknowledgement, after the real emulator transaction has finished.
+    if (loseSaveReply && operation === "foundingTraining" && data.request?.action === "save") {
+      loseSaveReply = false;
+      await route.abort("connectionreset");
+      return;
+    }
     await route.fulfill({ json: { result } });
   });
-  return { close: () => deleteApp(app) };
+  return { close: () => deleteApp(app), dropNextSaveReply: () => { loseSaveReply = true; } };
 }
