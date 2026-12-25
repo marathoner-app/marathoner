@@ -46,7 +46,7 @@ export async function checkBeginnerJourney(page: Page) {
   await see(nextRun.locator("time")).toHaveAttribute("datetime", today.date);
   await see(nextRun).toContainText("15 min");
   await see(nextRun).toContainText(/90 seconds.*60 seconds/i);
-  await button("Open Plan").click();
+  await button("View workout").click();
   const opened = page.getByRole("dialog", { name: "Walk/run" });
   await see(opened).toContainText(/90 seconds.*60 seconds/i);
   await opened.getByRole("button", { name: "Close" }).click();

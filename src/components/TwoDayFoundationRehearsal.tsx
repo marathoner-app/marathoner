@@ -48,6 +48,14 @@ const dates = new Intl.DateTimeFormat("en-US", {
 const showDate = (date: DateOnly) => dates.format(new Date(date + "T00:00:00Z"));
 
 function Options({ name, label, choices, initial = "" }: { initial?: string; name: string; label: string; choices: Record<string, string> }) {
+  const direct = useTrainingCheck();
+  if (direct && (name === "repeatable" || name === "safety")) {
+    return <fieldset className="check-answer"><legend>{label}</legend>
+      <div>{Object.entries(choices).map(([value, text]) => <label key={value}>
+        <input type="radio" name={name} value={value} required />{text}
+      </label>)}</div>
+    </fieldset>;
+  }
   return (
     <label>
       {label}
@@ -178,6 +186,7 @@ function WeekForm({
         if (name === "repeatable" || name === "safety") return;
         const repeat = event.currentTarget.elements.namedItem("repeatable");
         if (repeat instanceof HTMLSelectElement) repeat.value = "";
+        else event.currentTarget.querySelectorAll<HTMLInputElement>('input[name="repeatable"]').forEach(option => { option.checked = false; });
       }}
     >
       <h2>{saved ? "How did the two runs go?" : "Your two-run week"}</h2>
@@ -306,6 +315,7 @@ export default function TwoDayFoundationRehearsal({ today, client }: Props) {
       }
       savedTitle={() => "Your saved two-run week"}
       form={(props) => <WeekForm {...props} />}
+      nextWeekLabel="Accept next week"
       changes={(before, after) => <WeekTargetChanges before={before.week.workouts} after={after.week.workouts} />}
         summary={(plan, preview) => (
         <>

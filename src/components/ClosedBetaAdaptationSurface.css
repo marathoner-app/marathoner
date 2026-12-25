@@ -504,3 +504,136 @@ dialog.pathway-check-dialog:not([open]) {
   text-decoration: underline;
   text-underline-offset: .2em;
 }
+
+/* A question, the values being compared and one action area form a single review. */
+.pathway-check-dialog .pathway-check-content { container-type: inline-size; }
+.pathway-check-dialog .pathway-check-content .check-headline,
+.pathway-check-dialog .pathway-check-content .first-base-week > h2,
+.pathway-check-dialog .pathway-check-content .first-base-form > h2 {
+  font-size: clamp(1.35rem, 7cqi, 1.85rem);
+  letter-spacing: -.035em;
+  line-height: 1.14;
+  margin: .3rem 0 .8rem;
+}
+.pathway-check-dialog .check-kicker,
+.pathway-check-dialog .check-outings > legend {
+  color: var(--app-accent);
+  font-weight: 700;
+  letter-spacing: .06em;
+  font-size: .78rem;
+  text-transform: uppercase;
+}
+.pathway-check-dialog .pathway-check-content .check-outings {
+  margin: .75rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.pathway-check-dialog .pathway-check-content .check-run {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  column-gap: .65rem;
+  margin: 0;
+  padding-block: .75rem;
+  border-bottom: 1px solid var(--app-border);
+}
+.pathway-check-dialog .check-run > span { font-weight: 650; }
+.pathway-check-dialog .check-run > small { grid-column: 1; }
+.pathway-check-dialog .pathway-check-content .check-run select { grid-area: 1 / 2 / 4 / 3; margin: 0; }
+.pathway-check-dialog .pathway-check-content .check-week-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.pathway-check-dialog .pathway-check-content .check-week-select select { width: auto; margin: 0; }
+.pathway-check-dialog .pathway-check-content .check-answer > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+}
+.pathway-check-dialog .pathway-check-content .check-answer label { position: relative; justify-content: center; text-align: center; padding: .45rem; }
+.pathway-check-dialog .pathway-check-content .check-answer input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.pathway-check-dialog .check-answer label:has(:checked) { color: var(--app-accent); font-weight: 700; }
+.pathway-check-dialog .check-answer label:has(:checked)::before { content: "✓" / ""; }
+.pathway-check-dialog .check-answer label:not(:has(:focus-visible)) { outline: none; }
+.pathway-check-dialog .pathway-check-content .check-change {
+  border-radius: 1rem;
+  padding: 1rem;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+}
+.pathway-check-dialog .check-pair,
+.pathway-check-dialog .check-tally {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+  margin-block: .65rem;
+  font-variant-numeric: tabular-nums;
+}
+.pathway-check-dialog .check-tally {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,5rem),1fr));
+  font-size: .875rem;
+  margin: 0;
+}
+.pathway-check-dialog .check-tally > span {
+  padding: .5rem;
+  background: var(--app-surface);
+  color: var(--app-muted);
+  border-radius: .65rem;
+}
+.pathway-check-dialog .check-tally b { display: block; color: var(--app-ink); }
+.pathway-check-dialog .check-tally :is([data-outcome=comfortable],[data-outcome=finished]) b { color: var(--app-success); }
+.pathway-check-dialog .check-option { display: grid; gap: .25rem; color: var(--app-muted); font-size: .875rem; }
+.pathway-check-dialog .check-option b { color: var(--app-ink); font-size: 1.85rem; letter-spacing: -.04em; line-height: 1.2; }
+.pathway-check-dialog .check-option b small { color: inherit; font-size: 1rem; font-weight: 500; }
+.pathway-check-dialog .check-track { display: block; height: .38rem; background: var(--app-border); border-radius: 1rem; margin: .35rem 0; }
+.pathway-check-dialog .check-track span { display: block; height: 100%; border-radius: inherit; background: var(--app-muted); }
+.pathway-check-dialog .check-change .check-option + .check-option b,
+.pathway-check-dialog .check-pick:has(:checked) b { color: var(--app-accent); }
+.pathway-check-dialog .check-change .check-option + .check-option .check-track span,
+.pathway-check-dialog .check-pick:has(:checked) .check-track span { background: var(--app-accent); }
+.pathway-check-dialog .pathway-check-content label.check-pick {
+  margin: 0;
+  padding: .75rem;
+  border: 1px solid var(--app-border-strong);
+  background: var(--app-surface);
+  border-radius: .875rem;
+  cursor: pointer;
+}
+.pathway-check-dialog .check-pick input { float: right; accent-color: var(--app-accent); margin: .2rem; }
+.pathway-check-dialog .pathway-check-content label.check-pick:has(:checked) { border-color: var(--app-accent); background: var(--app-accent-surface); }
+.pathway-check-dialog .check-pick small { display: block; margin-top: .3rem; }
+.pathway-check-dialog .check-pick b small { display: inline; }
+.pathway-check-dialog .check-dates { list-style: none; padding: 0; margin: 0; }
+.pathway-check-dialog .check-dates li { display: flex; gap: .25rem; flex-wrap: wrap; align-items: center; padding-block: .55rem; border-top: 1px solid var(--app-border); }
+.pathway-check-dialog .check-dates time { margin-right: auto; }
+.pathway-check-dialog .pathway-check-content .first-base-primary { min-height: 3rem; }
+.pathway-check-dialog .pathway-check-content .check-outings > button { width: 100%; }
+@container (max-width: 21rem) {
+  .pathway-check-dialog .pathway-check-content .check-run { display: block; }
+  .pathway-check-dialog .check-run small { display: block; }
+}
+@container (max-width: 18rem) {
+  .pathway-check-dialog .check-pair { grid-template-columns: 1fr; }
+}
+
+.pathway-check-dialog .check-reports { margin: 0; }
+.pathway-check-dialog .check-advisory {
+  font-size: .875rem;
+  color: var(--app-muted);
+  line-height: 1.4;
+}
+.pathway-check-dialog .pathway-check-content .check-pick { display: block; }
+.pathway-check-dialog .pathway-check-content .check-pick .check-option { display: block; }
+.pathway-check-dialog .check-pick .check-option b { display: block; margin-block: .4rem; }
+.pathway-check-dialog .check-tally > span { border-top: 2px solid var(--app-border-strong); }
+.pathway-check-dialog .check-tally :is([data-outcome=comfortable],[data-outcome=finished]) { border-color: var(--app-success); }
+.pathway-check-dialog .check-quiet-status { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }

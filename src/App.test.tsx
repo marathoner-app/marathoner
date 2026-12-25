@@ -1377,7 +1377,7 @@ describe('App training sections', () => {
       const view = renderSignedInApp()
       const purpose = /builds a routine you can repeat/
       expect(await screen.findByText(purpose)).toBeVisible()
-      await user.click(screen.getByRole('button', { name: 'Open Plan' }))
+      await user.click(screen.getByRole('button', { name: 'View workout' }))
       expect(screen.getByRole('dialog')).toHaveAccessibleDescription(purpose)
       expect(firebaseClosedBetaGuidanceClient.get).toHaveBeenCalledOnce()
 
@@ -1401,7 +1401,7 @@ describe('App training sections', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Easy run' })).toHaveTextContent('3.1 mi')
 
-    await user.click(screen.getByRole('button', { name: 'Open Plan' }))
+    await user.click(screen.getByRole('button', { name: 'View workout' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('Run 90 seconds, then walk 60 seconds.')
     await user.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: /Easy run/ })).toHaveFocus()
