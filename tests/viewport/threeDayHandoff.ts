@@ -78,10 +78,12 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
     await see(check).toContainText("180 seconds running and 60 seconds walking");
     const thursday = addDays(start, 3);
     const friday = addDays(start, 4);
+    await check.getByText("Adjust an upcoming date", { exact: true }).click();
     await select.selectOption(thursday);
     await see(button("Move this outing")).toBeDisabled();
     await button("Back to Home").click();
     await button("Review my week").click();
+    await check.getByText("Adjust an upcoming date", { exact: true }).click();
     await see(select).toHaveValue("");
     await select.selectOption(thursday);
     await check.getByLabel(/I have time and feel recovered/).check();
@@ -130,6 +132,7 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
     }
     await clock.set(addDays(start, 5));
     await button("Review my week").click();
+    await check.getByText("Adjust an upcoming date", { exact: true }).click();
     await select.selectOption(addDays(start, 15));
     await button("Preview skipping this outing").click();
     await see(check).toContainText("140 to 110 minutes");
