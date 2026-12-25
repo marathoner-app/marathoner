@@ -68,6 +68,34 @@ async function completeEstablishedProfile(page: Page, longest = "9", compareFive
   if (compareFive) await page.getByRole("button", { name: "Compare five days" }).click();
 }
 
+test("Saturday preference gets a comparison without changing the saved day or requiring a race", async ({ page }) => {
+  test.skip(!testingBeta, "Founding beta personal plan entry");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.getByRole("radio", {name: "I run consistently now"}).check();
+  await page.getByRole("spinbutton", {name: /consecutive weeks/}).fill("15");
+  await page.getByRole("spinbutton", {name: /current week/}).fill("35");
+  await page.getByRole("spinbutton", {name: /days per week/}).fill("5");
+  await page.getByRole("spinbutton", {name: /longest recent continuous/}).fill("10");
+  for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) {
+    await page.getByRole("checkbox", {name: day, exact: true}).check();
+  }
+  const preference = page.getByLabel("Preferred long-run day");
+  await preference.selectOption("saturday");
+  await expect(button("Choose Sunday instead")).toBeVisible();
+  await button("Complete setup").click();
+  await button("Compare schedule").click();
+  await expect(page.getByLabel("Starting schedule")).toContainText("You chose Saturday");
+  await expect(button("Finish runner setup")).toHaveCount(0);
+  await button("Review my preferences").click();
+  await expect(preference).toHaveValue("saturday");
+  await preference.selectOption("sunday");
+  await button("Save changes").click();
+  await button("Plan").click();
+  await button("Review my starting week").click();
+  await expect(page.getByRole("table", { name: "Your five-day starting schedule" })).toBeVisible();
+});
+
 test("optional outings preserve five required runs through the next approval", async ({ page }) => {
   test.setTimeout(testingBeta ? 210_000 : 150_000);
   await page.setViewportSize({ width: 390, height: 844 });

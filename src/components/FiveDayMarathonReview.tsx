@@ -1,4 +1,4 @@
-import { CheckProgress } from "./CheckControls";
+import { CheckProgress, QuickAnswer } from "./CheckControls";
 import FiveDayPaceContext from "./FiveDayPaceContext";
 import { pickupReference, savedPacing, validPacingToday, type PaceContext } from "../domain/training/fiveDayPacing";
 import FiveDayDateReview from "./FiveDayDateReview";
@@ -205,16 +205,12 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
         <button type="button" onClick={() => save({ kind: "choice", pickups: true, digest: facts.digest })}>Add pickups to Tuesday</button>
       </>}
     </> : <>
-      <label>{facts.targets.length === 5 ? "How did these five days feel?" : "How did this week feel?"}
-        <select value={feel} onChange={e => setFeel(e.target.value as WeekReport["feel"] | "")}>
-          <option value="">Choose an answer</option><option value="comfortable">Comfortable</option>
-          <option value="hard">Unusually hard</option><option value="concern">Pain or concerning symptoms</option>
-        </select></label>
+      <QuickAnswer label={facts.targets.length === 5 ? "How did these five days feel?" : "How did this week feel?"}
+        value={feel} choices={[["comfortable","Comfortable"], ["hard","Unusually hard"], ["concern","Pain or concerning symptoms"]] as const}
+        change={value => { setFeel(value); setRepeat(""); }} />
       {feel === "concern" ? <p>Pause running and follow up on your symptoms.</p> :
-        <label>Could you repeat this week?
-          <select value={repeat} onChange={e => setRepeat(e.target.value)}>
-            <option value="">Choose an answer</option><option value="yes">Yes</option><option value="no">No</option>
-          </select></label>}
+        <QuickAnswer label="Could you repeat this week?" value={repeat}
+          choices={[["yes","Yes"],["no","No"]]} change={setRepeat} />}
       {reviewPickup && <>
         <label>How did Tuesday’s four pickups feel?
           <select value={pickup?.feel ?? ""} onChange={event => {
@@ -229,21 +225,21 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
           </select>
         </label>
         {pickup && (pickup.feel === "controlled" || pickup.feel === "hard") &&
-          <label>Could you comfortably repeat the pickups?
-            <select value={pickup.repeatable === null ? "" : pickup.repeatable ? "yes" : "no"}
-              onChange={e => setPickup({ ...pickup, repeatable: e.target.value ? e.target.value === "yes" : null })}>
-              <option value="">Not sure</option><option value="yes">Yes</option><option value="no">No</option>
-            </select>
-          </label>}
+          <QuickAnswer label="Could you comfortably repeat the pickups?" value={String(pickup.repeatable)}
+            choices={[["true","Yes"],["false","No"],["null","Not sure"]]}
+            change={answer => setPickup({ ...pickup, repeatable: answer === "null" ? null : answer === "true" })} />}
       </>}
       {feel !== "concern" && <FiveDayPaceContext value={pacing} today={today} onChange={setEdited} />}
       {!valid && <p role="status">Check your goal and pace references before saving.</p>}
-      {easyRepeat && report && <article className="marathon-opening" aria-label="Compare easy weeks">
+      {easyRepeat && report && <article className="marathon-opening check-change" aria-label="Compare easy weeks">
         <h4>Keep 32 miles or repeat 30?</h4>
         <p>Five days felt manageable. Week 3 adds a mile to each of these runs. Both choices stay easy.</p>
         {easyRepeat.changes.map(c => <p key={c.date}>{label(c.date)} · {c.before} mi scheduled or {c.after} mi to repeat</p>)}
         <p>Check in on {label(easyRepeat.target.runs[4].date)}. Your lighter week stays in place.</p>
-        <button type="button" onClick={() => save({ ...report, hold: easyRepeat.decision })}>Save and repeat 30 easy miles</button>
+        <div className="check-pair">
+          <button type="button" onClick={() => save({ ...report, hold: easyRepeat.decision })}>Save and repeat 30 easy miles</button>
+          <button className="first-base-primary" type="button" onClick={() => save(report)}>Save and keep 32 miles easy</button>
+        </div>
       </article>}
       {preview && report ? <PickupOffer context={pacing} preview={preview} report={report} save={save} /> : offer && report ? <article className="marathon-opening" aria-label="Easier week preview">
         <h4>Try {offer.total} miles next week?</h4>
@@ -255,9 +251,9 @@ function Check({ review, today, save, receipt, answers }: { answers?: FiveDayNex
         <button type="button" className="first-base-primary" onClick={() => save({ ...report, hold: offer.decision })}>Save report and ease next week</button>
       </article> : <p>{reviewPickup ? "Saving your report keeps next week easy. Logged miles alone don’t tell us how the pickups felt."
         : "Saving your report leaves all workouts in place."}</p>}
-      <button type="button" disabled={!report} onClick={() => report && save(report)}>
-        {easyRepeat ? "Save and keep 32 miles easy" : preview && preview.count !== 4 ? `Save and keep ${preview.target.total} miles easy` : offer ? "Save report and keep my schedule" : "Save weekly report"}
-      </button>
+      {!easyRepeat && <button className="first-base-primary" type="button" disabled={!report} onClick={() => report && save(report)}>
+        {preview && preview.count !== 4 ? `Save and keep ${preview.target.total} miles easy` : offer ? "Save report and keep my schedule" : "Save weekly report"}
+      </button>}
     </>}
     {plan && !pending && reviewNumber(plan, today) < 19 && <details><summary>Adjust an upcoming date</summary>{dates}</details>}
   </>;

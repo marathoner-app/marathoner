@@ -23,3 +23,14 @@ export function QuickAnswer<T extends string>({ label, value, choices, change }:
     </label>)}</div>
   </fieldset>;
 }
+
+export function MinuteOption({ label, minutes, total, scale }: {
+  label: string; minutes: number; total: number; scale: number;
+}) {
+  return <span className="check-option">
+    <span>{label}</span>
+    <b>{minutes} <small>min</small></b>
+    <span aria-hidden="true" className="check-track"><span style={{ width: Math.min(100, minutes / scale * 100) + "%" }} /></span>
+    <span>{total} min that week</span>
+  </span>;
+}

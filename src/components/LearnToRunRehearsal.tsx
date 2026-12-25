@@ -115,10 +115,22 @@ function Schedule({ week }: { week: SavedLearnToRun["week"] }) {
 
 type RunnerStartingPoint = Pick<UserProfile, "experienceLevel" | "availableTrainingDays">;
 
+function spacedDays(available: readonly Weekday[]) {
+  for (const [i, first] of available.entries()) {
+    for (let j = i + 1; j < available.length; j++) {
+      for (const last of available.slice(j + 1)) {
+        const trio = [first, available[j], last];
+        if (hasSpacedRunningDays(trio)) return trio;
+      }
+    }
+  }
+  return [];
+}
+
 function Intake({ profile, onReview }: { profile?: RunnerStartingPoint | null; onReview: (action: LearnToRunAction) => void }) {
   const available = profile?.availableTrainingDays ?? [];
   const [selected, setSelected] = useState<readonly Weekday[]>(() =>
-    hasSpacedRunningDays(available) ? available : [],
+    spacedDays(available),
   );
   const [recent, setRecent] = useState<LearnToRunStart["startingPoint"] | "">(() => {
     switch (profile?.experienceLevel) {

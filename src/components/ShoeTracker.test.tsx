@@ -1174,6 +1174,36 @@ describe("ShoeTracker", () => {
     expect(screen.queryByText(/bpm/i)).not.toBeInTheDocument();
   });
 
+  it("compares held times with local starts and keeps a draft until a dated action", async () => {
+    const run: CompletedRun = {
+      id: createCompletedRunId("run-1"),
+      userId,
+      startedAt: timestamp,
+      timeZone: createIanaTimeZone("America/Los_Angeles"),
+      distance: createDistanceMeters(5_000),
+      duration: createDurationSeconds(1_800),
+      importProvider: "garmin_connect",
+      reportedOrigin: "garmin",
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    const user = userEvent.setup();
+    render(<Harness initialRuns={[run]} initialFocusTarget={{
+      kind: "history", date: "2026-08-05", index: 0,
+      outings: [{ date: "2026-08-05", time: "7:05 AM" }, { date: "2026-08-04", time: "4:30 PM" }],
+    }} />);
+    expect(await screen.findByText("7:00 AM")).toBeVisible();
+    expect(screen.getByText(/Held at 7:05 AM/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Log separately for Aug 5" }));
+    const input = screen.getByLabelText("Run date");
+    expect(input).toHaveValue("2026-08-05");
+    fireEvent.change(input, { target: { value: "2026-08-01" } });
+    await user.click(screen.getByRole("button", { name: /Aug 4 · 4:30 PM/ }));
+    expect(input).toHaveValue("2026-08-01");
+    await user.click(screen.getByRole("button", { name: "Use Aug 4 for this draft" }));
+    expect(input).toHaveValue("2026-08-04");
+  });
+
   it("names the exact imported run and explains import suppression before deletion", async () => {
     const run: CompletedRun = {
       id: createCompletedRunId("run-1"),
