@@ -167,7 +167,7 @@ test("keeps the signed-in home below the docked header at phone width", async ({
     "Account settings",
     "Log out",
     "Edit runner profile",
-    "View workout",
+    "Open Plan",
     "Home",
     "Plan",
     "Track",
