@@ -623,8 +623,10 @@ dialog.pathway-check-dialog:not([open]) {
 @container (max-width: 21rem) {
   .pathway-check-dialog .pathway-check-content .check-run { display: block; }
   .pathway-check-dialog .check-run small { display: block; }
+  .pathway-check-dialog .check-tally { gap: .375rem; font-size: .8125rem; }
+  .pathway-check-dialog .check-tally > span { padding-inline: .2rem; text-align: center; }
 }
-@container (max-width: 18rem) {
+@container (max-width: 17rem) {
   .pathway-check-dialog .check-pair { grid-template-columns: 1fr; }
 }
 
