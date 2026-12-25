@@ -537,7 +537,8 @@ dialog.pathway-check-dialog:not([open]) {
   padding-block: .75rem;
   border-bottom: 1px solid var(--app-border);
 }
-.pathway-check-dialog .check-run > span { font-weight: 650; }
+.pathway-check-dialog .check-run > span { font-weight: 650; font-size: 1.2rem; }
+.pathway-check-dialog .check-run > span > small { display: block; font-weight: 450; }
 .pathway-check-dialog .check-run > small { grid-column: 1; }
 .pathway-check-dialog .pathway-check-content .check-run select { grid-area: 1 / 2 / 4 / 3; margin: 0; }
 .pathway-check-dialog .pathway-check-content .check-week-select {
