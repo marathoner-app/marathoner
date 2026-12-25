@@ -687,6 +687,28 @@ test("names all five phone destinations even when a desktop widget is hidden and
   await expect(page.getByText("Recent pace · 4 of 5")).toBeVisible();
 });
 
+for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900]]) {
+  test("keeps dashboard values in place during editing at " + width + "x" + height, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("tests/viewport/analyze.html?mode=dashboard&shell=1");
+    const values = page.locator(".analyze-widget-content :is(.latest-run-summary, .analyze-summary) dd");
+    await expect(values.first()).toBeVisible();
+    const measure = () => values.evaluateAll(nodes => nodes.map(node => {
+      const card = node.closest(".analyze-widget-content")!.getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      return { text: node.textContent, top: Math.round(rect.top - card.top),
+        fits: rect.bottom <= card.bottom + 1 && rect.right <= card.right + 1 };
+    }));
+    const view = await measure();
+    expect(view.filter(value => !value.fits)).toEqual([]);
+    await page.getByRole("button", { name: "Edit dashboard" }).click();
+    await expect.poll(measure).toEqual(view);
+    await page.getByRole("button", { name: "Hide Recent effort" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(measure).toEqual(view);
+  });
+}
+
 test("edits, restores, saves, and reloads the desktop dashboard", async ({
   page,
 }) => {

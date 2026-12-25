@@ -425,7 +425,6 @@ export default function Analyze({
                             onKeyDown={(event) => handleWidgetKeyboard(event, item.i)}
                           >
                             <span aria-hidden="true">⠿</span>
-                            <span>{definition.label}</span>
                           </button>
                           <button
                             type="button"
