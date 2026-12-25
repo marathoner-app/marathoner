@@ -38,8 +38,8 @@ export async function checkFiveDayMarathon(page: Page, completeSetup: () => Prom
     const review = page.getByRole("region", {name: "Weekly Training Check"});
     await see(review).toContainText("5/5 prescribed runs completed");
     await see(review).toContainText("32 recorded miles");
-    await review.getByLabel("How did the week feel?").selectOption("comfortable");
-    await review.getByLabel("Could you repeat these five days?").selectOption("true");
+    await review.getByRole("group", { name: "How did the week feel?" }).getByRole("radio", { name: "Comfortable" }).check();
+    await review.getByRole("group", { name: "Could you repeat these five days?" }).getByRole("radio", { name: "Yes" }).check();
     await review.getByLabel("Which weekday has a time limit next week?").selectOption("thursday");
     await review.getByLabel("Thursday time limit next week").fill("70");
     await button("Preview next week").click();

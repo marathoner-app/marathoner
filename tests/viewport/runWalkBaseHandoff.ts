@@ -33,9 +33,9 @@ export async function checkRunWalkBaseHandoff(page: Page) {
     await clock.set(date);
     await button("Review my week").click();
     await see(starter.getByText("Three planned outings logged · Edit")).toBeVisible();
-    await starter.getByLabel("How did the outings feel overall?").selectOption("comfortable");
-    await starter.getByLabel("Could you comfortably repeat that week?").selectOption("yes");
-    await starter.getByLabel(/Any unusual pain/).selectOption("clear");
+    await starter.getByRole("radio", { name: "Comfortable", exact: true }).check();
+    await starter.getByRole("group", { name: /Could you comfortably repeat/ }).getByRole("radio", { name: "Yes" }).check();
+    await starter.getByRole("group", { name: /Any unusual pain/ }).getByRole("radio", { name: "No" }).check();
     await button("Review next week").click();
     await see(preview).toBeVisible();
   }

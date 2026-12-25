@@ -1,3 +1,4 @@
+import { CheckProgress } from "./CheckControls";
 import FiveDayPaceContext from "./FiveDayPaceContext";
 import { pickupReference, savedPacing, validPacingToday, type PaceContext } from "../domain/training/fiveDayPacing";
 import FiveDayDateReview from "./FiveDayDateReview";
@@ -299,7 +300,7 @@ export default function FiveDayMarathonReview({ ownerId, today, answers }: { ans
   return <section className="first-base-week five-day-account-week five-day-race" aria-label="Five-day marathon review">
     {error ? <div role="alert">{error}<button type="button" onClick={() => {
       setError(""); setReview(undefined); setReceipt(undefined); setAttempt(a => a + 1);
-    }}>Reload review</button></div> : !review ? <p role="status">Loading your training week…</p> :
-      <fieldset disabled={busy}><Check answers={answers} review={review} today={today} receipt={receipt} save={action => void save(action)} /></fieldset>}
+    }}>Reload review</button></div> : !review ? <CheckProgress>Loading your training week…</CheckProgress> :
+      <fieldset disabled={busy}>{busy && <CheckProgress>Saving your check…</CheckProgress>}<Check answers={answers} review={review} today={today} receipt={receipt} save={action => void save(action)} /></fieldset>}
   </section>;
 }

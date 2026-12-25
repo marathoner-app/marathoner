@@ -146,12 +146,14 @@ export async function checkFourDayTraining(page: Page, priority: "longRun" | "we
     await button("Review my week").click();
     await see(review).toContainText(preserve ? "Keep weekly mileage" : "Protect Sunday");
     await review.getByLabel("Week to check").selectOption("6");
+    await review.locator(".check-day summary").filter({ hasText: /^Thu,/ }).click();
     await review.getByLabel("Thursday time limit (minutes)").fill("60");
     await review.getByLabel(/I feel recovered/).check();
     await button("Preview this week’s change").click();
     const table = page.getByRole("table", { name: "Week 6 changes" });
     await see(table.locator("tfoot td")).toHaveText(["33 mi", "32 mi"]);
     await button("Keep current week").click();
+    await review.locator(".check-day summary").filter({ hasText: /^Tue,/ }).click();
     await review.getByLabel("Tuesday comfortable easy distance (miles)").fill("7");
     await review.getByLabel("Tuesday time limit (minutes)").fill("70");
     // With only 50 minutes on Thursday, the 6-mile Tuesday no longer fits a straight swap.

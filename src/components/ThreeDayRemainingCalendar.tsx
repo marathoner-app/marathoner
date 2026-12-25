@@ -121,6 +121,7 @@ function NextOutingChoice({ comparison, revision, client, onSaved, reload }: Sav
 export default function ThreeDayRemainingCalendar({ accepted, state, today, client, onSaved, reload }: SaveProps & {
   accepted: SavedThreeDayCalendar; state: ThreeDayTrainingState; today: DateOnly;
 }) {
+  const direct = useTrainingCheck();
   const focusReceipt = useRef(false);
   const receiptHeading = useRef<HTMLHeadingElement>(null);
   const comparison = compareThreeDayRemainingCalendar(accepted.input, state, today);
@@ -194,6 +195,7 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
     <NextOutingChoice key={`${accepted.revision}-${today}`} comparison={comparison} revision={accepted.revision} client={client}
       onSaved={saved => { focusReceipt.current = true; onSaved(saved); }} reload={reload} />
 
+    <details open={!direct}><summary>Compare each longer outing</summary>
     <table className="base-week-comparison three-day-opening">
       <caption>Longer outings before taper</caption>
       <thead><tr><th scope="col">Week and date</th><th scope="col">Original plan</th><th scope="col">One step at a time</th></tr></thead>
@@ -202,7 +204,7 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
         <td>{slot.originalMinutes} min<small>{slot.originalWeekTotal} min that week</small></td>
         <td>{slot.stepMinutes} min<small>{slot.stepWeekTotal} min that week</small></td>
       </tr>)}</tbody>
-    </table>
+    </table></details>
     <p>The comparison uses the next duration from the original plan on each longer day, assuming every
       intervening week goes comfortably and you choose each increase. On {displayCalendarDate(last.date)} that would reach {last.stepMinutes} minutes,
       compared with the original {comparison.peakMinutes}-minute peak. The full build to {comparison.peakMinutes} minutes

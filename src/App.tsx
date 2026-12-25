@@ -526,8 +526,8 @@ type AuthenticatedExperienceProps = {
 function AuthenticatedExperience(props: AuthenticatedExperienceProps) {
   if (!RunnerTrainingWeeks || (pairedTestFlight && !isTestFlightRunnerAccount(props.ownerId))) return <TrainingScreens {...props} />;
   return <Suspense fallback={<SignedInStartupScreen />}>
-    <RunnerTrainingWeeks ownerId={props.ownerId} surface={props.activeSection === "plan" ? "plan" : "home"}>
-      {(panel, weekUpdate, fiveDayReviewAvailable) => <TrainingScreens fiveDayReviewAvailable={fiveDayReviewAvailable} {...props} fiveDayWeek={panel} weekUpdate={weekUpdate} />}
+    <RunnerTrainingWeeks key={props.ownerId} ownerId={props.ownerId} surface={props.activeSection === "plan" ? "plan" : "home"}>
+      {(panel, weekUpdate, fiveDayReviewAvailable, receipt) => <TrainingScreens receipt={receipt} fiveDayReviewAvailable={fiveDayReviewAvailable} {...props} fiveDayWeek={panel} weekUpdate={weekUpdate} />}
     </RunnerTrainingWeeks>
   </Suspense>;
 }
@@ -535,6 +535,7 @@ function AuthenticatedExperience(props: AuthenticatedExperienceProps) {
 function TrainingScreens({
   fiveDayWeek,
   fiveDayReviewAvailable,
+  receipt,
   weekUpdate = null,
   ownerId,
   activeSection,
@@ -545,7 +546,7 @@ function TrainingScreens({
   onOpenSection,
   onSelectHome,
   onRegisterHomeTrigger,
-}: AuthenticatedExperienceProps & { fiveDayWeek?: ReactNode; fiveDayReviewAvailable?: boolean; weekUpdate?: WeekUpdate }) {
+}: AuthenticatedExperienceProps & { fiveDayWeek?: ReactNode; fiveDayReviewAvailable?: boolean; weekUpdate?: WeekUpdate; receipt?: string }) {
   const training = useTrainingData();
   const closedBetaMethodologyManifest =
     getClosedBetaProvisionalMethodologyManifest();
@@ -850,6 +851,7 @@ function TrainingScreens({
               />
             </Suspense>
           )}
+          {receipt && <p role="status">{receipt}</p>}
           <NextWorkoutSummary
             explainWorkout={explainWorkout}
             weekUpdate={weekUpdate}

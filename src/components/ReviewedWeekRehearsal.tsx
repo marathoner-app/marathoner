@@ -1,3 +1,4 @@
+import { CheckProgress } from "./CheckControls";
 import { useTrainingCheck } from "./trainingCheckContext";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DateOnly } from "../domain/training/dates";
@@ -112,6 +113,7 @@ export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
           {props.form({ saved, review, cancel, onEdit: () => setMessage("") })}
         </div>
       )}
+      {saving && <CheckProgress>Saving your week…</CheckProgress>}
       {message && <p role="status">{message}</p>}
       {preview && (
         <section aria-label={props.previewLabel}>
@@ -137,7 +139,7 @@ export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
             </button>
             {saved && (
               <button type="button" disabled={saving} onClick={cancel}>
-                Keep my saved week
+                {direct ? "Leave next week unscheduled" : "Keep my saved week"}
               </button>
             )}
           </div>
@@ -203,7 +205,7 @@ export default function ReviewedWeekRehearsal<Action, Plan extends { revision: n
     };
   }, [attempt, client]);
   if (!load || load.client !== client || load.attempt !== attempt)
-    return <p role="status">Loading your saved week…</p>;
+    return <CheckProgress>Loading your saved week…</CheckProgress>;
   const reload = () => setAttempt((index) => index + 1);
   if (load.failed)
     return <LoadError reload={reload} message="Your saved week could not be loaded." />;

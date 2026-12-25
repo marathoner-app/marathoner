@@ -1,3 +1,4 @@
+import { CheckProgress } from "./CheckControls";
 import ThreeDayDateReview from "./ThreeDayDateReview";
 import { useTrainingCheck } from "./trainingCheckContext";
 import { formatTrainingMinutes } from "../domain/training/trainingMinutes";
@@ -23,7 +24,8 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
   week: ThreeDayCalendarWeek; saved?: ThreeDayTrainingReport; state: ThreeDayTrainingState; today: DateOnly;
   calendar: SavedThreeDayCalendar; busy: boolean; resultHeading: RefObject<HTMLHeadingElement>; submit: (action: ThreeDayTrainingAction) => void;
 }) {
-  const { linkedMinutes: logged, assessments } = useTrainingCheck() ?? {};
+  const direct = useTrainingCheck();
+  const { linkedMinutes: logged, assessments } = direct ?? {};
   const askAboutRecovery = needsThreeDayRecoveryCheck(state, week.week);
   const [draft, setReport] = useState<ThreeDayTrainingReport>(() => ({
     week: week.week, safety: saved?.safety ?? "unknown",
@@ -60,10 +62,10 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
   const proposedChange = proposal ?? resumption;
   const target = proposedChange ? state.calendar.weeks.find(w => w.week === proposedChange.week) : null;
   return <>
-    <fieldset disabled={busy}>
+    <fieldset hidden={Boolean(direct && preview)} disabled={busy}>
       <legend>Week {week.week} outings</legend>
       {race ? <p>Record your race result. Walk breaks count in full. This closes the block without starting another plan.</p> :
-        <p>Report each required outing against the minutes on your calendar. An unreported outing stays unknown.</p>}
+        <p>{direct ? "Leave any unsure answers unreported." : "Report each required outing against the minutes on your calendar. An unreported outing stays unknown."}</p>}
       {week.workouts.map(run => {
         const date = displayCalendarDate(run.date);
         if (run.skipped) return <p key={run.date}>{date} · Planned skip. No make-up minutes.</p>;
@@ -108,9 +110,10 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
       </label>}
       <button type="button" onClick={() => { setShowPreview(true); setKept(false); setPreviewVisits(n => n + 1); }}>Preview Training Check</button>
     </fieldset>
-    {preview && <section aria-label="Weekly check result" aria-live="polite">
+    {preview && <section className="check-decision" aria-label="Weekly check result" aria-live="polite">
       <h5 ref={resultHeading} tabIndex={-1}>{matchesSaved ? "Saved weekly report" : "Weekly report preview"}</h5>
       <p><strong>{preview.completed} of {week.workouts.filter(run => !run.skipped).length} required outings completed{report.results.some(row => row.outcome === "changed_rhythm") || race ? "" : " as planned"}.</strong> {preview.unknown} unreported.</p>
+      {race && direct && <p>Walk breaks count in full. Recording the result closes this block.</p>}
       <p>{preview.reason.replace(/\b\d{4}-\d{2}-\d{2}\b/g, displayCalendarDate)}</p>
       {preview.familiar?.minutes != null && <p>The familiar outing on {displayCalendarDate(preview.familiar.date)} stays at {formatTrainingMinutes(preview.familiar.minutes)} minutes.</p>}
       {proposal && target && <div>
@@ -133,11 +136,11 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
       </div>}
       {!matchesSaved && preview.canSave && <>
         <p>Saving records your answers and leaves every scheduled outing in place.</p>
-        <button type="button" disabled={busy} onClick={() => submit({ kind: "report", report })}>Save weekly report</button>
+        <button type="button" disabled={busy} onClick={() => submit({ kind: "report", report })} className="first-base-primary">Save weekly report</button>
       </>}
       {matchesSaved && proposedChange && !kept && <div className="first-base-actions">
-        <button type="button" disabled={busy} onClick={() => { setKept(true); setPreviewVisits(n => n + 1); }}>Keep current schedule</button>
-        {proposal && <button type="button" disabled={busy} onClick={() => submit({ kind: "repeat", week: report.week, targetDate: proposal.date, minutes: proposal.minutes })}>Apply this change</button>}
+        <button type="button" disabled={busy} onClick={() => { setKept(true); setPreviewVisits(n => n + 1); }}>{direct && proposal ? "Keep " + proposal.beforeMinutes + " min" : "Keep current schedule"}</button>
+        {proposal && <button type="button" disabled={busy} onClick={() => submit({ kind: "repeat", week: report.week, targetDate: proposal.date, minutes: proposal.minutes })} className="first-base-primary">{direct ? "Change to " + proposal.minutes + " min" : "Apply this change"}</button>}
         {resumption && [resumption.repeatMinutes, resumption.stepMinutes].map(minutes => (
           <button type="button" key={minutes} disabled={busy} onClick={() => submit({ kind: "resume", week: report.week, targetDate: resumption.date, minutes })}>
             Use {minutes} minutes
@@ -145,6 +148,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
         ))}
       </div>}
       {kept && <p>Your current schedule stays in place. You can revisit the suggestion while the outing is still ahead.</p>}
+      {direct && <button type="button" disabled={busy} onClick={() => setShowPreview(false)}>Edit answers</button>}
     </section>}
   </>;
 }
@@ -161,13 +165,14 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
   const next = direct ? nextThreeDayReview(calendar.input, state, today) : undefined;
   const week = eligible.find(w => w.week === (choice ?? next?.week)) ?? eligible.at(-1);
   const [busy, setBusy] = useState(false);
+  const [applied, setApplied] = useState("");
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
   const inFlight = useRef(false);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (notice) resultHeading.current?.focus();
-  }, [notice]);
+    if (notice || applied) resultHeading.current?.focus();
+  }, [notice, applied]);
   const receipt = useRef<{ key: string; id: string } | null>(null);
   const changes = state.reviews.flatMap(({ action, reviewDate }) => "targetDate" in action ? [{ ...action, reviewDate }] : []);
   async function submit(action: ThreeDayTrainingAction) {
@@ -178,6 +183,10 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
     try {
       const next = await client.saveCheck(calendar.revision, action, receipt.current.id);
       onSaved(next);
+      if (direct && "targetDate" in action) {
+        setApplied(displayCalendarDate(action.targetDate) + " is now " + action.minutes + " min. Other outings stay the same.");
+        return;
+      }
       setNotice(action.kind === "date" ? "Schedule saved." : action.kind === "report" ? "Weekly report saved. Your schedule is unchanged." : "Change saved. Your calendar now shows the duration you chose.");
     } catch {
       setFailed(true);
@@ -189,15 +198,19 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
   const dates = client.personal && <ThreeDayDateReview key={calendar.revision} input={calendar.input} state={state}
     today={today} busy={busy} save={action => void submit(action)} />;
   return <section aria-label="Marathon Training Check">
-    <h4>{closed ? "Training block closed" : "Marathon Training Check"}</h4>
-    <p>{calendar.mode.kind === "run_walk" ? `Your outings include ${calendar.mode.runSeconds} seconds running and ${calendar.mode.walkSeconds} seconds walking.` : "Use your usual continuous running rhythm."}</p>
-    {early && !notice ? <>
+    <h4>{closed ? "Training block closed" : direct ? "Review your week" : "Marathon Training Check"}</h4>
+    {(!direct || early || calendar.mode.kind === "run_walk") && <p>{direct && !early && calendar.mode.kind === "run_walk" ? "Run " + calendar.mode.runSeconds + " sec · Walk " + calendar.mode.walkSeconds + " sec" : calendar.mode.kind === "run_walk" ? `Your outings include ${calendar.mode.runSeconds} seconds running and ${calendar.mode.walkSeconds} seconds walking.` : "Use your usual continuous running rhythm."}</p>}
+    {busy && <CheckProgress>Saving your check…</CheckProgress>}
+    {applied ? <div role="status" className="check-decision">
+      <h5 ref={resultHeading} tabIndex={-1}>Calendar updated</h5><p>{applied}</p>
+      <button type="button" onClick={() => setApplied("")}>Review reports</button>
+    </div> : early && !notice ? <>
       <p>Check in after your outing on {displayCalendarDate(next.workouts[2].date)}.</p>
       {dates}
     </> : !week ? <p>Your first check-in opens in week 1, starting {displayCalendarDate(state.calendar.weeks[0].startDate)}.</p> : <>
       <label>Training week
         <select value={week.week} disabled={busy} onChange={event => { setChoice(Number(event.target.value)); setFailed(false); setNotice(""); }}>
-          {eligible.map(w => <option key={w.week} value={w.week}>Week {w.week} · {displayCalendarDate(w.startDate)}{state.reports.some(r => r.week === w.week) ? " · Saved report" : ""}</option>)}
+          {eligible.map(w => <option key={w.week} value={w.week}>Week {w.week} · {direct ? displayCalendarDate(w.startDate).split(", ")[1] : displayCalendarDate(w.startDate)}{!direct && state.reports.some(r => r.week === w.week) ? " · Saved report" : ""}</option>)}
         </select>
       </label>
       {check?.reviewWeek?.(week.workouts[week.workouts.length - 1].date)}
@@ -205,10 +218,10 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
         state={state} calendar={calendar} today={today} busy={busy} resultHeading={resultHeading} submit={action => void submit(action)} />
     </>}
     {dates && !early && next && next.week < 19 && <details><summary>Adjust an upcoming date</summary>{dates}</details>}
-    {changes.length > 0 && <div><h5>Saved calendar changes</h5>
+    {changes.length > 0 && <details open={!direct}><summary>Saved calendar changes</summary>
       <ul aria-label="Saved calendar changes">{changes.map(change => <li key={change.targetDate}>
         {displayCalendarDate(change.targetDate)} · {change.minutes} min · Approved {displayCalendarDate(change.reviewDate)}
-      </li>)}</ul></div>}
+      </li>)}</ul></details>}
     {notice && <p role="status">{notice}</p>}
     {failed && <div role="alert"><p>Your save could not be confirmed. Reload the calendar to check its latest dates and reports before trying again.</p>
       <button type="button" onClick={reload}>Reload saved calendar</button></div>}

@@ -5,6 +5,7 @@ import { developmentWeekWorkoutId } from "../domain/training/developmentWeekIds"
 import type { TrainingDataContextValue } from "./TrainingDataContext";
 
 export interface PublishedWeek {
+  confirmation?: string;
   planId: TrainingPlanId;
   phase: "base_building" | "learn_to_run" | "marathon_training";
   outings: readonly { date: DateOnly; originalDate?: DateOnly; skipped?: boolean; kind: "run" | "walk_run"; meters?: number; seconds?: number; notes?: string }[];
@@ -17,9 +18,11 @@ export const PublishWeekContext = createContext<PublishWeek>(save => save());
 
 export function usePublishedWeek(training: TrainingDataContextValue) {
   const [pending, setPending] = useState<"saving" | PublishedWeek | null>(null);
+  const [receipt, setReceipt] = useState("");
   const latest = useRef(0);
   const publish = useCallback<PublishWeek>(async (save, calendar) => {
     const attempt = ++latest.current;
+    setReceipt("");
     setPending("saving");
     try {
       const saved = await save();
@@ -41,8 +44,15 @@ export function usePublishedWeek(training: TrainingDataContextValue) {
       && (outing.notes === undefined || workout.notes === outing.notes)
       && workout.targetDistance === outing.meters && workout.targetDuration === outing.seconds));
   useEffect(() => {
-    if (ready) setPending(null);
-  }, [ready]);
+    if (!ready) return;
+    setReceipt(pending.confirmation ?? "Calendar updated. See your workouts in Plan.");
+    setPending(null);
+  }, [ready, pending]);
+  useEffect(() => {
+    if (!receipt) return;
+    const timer = setTimeout(() => setReceipt(""), 8000);
+    return () => clearTimeout(timer);
+  }, [receipt]);
   const weekUpdate: WeekUpdate = !pending || ready ? null : pending === "saving" ? "saving" : "saved";
-  return { publish, weekUpdate };
+  return { publish, weekUpdate, receipt };
 }

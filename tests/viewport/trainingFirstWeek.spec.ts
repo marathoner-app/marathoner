@@ -18,7 +18,11 @@ test.setTimeout(90_000);
 
 let email: string;
 let beta: Awaited<ReturnType<typeof installFoundingTraining>> | undefined;
-test.afterEach(async () => {
+test.afterEach(async ({ page }) => {
+  // Finish intercepted reads from the final reload before disposing the test identity.
+  if (!page.isClosed()) {
+    await page.unrouteAll({ behavior: "wait" });
+  }
   await beta?.close();
   beta = undefined;
 });

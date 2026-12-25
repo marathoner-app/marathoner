@@ -172,7 +172,8 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
       }
     }
     await see(page.getByRole("region", { name: "Weekly check result" })).toContainText("Suggested repeat 60 min");
-    await button("Apply this change").click();
+    await button("Change to 60 min").click();
+    await see(page.getByText(/is now 60 min\.$/)).toBeVisible();
     await see(page.getByRole("dialog", { name: "Training Check" })).toBeHidden();
     await see(home).toHaveAttribute("datetime", addDays(start, 27));
     await page.reload();

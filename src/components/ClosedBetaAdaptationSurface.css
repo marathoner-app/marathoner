@@ -416,3 +416,83 @@ dialog.pathway-check-dialog:not([open]) {
   margin: 0;
   padding: 0;
 }
+
+/* Keep the same controls in the first week, weekly review and date changes. */
+.pathway-check-dialog .pathway-check-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.pathway-check-dialog .pathway-check-content [hidden] { display: none; }
+.pathway-check-dialog .first-base-week { padding-inline: 0; }
+.pathway-check-dialog .pathway-check-content :is(h3,h4,h5) { margin-block: .5rem; line-height: 1.3; }
+.pathway-check-dialog .pathway-check-content :is(h4,h5) { font-size: 1.0625rem; }
+
+.pathway-check-dialog .pathway-check-content :is(select,input:not([type=radio],[type=checkbox]),button) {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: max(44px, 2.75rem);
+  border-radius: var(--app-radius-small);
+  background: var(--app-surface);
+  border: 1px solid var(--app-border-strong);
+  padding: .55rem .7rem;
+  color: var(--app-ink);
+  font: inherit;
+  font-size: max(16px, 1rem);
+}
+
+.pathway-check-dialog .pathway-check-content :is(input:not([type=radio],[type=checkbox]),select) {
+  display: block;
+  inline-size: 100%;
+  margin-top: .3rem;
+}
+
+.pathway-check-dialog .pathway-check-content button {
+  font-weight: 600;
+  cursor: pointer;
+  white-space: normal;
+}
+
+.pathway-check-dialog .pathway-check-content button.first-base-primary,
+.pathway-check-dialog .pathway-check-content button:enabled:hover {
+  color: var(--app-canvas);
+  background: var(--app-accent);
+  border-color: var(--app-accent);
+}
+.pathway-check-dialog .pathway-check-content button:disabled { opacity: .62; cursor: default; }
+.pathway-check-dialog .pathway-check-content summary { padding-block: .625rem; cursor: pointer; }
+.pathway-check-dialog .pathway-check-content .check-answer {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: .65rem 0;
+}
+.pathway-check-dialog .check-answer legend { padding: 0; font-weight: 600; }
+.pathway-check-dialog .check-answer > div { display: flex; flex-wrap: wrap; gap: .45rem; margin-block-start: .4rem; }
+.pathway-check-dialog .pathway-check-content .check-answer label {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding: .45rem .65rem;
+  margin: 0;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border-strong);
+  border-radius: var(--app-radius-small);
+  cursor: pointer;
+}
+.pathway-check-dialog .check-answer input[type=radio] { accent-color: var(--app-accent); margin: 0; }
+.pathway-check-dialog .pathway-check-content .check-answer label:has(:checked) {
+  background: var(--app-accent-surface);
+  border-color: var(--app-accent);
+}
+.pathway-check-dialog .check-answer label:focus-within { outline: 2px solid var(--app-accent); outline-offset: 2px; }
+.pathway-check-dialog .check-decision { display: grid; gap: .65rem; min-width: 0; }
+.pathway-check-dialog .check-decision :is(p,h4,h5,button) { margin: 0; }
+.check-progress { display: flex; align-items: center; gap: .8rem; padding-block: .6rem; }
+.check-progress .closed-beta-adaptation-graphic { width: 2.75rem; height: 2.75rem; }
+.check-progress .closed-beta-adaptation-graphic svg { width: 65%; height: 65%; }
+.check-receipt { color: var(--app-success); font-weight: 600; }

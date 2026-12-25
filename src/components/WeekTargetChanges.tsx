@@ -6,7 +6,12 @@ const format = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "shor
 export default function WeekTargetChanges({ before, after }: { before: readonly Target[]; after: readonly Target[] }) {
   const changed = after.filter(run => before.find(previous => previous.day === run.day)?.minutes !== run.minutes);
   const removed = before.filter(run => !after.some(next => next.day === run.day));
-  if (!changed.length && !removed.length) return <p><strong>Same days and minutes next week.</strong></p>;
+  if (!changed.length && !removed.length) return <>
+    <p><strong>Same days and minutes next week.</strong></p>
+    <ul aria-label="Next week’s outings">{after.map(run => <li key={run.date}>
+      <time dateTime={run.date}>{format.format(new Date(run.date + "T12:00:00Z"))}</time> · {run.minutes} min
+    </li>)}</ul>
+  </>;
   return <ul aria-label="What changes next week">
     {changed.map(next => {
       const previous = before.find(run => run.day === next.day);

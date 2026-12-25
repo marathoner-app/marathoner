@@ -1,3 +1,4 @@
+import { TrainingCheckContext } from "./trainingCheckContext";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -62,6 +63,24 @@ async function report(user: ReturnType<typeof userEvent.setup>, longOutcome: Thr
 }
 
 describe("Training Check on the runner’s saved calendar", () => {
+  it("lets the runner edit a compact preview and confirms the saved target without a conflicting recommendation", async () => {
+    const { view, account } = practice("2027-01-17", ["comfortable", "comfortable"]);
+    Object.assign(account, { personal: true });
+    render(<TrainingCheckContext.Provider value={{ days: [], linkedMinutes: new Map() }}>{view}</TrainingCheckContext.Provider>);
+    const user = userEvent.setup();
+    await report(user, "travel_miss");
+    expect(screen.queryByText(/Internal rehearsal/)).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /^Outcome/ })).toBeNull();
+    await user.click(byButton("Edit answers"));
+    expect(screen.getAllByRole("combobox", { name: /^Outcome/ })[2]).toHaveValue("travel_miss");
+    await user.click(byButton("Preview Training Check"));
+    await user.click(byButton("Save weekly report"));
+    expect(account.saveCheck).toHaveBeenCalledTimes(1);
+    await user.click(await screen.findByRole("button", { name: "Change to 60 min" }));
+    expect(await screen.findByText(/Sun, Jan 31, 2027 is now 60 min/)).toBeVisible();
+    expect(screen.queryByText(/No change is needed/)).toBeNull();
+  });
+
   it("shows full credit for both opening weeks including the lighter Sunday and never counts an unknown outing as missed", async () => {
     const { view, account } = practice("2027-01-17", ["comfortable", "comfortable"]);
     render(view);
