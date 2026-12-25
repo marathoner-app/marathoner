@@ -465,3 +465,14 @@
     width: 100%;
   }
 }
+
+.onboarding-card form[hidden] { display: none; }
+.onboarding-performance-toggle {
+  min-height: 44px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  background: var(--app-surface);
+  color: var(--app-ink);
+  font: inherit;
+}
+.onboarding-actions > div { flex-wrap: wrap; }

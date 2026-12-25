@@ -1,3 +1,4 @@
+import { containDialogTab } from "../components/containDialogTab";
 import {
   useLayoutEffect,
   useRef,
@@ -80,7 +81,16 @@ export default function RunnerOnboarding({
   onSave,
   onClose,
 }: RunnerOnboardingProps) {
-  const [draft, setDraft] = useState(() => createRunnerProfileDraft(profile));
+  const [initial] = useState(() => createRunnerProfileDraft(profile));
+  const [draft, setDraft] = useState(initial);
+  const [leaving, setLeaving] = useState(false);
+  const [showPerformance, setShowPerformance] = useState(Boolean(initial.recentPerformanceDate));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const requestClose = () => {
+    if (isSaving) return;
+    if (dirty) setLeaving(true);
+    else onClose();
+  };
   const [errors, setErrors] = useState<RunnerProfileDraftErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -95,12 +105,28 @@ export default function RunnerOnboarding({
     field: Key,
     value: RunnerProfileDraft[Key],
   ) => {
-    setDraft((current) => ({ ...current, [field]: value }));
+    const starting = allowTrainingFirst && field === "experienceLevel" && value === "not_running";
+    setDraft((current) => {
+      const next = { ...current, [field]: value };
+      if (!starting) return next;
+      return {
+        ...next,
+        currentWeeklyDistance: current.currentWeeklyDistance || "0",
+        currentRunningFrequencyDaysPerWeek: current.currentRunningFrequencyDaysPerWeek || "0",
+        longestRecentRunDistance: current.longestRecentRunDistance || "0",
+      };
+    });
     const validationField = validationFieldByDraftField[field];
     if (validationField !== undefined) {
       setErrors((current) => {
         const next = { ...current };
         delete next[validationField];
+        if (field === "experienceLevel") delete next.consistentRunningWeeks;
+        if (starting) {
+          if (!draft.currentWeeklyDistance) delete next.currentWeeklyDistance;
+          if (!draft.currentRunningFrequencyDaysPerWeek) delete next.currentRunningFrequencyDaysPerWeek;
+          if (!draft.longestRecentRunDistance) delete next.longestRecentRunDistance;
+        }
         return next;
       });
     }
@@ -133,6 +159,8 @@ export default function RunnerOnboarding({
 
   const save = async (requireComplete: boolean) => {
     const nextErrors = validateRunnerProfileDraft(draft, requireComplete, allowTrainingFirst);
+    setLeaving(false);
+    if (nextErrors.recentPerformance) setShowPerformance(true);
     setErrors(nextErrors);
     setSubmitError(null);
 
@@ -163,40 +191,23 @@ export default function RunnerOnboarding({
     void save(true);
   };
 
-  const hasErrors = Object.keys(errors).length > 0 || submitError !== null;
+  const hasErrors = Object.values(errors).some(Boolean) || submitError !== null;
 
   useLayoutEffect(() => {
     headingRef.current?.focus();
-  }, []);
+  }, [leaving]);
 
   useLayoutEffect(() => {
     if (invalidSubmissions > 0) errorSummaryRef.current?.focus();
   }, [invalidSubmissions]);
 
   const handleDialogKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape" && !isSaving) {
+    if (event.key === "Escape") {
       event.preventDefault();
-      onClose();
-      return;
+      if (leaving) setLeaving(false);
+      else requestClose();
     }
-
-    if (event.key !== "Tab" || dialogRef.current === null) return;
-
-    const focusableElements = Array.from(
-      dialogRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      ),
-    );
-    const firstElement = focusableElements[0];
-    const lastElement = focusableElements.at(-1);
-
-    if (event.shiftKey && document.activeElement === firstElement) {
-      event.preventDefault();
-      lastElement?.focus();
-    } else if (!event.shiftKey && document.activeElement === lastElement) {
-      event.preventDefault();
-      firstElement?.focus();
-    }
+    containDialogTab(event);
   };
 
   return (
@@ -210,16 +221,19 @@ export default function RunnerOnboarding({
       aria-labelledby="onboarding-title"
       aria-describedby="onboarding-description"
       onKeyDown={handleDialogKeyDown}
+      onClick={event => {
+        if (event.target === event.currentTarget && !leaving) requestClose();
+      }}
     >
       <div className="onboarding-card">
         <header className="onboarding-header">
           <div>
             <p className="onboarding-eyebrow">Runner setup</p>
             <h1 ref={headingRef} id="onboarding-title" tabIndex={-1}>
-              {wasComplete ? "Review your starting point" : "Tell us where you are starting"}
+              {leaving ? "Unsaved answers" : wasComplete ? "Review your starting point" : "Tell us where you are starting"}
             </h1>
             <p id="onboarding-description">
-              {allowTrainingFirst
+              {leaving ? "Your changes have not been saved." : allowTrainingFirst
                 ? "Tell us how you run now and which days fit your week. You can add a race when you have one."
                 : "These answers give Marathoner the context to evaluate a first-marathon path. They do not create a plan or promise a finish time yet."}
             </p>
@@ -228,18 +242,26 @@ export default function RunnerOnboarding({
             type="button"
             className="onboarding-close"
             aria-label={
-              wasComplete
+              leaving ? "Keep editing runner setup" : wasComplete
                 ? "Close runner setup"
                 : "Continue runner setup later"
             }
-            onClick={onClose}
+            onClick={leaving ? () => setLeaving(false) : requestClose}
             disabled={isSaving}
           >
             <span aria-hidden="true">×</span>
           </button>
         </header>
 
-        {hasErrors && (
+        {leaving && <div className="onboarding-actions">
+          <p>Keep editing or discard your changes?</p>
+          <div>
+            <button type="button" onClick={() => setLeaving(false)}>Keep editing</button>
+            {!wasComplete && <button type="button" onClick={() => void save(false)}>Save progress</button>}
+            <button type="button" className="onboarding-secondary-action" onClick={onClose}>Discard changes</button>
+          </div>
+        </div>}
+        {!leaving && hasErrors && (
           <div
             ref={errorSummaryRef}
             className="onboarding-error-summary"
@@ -251,7 +273,7 @@ export default function RunnerOnboarding({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} noValidate aria-busy={isSaving}>
+        <form hidden={leaving} onSubmit={handleSubmit} noValidate aria-busy={isSaving}>
           <div className="onboarding-grid">
             <div className="onboarding-question">
               <label htmlFor="runner-display-name">
@@ -304,9 +326,9 @@ export default function RunnerOnboarding({
             <fieldset className="onboarding-question onboarding-question-wide">
               <legend>Which best describes your recent running?</legend>
               <p id="runner-experience-help">
-                Recent consistency helps us identify whether this founding-beta path
-                supports your starting point. An unsupported answer will receive an
-                honest explanation later, not an improvised plan.
+                {draft.experienceLevel === "not_running" && allowTrainingFirst
+                  ? "We filled blank running totals with zero. Adjust any that differ."
+                  : "Choose the answer that best fits the last few weeks."}
               </p>
               <div className="onboarding-option-grid">
                 {[
@@ -606,6 +628,11 @@ export default function RunnerOnboarding({
               )}
             </fieldset>
 
+            {allowTrainingFirst && <button type="button" className="onboarding-performance-toggle onboarding-question-wide"
+              aria-expanded={showPerformance} onClick={() => setShowPerformance(!showPerformance)}>
+              {showPerformance ? "Hide recent effort" : "Recent effort (optional)"}
+            </button>}
+            {(!allowTrainingFirst || showPerformance) && (
             <fieldset className="onboarding-question onboarding-question-wide">
               <legend>Representative recent effort <span>(optional)</span></legend>
               <p id="runner-performance-help">
@@ -667,7 +694,7 @@ export default function RunnerOnboarding({
                   {errors.recentPerformance}
                 </p>
               )}
-            </fieldset>
+            </fieldset>)}
 
             <div className="onboarding-question onboarding-question-wide">
               <label htmlFor="runner-constraints">

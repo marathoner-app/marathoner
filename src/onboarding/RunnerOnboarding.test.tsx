@@ -53,6 +53,26 @@ describe("RunnerOnboarding", () => {
     expect(await findBetaBlockingAccessibilityViolations()).toEqual([]);
   });
 
+  it("protects an unfinished start and leaves the editable running history intact", async () => {
+    const user = userEvent.setup();
+    render(<RunnerOnboarding profile={null} allowTrainingFirst onSave={onSave} onClose={onClose} />);
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Complete setup" })).toHaveFocus();
+    await user.click(screen.getByRole("checkbox", { name: "Tue" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.type(screen.getByRole("spinbutton", { name: /current week/ }), "12");
+    await user.click(screen.getByLabelText("I am not currently running"));
+    expect(screen.getByRole("spinbutton", { name: /days per week/ })).toHaveValue(0);
+    await user.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByRole("spinbutton", { name: /current week/ })).toHaveValue(12);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("moves focus into the modal, contains it, and closes with Escape", async () => {
     const user = userEvent.setup();
     render(
