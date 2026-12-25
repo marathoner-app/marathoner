@@ -496,3 +496,11 @@ dialog.pathway-check-dialog:not([open]) {
 .check-progress .closed-beta-adaptation-graphic { width: 2.75rem; height: 2.75rem; }
 .check-progress .closed-beta-adaptation-graphic svg { width: 65%; height: 65%; }
 .check-receipt { color: var(--app-success); font-weight: 600; }
+
+.pathway-check-dialog .pathway-check-content .check-decision button.check-edit:enabled {
+  background: transparent;
+  color: var(--app-accent);
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}

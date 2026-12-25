@@ -467,7 +467,7 @@
 }
 
 .onboarding-card form[hidden] { display: none; }
-.onboarding-performance-toggle {
+.onboarding-optional-toggle {
   min-height: 44px;
   border: 1px solid var(--app-border);
   border-radius: 12px;
