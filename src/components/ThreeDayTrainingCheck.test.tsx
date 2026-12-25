@@ -58,11 +58,35 @@ async function report(user: ReturnType<typeof userEvent.setup>, longOutcome: Thr
   for (const [index, select] of outings.entries()) {
     await user.selectOptions(select, index === 2 ? longOutcome : "comfortable");
   }
-  await user.selectOptions(screen.getByLabelText(/Any pain or unusual symptoms/), "clear");
+  const quick = screen.queryByRole("radio", { name: "No concerns" });
+  if (quick) await user.click(quick);
+  else await user.selectOptions(screen.getByLabelText(/Any pain or unusual symptoms/), "clear");
   await user.click(byButton("Preview Training Check"));
 }
 
 describe("Training Check on the runner’s saved calendar", () => {
+  it("keeps edited answers when revisiting a week and removes the old confirmation", async () => {
+    const { view, account } = practice("2027-01-17", ["comfortable", "comfortable"]);
+    Object.assign(account, { personal: true });
+    render(<TrainingCheckContext.Provider value={{ days: [], linkedMinutes: new Map() }}>{view}</TrainingCheckContext.Provider>);
+    const user = userEvent.setup();
+    await report(user, "travel_miss");
+    await user.click(byButton("Save weekly report"));
+    await screen.findByText("Weekly report saved. Your schedule is unchanged.");
+    await user.click(byButton("Edit answers"));
+    const entries = () => screen.getAllByRole("combobox", { name: /^Outcome/ });
+    expect(entries()[0]).toHaveFocus();
+    await user.selectOptions(entries()[2], "comfortable");
+    const week = screen.getByRole("combobox", { name: "Training week" });
+    await user.selectOptions(week, "2");
+    await user.selectOptions(week, "3");
+    expect(entries()[2]).toHaveValue("comfortable");
+    await user.click(byButton("Preview Training Check"));
+    expect(screen.queryByText(/Weekly report saved/)).toBeNull();
+    expect(byButton("Save weekly report")).toBeEnabled();
+    expect(account.saveCheck).toHaveBeenCalledTimes(1);
+  });
+
   it("lets the runner edit a compact preview and confirms the saved target without a conflicting recommendation", async () => {
     const { view, account } = practice("2027-01-17", ["comfortable", "comfortable"]);
     Object.assign(account, { personal: true });

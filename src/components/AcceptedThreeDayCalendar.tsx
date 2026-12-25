@@ -1,3 +1,4 @@
+import { compareThreeDayRemainingCalendar } from "../domain/training/threeDayRemainingCalendar";
 import { useTrainingCheck } from "./trainingCheckContext";
 import type { DateOnly } from "../domain/training/dates";
 import type { SavedThreeDayCalendar } from "../domain/training/threeDayCalendarAccount";
@@ -18,15 +19,31 @@ export default function AcceptedThreeDayCalendar({ accepted, today, client, onSa
   const input = accepted.input;
   const state = replayThreeDayTraining(input, accepted.trainingChecks ?? []);
   const calendar = state.calendar;
+  const remaining = direct && compareThreeDayRemainingCalendar(input, state, today);
+  const taper = calendar.weeks.find(w => w.phase === "taper");
+  const daysToRace = (Date.parse(input.raceDate!) - Date.parse(today)) / 86_400_000;
+  const inTaper = direct && taper && today >= taper.startDate && daysToRace > 0;
+  const showDecision = remaining && remaining.status === "ready";
+  const prioritize = inTaper || showDecision;
+  const report = <ThreeDayTrainingCheck calendar={accepted} state={state} today={today} client={client} onSaved={onSaved} reload={reload} />;
   const swapWeeks = input.ordinarySwapWeeks ?? [];
   return <section aria-label={client?.personal ? "Three-day marathon calendar" : "Full three-day marathon rehearsal"}>
     {!direct && <h3>Your accepted three-day calendar</h3>}
-    <p>{client?.personal ? "This beta schedule still needs independent review." : "Internal rehearsal · This original schedule still needs independent review."}</p>
+    <p className={direct ? "check-advisory" : undefined}>{client?.personal ? "This beta schedule still needs independent review." : "Internal rehearsal · This original schedule still needs independent review."}</p>
     {!direct && <p>Your race is {displayCalendarDate(input.raceDate!)}. {client.personal
       ? "Your workouts are in Plan and Track." : "This calendar is saved separately from your base training."}</p>}
-    <ThreeDayTrainingCheck calendar={accepted} state={state} today={today} client={client} onSaved={onSaved} reload={reload} />
+    {inTaper && <div className="check-change">
+      <span className="check-kicker">Taper · {displayCalendarDate(input.raceDate!)}</span>
+      <h4 className="check-headline">{daysToRace} {daysToRace === 1 ? "day" : "days"} to race day</h4>
+      <p>No more long runs to build. Follow your remaining workouts in Plan.</p>
+    </div>}
+    {!direct && report}
     {!state.reports.some(report => report.week === 20) &&
       <ThreeDayRemainingCalendar accepted={accepted} state={state} today={today} client={client} onSaved={onSaved} reload={reload} />}
+    {direct && <details className="check-reports" open={!prioritize}>
+      <summary hidden={!prioritize}>{inTaper ? "Review weekly reports" : "Review or correct your answers"}</summary>
+      {report}
+    </details>}
     <details open={!direct}><summary>See your full marathon schedule</summary>
     {direct && <p>Your race is {displayCalendarDate(input.raceDate!)}. Your workouts are in Plan and Track.</p>}
     <p>{displayDay(input.fixedDay)} is your short easy day, {displayDay(input.growingDay)} is your growing easy day and {displayDay(input.longDay)} is your longer day.</p>
