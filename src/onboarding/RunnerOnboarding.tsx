@@ -84,6 +84,8 @@ export default function RunnerOnboarding({
   const [initial] = useState(() => createRunnerProfileDraft(profile));
   const [draft, setDraft] = useState(initial);
   const [leaving, setLeaving] = useState(false);
+  const [showRace, setShowRace] = useState(Boolean(initial.raceTimingMode));
+  const [showDetails, setShowDetails] = useState(false);
   const [showPerformance, setShowPerformance] = useState(Boolean(initial.recentPerformanceDate));
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const requestClose = () => {
@@ -160,6 +162,8 @@ export default function RunnerOnboarding({
   const save = async (requireComplete: boolean) => {
     const nextErrors = validateRunnerProfileDraft(draft, requireComplete, allowTrainingFirst);
     setLeaving(false);
+    if (nextErrors.targetRace) setShowRace(true);
+    if (nextErrors.displayName || nextErrors.scheduleConstraints || nextErrors.completionGoal) setShowDetails(true);
     if (nextErrors.recentPerformance) setShowPerformance(true);
     setErrors(nextErrors);
     setSubmitError(null);
@@ -275,31 +279,7 @@ export default function RunnerOnboarding({
 
         <form hidden={leaving} onSubmit={handleSubmit} noValidate aria-busy={isSaving}>
           <div className="onboarding-grid">
-            <div className="onboarding-question">
-              <label htmlFor="runner-display-name">
-                What should we call you? <span>(optional)</span>
-              </label>
-              <p id="runner-display-name-help">
-                This personalizes the experience; your account email remains unchanged.
-              </p>
-              <input
-                id="runner-display-name"
-                type="text"
-                autoComplete="name"
-                maxLength={121}
-                value={draft.displayName}
-                aria-describedby={`runner-display-name-help${errors.displayName ? " runner-display-name-error" : ""}`}
-                aria-invalid={errors.displayName ? "true" : undefined}
-                onChange={(event) => update("displayName", event.target.value)}
-              />
-              {errors.displayName && (
-                <p id="runner-display-name-error" className="onboarding-field-error">
-                  {errors.displayName}
-                </p>
-              )}
-            </div>
-
-            <fieldset className="onboarding-question">
+            <fieldset className="onboarding-question onboarding-question-wide">
               <legend>Which distance unit feels natural?</legend>
               <p>This keeps every distance question in the unit you already use.</p>
               <div className="onboarding-choice-row">
@@ -394,94 +374,6 @@ export default function RunnerOnboarding({
                     </span>
                   )}
                 </label>
-              )}
-            </fieldset>
-
-            <fieldset className="onboarding-question onboarding-question-wide">
-              <legend>When are you hoping to run your marathon?</legend>
-              <p id="runner-race-help">
-                {allowTrainingFirst
-                  ? "Start training now, or add a date or window to plan for a race."
-                  : "The available preparation time determines whether a responsible plan is possible. A target window is fine if you have not chosen a race."}
-              </p>
-              <div className="onboarding-choice-row">
-                {allowTrainingFirst && (
-                  <label>
-                    <input
-                      type="radio"
-                      name="race-timing"
-                      checked={draft.raceTimingMode === ""}
-                      onChange={() => update("raceTimingMode", "")}
-                    />
-                    No race date yet
-                  </label>
-                )}
-                <label>
-                  <input
-                    type="radio"
-                    name="race-timing"
-                    checked={draft.raceTimingMode === "date"}
-                    onChange={() => update("raceTimingMode", "date")}
-                  />
-                  I have a date
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="race-timing"
-                    checked={draft.raceTimingMode === "window"}
-                    onChange={() => update("raceTimingMode", "window")}
-                  />
-                  I have a target window
-                </label>
-              </div>
-              {draft.raceTimingMode === "date" && (
-                <label className="onboarding-inline-field" htmlFor="runner-race-date">
-                  Marathon date
-                  <input
-                    id="runner-race-date"
-                    type="date"
-                    value={draft.raceDate}
-                    aria-describedby={`runner-race-help${errors.targetRace ? " runner-race-error" : ""}`}
-                    aria-invalid={errors.targetRace ? "true" : undefined}
-                    onChange={(event) => update("raceDate", event.target.value)}
-                  />
-                </label>
-              )}
-              {draft.raceTimingMode === "window" && (
-                <div className="onboarding-date-row">
-                  <label htmlFor="runner-race-window-start">
-                    Window begins
-                    <input
-                    id="runner-race-window-start"
-                    type="date"
-                    value={draft.raceWindowStartDate}
-                    aria-describedby={`runner-race-help${errors.targetRace ? " runner-race-error" : ""}`}
-                    aria-invalid={errors.targetRace ? "true" : undefined}
-                      onChange={(event) =>
-                        update("raceWindowStartDate", event.target.value)
-                      }
-                    />
-                  </label>
-                  <label htmlFor="runner-race-window-end">
-                    Window ends
-                    <input
-                      id="runner-race-window-end"
-                      type="date"
-                      value={draft.raceWindowEndDate}
-                      aria-describedby={errors.targetRace ? "runner-race-error" : undefined}
-                      aria-invalid={errors.targetRace ? "true" : undefined}
-                      onChange={(event) =>
-                        update("raceWindowEndDate", event.target.value)
-                      }
-                    />
-                  </label>
-                </div>
-              )}
-              {errors.targetRace && (
-                <p id="runner-race-error" className="onboarding-field-error">
-                  {errors.targetRace}
-                </p>
               )}
             </fieldset>
 
@@ -628,7 +520,100 @@ export default function RunnerOnboarding({
               )}
             </fieldset>
 
-            {allowTrainingFirst && <button type="button" className="onboarding-performance-toggle onboarding-question-wide"
+            {allowTrainingFirst && <button type="button" className="onboarding-optional-toggle onboarding-question-wide"
+              aria-expanded={showRace} onClick={() => setShowRace(!showRace)}>
+              {showRace ? "Hide race details" : "Race date (optional)"}
+            </button>}
+            {(!allowTrainingFirst || showRace) && (
+            <fieldset className="onboarding-question onboarding-question-wide">
+              <legend>When are you hoping to run your marathon?</legend>
+              <p id="runner-race-help">
+                {allowTrainingFirst
+                  ? "Start training now, or add a date or window to plan for a race."
+                  : "The available preparation time determines whether a responsible plan is possible. A target window is fine if you have not chosen a race."}
+              </p>
+              <div className="onboarding-choice-row">
+                {allowTrainingFirst && (
+                  <label>
+                    <input
+                      type="radio"
+                      name="race-timing"
+                      checked={draft.raceTimingMode === ""}
+                      onChange={() => update("raceTimingMode", "")}
+                    />
+                    No race date yet
+                  </label>
+                )}
+                <label>
+                  <input
+                    type="radio"
+                    name="race-timing"
+                    checked={draft.raceTimingMode === "date"}
+                    onChange={() => update("raceTimingMode", "date")}
+                  />
+                  I have a date
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="race-timing"
+                    checked={draft.raceTimingMode === "window"}
+                    onChange={() => update("raceTimingMode", "window")}
+                  />
+                  I have a target window
+                </label>
+              </div>
+              {draft.raceTimingMode === "date" && (
+                <label className="onboarding-inline-field" htmlFor="runner-race-date">
+                  Marathon date
+                  <input
+                    id="runner-race-date"
+                    type="date"
+                    value={draft.raceDate}
+                    aria-describedby={`runner-race-help${errors.targetRace ? " runner-race-error" : ""}`}
+                    aria-invalid={errors.targetRace ? "true" : undefined}
+                    onChange={(event) => update("raceDate", event.target.value)}
+                  />
+                </label>
+              )}
+              {draft.raceTimingMode === "window" && (
+                <div className="onboarding-date-row">
+                  <label htmlFor="runner-race-window-start">
+                    Window begins
+                    <input
+                    id="runner-race-window-start"
+                    type="date"
+                    value={draft.raceWindowStartDate}
+                    aria-describedby={`runner-race-help${errors.targetRace ? " runner-race-error" : ""}`}
+                    aria-invalid={errors.targetRace ? "true" : undefined}
+                      onChange={(event) =>
+                        update("raceWindowStartDate", event.target.value)
+                      }
+                    />
+                  </label>
+                  <label htmlFor="runner-race-window-end">
+                    Window ends
+                    <input
+                      id="runner-race-window-end"
+                      type="date"
+                      value={draft.raceWindowEndDate}
+                      aria-describedby={errors.targetRace ? "runner-race-error" : undefined}
+                      aria-invalid={errors.targetRace ? "true" : undefined}
+                      onChange={(event) =>
+                        update("raceWindowEndDate", event.target.value)
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+              {errors.targetRace && (
+                <p id="runner-race-error" className="onboarding-field-error">
+                  {errors.targetRace}
+                </p>
+              )}
+            </fieldset>)}
+
+            {allowTrainingFirst && <button type="button" className="onboarding-optional-toggle onboarding-question-wide"
               aria-expanded={showPerformance} onClick={() => setShowPerformance(!showPerformance)}>
               {showPerformance ? "Hide recent effort" : "Recent effort (optional)"}
             </button>}
@@ -696,6 +681,35 @@ export default function RunnerOnboarding({
               )}
             </fieldset>)}
 
+            {allowTrainingFirst && <button type="button" className="onboarding-optional-toggle onboarding-question-wide"
+              aria-expanded={showDetails} onClick={() => setShowDetails(!showDetails)}>
+              {showDetails ? "Hide personal details" : "Name, schedule and goal (optional)"}
+            </button>}
+            {(!allowTrainingFirst || showDetails) && <>
+            <div className="onboarding-question">
+              <label htmlFor="runner-display-name">
+                What should we call you? <span>(optional)</span>
+              </label>
+              <p id="runner-display-name-help">
+                This name appears in Marathoner. Your account email stays the same.
+              </p>
+              <input
+                id="runner-display-name"
+                type="text"
+                autoComplete="name"
+                maxLength={121}
+                value={draft.displayName}
+                aria-describedby={`runner-display-name-help${errors.displayName ? " runner-display-name-error" : ""}`}
+                aria-invalid={errors.displayName ? "true" : undefined}
+                onChange={(event) => update("displayName", event.target.value)}
+              />
+              {errors.displayName && (
+                <p id="runner-display-name-error" className="onboarding-field-error">
+                  {errors.displayName}
+                </p>
+              )}
+            </div>
+
             <div className="onboarding-question onboarding-question-wide">
               <label htmlFor="runner-constraints">
                 What schedule constraints should we respect? <span>(optional)</span>
@@ -749,6 +763,7 @@ export default function RunnerOnboarding({
                 </p>
               )}
             </fieldset>
+            </>}
           </div>
 
           <footer className="onboarding-actions">
