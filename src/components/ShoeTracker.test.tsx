@@ -268,7 +268,7 @@ describe("ShoeTracker", () => {
     await user.click(screen.getByRole("link", { name: "Return to logging" }));
     expect(screen.getByLabelText("Run date")).toHaveFocus();
     expect(distance).toHaveValue(6.25);
-    expect(screen.getByRole("combobox", { name: "Running shoes" })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Running shoes" })).toHaveValue("shoe-1");
   });
 
   it("shows validation beside its form and does not mislabel a storage error", async () => {
@@ -283,6 +283,7 @@ describe("ShoeTracker", () => {
     expect(screen.getByRole("textbox", { name: "Shoe name" })).toHaveAccessibleDescription("Enter a name for the shoe.");
     await addShoe("Daily Trainer");
     const runForm = screen.getByRole("form", { name: "Log a completed run" });
+    await user.selectOptions(within(runForm).getByLabelText("Running shoes"), "");
     await user.click(within(runForm).getByRole("button", { name: "Log Run" }));
     expect(within(runForm).getByRole("alert")).toHaveTextContent("Choose running shoes for this run.");
     expect(within(runForm).getByRole("combobox", { name: "Running shoes" })).toHaveAccessibleDescription("Choose running shoes for this run.");

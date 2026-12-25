@@ -496,6 +496,10 @@ function App() {
             unresolvedCommandId={unresolvedDeletionCommandId}
             onAccepted={acceptDeletion}
             onClose={closeAccountSettings}
+            onReviewImport={date => {
+              setAccountSettingsOpen(false);
+              openSection("track", { kind: "history", date });
+            }}
             onUnresolvedCommandChange={setUnresolvedDeletionCommandId}
           />
         )}

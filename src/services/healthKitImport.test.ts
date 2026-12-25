@@ -233,7 +233,7 @@ describe('HealthKit import coordinator', () => {
     })
 
     await expect(coordinator.synchronize(accountScope())).resolves.toEqual(
-      expect.objectContaining({ created: 0, reviewRequired: 1 }),
+      expect.objectContaining({ created: 0, reviewRequired: 1, heldOutings: [{ date: "2026-11-04", time: "7:00 AM" }] }),
     )
   })
 

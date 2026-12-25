@@ -11,6 +11,7 @@ import {
 } from '../services/healthKitImport'
 
 interface AppleHealthConnectionProps {
+  onReview?: (date: string) => void
   accountScope: HealthKitAccountScope
 }
 
@@ -18,11 +19,13 @@ type PendingOperation = 'connect' | 'synchronize' | 'disconnect' | null
 
 function summaryMessage(summary: HealthKitImportSummary): string {
   const changed = summary.created + summary.updated + summary.deleted
-  if (summary.failed > 0) {
-    return `${changed} workout ${changed === 1 ? 'change was' : 'changes were'} saved. ${summary.failed} could not be saved and can be tried again.`
-  }
-  if (summary.reviewRequired > 0) {
-    return `${changed} workout ${changed === 1 ? 'change was' : 'changes were'} saved. Marathoner held back ${summary.reviewRequired} possible ${summary.reviewRequired === 1 ? 'duplicate' : 'duplicates'}, so no second run was added.`
+  if (summary.failed || summary.reviewRequired) {
+    return [
+      changed + (changed === 1 ? ' workout change was saved.' : ' workout changes were saved.'),
+      summary.failed && summary.failed + ' could not be saved and can be tried again.',
+      summary.reviewRequired && 'Marathoner held back ' + summary.reviewRequired +
+        (summary.reviewRequired === 1 ? ' possible duplicate' : ' possible duplicates') + ', so no second run was added.',
+    ].filter(Boolean).join(' ')
   }
   if (changed > 0) {
     return `${changed} Apple Health workout ${changed === 1 ? 'change is' : 'changes are'} now in Marathoner.`
@@ -40,13 +43,13 @@ const initialState: HealthKitConnectionState = {
 }
 
 export default function AppleHealthConnection({
-  accountScope,
+  accountScope, onReview,
 }: AppleHealthConnectionProps) {
   const [connection, setConnection] = useState(initialState)
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState<PendingOperation>(null)
   const [message, setMessage] = useState<string | null>(null)
-  const [reviewRequiredCount, setReviewRequiredCount] = useState(0)
+  const [review, setReview] = useState<HealthKitImportSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = async () => {
@@ -76,13 +79,13 @@ export default function AppleHealthConnection({
   ) => {
     setPending(operation)
     setMessage(null)
-    setReviewRequiredCount(0)
+    setReview(null)
     setError(null)
     try {
       const summary = await action()
       if (summary) {
         setMessage(summaryMessage(summary))
-        setReviewRequiredCount(summary.reviewRequired)
+        setReview(summary.reviewRequired ? summary : null)
       }
       await refresh()
     } catch (caught) {
@@ -191,30 +194,16 @@ export default function AppleHealthConnection({
         </>
       )}
       {message && <p role="status">{message}</p>}
-      {reviewRequiredCount > 0 && (
-        <div className="apple-health-actions" aria-label="Possible duplicate decision">
-          <button
-            type="button"
-            onClick={() => {
-              setReviewRequiredCount(0)
-              setMessage(
-                'Kept the existing run. Marathoner did not add a duplicate.',
-              )
-            }}
-          >
-            Keep existing run
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setReviewRequiredCount(0)
-              setMessage(
-                'Open Track and log the other run manually. Marathoner did not add a duplicate.',
-              )
-            }}
-          >
-            They were separate runs
-          </button>
+      {review && (
+        <div className="apple-health-actions">
+          <p>Compare with Logged Runs in Track. If a run is already there, you’re done. Log it manually only if it was a separate outing.</p>
+          {review.heldOutings?.map(({ date, time }, index) => (
+            <div key={date + time + index}>
+              <p>{date} · {time}</p>
+              {onReview && <button type="button" aria-label={"Review in Track " + date + " " + time}
+                onClick={() => onReview(date)}>Review in Track</button>}
+            </div>
+          ))}
         </div>
       )}
       {error && (

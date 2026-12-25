@@ -1,3 +1,4 @@
+import { dateOnlyInTimeZone } from '../domain/training/dates'
 import {
   Capacitor,
   registerPlugin,
@@ -114,6 +115,8 @@ export interface HealthKitConnectionState {
 }
 
 export interface HealthKitImportSummary {
+  // Session-only context for manual review.
+  heldOutings?: { date: string; time: string }[]
   created: number
   updated: number
   unchanged: number
@@ -374,6 +377,14 @@ export function createHealthKitImportCoordinator(
           summary[result.operation] += 1
         } else if (result.status === 'activity_import_review_required') {
           summary.reviewRequired += 1
+          if (event.operation === 'upsert') {
+            const start = new Date(event.startedAt)
+            const timeZone = event.timeZone
+            const date = dateOnlyInTimeZone(start, timeZone)
+            const time = start.toLocaleTimeString('en-US', { timeZone, hour: 'numeric', minute: '2-digit' })
+            summary.heldOutings ??= []
+            summary.heldOutings.push({ date, time })
+          }
         } else if (
           result.status === 'stale_revision' &&
           result.code === 'provider-activity-version-changed'
