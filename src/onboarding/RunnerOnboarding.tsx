@@ -31,6 +31,14 @@ interface RunnerOnboardingProps {
   readonly onClose: () => void;
 }
 
+const errorLabels: Record<keyof RunnerProfileDraftErrors, string> = {
+  experienceLevel: "recent running", currentWeeklyDistance: "weekly distance",
+  currentRunningFrequencyDaysPerWeek: "running frequency", longestRecentRunDistance: "longest run",
+  preferredLongRunDay: "long-run day", availableTrainingDays: "available days", targetRace: "race timing",
+  recentPerformance: "recent performance", displayName: "name", consistentRunningWeeks: "consistent weeks",
+  scheduleConstraints: "schedule", completionGoal: "goal",
+};
+
 const weekdayOptions: readonly { value: Weekday; label: string }[] = [
   { value: "monday", label: "Mon" },
   { value: "tuesday", label: "Tue" },
@@ -81,6 +89,7 @@ export default function RunnerOnboarding({
   onSave,
   onClose,
 }: RunnerOnboardingProps) {
+  const filledZeros = useRef(new Set<keyof RunnerProfileDraft>());
   const [initial] = useState(() => createRunnerProfileDraft(profile));
   const [draft, setDraft] = useState(initial);
   const [leaving, setLeaving] = useState(false);
@@ -108,8 +117,15 @@ export default function RunnerOnboarding({
     value: RunnerProfileDraft[Key],
   ) => {
     const starting = allowTrainingFirst && field === "experienceLevel" && value === "not_running";
+    filledZeros.current.delete(field);
+    const zeroFields = ["currentWeeklyDistance", "currentRunningFrequencyDaysPerWeek", "longestRecentRunDistance"] as const;
+    const reset = field === "experienceLevel" && !starting ? zeroFields.filter(key => filledZeros.current.delete(key)) : [];
+    if (starting) for (const key of zeroFields) {
+      if (!draft[key]) filledZeros.current.add(key);
+    }
     setDraft((current) => {
       const next = { ...current, [field]: value };
+      for (const key of reset) next[key] = "";
       if (!starting) return next;
       return {
         ...next,
@@ -202,7 +218,10 @@ export default function RunnerOnboarding({
   }, [leaving]);
 
   useLayoutEffect(() => {
-    if (invalidSubmissions > 0) errorSummaryRef.current?.focus();
+    if (!invalidSubmissions) return;
+    const invalid = dialogRef.current?.querySelector<HTMLElement>('form [aria-invalid="true"]:enabled');
+    (invalid ?? errorSummaryRef.current)?.focus();
+    invalid?.scrollIntoView?.({ block: "center" });
   }, [invalidSubmissions]);
 
   const handleDialogKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -273,7 +292,9 @@ export default function RunnerOnboarding({
             tabIndex={-1}
           >
             {submitError ??
-              "A few answers need attention. Your other entries are still here."}
+              <>A few answers need attention. Your other entries are still here.
+                <p>Check {Object.entries(errors).filter(([, message]) => message)
+                  .map(([key]) => errorLabels[key as keyof RunnerProfileDraftErrors]).join(", ")}.</p></>}
           </div>
         )}
 
@@ -322,6 +343,7 @@ export default function RunnerOnboarding({
                       type="radio"
                       name="experience-level"
                       value={value}
+                      aria-invalid={errors.experienceLevel ? true : undefined}
                       checked={draft.experienceLevel === value}
                       aria-describedby={`runner-experience-help${errors.experienceLevel ? " runner-experience-error" : ""}`}
                       onChange={() =>
@@ -474,6 +496,7 @@ export default function RunnerOnboarding({
                   <label key={value}>
                     <input
                       type="checkbox"
+                      aria-invalid={errors.availableTrainingDays ? true : undefined}
                       checked={draft.availableTrainingDays.includes(value)}
                       aria-describedby={`runner-days-help${errors.availableTrainingDays ? " runner-days-error" : ""}`}
                       onChange={() => toggleTrainingDay(value)}
@@ -513,6 +536,16 @@ export default function RunnerOnboarding({
                     ))}
                 </select>
               </label>
+              {allowTrainingFirst && !wasComplete && draft.experienceLevel === "consistent" &&
+                ["5","6"].includes(draft.currentRunningFrequencyDaysPerWeek) && draft.preferredLongRunDay &&
+                draft.preferredLongRunDay !== "sunday" && (
+                <div className="onboarding-schedule-note" role="status">
+                  <strong>The five-day starting week has a Sunday long run.</strong>
+                  <p>It uses Tuesday, Wednesday, Thursday, Saturday and Sunday. You can save your preferred day and compare the schedule in Plan.</p>
+                  {draft.availableTrainingDays.includes("sunday") &&
+                    <button type="button" onClick={() => update("preferredLongRunDay", "sunday")}>Choose Sunday instead</button>}
+                </div>
+              )}
               {errors.preferredLongRunDay && (
                 <p id="runner-long-run-day-error" className="onboarding-field-error">
                   {errors.preferredLongRunDay}

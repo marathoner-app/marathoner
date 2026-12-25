@@ -229,7 +229,7 @@ function evaluateReport(state: ThreeDayTrainingState, report: ThreeDayTrainingRe
   // target cannot start a second adjustment path around the paired check-ins.
   const resumed = state.reviews.find(({ action }) => action.kind === "resume")?.action;
   if (!legacy && resumed?.kind === "resume" && run.date >= resumed.targetDate) {
-    if (week.phase === "taper") return { ...base, reason: "There are no more building dates. Keep taper in place without adding missed minutes." };
+    if (week.phase === "taper" || state.calendar.weeks.some(w => w.phase === "taper" && w.startDate <= today)) return { ...base, reason: "There are no more building dates. Keep taper in place without adding missed minutes." };
     return { ...base, reason: completed === 3
       ? "All three prescribed outings count. Training Check has not reassessed later printed targets from this report alone. Review the remaining calendar for the next dated choice."
       : "Record what you ran and how it felt. Leave missed minutes off the schedule. Review your options for the remaining build before using the original targets." };
