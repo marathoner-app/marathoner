@@ -72,7 +72,8 @@ type ShoeTrackerProps = {
 };
 
 export type ShoeTrackerInitialFocusTarget =
-  | { readonly kind: "history"; readonly date: string }
+  | { readonly kind: "history"; readonly date: string;
+      readonly outings: readonly { date: string; time: string }[]; readonly index: number }
   | { readonly kind: "log-run" }
   | { readonly kind: "review-run"; readonly runId: CompletedRunId };
 
@@ -369,6 +370,8 @@ export default function ShoeTracker({
   const pending = pendingAction !== null;
   const [editingRunId, setEditingRunId] = useState<CompletedRunId | null>(null);
   const [chosenShoe, setChosenShoe] = useState<string | null>(null);
+  const [heldReview, setHeldReview] = useState<Extract<ShoeTrackerInitialFocusTarget, { kind: "history" }> | null>(null);
+  const [hasRunDraft, setHasRunDraft] = useState(false);
   const [runHistoryDate, setRunHistoryDate] = useState("");
   const [showAllRuns, setShowAllRuns] = useState(false);
   const [runToDelete, setRunToDelete] = useState<CompletedRun | null>(null);
@@ -449,6 +452,7 @@ export default function ShoeTracker({
     }
     if (initialFocusTarget.kind === "history") {
       handledTarget.current = initialFocusTarget;
+      setHeldReview(initialFocusTarget);
       setRunHistoryDate(initialFocusTarget.date);
       loggedRunsHeadingRef.current?.focus();
       return;
@@ -507,6 +511,7 @@ export default function ShoeTracker({
       const result = await onCheckPendingRunSave();
       if (result.status === "confirmed") {
         runEntryFormRef.current?.reset();
+        setHasRunDraft(false);
         setChosenShoe(null);
         setRunDate(today());
         setRunSaveRecoveryMessage(null);
@@ -684,6 +689,7 @@ export default function ShoeTracker({
         notes: parseRunNotes(formData.get("notes")),
       });
       form.reset();
+      setHasRunDraft(false);
       setChosenShoe(null);
       setRunDate(today());
       setActionStatus(`Run logged for ${runDate}.`);
@@ -698,6 +704,10 @@ export default function ShoeTracker({
     }
   };
 
+  const dateLabel = (date: string) => new Date(date + "T12:00:00").toLocaleDateString("en-US", {
+    month: "short", day: "numeric",
+  });
+  const selectedOuting = heldReview?.date === runHistoryDate ? heldReview.outings[heldReview.index] : null;
   const history = (
       <section
         className="run-history"
@@ -733,6 +743,33 @@ export default function ShoeTracker({
               </label>
             )}
           </div>
+          {heldReview && (
+            <div className="held-import-review">
+              <strong>Compare Apple Health runs</strong>
+              <div role="group" aria-label="Runs held for review">
+                {heldReview.outings.map(({ date, time }, index) => (
+                  <button key={index} type="button"
+                    aria-pressed={Boolean(selectedOuting && heldReview.index === index)}
+                    onClick={() => {
+                      setHeldReview({ ...heldReview, date, index });
+                      setEditingRunId(null);
+                      setRunHistoryDate(date);
+                    }}>{dateLabel(date)} · {time}</button>
+                ))}
+              </div>
+              {selectedOuting && <p role="status">Held at {selectedOuting.time}. Only log it if it’s a different run.</p>}
+            </div>
+          )}
+          {runHistoryDate && (
+            <button type="button" className="log-filtered-run" disabled={hasPendingRunSave || pendingAction === "create-run"}
+              onClick={() => {
+                setRunDate(runHistoryDate);
+                runDateInputRef.current?.focus();
+                runDateInputRef.current?.scrollIntoView?.({ block: "center" });
+              }}>
+              {hasRunDraft ? "Use " + dateLabel(runHistoryDate) + " for this draft" : "Log separately for " + dateLabel(runHistoryDate)}
+            </button>
+          )}
           {runs.length > 0 && (
             <p id="run-history-date-help" className="training-field-hint">
               Choose a date to find every run logged for that local day.
@@ -1038,6 +1075,11 @@ export default function ShoeTracker({
                           </p>
                         )}
                         <h4 className="run-history-date">{getRunLocalDate(run)}</h4>
+                        {isImported && runHistoryDate && <time dateTime={run.startedAt}>
+                          {new Date(run.startedAt).toLocaleTimeString("en-US", {
+                            timeZone: run.timeZone, hour: "numeric", minute: "2-digit",
+                          })}
+                        </time>}
                         <dl className="run-history-metrics">
                           <div><dt>Distance</dt><dd>{formatDistance(run.distance, distanceUnit)}</dd></div>
                           {run.averageHeartRateBpm !== undefined && <div><dt>Average heart rate</dt><dd>{run.averageHeartRateBpm} bpm</dd></div>}
@@ -1143,7 +1185,7 @@ export default function ShoeTracker({
         )}
         {view === "shoes" && hasPendingRunSave && <p>Open Runs to confirm your last save.</p>}
       </div>
-      <div className="tracker" data-view={view} data-history={runs.length > 0}>
+      <div className="tracker" data-view={view} data-history={runs.length > 0 || !!heldReview}>
       {history}
       <div className="entry training-primary-surface">
         <div className="track-log-heading">
@@ -1187,6 +1229,7 @@ export default function ShoeTracker({
         )}
         <form
           ref={runEntryFormRef}
+          onChange={() => setHasRunDraft(true)}
           aria-label="Log a completed run"
           aria-busy={pendingAction === "create-run"}
           onSubmit={handleRunSubmit}

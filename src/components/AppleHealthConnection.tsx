@@ -10,8 +10,10 @@ import {
   type HealthKitImportSummary,
 } from '../services/healthKitImport'
 
+export type ReviewHeldOuting = (outings: NonNullable<HealthKitImportSummary["heldOutings"]>, index: number) => void
+
 interface AppleHealthConnectionProps {
-  onReview?: (date: string) => void
+  onReview?: ReviewHeldOuting
   accountScope: HealthKitAccountScope
 }
 
@@ -201,7 +203,7 @@ export default function AppleHealthConnection({
             <div key={date + time + index}>
               <p>{date} · {time}</p>
               {onReview && <button type="button" aria-label={"Review in Track " + date + " " + time}
-                onClick={() => onReview(date)}>Review in Track</button>}
+                onClick={() => onReview(review.heldOutings ?? [], index)}>Review in Track</button>}
             </div>
           ))}
         </div>

@@ -155,7 +155,9 @@ describe('AppleHealthConnection', () => {
     await user.click(await screen.findByRole('button', { name: 'Check for runs now' }))
     expect(await screen.findByText(/1 could not be saved.*2 possible duplicates/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: /Review in Track 2026-11-03/ }))
-    expect(review).toHaveBeenCalledWith('2026-11-03')
+    expect(review).toHaveBeenCalledWith([
+      { date: '2026-11-01', time: '9:00 AM' }, { date: '2026-11-03', time: '7:00 AM' },
+    ], 1)
     expect(mockedSynchronize).toHaveBeenCalledOnce()
   })
 

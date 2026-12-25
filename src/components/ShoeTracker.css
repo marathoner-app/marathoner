@@ -826,3 +826,15 @@
   .run-history-date-filter { grid-column: 1 / -1; }
   .run-history-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr)); gap: 0.75rem; }
 }
+
+.held-import-review { display: grid; gap: .6rem; margin-block: .75rem; }
+.held-import-review [role="group"] { display: flex; flex-wrap: wrap; gap: .5rem; }
+.held-import-review button, .run-history .log-filtered-run {
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid currentColor;
+  border-radius: .65rem;
+  font-size: .9rem;
+}
+.held-import-review button[aria-pressed="true"] { color: #101116; background: #9bb4ff; }
+.run-history .log-filtered-run { margin-block: .5rem; }
