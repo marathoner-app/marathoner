@@ -162,6 +162,7 @@ export default function NextWorkoutSummary({
           )}
         </dl>
       )}
+      {workout.notes?.trim() && <p className="next-workout-instructions">{workout.notes}</p>}
       {purpose && <p className="next-workout-purpose">{purpose}</p>}
       {extras}
       <button type="button" onClick={onOpenPlan}>

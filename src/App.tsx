@@ -11,6 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import Title from "./components/Title";
+import { dateOnlyInTimeZone } from "./domain/training/dates";
+import type { PlannedWorkout } from "./domain/training";
 import Calendar from "./components/Calendar";
 import PublicLandingPage from "./components/PublicLandingPage";
 import NativeSignedOutEntry from "./components/NativeSignedOutEntry";
@@ -552,6 +554,10 @@ function TrainingScreens({
     getClosedBetaProvisionalMethodologyManifest();
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [onboardingDeferred, setOnboardingDeferred] = useState(false);
+  const [requestedWorkout, setRequestedWorkout] = useState<PlannedWorkout | null>(null);
+  useEffect(() => {
+    if (activeSection !== "plan") setRequestedWorkout(null);
+  }, [activeSection]);
   const [firstWeekRequested, setFirstWeekRequested] = useState(false);
   const [sessionDraftPlan, setSessionDraftPlan] =
     useState<GeneratedPlanResultV1 | null>(null);
@@ -862,7 +868,10 @@ function TrainingScreens({
               planSurfaceData.activePlan, planSurfaceData.workouts, training.profile.timeZone,
             ) : []}
             distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
-            onOpenPlan={() => onOpenSection("plan")}
+            onOpenPlan={() => {
+              setRequestedWorkout(nextWorkout);
+              onOpenSection("plan");
+            }}
           />
           </div>
         )}
@@ -970,6 +979,7 @@ function TrainingScreens({
             aria-label={activeSectionDetails.title}
           >
             <SectionContent
+              requestedWorkout={requestedWorkout}
               explainWorkout={explainWorkout}
               fiveDayWeek={fiveDayWeek}
               section={activeSection}
@@ -1031,6 +1041,7 @@ function TrainingScreens({
 }
 
 type SectionContentProps = {
+  requestedWorkout: PlannedWorkout | null;
   explainWorkout?: ExplainWorkout;
   fiveDayWeek?: ReactNode;
   section: Section;
@@ -1045,6 +1056,7 @@ type SectionContentProps = {
 };
 
 function SectionContent({
+  requestedWorkout,
   explainWorkout,
   fiveDayWeek,
   section,
@@ -1166,7 +1178,9 @@ function SectionContent({
               runs={training.runs}
               workouts={planSurfaceData.workouts}
               distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
-              initialDate={nextPlanWorkout?.scheduledDate}
+              today={training.profile ? dateOnlyInTimeZone(new Date(), training.profile.timeZone) : undefined}
+              initialWorkout={requestedWorkout}
+              initialDate={requestedWorkout?.scheduledDate ?? nextPlanWorkout?.scheduledDate}
             />
           )}
         </>
