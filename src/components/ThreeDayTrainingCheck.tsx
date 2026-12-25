@@ -73,7 +73,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
       {calendar.mode.kind === "run_walk" && <small>Run {calendar.mode.runSeconds} sec · Walk {calendar.mode.walkSeconds} sec</small>}
     </>}
     <fieldset ref={form} className={direct ? "check-outings" : undefined} hidden={Boolean(direct && preview)} disabled={busy}>
-      <legend>Week {week.week} outings</legend>
+      <legend className={direct ? "check-quiet-status" : undefined}>Week {week.week} outings</legend>
       {race ? <p>Record your race result. Walk breaks count in full. This closes the block without starting another plan.</p> :
         <p>{direct ? "Leave any unsure answers unreported." : "Report each required outing against the minutes on your calendar. An unreported outing stays unknown."}</p>}
       {week.workouts.map(run => {
@@ -82,7 +82,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
         const event = run.role === "race";
         const assessment = saved || event ? undefined : assessments?.get(run.date);
         return <label className={direct ? "check-run" : undefined} key={run.date}>
-          <span>{direct ? date.split(", ").slice(0, 2).join(", ") : date} · <span id={id + run.date + "-minutes"}>{displayOutingDuration(run.minutes)}</span></span>
+          <span>{direct ? <small>{date.split(", ").slice(0, 2).join(", ")}</small> : date + " · "}<span id={id + run.date + "-minutes"}>{displayOutingDuration(run.minutes)}</span></span>
           <small id={id + run.date + "-role"}>{event ? "Marathon" : run.role === "long" ? week.phase === "lighter" ? "Familiar outing on your longer day" : "Longer-day outing" : "Easy outing"}</small>
           {logged?.has(run.date) && <small>From Track · {formatTrainingMinutes(logged.get(run.date)!)} min logged</small>}
           <select aria-label={`Outcome for ${date}`} aria-describedby={`${id}${run.date}-minutes ${id}${run.date}-role`} disabled={run.date > today || assessment === "shortened" || assessment === "matched"}
@@ -260,7 +260,7 @@ export default function ThreeDayTrainingCheck({ calendar, state, today, client, 
     today={today} busy={busy} save={action => void submit(action)} />;
   return <section aria-label="Marathon Training Check">
     {(closed || !direct) && <h4>{closed ? "Training block closed" : "Marathon Training Check"}</h4>}
-    {!direct && <p>{calendar.mode.kind === "run_walk" ? `Your outings include ${calendar.mode.runSeconds} seconds running and ${calendar.mode.walkSeconds} seconds walking.` : "Use your usual continuous running rhythm."}</p>}
+    {(!direct || (early && !notice)) && <p>{calendar.mode.kind === "run_walk" ? `Your outings include ${calendar.mode.runSeconds} seconds running and ${calendar.mode.walkSeconds} seconds walking.` : "Use your usual continuous running rhythm."}</p>}
     {busy && <CheckProgress>Saving your check…</CheckProgress>}
     {applied ? <div role="status" className="check-decision check-change">
       <h5 className="check-headline" ref={resultHeading} tabIndex={-1}>Calendar updated</h5><p>{applied}</p>
