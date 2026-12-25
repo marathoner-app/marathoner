@@ -253,7 +253,8 @@ describe("RunnerOnboarding", () => {
       <RunnerOnboarding allowTrainingFirst onSetupComplete={onSetupComplete} profile={{ ...undated, preferredLongRunDay: undefined }}
         onSave={onSave} onClose={onClose} />,
     );
-    expect(screen.getByRole("radio", { name: "No race date yet" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "No race date yet" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Race date (optional)" })).toHaveAttribute("aria-expanded", "false");
     await user.selectOptions(screen.getByLabelText("Preferred long-run day"), "sunday");
     await user.click(screen.getByRole("button", { name: "Complete setup" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -264,6 +265,8 @@ describe("RunnerOnboarding", () => {
 
     render(<RunnerOnboarding allowTrainingFirst onSetupComplete={onSetupComplete} profile={undated} onSave={onSave} onClose={onClose} />);
     expect(screen.getByRole("heading", { name: "Review your starting point" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Race date (optional)" }));
+    expect(screen.getByRole("radio", { name: "No race date yet" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "I have a date" }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     expect(screen.getByText("Choose a valid marathon date.")).toBeInTheDocument();

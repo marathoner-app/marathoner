@@ -248,7 +248,7 @@ export default function InternalFourDayWeekChange({
               >
                 {accountMode ? "Save this week’s change" : "Apply this week in rehearsal"}
               </button>
-              {direct && <button type="button" onClick={resetPreview}>Edit answers</button>}
+              {direct && <button className="check-edit" type="button" onClick={resetPreview}>Edit answers</button>}
               <button
                 type="button"
                 onClick={() => {
