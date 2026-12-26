@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDateOnly as date, type DateOnly } from "./dates";
 import {
+  currentReturnWeek,
   decodeSavedReturnWeek,
   evaluateReturnWeek,
   isReturnWeekAction,
@@ -298,6 +299,22 @@ describe("returning from three weeks of travel", () => {
       }),
     ).toThrow();
   });
+  it("keeps a rolling Wednesday start when resuming an overdue return-to-base week", () => {
+    const base = next(next(next(next(opening)), { choice: { kind: "repeat" } }), { choice: baseChoice });
+    expect(base.week.start).toBe("2027-01-27");
+    const resumed = accept(base, {
+      kind: "base_check",
+      check: {
+        results: base.week.workouts.map(({ date }) => ({ date, outcome: "comfortable" })),
+        safety: "clear", repeatable: true, choice: "resume",
+      },
+    }, date("2027-02-04"));
+    expect(resumed.week).toEqual(base.week);
+    const current = currentReturnWeek(resumed);
+    expect(current.start).toBe("2027-02-10");
+    expect(current.workouts.map(run => run.date)).toEqual(["2027-02-10", "2027-02-13", "2027-02-15"]);
+  });
+
   it("only accepts Track references for the reviewed base dates and checks their versions", () => {
     const base = next(next(next(next(opening)), { choice: { kind: "repeat" } }), { choice: baseChoice });
     const action = {

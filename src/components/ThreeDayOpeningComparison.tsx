@@ -11,9 +11,11 @@ interface Props {
   today: DateOnly;
   savedRevision?: number;
   results?: BaseWeekCheckAction["results"];
+  onShorterChange?: (minutes: number | null) => void;
+  offerLighterWeek?: boolean;
 }
 
-export default function ThreeDayOpeningComparison({ block, today, savedRevision, results = [] }: Props) {
+export default function ThreeDayOpeningComparison({ block, today, savedRevision, results = [], onShorterChange, offerLighterWeek }: Props) {
   const [shorterInput, setShorterInput] = useState("");
   const hintId = useId();
   const bridge = block.completionBridge;
@@ -89,12 +91,18 @@ export default function ThreeDayOpeningComparison({ block, today, savedRevision,
           <label>
             Usual shorter {longDay} (minutes or m:ss)
             <input type="text"
-              value={shorterInput} onChange={(event) => setShorterInput(event.target.value)}
+              value={shorterInput} onChange={(event) => {
+                const minutes = readTrainingMinutes(event.target.value);
+                setShorterInput(event.target.value);
+                onShorterChange?.(isFamiliarLongMinutes(minutes) ? minutes : null);
+              }}
               aria-invalid={Boolean(shorterInput) && !validShorter} aria-describedby={hintId} />
           </label>
           <small id={hintId}>{shorterInput && !validShorter
             ? `Enter at least one minute and less than ${COMPLETION_LONG_MINUTES} minutes, for example 35 or 35:52.`
-            : "Optional. Use a duration you already do on easier weeks to compare the draft marathon opening."}</small>
+            : offerLighterWeek
+              ? "Enter a familiar easy outing under 60 minutes to try a lighter week. Your two easy days stay the same."
+              : "Optional. Use a duration you already do on easier weeks to compare the draft marathon opening."}</small>
           {validShorter && shorter !== scheduledLong.minutes && scheduledLong.minutes < COMPLETION_LONG_MINUTES && (
             <p>
               The draft comparison uses {formatTrainingMinutes(shorter)} minutes. If you choose to build from a comfortable {formatTrainingMinutes(scheduledLong.minutes)}-minute {longDay},

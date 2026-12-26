@@ -107,6 +107,20 @@ export function evaluateBaseBlockCheck(
   action: BaseWeekCheckAction,
   today: DateOnly,
 ): ReturnType<typeof evaluateBaseWeekCheck> {
+  if (action?.choice === "resume") {
+    const issue = baseWeekEvidenceHold(state.week, action, today);
+    if (issue) return { kind: "hold", reason: issue };
+    const missedDate = action.results.find(run => run.outcome === "travel_miss")?.date;
+    const workouts = state.week.workouts.map(run => {
+      if (run.date !== missedDate || run.longer) return run;
+      const prior = state.completionBridge?.days.find(day => day.day === run.day)?.lastComfortableMinutes ??
+        (run.day === state.secondDay ? state.easierSecondMinutes : null);
+      return { ...run, minutes: Math.min(run.minutes, prior ?? run.usualMinutes) };
+    });
+    const familiar = state.completionBridge?.longCycle?.familiarMinutes ??
+      (chosenOuting(state.week).date === missedDate ? state.easierMinutes : undefined);
+    return evaluateBaseWeekCheck({ ...state.week, workouts }, action, today, familiar);
+  }
   if (isBridgeChoice(action?.choice)) return evaluateBridgeCheck(state.week, state.completionBridge, action, action.choice, today);
   if (state.reviews.at(-1)?.version === BASE_COMPLETION_BRIDGE_VERSION) {
     if (action?.choice === "repeat") return evaluateBridgeCheck(state.week, state.completionBridge, action, "repeat", today);

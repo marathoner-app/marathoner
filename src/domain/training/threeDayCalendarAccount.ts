@@ -5,7 +5,7 @@ import { addDays, weekdays } from "./rehearsalWeekCalendar.js";
 import {
   evaluateThreeDayCalendar, isThreeDayCalendarInput, THREE_DAY_CALENDAR_VERSION, type ThreeDayCalendarInput,
 } from "./threeDayCalendar.js";
-import { latestOpeningPair, summarizeOpeningWeek } from "./threeDayOpeningEvidence.js";
+import { currentOpeningWeeks, latestOpeningPair } from "./threeDayOpeningEvidence.js";
 import {
   applyThreeDayTrainingAction, replayThreeDayTraining, type ThreeDayTrainingAction, type ThreeDayTrainingReview,
 } from "./threeDayTrainingCheck.js";
@@ -82,8 +82,7 @@ export function decodeSavedThreeDayCalendar(value: unknown): SavedThreeDayCalend
 
 /** One comfortable pair establishes familiarity. A later travel miss alone does not erase it. */
 function reviewOpening(block: BaseBlockState, familiarMinutes: number, today: DateOnly) {
-  const weeks = block.reportedChecks.map(({ reviewedWeek, check }) =>
-    summarizeOpeningWeek(reviewedWeek, check.action.results, familiarMinutes));
+  const weeks = currentOpeningWeeks(block, familiarMinutes);
   const pair = latestOpeningPair(weeks);
   const latest = weeks.at(-1);
   if (!pair || pair.lighter.date > today) {

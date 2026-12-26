@@ -1,5 +1,17 @@
+import type { BaseBlockState } from "./baseBlock.js";
 import { COMPLETION_LONG_MINUTES, SECOND_DAY_TARGET_MINUTES } from "./completionBridge.js";
 import type { BaseWeekCheckAction, BaseWeekOpening } from "./baseWeekCheck.js";
+
+// A late restart preserves the earlier reports for history, but the next
+// longer/lighter pair must be demonstrated after the interruption.
+export function currentOpeningWeeks(block: BaseBlockState, familiarMinutes: number | null) {
+  let start = 0;
+  block.reportedChecks.forEach(({ check }, index) => {
+    if (check.action.choice === "resume") start = index + 1;
+  });
+  return block.reportedChecks.slice(start).map(({ reviewedWeek, check }) =>
+    summarizeOpeningWeek(reviewedWeek, check.action.results, familiarMinutes));
+}
 
 export function summarizeOpeningWeek(
   week: BaseWeekOpening,

@@ -1,7 +1,7 @@
 import { isCompletedRunIdValue, type CompletedRunId } from "./identifiers.js";
 import { isDateOnly, isUtcDateTime, type UtcDateTime, type DateOnly } from "./dates.js";
 import {
-  isBaseWeekCheckAction, returnBaseOpening, type BaseWeekCheckAction,
+  baseCalendarStart, isBaseWeekCheckAction, returnBaseOpening, type BaseWeekCheckAction,
 } from "./baseWeekCheck.js";
 import { decodeBaseProgress, reviewBaseProgress, savedBaseBlock, type SavedBaseProgress } from "./baseWeekProgress.js";
 import {
@@ -88,7 +88,7 @@ export interface SavedReturnWeek extends SavedBaseProgress {
 export function currentReturnWeek(plan: SavedReturnWeek) {
   if (!plan.followUp) return plan.week;
   const block = savedBaseBlock(returnBaseOpening(plan), plan)!;
-  return { start: addDays(plan.week.start, 7 * (1 + block.reviews.length)), workouts: block.week.workouts };
+  return { start: baseCalendarStart(plan.week.start, returnBaseOpening(plan), block.week), workouts: block.week.workouts };
 }
 
 type Decision =

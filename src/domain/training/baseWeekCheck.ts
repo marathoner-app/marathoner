@@ -1,3 +1,4 @@
+import { isFamiliarLongMinutes } from "./threeDayCalendar.js";
 import { canonicalJson } from "../materialCommands/contract.js";
 import { isDateOnly, type DateOnly } from "./dates.js";
 import type { FirstBaseWeek, FirstBaseWeekInput } from "./firstBaseWeek.js";
@@ -16,9 +17,10 @@ export interface BaseWeekCheckAction {
   readonly safety: FirstBaseWeekInput["safety"];
   /** The runner's assessment of the targets in the option being previewed. */
   readonly repeatable: boolean | null;
-  readonly choice: "repeat" | "build" | "ease" | "build_second" | "ease_second" | "build_second_toward_30" | BridgeChoice;
+  readonly choice: "resume" | "repeat" | "build" | "ease" | "build_second" | "ease_second" | "build_second_toward_30" | BridgeChoice;
   /** Only an initial extension of an ordinary outing requires a weekday choice. */
   readonly secondDay?: Weekday;
+  readonly familiarMinutes?: number;
 }
 
 export interface SavedBaseWeekCheck {
@@ -41,7 +43,7 @@ function fields(value: unknown, keys: readonly string[]): value is Record<string
     Object.keys(value).length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
 }
 
-const bridgeChoices = ["build_bridge_easy", "build_bridge_long", "ease_bridge_easy", "ease_bridge_long", "return_bridge_familiar", "repeat_bridge_long"] as const;
+const bridgeChoices = ["start_bridge_familiar", "build_bridge_easy", "build_bridge_long", "ease_bridge_easy", "ease_bridge_long", "return_bridge_familiar", "repeat_bridge_long"] as const;
 export type BridgeChoice = typeof bridgeChoices[number];
 
 export function isBridgeChoice(choice: unknown): choice is BridgeChoice {
@@ -55,6 +57,10 @@ export function isSecondDayChoice(choice: unknown) {
 export function isBaseWeekCheckAction(value: unknown): value is BaseWeekCheckAction {
   const keys = ["results", "safety", "repeatable", "choice"];
   if (value && typeof value === "object" && "choice" in value && value.choice === "build_second") keys.push("secondDay");
+  if (value && typeof value === "object" && "choice" in value && value.choice === "start_bridge_familiar") {
+    keys.push("familiarMinutes");
+    if (!("familiarMinutes" in value) || !isFamiliarLongMinutes(value.familiarMinutes)) return false;
+  }
   if (!fields(value, keys)) return false;
   return Array.isArray(value.results) && value.results.length === 3 &&
     Array.from<unknown>(value.results).every((item) =>
@@ -62,7 +68,7 @@ export function isBaseWeekCheckAction(value: unknown): value is BaseWeekCheckAct
       outcomes.some((outcome) => outcome === item.outcome)) &&
     (value.safety === "clear" || value.safety === "concern" || value.safety === "unknown") &&
     (value.repeatable === null || typeof value.repeatable === "boolean") &&
-    (value.choice === "repeat" || value.choice === "build" || value.choice === "ease" || isBridgeChoice(value.choice) ||
+    (value.choice === "resume" || value.choice === "repeat" || value.choice === "build" || value.choice === "ease" || isBridgeChoice(value.choice) ||
       (isSecondDayChoice(value.choice) && (value.choice !== "build_second" || isWeekday(value.secondDay))));
 }
 
@@ -75,6 +81,17 @@ export function returnBaseOpening(saved: Pick<SavedReturnWeek, "mode" | "week">)
       date, day, minutes, usualMinutes: 20, longer: minutes === 22,
     })),
   };
+}
+
+export function missedBaseCheckWindow(week: BaseWeekOpening, today: DateOnly) {
+  return Date.parse(today) - Date.parse(week.workouts[0].date) > 7 * 86_400_000;
+}
+
+// Return blocks may start midweek. Keep the original offset from the first outing
+// even when an approved restart leaves a gap between dated blocks.
+export function baseCalendarStart(start: DateOnly, original: BaseWeekOpening, current: BaseWeekOpening) {
+  const elapsed = Date.parse(current.workouts[0].date) - Date.parse(original.workouts[0].date);
+  return addDays(start, elapsed / 86_400_000);
 }
 
 export function baseWeekEvidenceHold(
@@ -96,12 +113,12 @@ export function baseWeekEvidenceHold(
   const { workouts } = opening;
   if (today < workouts[2].date) return "Check in on or after the last scheduled outing.";
   if (workouts[2].date > "9999-12-24") return "These dates leave too little room for another week.";
-  if (today > addDays(workouts[0].date, 7)) {
-    return "The following week has already started. Review your more recent outings in Runner Setup.";
+  if (missedBaseCheckWindow(opening, today) !== (action.choice === "resume")) {
+    return "Review the next available dates before scheduling another base week.";
   }
   if (action.results.some(row => row.outcome === "changed_rhythm")) {
     if (opening.mode.kind !== "run_walk") return "Review the outcomes for your continuous runs.";
-    if (action.choice !== "repeat" && action.choice !== "return_bridge_familiar") {
+    if (action.choice !== "repeat" && action.choice !== "return_bridge_familiar" && action.choice !== "resume") {
       return "Your full outings count. Repeat your usual intervals comfortably before adding time.";
     }
   }
@@ -123,6 +140,19 @@ export function evaluateBaseWeekCheck(
 ): CheckDecision {
   const issue = baseWeekEvidenceHold(opening, action, today);
   if (issue) return hold(issue);
+  if (action.choice === "resume") {
+    const comfortable = action.results.filter(row => row.outcome === "comfortable" || row.outcome === "changed_rhythm");
+    const travel = action.results.filter(row => row.outcome === "travel_miss");
+    if (comfortable.length < 2 || comfortable.length + travel.length !== 3 || !action.repeatable) {
+      return hold("Check your recent training and recovery before repeating these outings.");
+    }
+    if (today > "9999-12-18") return hold("These dates leave too little room for another week.");
+    const longer = opening.workouts.find(run => run.longer)!;
+    const missed = opening.workouts.find(run => run.date === travel[0]?.date);
+    // A missed extension isn't evidence for repeating that higher target.
+    const nextMinutes = familiarLongerMinutes ?? (missed?.longer ? longer.usualMinutes : longer.minutes);
+    return previewBaseWeek(opening, action, today, longer.day, Math.min(longer.minutes, nextMinutes));
+  }
   if (isSecondDayChoice(action.choice) || isBridgeChoice(action.choice)) {
     return hold("Review your base-building progress before changing a second day.");
   }
@@ -175,8 +205,11 @@ export function previewBaseWeek(
   opening: BaseWeekOpening, action: BaseWeekCheckAction, today: DateOnly, day: Weekday, minutes: number,
 ): CheckDecision {
   if (minutes > 1_440) return hold("The chosen outing already fills the available day.");
+  const offset = action.choice === "resume"
+    ? 7 * Math.ceil((Date.parse(today) - Date.parse(opening.workouts[0].date)) / (7 * 86_400_000))
+    : 7;
   const dated = opening.workouts.map((run) => ({
-    ...run, date: addDays(run.date, 7), minutes: run.day === day ? minutes : run.minutes,
+    ...run, date: addDays(run.date, offset), minutes: run.day === day ? minutes : run.minutes,
   }));
   return {
     kind: "preview",

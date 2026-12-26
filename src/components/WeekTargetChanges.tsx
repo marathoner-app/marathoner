@@ -1,3 +1,4 @@
+import { formatTrainingMinutes } from "./elapsedDuration";
 import type { DateOnly } from "../domain/training/dates";
 import type { Weekday } from "../domain/training/types";
 
@@ -9,14 +10,14 @@ export default function WeekTargetChanges({ before, after }: { before: readonly 
   if (!changed.length && !removed.length) return <div className="check-change">
     <p><strong>Same days and minutes next week.</strong></p>
     <ul className="check-dates" aria-label="Next week’s outings">{after.map(run => <li key={run.date}>
-      <time dateTime={run.date}>{format.format(new Date(run.date + "T12:00:00Z"))}</time> <strong>{run.minutes} min</strong>
+      <time dateTime={run.date}>{format.format(new Date(run.date + "T12:00:00Z"))}</time> <strong>{formatTrainingMinutes(run.minutes)} min</strong>
     </li>)}</ul>
   </div>;
   return <ul className="check-dates" aria-label="What changes next week">
     {changed.map(next => {
       const previous = before.find(run => run.day === next.day);
       return <li key={next.date}><time dateTime={next.date}>{format.format(new Date(next.date + "T12:00:00Z"))}</time>
-        {" · "}{previous ? previous.minutes + " → " : "New outing · "}<strong>{next.minutes} min</strong></li>;
+        {" · "}{previous ? formatTrainingMinutes(previous.minutes) + " → " : "New outing · "}<strong>{formatTrainingMinutes(next.minutes)} min</strong></li>;
     })}
     {removed.map(run => <li key={run.date}>{run.day} · No outing next week</li>)}
   </ul>;

@@ -73,6 +73,13 @@ export function evaluateBridgeCheck(
     }
     if (choice === "repeat") return previewBaseWeek(week, action, today, day, outing.minutes);
   }
+  if (choice === "start_bridge_familiar") {
+    if (cycle || exceptions.length || !action.familiarMinutes || week.workouts.some(run =>
+      run.minutes < (run.longer ? COMPLETION_LONG_MINUTES : SECOND_DAY_TARGET_MINUTES))) {
+      return { kind: "hold", reason: "Confirm both easy outings and a comfortable hour before choosing a lighter week." };
+    }
+    return previewBaseWeek(week, action, today, day, action.familiarMinutes);
+  }
   if (choice === "return_bridge_familiar") {
     if (cycle?.phase !== "long") return { kind: "hold", reason: "Review your scheduled longer outing first." };
     if (exceptions.some(({ date, outcome }) => date !== outing.date || (outcome !== "travel_miss" && outcome !== "difficult"))) {
@@ -140,6 +147,13 @@ export function nextBridgeLongCycle(
   scheduledChoice: BaseWeekCheckAction["choice"] | undefined,
 ): BridgeLongCycle | null {
   const longer = reviewed.workouts.find((run) => run.longer)!;
+  if (check.action.choice === "start_bridge_familiar") {
+    return { phase: "familiar", familiarMinutes: check.action.familiarMinutes!,
+      lastComfortableLongMinutes: COMPLETION_LONG_MINUTES, lastLongOutcome: "comfortable" };
+  }
+  if (check.action.choice === "resume") {
+    return cycle ? { ...cycle, phase: "familiar", lastLongOutcome: null } : null;
+  }
   if (!cycle) {
     if (check.action.choice !== "build_bridge_long") return null;
     return { phase: "long", familiarMinutes: longer.minutes, lastComfortableLongMinutes: longer.minutes, lastLongOutcome: null };
