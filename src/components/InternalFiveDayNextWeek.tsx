@@ -1,10 +1,11 @@
+import { CheckProgress, QuickAnswer } from "./CheckControls";
 import { assessmentLabels } from "../domain/training/workoutOutcome";
 import { OptionalRunChoices, OptionalSummary } from "./FiveDayOptionalRuns";
 import { optionalConflicts, type OptionalDays } from "../domain/training/fiveDayOptional";
 import { addDays } from "../domain/training/rehearsalWeekCalendar";
 import { useTrainingCheck } from "./trainingCheckContext";
 import type { DateOnly } from "../domain/training/dates";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   elapsedFiveDayFollowup, evaluateFiveDayNextWeek, initialFiveDayNextWeekAnswers, type FiveDayNextWeekAnswers,
   type FiveDayNextWeekChoice, type FiveDayNextWeekPreview,
@@ -88,6 +89,11 @@ export default function InternalFiveDayNextWeek({ previousRevision, allowOptiona
   const [skipDrafts, setSkipDrafts] = useState<Record<string, SkipDraft>>({});
   const [previewEvidence, setPreviewEvidence] = useState<FiveDayWeekEvidenceSnapshot | null>(null);
   const preview = previewEvidence === evidence;
+  const result = useRef<HTMLHeadingElement>(null);
+  const edit = useRef<HTMLLegendElement>(null);
+  useEffect(() => {
+    if (direct && preview && !comparing) result.current?.focus();
+  }, [preview, direct, comparing]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
@@ -143,8 +149,18 @@ export default function InternalFiveDayNextWeek({ previousRevision, allowOptiona
     <button type="button" onClick={() => setComparing(false)}>Back to next week</button>
     {raceReview(answers)}
   </>;
-  return <fieldset disabled={busy || editingOuting}>
-    <legend>Decide next week</legend>
+  const deciding = direct && preview && check.repeat && !conflicts.length;
+  return <>
+    <fieldset disabled={busy || editingOuting} hidden={Boolean(deciding)}>
+    <legend ref={edit} tabIndex={-1}>Decide next week</legend>
+    {direct ? <>
+      <QuickAnswer label="How did the week feel?" value={answers.weekFeel ?? ""}
+        choices={[["comfortable", "Comfortable"], ["hard", "Unusually hard"]] as const}
+        change={weekFeel => answer({ weekFeel })} />
+      <QuickAnswer label="Could you repeat these five days?" value={String(answers.wouldRepeat)}
+        choices={[["true", "Yes"], ["false", "No"]]}
+        change={value => answer({ wouldRepeat: value === "true" })} />
+    </> : <>
     <label>How did the week feel?
       <select value={answers.weekFeel ?? ""} onChange={e => answer({ weekFeel: e.target.value === "comfortable" ? "comfortable" : e.target.value === "hard" ? "hard" : null })}>
         <option value="">Choose an answer</option><option value="comfortable">Comfortable</option><option value="hard">Unusually hard</option>
@@ -153,6 +169,7 @@ export default function InternalFiveDayNextWeek({ previousRevision, allowOptiona
       <select value={answers.wouldRepeat === null ? "" : String(answers.wouldRepeat)} onChange={e => answer({ wouldRepeat: e.target.value === "" ? null : e.target.value === "true" })}>
         <option value="">Choose an answer</option><option value="true">Yes</option><option value="false">No</option>
       </select></label>
+    </>}
     {missed.map(day => {
       const draft = skipDrafts[day.date];
       const name = titleCase(day.day);
@@ -160,10 +177,11 @@ export default function InternalFiveDayNextWeek({ previousRevision, allowOptiona
         <select value={draft?.reason ?? ""} onChange={e => describeSkip(day.date, { reason: Object.keys(skipReasons).find((k): k is SkipReason => k === e.target.value) })}>
           <option value="">Choose a reason</option>{Object.entries(skipReasons).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
         </select></label>
-        <label>Does this affect next {name}?
+        {(!direct || draft?.reason) && <label>Does this affect next {name}?
           <select value={draft?.affectsNextWeek?.toString() ?? ""} onChange={e => describeSkip(day.date, { affectsNextWeek: e.target.value === "" ? undefined : e.target.value === "true" })}>
             <option value="">Choose an answer</option><option value="true">Yes</option><option value="false">No</option>
           </select></label>
+        }
       </div>;
     })}
     <label>{missed.length || evidence.plannedWeekMiles === 30 ? "Which weekday has a time limit next week?" : "Which weekday has room for another easy mile?"}
@@ -185,9 +203,11 @@ export default function InternalFiveDayNextWeek({ previousRevision, allowOptiona
         </label>}
     {conflicts.map(message => <p role="status" key={message}>{message}</p>)}
     {check.reasons.length > 0 && <ul>{check.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
-    {!preview && <button type="button" disabled={!check.repeat || !!conflicts.length} onClick={() => setPreviewEvidence(evidence)}>Preview next week</button>}
-    {preview && check.repeat && !conflicts.length && <section aria-label="Next week preview">
-      <h4>Week of {dateText(check.repeat.startDate)}</h4>
+    {!preview && <button className="first-base-primary" type="button" disabled={!check.repeat || !!conflicts.length} onClick={() => setPreviewEvidence(evidence)}>Preview next week</button>}
+    </fieldset>
+    {preview && check.repeat && !conflicts.length && <fieldset disabled={busy || editingOuting}>
+      <section className="check-decision" aria-label="Next week preview">
+      <h4 ref={result} tabIndex={-1}>Week of {dateText(check.repeat.startDate)}</h4>
       <p>Current schedule {check.repeat.previousTotalMiles} mi{paceLabel(check.repeat)}</p>
       {missed.length > 0 && <p>
         Skipped this week · {missed.map(day => dateText(day.date)).join(", ")}.
@@ -199,11 +219,14 @@ export default function InternalFiveDayNextWeek({ previousRevision, allowOptiona
       }) : missed.length === 0 && <p>Repeat the same distances on your usual days.</p>}
       <OptionalSummary start={start} selection={optionalDays} required={check.repeat.totalMiles} increase={check.increase?.totalMiles} />
       <details open={!direct}><summary>Compare the full week</summary><Schedule repeat={check.repeat} increase={check.increase} /></details>
-      {canCompare && <button type="button" onClick={() => setComparing(true)}>Compare a marathon date</button>}
-      <button type="button" onClick={() => setPreviewEvidence(null)}>Cancel next week preview</button>
       <button type="button" onClick={() => void accept("repeat")}>Repeat the {check.repeat.totalMiles}-mile week</button>
       {check.increase && <button type="button" onClick={() => void accept("increase")}>Accept the {check.increase.totalMiles}-mile week</button>}
-    </section>}
-    {busy && <p role="status">Saving the next week…</p>}
-  </fieldset>;
+      {canCompare && <button type="button" onClick={() => setComparing(true)}>Compare a marathon date</button>}
+      <button type="button" className="check-edit" onClick={() => {
+        setPreviewEvidence(null);
+        if (direct) requestAnimationFrame(() => edit.current?.focus());
+      }}>{direct ? "Edit answers" : "Cancel next week preview"}</button>
+      </section></fieldset>}
+    {busy && <CheckProgress>Saving the next week…</CheckProgress>}
+  </>;
 }

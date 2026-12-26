@@ -1,3 +1,4 @@
+import { MinuteOption } from "./CheckControls";
 import { useTrainingCheck } from "./trainingCheckContext";
 import { formatTrainingMinutes } from "../domain/training/trainingMinutes";
 import { useEffect, useId, useRef, useState } from "react";
@@ -52,7 +53,8 @@ interface SaveProps {
 function NextOutingChoice({ comparison, revision, client, onSaved, reload }: SaveProps & {
   comparison: Extract<RemainingCalendarComparison, { status: "ready" }>; revision: number;
 }) {
-  const [open, setOpen] = useState(false);
+  const direct = useTrainingCheck();
+  const [open, setOpen] = useState(Boolean(direct));
   const [minutes, setMinutes] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -69,7 +71,7 @@ function NextOutingChoice({ comparison, revision, client, onSaved, reload }: Sav
   // Repeating this outing leaves one fewer date to take the remaining steps.
   const repeatPeak = comparison.slots.at(-2)?.stepMinutes ?? repeat;
   useEffect(() => {
-    if (open) firstChoice.current?.focus();
+    if (open && restoreFocus.current) firstChoice.current?.focus();
     else if (restoreFocus.current) { trigger.current?.focus(); restoreFocus.current = false; }
   }, [open]);
 
@@ -89,11 +91,29 @@ function NextOutingChoice({ comparison, revision, client, onSaved, reload }: Sav
     }
   }
 
-  if (!open) return <button ref={trigger} type="button" aria-expanded={false} onClick={() => setOpen(true)}>Review next longer outing</button>;
+  if (!open) return <button ref={trigger} type="button" aria-expanded={false} onClick={() => { restoreFocus.current = true; setOpen(true); }}>Review next longer outing</button>;
   return <div>
     <fieldset disabled={saving || failed}>
       <legend>Choose only the outing on {displayCalendarDate(next.date)}</legend>
       <p>If your recovery has changed, update your weekly report first.</p>
+      {direct ? <>
+        <div className="check-pair">
+          {([["Repeat", repeat, holdTotal, repeatPeak], ["Try", next.stepMinutes, next.stepWeekTotal, last.stepMinutes]] as const).map(([label, duration, total, peak]) =>
+            <label key={label} className="check-pick">
+              <input ref={label === "Repeat" ? firstChoice : undefined} type="radio" name={id}
+                aria-label={label + " " + duration + " minutes"} aria-describedby={id + label} checked={minutes === duration}
+                onChange={() => setMinutes(duration)} />
+              <MinuteOption label={label} minutes={duration} total={total} scale={next.originalMinutes} />
+              <small id={id + label}>Possible peak {peak} min · {comparison.peakMinutes - peak} min short</small>
+            </label>)}
+        </div>
+        <p>Both options fall short of the {comparison.peakMinutes}-minute peak. Only this date changes.</p>
+        <details><summary>How the totals work</summary>
+          <p>{ordinary.map(run => displayDay(run.day) + " " + displayOutingDuration(run.minutes)).join(" · ")}. Both stay in place.
+            {next.measured && " This is still a measured outing."}</p>
+          <p>The peak on {displayCalendarDate(last.date)} assumes you recover comfortably and take one step on each later longer day.</p>
+        </details>
+      </> : <>
       <p>Current target {next.originalMinutes} minutes · Week {next.week} total {next.originalWeekTotal} minutes.</p>
       <p>{ordinary.map(run => `${displayDay(run.day)} ${displayOutingDuration(run.minutes)}`).join(" · ")}. Both other outings stay in place.
         {next.measured && " The longer outing stays a measured outing."}</p>
@@ -108,8 +128,9 @@ function NextOutingChoice({ comparison, revision, client, onSaved, reload }: Sav
       <small id={id + "-step"}>{next.stepWeekTotal} minutes for week {next.week}. Possible peak {last.stepMinutes} minutes,
         {" "}{comparison.peakMinutes - last.stepMinutes} minutes below the original peak.</small>
       <p>Saving changes one dated target. Later weeks, taper and race stay as scheduled.</p>
+      </>}
       <div className="first-base-actions">
-        <button type="button" disabled={minutes === null} onClick={() => void save()}>Save this outing</button>
+        <button type="button" className="first-base-primary" disabled={minutes === null} onClick={() => void save()}>{direct && minutes ? "Save " + minutes + " min" : "Save this outing"}</button>
         <button type="button" onClick={() => { restoreFocus.current = true; setOpen(false); setMinutes(null); }}>Cancel</button>
       </div>
     </fieldset>
@@ -121,6 +142,7 @@ function NextOutingChoice({ comparison, revision, client, onSaved, reload }: Sav
 export default function ThreeDayRemainingCalendar({ accepted, state, today, client, onSaved, reload }: SaveProps & {
   accepted: SavedThreeDayCalendar; state: ThreeDayTrainingState; today: DateOnly;
 }) {
+  const direct = useTrainingCheck();
   const focusReceipt = useRef(false);
   const receiptHeading = useRef<HTMLHeadingElement>(null);
   const comparison = compareThreeDayRemainingCalendar(accepted.input, state, today);
@@ -140,6 +162,12 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
     <p>{displayCalendarDate(selected.date)} · {selected.minutes} minutes · Week {selectedWeek.week} total {selectedWeek.totalMinutes} minutes.</p>
     <p>This approval changed only that outing. Your weekly report records what you actually completed.</p>
   </>;
+  if (direct && comparison.status === "terminal" && today < comparison.raceDate && today >= comparison.taperStart) return <details>
+    <summary>Final long run and race timing</summary>
+    <FinalOuting outing={comparison.finalOuting} />
+    <CalendarDates taper={comparison.taperStart} race={comparison.raceDate} today={today} />
+    <p>The calendar alone cannot establish readiness to race or predict a finish.</p>
+  </details>;
   if (comparison.status === "terminal") return <section aria-label={heading}>
     <h4>{heading}</h4>
     {receipt || <p>You selected {selected.minutes} minutes for {displayCalendarDate(selected.date)}.</p>}
@@ -153,6 +181,19 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
     const next = comparison.nextOriginal;
     const taper = state.calendar.weeks.find(w => w.phase === "taper")?.startDate;
     const race = state.calendar.weeks.find(w => w.phase === "race")?.workouts.find(run => run.role === "race")?.date;
+    if (direct) return <section aria-label={heading}>
+      {laterChoice && selectedWeek && <div className="check-change" role="status">
+        <span className="check-kicker">Calendar updated · Week {selectedWeek.week}</span>
+        <h5 ref={receiptHeading} tabIndex={-1} className="check-headline">{selected.minutes} min · {displayCalendarDate(selected.date)}</h5>
+        <small>{selectedWeek.totalMinutes} min that week. Only this outing changed.</small>
+      </div>}
+      <p>{comparison.reason.replace(/\b\d{4}-\d{2}-\d{2}\b/g, displayCalendarDate)}</p>
+      {next && <details><summary>What comes next?</summary>
+        <p>{displayCalendarDate(next.date)} · {next.minutes} min in your original plan. Review this after recovery.</p>
+        {taper && race && <CalendarDates taper={taper} race={race} today={today} />}
+        <p>You can revisit your familiar week or compare a later race after a comfortable longer outing and a recovered lighter week.</p>
+      </details>}
+    </section>;
     return <section aria-label={heading}>
       <h4>{heading}</h4>
       {receipt || <p>You selected {selected.minutes} minutes for {displayCalendarDate(selected.date)}.</p>}
@@ -179,8 +220,7 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
   const next = slots[0];
   const last = slots[slots.length - 1];
 
-  return <section aria-label={heading}>
-    <h4>{heading}</h4>
+  const context = <>
     {receipt}
     <p>You reported {confirmed.minutes} minutes comfortably on {displayCalendarDate(confirmed.date)}.
       Your familiar {formatTrainingMinutes(familiar.minutes)}-minute outing was on {displayCalendarDate(familiar.date)},
@@ -191,9 +231,18 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
       From {displayCalendarDate(today)}, that is {comparison.daysToTaper} days to taper and {comparison.daysToRace} days
       to your race on {displayCalendarDate(comparison.raceDate)}.</p>
 
+  </>;
+  return <section aria-label={heading}>
+    {direct ? <>
+      <div className="check-kicker">Week {next.week} · {slots.length} longer {slots.length === 1 ? "outing" : "outings"} left</div>
+      <h4 className="check-headline">Choose your next long run</h4>
+      <p>{next.originalMinutes} min scheduled · Last comfortable run {confirmed.minutes} min</p>
+    </> : <><h4>{heading}</h4>{context}</>}
     <NextOutingChoice key={`${accepted.revision}-${today}`} comparison={comparison} revision={accepted.revision} client={client}
       onSaved={saved => { focusReceipt.current = true; onSaved(saved); }} reload={reload} />
 
+    {direct && <details><summary>Why these two options?</summary>{context}</details>}
+    <details open={!direct}><summary>Compare each longer outing</summary>
     <table className="base-week-comparison three-day-opening">
       <caption>Longer outings before taper</caption>
       <thead><tr><th scope="col">Week and date</th><th scope="col">Original plan</th><th scope="col">One step at a time</th></tr></thead>
@@ -202,7 +251,7 @@ export default function ThreeDayRemainingCalendar({ accepted, state, today, clie
         <td>{slot.originalMinutes} min<small>{slot.originalWeekTotal} min that week</small></td>
         <td>{slot.stepMinutes} min<small>{slot.stepWeekTotal} min that week</small></td>
       </tr>)}</tbody>
-    </table>
+    </table></details>
     <p>The comparison uses the next duration from the original plan on each longer day, assuming every
       intervening week goes comfortably and you choose each increase. On {displayCalendarDate(last.date)} that would reach {last.stepMinutes} minutes,
       compared with the original {comparison.peakMinutes}-minute peak. The full build to {comparison.peakMinutes} minutes

@@ -1,3 +1,4 @@
+import { CheckProgress, QuickAnswer } from "./CheckControls";
 import { useTrainingCheck } from "./trainingCheckContext";
 import { PublishWeekContext } from "../training/usePublishedWeek";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -51,16 +52,19 @@ const safetyChoices = [
 ] as const;
 
 function Answer<T extends string>({
+  quick = false,
   label,
   value,
   choices,
   change,
 }: {
+  quick?: boolean;
   label: string;
   value: string;
   choices: readonly (readonly [T, string])[];
   change: (value: T | "") => void;
 }) {
+  if (quick) return <QuickAnswer label={label} value={value} choices={choices} change={change} />;
   return (
     <label>
       {label}
@@ -111,10 +115,22 @@ function Schedule({ week }: { week: SavedLearnToRun["week"] }) {
 
 type RunnerStartingPoint = Pick<UserProfile, "experienceLevel" | "availableTrainingDays">;
 
+function spacedDays(available: readonly Weekday[]) {
+  for (const [i, first] of available.entries()) {
+    for (let j = i + 1; j < available.length; j++) {
+      for (const last of available.slice(j + 1)) {
+        const trio = [first, available[j], last];
+        if (hasSpacedRunningDays(trio)) return trio;
+      }
+    }
+  }
+  return [];
+}
+
 function Intake({ profile, onReview }: { profile?: RunnerStartingPoint | null; onReview: (action: LearnToRunAction) => void }) {
   const available = profile?.availableTrainingDays ?? [];
   const [selected, setSelected] = useState<readonly Weekday[]>(() =>
-    hasSpacedRunningDays(available) ? available : [],
+    spacedDays(available),
   );
   const [recent, setRecent] = useState<LearnToRunStart["startingPoint"] | "">(() => {
     switch (profile?.experienceLevel) {
@@ -366,7 +382,7 @@ function CheckIn({
       {attempted && (
         <>
           <Answer
-            label="How did the outings feel overall?"
+            quick={Boolean(evidence)} label="How did the outings feel overall?"
             value={feeling}
             change={setFeeling}
             choices={[
@@ -376,7 +392,7 @@ function CheckIn({
             ]}
           />
           <Answer
-            label={
+            quick={Boolean(evidence)} label={
               completion === "incomplete"
                 ? "Could you comfortably repeat all three outings at their full planned duration?"
                 : "Could you comfortably repeat that week?"
@@ -388,7 +404,7 @@ function CheckIn({
         </>
       )}
       <Answer
-        label="Any unusual pain or concerning symptoms now?"
+        quick={Boolean(evidence)} label="Any unusual pain or concerning symptoms now?"
         value={safety}
         choices={safetyChoices}
         change={setSafety}
@@ -670,6 +686,7 @@ export default function LearnToRunRehearsal({ today, client, profile, activePlan
           )}
         </div>
       )}
+      {saving && <CheckProgress>Saving your week…</CheckProgress>}
       {preview && (
         <section aria-label="Run/walk week preview">
           <h2 tabIndex={-1} ref={previewHeading}>

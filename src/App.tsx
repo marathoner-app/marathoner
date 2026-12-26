@@ -11,6 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import Title from "./components/Title";
+import { dateOnlyInTimeZone } from "./domain/training/dates";
+import type { PlannedWorkout } from "./domain/training";
 import Calendar from "./components/Calendar";
 import PublicLandingPage from "./components/PublicLandingPage";
 import NativeSignedOutEntry from "./components/NativeSignedOutEntry";
@@ -40,6 +42,7 @@ import {
   type GeneratedPlanResultV1,
   type UserId,
 } from "./domain/training";
+import StartingWeekFit from "./components/StartingWeekFit";
 import NextWorkoutSummary from "./components/NextWorkoutSummary";
 import RecommendationDecisionSurface from "./components/RecommendationDecisionSurface";
 import ClosedBetaAdaptationSurface from "./components/ClosedBetaAdaptationSurface";
@@ -494,6 +497,11 @@ function App() {
             unresolvedCommandId={unresolvedDeletionCommandId}
             onAccepted={acceptDeletion}
             onClose={closeAccountSettings}
+            onReviewImport={(outings, index) => {
+              const { date } = outings[index];
+              setAccountSettingsOpen(false);
+              openSection("track", { kind: "history", date, outings, index });
+            }}
             onUnresolvedCommandChange={setUnresolvedDeletionCommandId}
           />
         )}
@@ -526,8 +534,8 @@ type AuthenticatedExperienceProps = {
 function AuthenticatedExperience(props: AuthenticatedExperienceProps) {
   if (!RunnerTrainingWeeks || (pairedTestFlight && !isTestFlightRunnerAccount(props.ownerId))) return <TrainingScreens {...props} />;
   return <Suspense fallback={<SignedInStartupScreen />}>
-    <RunnerTrainingWeeks ownerId={props.ownerId} surface={props.activeSection === "plan" ? "plan" : "home"}>
-      {(panel, weekUpdate, fiveDayReviewAvailable) => <TrainingScreens fiveDayReviewAvailable={fiveDayReviewAvailable} {...props} fiveDayWeek={panel} weekUpdate={weekUpdate} />}
+    <RunnerTrainingWeeks key={props.ownerId} ownerId={props.ownerId} surface={props.activeSection === "plan" ? "plan" : "home"}>
+      {(panel, weekUpdate, fiveDayReviewAvailable, receipt) => <TrainingScreens receipt={receipt} fiveDayReviewAvailable={fiveDayReviewAvailable} {...props} fiveDayWeek={panel} weekUpdate={weekUpdate} />}
     </RunnerTrainingWeeks>
   </Suspense>;
 }
@@ -535,6 +543,7 @@ function AuthenticatedExperience(props: AuthenticatedExperienceProps) {
 function TrainingScreens({
   fiveDayWeek,
   fiveDayReviewAvailable,
+  receipt,
   weekUpdate = null,
   ownerId,
   activeSection,
@@ -545,12 +554,16 @@ function TrainingScreens({
   onOpenSection,
   onSelectHome,
   onRegisterHomeTrigger,
-}: AuthenticatedExperienceProps & { fiveDayWeek?: ReactNode; fiveDayReviewAvailable?: boolean; weekUpdate?: WeekUpdate }) {
+}: AuthenticatedExperienceProps & { fiveDayWeek?: ReactNode; fiveDayReviewAvailable?: boolean; weekUpdate?: WeekUpdate; receipt?: string }) {
   const training = useTrainingData();
   const closedBetaMethodologyManifest =
     getClosedBetaProvisionalMethodologyManifest();
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [onboardingDeferred, setOnboardingDeferred] = useState(false);
+  const [requestedWorkout, setRequestedWorkout] = useState<PlannedWorkout | null>(null);
+  useEffect(() => {
+    if (activeSection !== "plan") setRequestedWorkout(null);
+  }, [activeSection]);
   const [firstWeekRequested, setFirstWeekRequested] = useState(false);
   const [sessionDraftPlan, setSessionDraftPlan] =
     useState<GeneratedPlanResultV1 | null>(null);
@@ -589,6 +602,9 @@ function TrainingScreens({
           ),
     [planSurfaceData, training.profile],
   );
+  const unmatchedStart = foundingBeta && onboardingComplete && training.profile && !training.profile.targetRace &&
+    !planSurfaceData.activePlan &&
+    !runnerReviewPath(training.profile, null, false, false, false, true);
   const latestRun = useMemo(
     () =>
       [...training.runs].sort((left, right) =>
@@ -775,6 +791,40 @@ function TrainingScreens({
     </div>
   ) : null;
 
+  const reviewFirst = foundingBeta && !weekUpdate && planSurfaceData.activePlan !== null && !nextWorkout;
+  const overview = !activeSection && (weekUpdate || (hasReadableTraining && showExistingHomeBehindOnboarding)) && (
+    <div className="home-training-overview">
+    {InternalSessionPlanNotice && sessionPlanProjection && (
+      <Suspense fallback={null}>
+        <InternalSessionPlanNotice
+          surface="home"
+          isAdapted={isSessionAdaptationActive}
+        />
+      </Suspense>
+    )}
+    {receipt && <p role="status">{receipt}</p>}
+    {unmatchedStart && !weekUpdate ? <section className="next-workout-summary empty">
+      <h2>Your starting point is saved</h2>
+      <p>Compare your available days with the starting schedule in Plan.</p>
+      <button type="button" onClick={() => onOpenSection("plan")}>Compare schedule</button>
+    </section> : <NextWorkoutSummary
+      explainWorkout={explainWorkout}
+      weekUpdate={weekUpdate}
+      onRefreshCalendar={calendarDelayed ? () => void training.reload() : undefined}
+      plan={planSurfaceData.activePlan}
+      workout={nextWorkout}
+      optionalRuns={training.profile ? selectUpcomingOptionalRuns(
+        planSurfaceData.activePlan, planSurfaceData.workouts, training.profile.timeZone,
+      ) : []}
+      distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
+      onOpenPlan={() => {
+        setRequestedWorkout(nextWorkout);
+        onOpenSection("plan");
+      }}
+    />}
+    </div>
+  );
+
   return (
     <>
       {!experienceReady && (
@@ -840,30 +890,7 @@ function TrainingScreens({
 
         {!onboardingComplete && runnerProfileEntry}
 
-        {!activeSection && (weekUpdate || (hasReadableTraining && showExistingHomeBehindOnboarding)) && (
-          <div className="home-training-overview">
-          {InternalSessionPlanNotice && sessionPlanProjection && (
-            <Suspense fallback={null}>
-              <InternalSessionPlanNotice
-                surface="home"
-                isAdapted={isSessionAdaptationActive}
-              />
-            </Suspense>
-          )}
-          <NextWorkoutSummary
-            explainWorkout={explainWorkout}
-            weekUpdate={weekUpdate}
-            onRefreshCalendar={calendarDelayed ? () => void training.reload() : undefined}
-            plan={planSurfaceData.activePlan}
-            workout={nextWorkout}
-            optionalRuns={training.profile ? selectUpcomingOptionalRuns(
-              planSurfaceData.activePlan, planSurfaceData.workouts, training.profile.timeZone,
-            ) : []}
-            distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
-            onOpenPlan={() => onOpenSection("plan")}
-          />
-          </div>
-        )}
+        {!reviewFirst && overview}
 
         {secondaryTrainingReady &&
           onboardingComplete &&
@@ -929,6 +956,8 @@ function TrainingScreens({
           </div>
         )}
 
+        {reviewFirst && overview}
+
         {showNavigation && (
           <TrainingSectionNavigation
             activeSection={activeSection}
@@ -968,6 +997,7 @@ function TrainingScreens({
             aria-label={activeSectionDetails.title}
           >
             <SectionContent
+              requestedWorkout={requestedWorkout}
               explainWorkout={explainWorkout}
               fiveDayWeek={fiveDayWeek}
               section={activeSection}
@@ -1029,6 +1059,7 @@ function TrainingScreens({
 }
 
 type SectionContentProps = {
+  requestedWorkout: PlannedWorkout | null;
   explainWorkout?: ExplainWorkout;
   fiveDayWeek?: ReactNode;
   section: Section;
@@ -1043,6 +1074,7 @@ type SectionContentProps = {
 };
 
 function SectionContent({
+  requestedWorkout,
   explainWorkout,
   fiveDayWeek,
   section,
@@ -1138,6 +1170,9 @@ function SectionContent({
                 Review my starting week
               </button>
             </section>
+          ) : planSurfaceData.activePlan === null && foundingBeta && training.profile &&
+              isRunnerProfileOnboardingComplete(training.profile, true) && !training.profile.targetRace ? (
+            <StartingWeekFit profile={training.profile} onEdit={onEditRunnerProfile} />
           ) : planSurfaceData.activePlan === null && PlanProposalBuilder ? (
             <Suspense
               fallback={
@@ -1164,7 +1199,9 @@ function SectionContent({
               runs={training.runs}
               workouts={planSurfaceData.workouts}
               distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
-              initialDate={nextPlanWorkout?.scheduledDate}
+              today={training.profile ? dateOnlyInTimeZone(new Date(), training.profile.timeZone) : undefined}
+              initialWorkout={requestedWorkout}
+              initialDate={requestedWorkout?.scheduledDate ?? nextPlanWorkout?.scheduledDate}
             />
           )}
         </>

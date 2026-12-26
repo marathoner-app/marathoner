@@ -13,6 +13,7 @@ import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { createFirebaseLearnToRunClient } from "../services/firebaseLearnToRunClient";
 import { createFirebaseReturnWeekClient } from "../services/firebaseReturnWeekClient";
 import { createFirebaseTwoDayFoundationClient } from "../services/firebaseTwoDayFoundationClient";
+import { displayCalendarDate } from "./threeDayCalendarLabels";
 import { createThreeDayCalendarClient, marathonTargets, ThreeDayCalendarAccountContext, type ThreeDayCalendarRequest } from "../services/threeDayCalendarClient";
 import { PublishWeekContext } from "../training/usePublishedWeek";
 import { firebaseTrainingWeekTransport, firebaseWeekTransport } from "../services/firebaseWeekTransport";
@@ -100,7 +101,12 @@ function RunnerReview({ personalMarathon, returnRuns, directPath, entryPoint, ow
         ...client, personal: true, futureGoal: <PlanGoal />,
         accept: (...args: Parameters<typeof client.accept>) => publish(() => client.accept(...args), marathonTargets),
         saveCheck: (...args: Parameters<typeof client.saveCheck>) => args[1].kind === "report"
-          ? client.saveCheck(...args) : publish(() => client.saveCheck(...args), marathonTargets),
+          ? client.saveCheck(...args) : publish(() => client.saveCheck(...args), saved => ({
+            ...marathonTargets(saved),
+            confirmation: "targetDate" in args[1]
+              ? displayCalendarDate(args[1].targetDate) + " is now " + args[1].minutes + " min."
+              : "Schedule updated.",
+          })),
       };
     }
     if (active === "return" && !personalReturn) return createThreeDayCalendarClient(ownerId, "returnWeek", deviceZone, returnClient, raceTransport);

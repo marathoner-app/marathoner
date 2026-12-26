@@ -89,7 +89,7 @@ export default function AnalyzeWeekSummary({ progress, distanceUnit, editing }: 
     <div className="progress-heading">
       <h2 id="analyze-summary-heading">Training summary</h2>
       <button type="button" aria-haspopup="dialog" disabled={editing}
-        aria-label="View records" onClick={() => setShowRecords(true)}><span>View </span>records</button>
+        onClick={() => setShowRecords(true)}>See runs</button>
     </div>
     <section className="analyze-summary-group" aria-labelledby="analyze-this-week-heading">
       <div className="progress-period">
@@ -101,7 +101,7 @@ export default function AnalyzeWeekSummary({ progress, distanceUnit, editing }: 
         <div className="analyze-card"><dt>Runs</dt><dd>{current.records.length}</dd></div>
       </dl>
       {current.records.length > 0 && previous.records.length > 0 &&
-        <p className="progress-comparison">Last week · {periodLabel(previous)} · <strong>{formatDistance(previous.distance, distanceUnit)}</strong></p>}
+        <p className="progress-comparison">Same days last week · {periodLabel(previous)} · <strong>{formatDistance(previous.distance, distanceUnit)}</strong></p>}
       {outcomes.length > 0 && <p className="progress-outcomes">Plan · {planCounts(outcomes)}</p>}
     </section>
     {showRecords && <TrainingProgressRecords progress={progress} unit={distanceUnit} onClose={() => setShowRecords(false)} />}

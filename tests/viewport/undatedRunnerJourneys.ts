@@ -17,7 +17,7 @@ export async function checkBeginnerJourney(page: Page) {
     });
   });
   const [today, next] = schedule;
-  await see(page.getByRole("radio", { name: "No race date yet" })).toBeChecked();
+  await see(button("Race date (optional)")).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("radio", { name: "My running has been inconsistent" }).check();
   await page.getByRole("spinbutton", { name: /current week/ }).fill("3");
   await page.getByRole("spinbutton", { name: /days per week/ }).fill("2");
@@ -45,6 +45,13 @@ export async function checkBeginnerJourney(page: Page) {
   const nextRun = page.getByRole("region", { name: "Walk/run", exact: true });
   await see(nextRun.locator("time")).toHaveAttribute("datetime", today.date);
   await see(nextRun).toContainText("15 min");
+  await see(nextRun).toContainText(/90 seconds.*60 seconds/i);
+  await button("View workout").click();
+  const opened = page.getByRole("dialog", { name: "Walk/run" });
+  await see(opened).toContainText(/90 seconds.*60 seconds/i);
+  await opened.getByRole("button", { name: "Close" }).click();
+  await see(page.locator('.plan-day[aria-current="date"]')).toContainText("Today");
+  await see(page.getByRole("navigation", { name: "Training week navigation" })).toHaveCount(0);
   await page.reload();
   await see(nextRun.locator("time")).toHaveAttribute("datetime", today.date);
   await button("Plan").click();
@@ -82,6 +89,7 @@ export async function checkBeginnerJourney(page: Page) {
   await button("Home").click();
   await see(nextRun.locator("time")).toHaveAttribute("datetime", next.date);
   await button("Edit runner profile").click();
+  await button("Race date (optional)").click();
   await see(page.getByRole("radio", {name: "No race date yet"})).toBeChecked();
   await page.getByRole("radio", {name: "I have a date"}).check();
   const race = String(Number(today.date.slice(0, 4)) + 1) + "-10-10";

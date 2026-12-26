@@ -1,3 +1,4 @@
+import { CheckProgress } from "./CheckControls";
 import WeekTargetChanges from "./WeekTargetChanges";
 import { useContext, useEffect, useRef, useState } from "react";
 import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
@@ -482,7 +483,8 @@ export default function FirstBaseWeekRehearsal({ entryPoint, today, client, init
     <section className="first-base-week" aria-label={heading}>
       {!review && !(saved && !editing) && <h2>{heading}</h2>}
       {sessionOnly && <p role="status">Changes here last only for this preview session.</p>}
-      {busy === "load" && <p role="status">Loading your saved week…</p>}
+      {busy === "save" && <CheckProgress>Saving your week…</CheckProgress>}
+      {busy === "load" && <CheckProgress>Loading your saved week…</CheckProgress>}
       {storageError && (
         <div role="alert">
           <p>{storageError}</p>

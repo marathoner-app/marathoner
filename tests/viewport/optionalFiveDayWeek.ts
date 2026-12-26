@@ -62,8 +62,8 @@ export async function checkOptionalFiveDayWeek(page: Page, setup: () => Promise<
     await see(review).toContainText("5/5 prescribed runs completed");
     await see(review).toContainText("34 recorded miles");
     await see(review).toContainText("4 optional miles");
-    await review.getByLabel("How did the week feel?").selectOption("comfortable");
-    await review.getByLabel("Could you repeat these five days?").selectOption("true");
+    await review.getByRole("group", { name: "How did the week feel?" }).getByRole("radio", { name: "Comfortable" }).check();
+    await review.getByRole("group", { name: "Could you repeat these five days?" }).getByRole("radio", { name: "Yes" }).check();
     await options.click();
     await see(page.getByLabel(/Monday, Jan 12/)).not.toBeChecked();
     await page.getByLabel(/Friday, Jan 16/).check();
@@ -89,13 +89,16 @@ export async function checkOptionalFiveDayWeek(page: Page, setup: () => Promise<
       await button("Review my week").click();
       await see(review).toContainText("5/5 prescribed runs completed");
       await see(review).toContainText("30 recorded miles");
-      await review.getByLabel("How did the week feel?").selectOption("comfortable");
-      await review.getByLabel("Could you repeat these five days?").selectOption("true");
+      await review.getByRole("group", { name: "How did the week feel?" }).getByRole("radio", { name: "Comfortable" }).check();
+      await review.getByRole("group", { name: "Could you repeat these five days?" }).getByRole("radio", { name: "Yes" }).check();
       await button("Preview next week").click();
       await button("Repeat the 30-mile week").click();
       await see(home.locator("time")).toHaveAttribute("datetime", "2026-01-20");
       await page.reload();
+      // A cached workout can render behind the startup screen before the live reads settle.
+      await see(home).toBeVisible();
       await see(home.locator("time")).toHaveAttribute("datetime", "2026-01-20");
+      await see(button("Track")).toBeVisible();
     }
   } finally {
     await clock.close();

@@ -1,3 +1,4 @@
+import { CheckProgress } from "./CheckControls";
 import { foundingBeta, pairedTestFlight } from "../training/runnerBuild";
 import { OptionalRunChoices, OptionalSummary } from "./FiveDayOptionalRuns";
 import MinutesAndMiles from "./MinutesAndMiles";
@@ -239,7 +240,7 @@ function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceCl
   if (children && surface === "home" && startingWeek) {
     return children(<section className="first-base-week five-day-account-week" aria-label="Five-day training">
       {startingWeek}
-      {busy && <p role="status">Saving your week…</p>}
+      {busy && <CheckProgress>Saving your week…</CheckProgress>}
     </section>, true);
   }
   const liveWeek = saved?.version === "five-day-training-start@1";
@@ -259,7 +260,7 @@ function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceCl
   const panel = hidePanel ? null : <section className={customerBuild ? "five-day-account-week" : "internal-plan-rehearsal five-day-account-week"} aria-label={(customerBuild || (personal && (!saved || liveWeek))) ? "Five-day training" : "Saved five-day rehearsal"}>
     {(customerBuild || (personal && (!saved || liveWeek))) ? <header><h2>Five-day training</h2></header> : <header><p className="internal-plan-rehearsal-eyebrow">Development account rehearsal · {surface === "home" ? "Home" : "Plan"}</p>
       <h2>Saved five-day rehearsal</h2></header>}
-    {state.status === "loading" && <p role="status">Loading your saved week…</p>}
+    {state.status === "loading" && <CheckProgress>Loading your saved week…</CheckProgress>}
     {state.status === "error" && <>
       <p role="alert">{state.message}</p>
       <button type="button" onClick={reload}>Reload saved week</button>
@@ -294,7 +295,7 @@ function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceCl
         : !customerBuild && surface === "home" ? <Review key={saved.revision} week={saved} busy={busy} onSave={save} />
         : <p>You can compare a change to Wednesday from Home.</p>}
     </>}
-    {busy && <p role="status">Saving your week…</p>}
+    {busy && <CheckProgress>Saving your week…</CheckProgress>}
   </section>;
   return children ? children(panel, state.status !== "ready" || !state.nextWeek || Boolean(raceReview)) : panel;
 }

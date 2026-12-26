@@ -1,3 +1,4 @@
+import { CheckProgress } from "./CheckControls";
 import { useTrainingCheck } from "./trainingCheckContext";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DateOnly } from "../domain/training/dates";
@@ -21,6 +22,7 @@ interface Props<Action, Plan> {
   savedTitle(plan: Plan): string;
   previewTitle(plan: Plan, saved: Plan | null): string;
   form(props: WeekEditorProps<Action, Plan>): ReactNode;
+  nextWeekLabel?: string;
   changes?(before: Plan, after: Plan): ReactNode;
   summary(plan: Plan, preview: boolean): ReactNode;
   nextCheck(plan: Plan): { date: DateOnly; notice: string } | null;
@@ -112,6 +114,7 @@ export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
           {props.form({ saved, review, cancel, onEdit: () => setMessage("") })}
         </div>
       )}
+      {saving && <CheckProgress>Saving your week…</CheckProgress>}
       {message && <p role="status">{message}</p>}
       {preview && (
         <section aria-label={props.previewLabel}>
@@ -130,14 +133,14 @@ export function ReviewedWeekSession<Action, Plan extends { revision: number }>(
               disabled={saving}
               onClick={() => void accept()}
             >
-              {saving ? "Saving…" : props.practiceOnly ? "Save practice week" : "Accept this week"}
+              {saving ? "Saving…" : props.practiceOnly ? "Save practice week" : direct && saved && props.nextWeekLabel ? props.nextWeekLabel : "Accept this week"}
             </button>
             <button type="button" disabled={saving} onClick={() => setPreview(null)}>
               Edit my answers
             </button>
             {saved && (
               <button type="button" disabled={saving} onClick={cancel}>
-                Keep my saved week
+                {direct ? "Leave next week unscheduled" : "Keep my saved week"}
               </button>
             )}
           </div>
@@ -203,7 +206,7 @@ export default function ReviewedWeekRehearsal<Action, Plan extends { revision: n
     };
   }, [attempt, client]);
   if (!load || load.client !== client || load.attempt !== attempt)
-    return <p role="status">Loading your saved week…</p>;
+    return <CheckProgress>Loading your saved week…</CheckProgress>;
   const reload = () => setAttempt((index) => index + 1);
   if (load.failed)
     return <LoadError reload={reload} message="Your saved week could not be loaded." />;

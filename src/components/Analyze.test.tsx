@@ -403,18 +403,18 @@ it("compares the same weekdays without interpreting missing effort or counting a
   expect(week.getByText("Aug 3–6")).toBeVisible();
   expect(week.getByText("4 km")).toBeVisible();
   expect(week.getByText("1")).toBeVisible();
-  expect(week.getByText(/Last week/)).toHaveTextContent("Jul 27–30 · 6 km");
+  expect(week.getByText(/Same days last week/)).toHaveTextContent("Jul 27–30 · 6 km");
   expect(week.queryByText(/comfortable|improved|declined|skipped/i)).not.toBeInTheDocument();
   expect(await screen.findByTestId("weekly-distance-trend")).toHaveTextContent("kilometer:4000");
 
   rerender(view([prior, { ...current, distance: createDistanceMeters(8047) }], "mile"));
   expect(week.getByText("5 mi")).toBeVisible();
-  expect(week.getByText(/Last week/)).toHaveTextContent("3.7 mi");
+  expect(week.getByText(/Same days last week/)).toHaveTextContent("3.7 mi");
   rerender(view([prior]));
-  expect(week.queryByText(/Last week/)).not.toBeInTheDocument();
+  expect(week.queryByText(/Same days last week/)).not.toBeInTheDocument();
   expect(week.getByText("0 km")).toBeVisible();
   rerender(view([]));
-  expect(week.queryByText(/Last week/)).not.toBeInTheDocument();
+  expect(week.queryByText(/Same days last week/)).not.toBeInTheDocument();
   expect(week.getByText("0")).toBeVisible();
   expect(screen.queryByText(/skipped|unconfirmed|improved|declined/i)).not.toBeInTheDocument();
 });

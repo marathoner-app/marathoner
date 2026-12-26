@@ -78,6 +78,7 @@ it("renders a line chart and an accessible exact-value table", () => {
   expect(chart.setOption).toHaveBeenCalledWith(
     expect.objectContaining({
       animation: true,
+      yAxis: expect.objectContaining({ inverse: true }),
       aria: expect.objectContaining({ enabled: true }),
       series: [expect.objectContaining({ data: [540, 525], smooth: false })],
     }),
@@ -172,6 +173,7 @@ it("keeps a missing reading between recorded averages and shows the exact gap", 
   render(<RecentRunPaceTrend points={mixed} distanceUnit="mile" isCarouselCardActive
     showHeartRate onChangeMetric={vi.fn()} />);
   expect(chart.setOption).toHaveBeenCalledWith(expect.objectContaining({
+    yAxis: expect.objectContaining({ inverse: false }),
     series: [expect.objectContaining({ data: [142, "-", 155], connectNulls: false })],
   }), { notMerge: true });
   expect(screen.getByRole("cell", { name: "No reading" })).toBeInTheDocument();
