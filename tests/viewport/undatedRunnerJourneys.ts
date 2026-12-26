@@ -17,7 +17,7 @@ export async function checkBeginnerJourney(page: Page) {
     });
   });
   const [today, next] = schedule;
-  await see(page.getByRole("radio", { name: "No race date yet" })).toBeChecked();
+  await see(button("Race date (optional)")).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("radio", { name: "My running has been inconsistent" }).check();
   await page.getByRole("spinbutton", { name: /current week/ }).fill("3");
   await page.getByRole("spinbutton", { name: /days per week/ }).fill("2");
@@ -82,6 +82,7 @@ export async function checkBeginnerJourney(page: Page) {
   await button("Home").click();
   await see(nextRun.locator("time")).toHaveAttribute("datetime", next.date);
   await button("Edit runner profile").click();
+  await button("Race date (optional)").click();
   await see(page.getByRole("radio", {name: "No race date yet"})).toBeChecked();
   await page.getByRole("radio", {name: "I have a date"}).check();
   const race = String(Number(today.date.slice(0, 4)) + 1) + "-10-10";

@@ -465,3 +465,23 @@
     width: 100%;
   }
 }
+
+.onboarding-card form[hidden] { display: none; }
+.onboarding-optional-toggle {
+  min-height: 44px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  background: var(--app-surface);
+  color: var(--app-ink);
+  font: inherit;
+}
+.onboarding-actions > div { flex-wrap: wrap; }
+
+.onboarding-schedule-note {
+  margin-block: .75rem;
+  padding: 1rem;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: .8rem;
+}
+.onboarding-schedule-note button { color: var(--app-accent); min-height: 44px; font-weight: 600; }

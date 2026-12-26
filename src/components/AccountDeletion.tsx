@@ -1,3 +1,4 @@
+import { containDialogTab } from './containDialogTab'
 import {
   useEffect,
   useRef,
@@ -268,6 +269,7 @@ export function AccountDeletionDialog({
       role="presentation"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !pending) onClose()
+        containDialogTab(event)
       }}
     >
       <section
