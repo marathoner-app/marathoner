@@ -19,6 +19,8 @@ const InternalSavedTrainingCheck = foundingBeta || import.meta.env.MODE === "int
 const SevenDayTraining = foundingBeta || import.meta.env.MODE === "internal-plan-rehearsal"
   ? lazy(() => import("./SevenDayTraining")) : null;
 
+const MarathonResultCheck = lazy(() => import("./MarathonResultCheck"));
+
 const cues = {
   "seven-days": "See your recorded miles and decide whether to repeat your seven days.",
   "two-days": "See how your two outings went and decide whether to repeat the week.",
@@ -64,6 +66,16 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
   const activeMarathon = personalMarathon && (personalPath === "marathon" || personalPath === "five-marathon");
   const ready = training.status === "current" && !training.pendingSources.some(key => ["workouts", "runs", "plans"].includes(key)) && !updating;
   const today = dateOnlyInTimeZone(now, profile.timeZone);
+  const raceDays = scheduling ? 4 : personalPath === "five-marathon" ? 5 : null;
+  if (raceDays && fullCalendar && plan?.targetRaceDate && today >= plan.targetRaceDate) {
+    return <PathwayTrainingCheck title="How did race day go?"
+      copy="Record your result to close this training block." action="Record race result"
+      available={!plan.raceOutcome && ready} reviewKey={plan.id + "/" + plan.targetRaceDate}
+      evidence={{ days: profile.availableTrainingDays ?? [], linkedMinutes }}>
+      <MarathonResultCheck ownerId={ownerId} raceDate={plan.targetRaceDate} days={raceDays}
+        disabled={!ready || !training.canWrite} saved={plan.raceOutcome} />
+    </PathwayTrainingCheck>;
+  }
   function renderReview(review?: { path: "return" | "base" | "marathon" | "five-marathon"; due: DateOnly | undefined }, refresh?: () => void) {
     const practice = activeMarathon ? undefined : review;
     if (practiceOnly && !practice) return null;
@@ -85,7 +97,7 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
           backLabel={practiceOnly ? "Back to Plan" : "Back to Home"} onDismiss={refresh} refreshOnDismiss={adjusting || activeMarathon}
           title={advanceSchedule ? "Does your schedule still fit?" : adjusting ? "How does next week look?" : reviewing ? "How did your week go?" : "Your first training week"}
           copy={advanceSchedule ? "Review an upcoming date before your weekly check-in." : adjusting ? "Review recent effort or adjust a run around your schedule." : practice ? "Practice calendar · " + cues[path] : plan ? cues[path] : "Review a week built around your starting point and the days you can run."}
-          action={reviewing ? "Review my week" : "Review my starting week"} available={due && !updating && (path !== "five-days" || fiveDayReviewAvailable)} reviewKey={path + "/" + (review?.due ?? lastDate ?? "start") + (fourDays ? "/" + (training.activePlanState?.activePlanRevision ?? 0) : "")}
+          action={reviewing ? "Review my week" : "Review my starting week"} available={due && !plan?.raceOutcome && !updating && (path !== "five-days" || fiveDayReviewAvailable)} reviewKey={path + "/" + (review?.due ?? lastDate ?? "start") + (fourDays ? "/" + (training.activePlanState?.activePlanRevision ?? 0) : "")}
           evidence={{ days: profile.availableTrainingDays ?? [], linkedMinutes: practice ? new Map() : linkedMinutes,
             assessments: practice ? undefined : assessments, reviewWeek }}>
           {!advanceSchedule && path !== "marathon" && reviewEnd && reviewWeek?.(reviewEnd)}

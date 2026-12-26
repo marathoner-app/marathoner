@@ -478,3 +478,31 @@ it.each(['finished', 'partial', 'missed'] as const)('persists one %s marathon re
   expect(result.plan).toMatchObject({ revision: 2, input: accepted.plan!.input, mode: accepted.plan!.mode })
   expect(result.plan?.trainingChecks?.[0].action).toEqual(command.mutation.action)
 })
+
+it.each(['finished', 'partial', 'missed'] as const)('publishes one three-day %s without creating a run or editing a workout', async outcome => {
+  const { owner, execute, request, load } = await fixture('firstBaseWeek')
+  const source = 'trainingFirstBaseWeek'
+  const { today, start, race, revision } = await preparePersonalBase(owner, source)
+  const input = { ...request.mutation.input, earliestStartDate: start, raceDate: race }
+  const mutation = { ...request.mutation, input, source, sourceRevision: revision }
+  await execute({ ...request, trainingWeek: true, mutation }, today)
+  const plan = owner.collection('plans').doc(developmentWeekPlanIds.threeDay)
+  const snapshot = async () => (await plan.collection('workouts').get()).docs.map(doc => doc.data())
+  const before = await snapshot()
+  const report = (result: typeof outcome, expectedRevision: number) => ({
+    action: 'save', trainingWeek: true, expectedOwnerId: owner.id, requestId: randomUUID(), expectedRevision,
+    mutation: { version: THREE_DAY_CHECK_VERSION, deviceTimeZone: 'UTC', action: { kind: 'report', report: {
+      week: 20, safety: 'clear', results: evaluateThreeDayCalendar(input).weeks[19].workouts.map(run =>
+        ({ date: run.date, outcome: run.role === 'race' ? result : 'comfortable' })),
+    } } },
+  })
+  const save = report(outcome, 1)
+  await expect(execute(save, addDays(race, -1))).rejects.toThrow()
+  const result = await execute(save, race)
+  expect(await execute(save, race)).toEqual(result)
+  expect(await execute({ ...load, trainingWeek: true }, addDays(race, 1))).toEqual(result)
+  await expect(execute(report(outcome === 'missed' ? 'finished' : 'missed', 2), race)).rejects.toThrow()
+  expect((await plan.get()).get('raceOutcome')).toBe(outcome)
+  expect(await snapshot()).toEqual(before)
+  expect((await owner.collection('runs').get()).empty).toBe(true)
+})

@@ -78,7 +78,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
       <h4 className="check-headline">{race ? "How did race week go?" : "How did your runs go?"}</h4>
       {calendar.mode.kind === "run_walk" && <small>Run {calendar.mode.runSeconds} sec · Walk {calendar.mode.walkSeconds} sec</small>}
     </div>}
-    <fieldset ref={form} className={direct ? "check-outings" : undefined} hidden={Boolean(direct && preview)} disabled={busy}>
+    <fieldset ref={form} className={direct ? "check-outings" : undefined} hidden={Boolean(direct && preview)} disabled={busy || (race && Boolean(saved))}>
       <legend className={direct ? "check-quiet-status" : undefined}>Week {week.week} outings</legend>
       {race ? <p>Record your race result. Walk breaks count in full. This closes the block without starting another plan.</p> :
         !direct && <p>Report each required outing against the minutes on your calendar. An unreported outing stays unknown.</p>}
@@ -148,7 +148,8 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
           <b>{race && row.date === week.workouts[2].date && row.outcome === "partial" ? "Did not finish" :
             race && row.date === week.workouts[2].date && row.outcome === "missed" ? "Did not start" : outcomeLabels[row.outcome]}</b>
         </span>)}</div>}
-      {direct ? <small>{preview.completed} of {week.workouts.filter(run => !run.skipped).length} completed{preview.unknown > 0 && " · " + preview.unknown + " unreported"}
+      {direct ? <small>Reported · {preview.completed} of {week.workouts.filter(run => !run.skipped).length} completed{preview.unknown > 0 && " · " + preview.unknown + " unreported"}
+         {" · "}{week.workouts.filter(run => !run.skipped && logged?.has(run.date)).length} logged in Track
         {matchesSaved && " · Report saved for week " + week.week}</small> : <p><strong>{preview.completed} of {week.workouts.filter(run => !run.skipped).length} required outings completed{report.results.some(row => row.outcome === "changed_rhythm") || race ? "" : " as planned"}.</strong> {preview.unknown} unreported.</p>}
       {race && direct && <p>Walk breaks count in full. Recording the result closes this block.</p>}
       {direct && proposal && target ? <>
@@ -194,7 +195,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
         </ul>
         <p>Either choice changes only the outing on {displayCalendarDate(resumption.date)}.</p>
       </div>)}
-      {!matchesSaved && preview.canSave && <>
+      {!matchesSaved && !(race && saved) && preview.canSave && <>
         <p>{direct ? "Save your answers first. Your calendar stays the same." : "Saving records your answers and leaves every scheduled outing in place."}</p>
         <button type="button" disabled={busy} onClick={() => submit({ kind: "report", report })} className="first-base-primary">Save weekly report</button>
       </>}
@@ -208,7 +209,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
         ))}
       </div>}
       {kept && <p>Your current schedule stays in place. You can revisit the suggestion while the outing is still ahead.</p>}
-      {direct && <button type="button" className="check-edit" disabled={busy} onClick={() => { change(draft); setEditVisits(n => n + 1); }}>Edit answers</button>}
+      {direct && !(race && saved) && <button type="button" className="check-edit" disabled={busy} onClick={() => { change(draft); setEditVisits(n => n + 1); }}>Edit answers</button>}
     </section>}
   </>;
 }

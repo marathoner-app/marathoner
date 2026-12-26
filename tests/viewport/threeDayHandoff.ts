@@ -111,7 +111,7 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
       for (let i = 0; i < 3; i++) await outcomes.nth(i).selectOption(i === 1 ? "changed_rhythm" : "comfortable");
       await check.getByRole("radio", { name: "No concerns" }).check();
       await button("Preview Training Check").click();
-      await see(check).toContainText("3 of 3 completed");
+      await see(check).toContainText("Reported · 3 of 3 completed · 1 logged in Track");
       await button("Save weekly report").click();
       await see(check).toContainText("Weekly report saved");
       await see(button("Apply this change")).toHaveCount(0);
@@ -123,11 +123,15 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
       await check.getByRole("radio", { name: "No concerns" }).check();
       await button("Preview Training Check").click();
       await see(check).toContainText("Walk breaks count in full");
+      await see(check).toContainText("Reported · 3 of 3 completed · 0 logged in Track");
       await button("Save weekly report").click();
       await see(check).toContainText("Training block closed");
       await page.reload();
       await button("Plan").click();
       await see(trainingWeek.locator("option")).toHaveCount(20);
+      await see(trainingWeek).toHaveValue("20");
+      await see(plan).toContainText("0 of 3 logged in Track");
+      await see(plan).toContainText("Reported finish");
       return;
     }
     await clock.set(addDays(start, 5));

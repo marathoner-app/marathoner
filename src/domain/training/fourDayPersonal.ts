@@ -1,3 +1,4 @@
+import { isMarathonOutcome, isRaceResultDecision, type MarathonOutcome, type RaceResultDecision } from "./marathonResult.js";
 import { recentLoad, rhythmEstablished, trackWeeks, validWeeks, weekIssue, type RecentWeek } from "./fourDayHistory.js";
 import type { FourDayOption } from "./fourDayFit.js";
 export { rhythmEstablished } from "./fourDayHistory.js";
@@ -34,6 +35,7 @@ export interface BaseChoice {
   donor: Weekday | null;
 }
 export type PersonalDecision =
+  | RaceResultDecision
   | FourDayHold
   | FourDayDateChange
   | BaseChoice
@@ -44,6 +46,7 @@ export interface PersonalFourDay {
   revision: number;
   base: BaseChoice | null;
   race: SavedFourDayPlan | null;
+  raceOutcome?: MarathonOutcome;
   unavailable?: DateOnly[];
   dateChanges?: FourDayDateChange[];
   holds?: FourDayHold[];
@@ -61,6 +64,7 @@ function validBase(value: unknown): value is BaseChoice {
 
 export function isPersonalDecision(value: unknown): value is PersonalDecision {
   if (!value || typeof value !== "object" || !("kind" in value)) return false;
+  if (isRaceResultDecision(value)) return true;
   if (isFourDayHold(value) || isFourDayDateChange(value)) return true;
   if (value.kind === "apply") return isFourDayMutation(value);
   if (value.kind === "base") return validBase(value);
@@ -115,6 +119,13 @@ export function decodePersonalFourDay(input: unknown): PersonalFourDay {
         !Array.from(holds).every(isFourDayHold)) throw new Error("Invalid recovery history.");
     recoveryCalendar(race, holds, plan.dateChanges);
     plan.holds = holds;
+  }
+  if ("raceOutcome" in input) {
+    if (!race || !isMarathonOutcome(input.raceOutcome) ||
+        race.revision + (plan.holds?.length ?? 0) + (plan.dateChanges?.length ?? 0) >= input.revision) {
+      throw new Error("Invalid race result.");
+    }
+    plan.raceOutcome = input.raceOutcome;
   }
   return plan;
 }

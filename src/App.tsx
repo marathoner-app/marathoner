@@ -1,3 +1,4 @@
+import MarathonResultSummary from "./components/MarathonResultSummary";
 import { workoutPurpose, workoutPurposeAvailable, type ExplainWorkout } from "./domain/guidance/workoutPurpose";
 import type { ClosedBetaGuidanceResult } from "./domain/guidance/closedBetaGuidance";
 import { isTestFlightRunnerAccount } from "./domain/training/testFlightRunnerAccounts";
@@ -803,7 +804,12 @@ function TrainingScreens({
       </Suspense>
     )}
     {receipt && <p role="status">{receipt}</p>}
-    {unmatchedStart && !weekUpdate ? <section className="next-workout-summary empty">
+    {planSurfaceData.activePlan?.raceOutcome
+      ? <MarathonResultSummary plan={planSurfaceData.activePlan} openPlan={() => {
+          setRequestedWorkout(null);
+          onOpenSection("plan");
+        }} />
+      : unmatchedStart && !weekUpdate ? <section className="next-workout-summary empty">
       <h2>Your starting point is saved</h2>
       <p>Compare your available days with the starting schedule in Plan.</p>
       <button type="button" onClick={() => onOpenSection("plan")}>Compare schedule</button>
@@ -1193,6 +1199,8 @@ function SectionContent({
               />
             </Suspense>
           ) : (
+            <>
+            {planSurfaceData.activePlan?.raceOutcome && <MarathonResultSummary plan={planSurfaceData.activePlan} />}
             <Calendar
               explainWorkout={explainWorkout}
               plan={planSurfaceData.activePlan}
@@ -1201,8 +1209,10 @@ function SectionContent({
               distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
               today={training.profile ? dateOnlyInTimeZone(new Date(), training.profile.timeZone) : undefined}
               initialWorkout={requestedWorkout}
-              initialDate={requestedWorkout?.scheduledDate ?? nextPlanWorkout?.scheduledDate}
+              initialDate={requestedWorkout?.scheduledDate ?? nextPlanWorkout?.scheduledDate ??
+                (planSurfaceData.activePlan?.raceOutcome ? planSurfaceData.activePlan.targetRaceDate : undefined)}
             />
+            </>
           )}
         </>
       )}

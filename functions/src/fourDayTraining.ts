@@ -151,8 +151,17 @@ async function applyDateChange(tx: Transaction, owner: DocumentReference, now: D
 
 async function approve(tx: Transaction, owner: DocumentReference, now: Date, previous: PersonalFourDay | null,
   facts: FourDayFacts, decision: PersonalDecision): Promise<PersonalFourDay> {
-  if (facts.hold) stop(facts.hold)
   const revision = (previous?.revision ?? 0) + 1
+  if (previous?.raceOutcome) stop('This training block is closed.')
+  if (decision.kind === 'raceResult') {
+    if (!previous?.race || decision.raceDate !== previous.race.raceDate || facts.today < decision.raceDate) {
+      stop('Record your result on or after race day.')
+    }
+    const store = await openMarathonPlan(tx, owner, now, ids.fourMarathon, ids.fourMarathon)
+    await store.recordResult(decision.raceDate, decision.outcome)
+    return { ...previous, revision, raceOutcome: decision.outcome }
+  }
+  if (facts.hold) stop(facts.hold)
   const base = previous?.base ?? null
   if (decision.kind === 'base') {
     if (previous?.race || (base && decision.start <= base.start)) stop('Reopen your current training week.')

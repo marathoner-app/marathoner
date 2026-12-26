@@ -1,6 +1,6 @@
 import type { DocumentReference, Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
-import { dateOnlyInTimeZone } from '../../src/domain/training/dates.js'
+import { dateOnlyInTimeZone, isDateOnly } from '../../src/domain/training/dates.js'
 import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
 import { readWeekRuns } from './fiveDayWeekEvidence.js'
 import { openMarathonPlan } from './marathonPlanStore.js'
@@ -22,7 +22,7 @@ export async function publishThreeDayCalendar(
   const userId = owner.id
   const baseId = next.source === 'trainingReturnWeek' ? developmentWeekPlanIds.returning : developmentWeekPlanIds.learnToRun
   const expectedId = previous ? planId : baseId
-  const { start, plan, workouts, timestamp, advanceRevision } = await openMarathonPlan(tx, owner, now, planId, expectedId)
+  const { start, plan, workouts, timestamp, advanceRevision, recordResult } = await openMarathonPlan(tx, owner, now, planId, expectedId)
   if (!previous) {
     const calendar = evaluateThreeDayCalendar(next.input)
     await start('Three-day marathon', calendar.startDate!, personalThreeDayOutings(next))
@@ -30,7 +30,14 @@ export async function publishThreeDayCalendar(
   }
   const action = next.trainingChecks!.at(-1)!.action
   // Recording feedback alone must never revise a workout.
-  if (action.kind === 'report') return
+  if (action.kind === 'report') {
+    if (action.report.week === 20) {
+      const raceDate = next.input.raceDate
+      if (!isDateOnly(raceDate) || previous.trainingChecks?.some(check => check.action.kind === 'report' && check.action.report.week === 20)) stale()
+      await recordResult(raceDate, action.report.results.find(row => row.date === raceDate)?.outcome)
+    }
+    return
+  }
   if (action.kind === 'date') {
     const { change } = action
     const week = evaluateThreeDayCalendar(previous.input).weeks.find(w => w.workouts.some(r => r.date === change.date))

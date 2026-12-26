@@ -475,7 +475,7 @@ export async function checkMarathonChoice(page: Page, days: 3 | 4) {
     await button("Plan").click();
     const plan = page.locator(".plan-container");
     await see(plan).toContainText(days === 3 ? "Three-day marathon" : "Four-day marathon");
-    await see(plan).toContainText("0 of " + days + " workouts complete");
+    await see(plan).toContainText(days === 3 ? "0 of 3 logged in Track" : "0 of 4 workouts complete");
     await button("Track").click();
     const planned = page.getByRole("combobox", { name: "Planned workout", exact: true });
     await see(planned.locator("option[value*='marathon/outing-']")).toHaveCount(days * 20);

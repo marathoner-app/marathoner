@@ -324,6 +324,9 @@ it.each(["finished", "partial", "missed"] as const)("closes the calendar after a
   screenView.unmount();
   render(view);
   expect(await screen.findByText("Training block closed")).toBeVisible();
-  expect(screen.getAllByRole("combobox", { name: /^Outcome for / })[2]).toHaveValue(outcome);
+  const raceAnswer = screen.getAllByRole("combobox", { name: /^Outcome for / })[2];
+  expect(raceAnswer).toHaveValue(outcome);
+  expect(raceAnswer).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Save weekly report" })).toBeNull();
   expect(account.saveCheck).toHaveBeenCalledTimes(1);
 });

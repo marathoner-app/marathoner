@@ -2,7 +2,7 @@ import type { ExplainWorkout } from "../domain/guidance/workoutPurpose";
 import { formatDate, formatDistance, formatDuration } from "./workoutFormatting";
 import { linkedRun, weekOutcomes, workoutResult } from "../domain/training/workoutOutcome";
 import type { CompletedRun } from "../domain/training/types";
-import { isOptionalFiveDayRun, isPlannedSkip } from "../domain/training/developmentWeekIds";
+import { developmentWeekPlanIds, isOptionalFiveDayRun, isPlannedSkip } from "../domain/training/developmentWeekIds";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createDistanceMeters,
@@ -218,11 +218,19 @@ export default function Calendar({
     const result = resultFor(workout);
     return result && result.outcome !== "as_planned";
   });
+  const raceOutcome = plan.raceOutcome;
+  const raceDate = plan.targetRaceDate;
+  function raceLabel(workout: PlannedWorkout) {
+    if (!raceOutcome || workout.scheduledDate !== raceDate || workout.kind !== "run") return;
+    return { finished: "Reported finish", partial: "Did not finish", missed: "Did not start" }[raceOutcome];
+  }
   const progressSummary =
     weekWorkouts.length === 0
       ? "No workouts scheduled"
       : trainingWorkouts.length === 0
       ? "Rest week"
+      : plan.id === developmentWeekPlanIds.threeDay || raceOutcome
+      ? `${trainingWorkouts.filter(workout => linkedRun(workout, runs)).length} of ${trainingWorkouts.length} logged in Track`
       : showOutcomes ? weekOutcomes(trainingWorkouts, runs, distanceUnit)
       : `${completedWorkoutCount} of ${trainingWorkouts.length} workouts complete`;
 
@@ -344,9 +352,9 @@ export default function Calendar({
                 </span>
                 <span className={`plan-day-status ${workout.status}`}>
                   <span className="plan-day-status-mark" aria-hidden="true">
-                    {full ? workoutStatusMark(workout) : "•"}
+                    {raceLabel(workout) ? raceOutcome === "finished" ? "✓" : "–" : full ? workoutStatusMark(workout) : "•"}
                   </span>
-                  <span>{result?.label ?? workoutStatusLabel(workout)}</span>
+                  <span>{raceLabel(workout) ?? result?.label ?? workoutStatusLabel(workout)}</span>
                 </span>
                 <span className="plan-day-open" aria-hidden="true">
                   <svg className="plan-chevron" viewBox="0 0 24 24" focusable="false">
@@ -440,7 +448,7 @@ export default function Calendar({
             >
               <div>
                 <dt>Status</dt>
-                <dd>{selectedResult?.label ?? workoutStatusLabel(selectedWorkout)}</dd>
+                <dd>{raceLabel(selectedWorkout) ?? selectedResult?.label ?? workoutStatusLabel(selectedWorkout)}</dd>
               </div>
               <div>
                 <dt>Phase</dt>

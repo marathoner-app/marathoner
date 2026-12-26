@@ -156,3 +156,13 @@ describe("selectNextPlannedWorkout", () => {
     ).toBeNull();
   });
 });
+
+it("does not suggest the race again after a self-reported result, even without a linked run", () => {
+  const race = workout("race", "2030-05-05");
+  const zone = createIanaTimeZone("UTC");
+  const today = new Date("2030-05-05T09:00:00Z");
+  expect(selectNextPlannedWorkout(plan, [race], zone, today)).toEqual(race);
+  for (const raceOutcome of ["finished", "partial", "missed"] as const) {
+    expect(selectNextPlannedWorkout({ ...plan, raceOutcome }, [race], zone, today)).toBeNull();
+  }
+});

@@ -1,3 +1,4 @@
+import type { MarathonOutcome } from "./marathonResult.js";
 import type { DateOnly, IanaTimeZone, UtcDateTime } from "./dates.js";
 import type {
   CompletedRunId,
@@ -100,6 +101,7 @@ export interface TrainingPlan extends EntityTimestamps {
   /** Absent for a development training block with a defined end and no race. */
   readonly targetRaceDate?: DateOnly;
   readonly endDate?: DateOnly;
+  readonly raceOutcome?: MarathonOutcome;
   readonly completionGoal?: CompletionGoal;
   readonly status: TrainingPlanStatus;
 }
