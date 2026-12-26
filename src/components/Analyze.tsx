@@ -1,7 +1,7 @@
 import {
   lazy,
   Suspense,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -79,15 +79,14 @@ const widgetOrder: readonly AnalyzeDashboardWidgetId[] = [
 ];
 
 function useDashboardBounds() {
-  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [frame, frameRef] = useState<HTMLDivElement | null>(null);
   const [bounds, setBounds] = useState(() => ({
     width: typeof window === "undefined" ? 1024 : window.innerWidth,
     height:
       typeof window === "undefined" ? 600 : Math.max(400, window.innerHeight - 76),
   }));
 
-  useEffect(() => {
-    const frame = frameRef.current;
+  useLayoutEffect(() => {
     if (frame === null || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => {
       if (entry === undefined) return;
@@ -98,7 +97,7 @@ function useDashboardBounds() {
     });
     observer.observe(frame);
     return () => observer.disconnect();
-  }, []);
+  }, [frame]);
 
   return { frameRef, ...bounds };
 }
@@ -324,6 +323,7 @@ export default function Analyze({
     if (dashboardEditor === undefined) return;
     if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
+      dashboardEditor.clearMessage();
       const nextGrabbed = keyboardGrabbedWidget === id ? null : id;
       setKeyboardGrabbedWidget(nextGrabbed);
       setEditorAnnouncement(
@@ -369,6 +369,9 @@ export default function Analyze({
       <div className="analyze-container analyze-container--desktop">
         <div className="training-page-header analyze-page-header">
           <h1>Analyze</h1>
+          <p role="status" aria-live="polite">
+            {dashboardEditor.message || (dashboardEditor.isEditing && editorAnnouncement)}
+          </p>
         </div>
         <section className="analyze-carousel" aria-label="Training analysis">
           <div
@@ -424,9 +427,12 @@ export default function Analyze({
                             aria-pressed={keyboardGrabbedWidget === item.i}
                             aria-label={`Move or resize ${definition.label}`}
                             onKeyDown={(event) => handleWidgetKeyboard(event, item.i)}
+                            onBlur={() => {
+                              setKeyboardGrabbedWidget(null);
+                              setEditorAnnouncement("");
+                            }}
                           >
                             <span aria-hidden="true">⠿</span>
-                            <span>{definition.label}</span>
                           </button>
                           <button
                             type="button"
@@ -457,9 +463,6 @@ export default function Analyze({
           </div>
         </section>
         <AnalyzeDashboardDrawer editor={dashboardEditor} />
-        <p className="visually-hidden" role="status" aria-live="polite">
-          {editorAnnouncement || dashboardEditor.message}
-        </p>
       </div>
     );
   }

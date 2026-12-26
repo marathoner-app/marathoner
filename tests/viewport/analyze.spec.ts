@@ -687,6 +687,36 @@ test("names all five phone destinations even when a desktop widget is hidden and
   await expect(page.getByText("Recent pace · 4 of 5")).toBeVisible();
 });
 
+for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900]]) {
+  test("keeps dashboard values in place during editing at " + width + "x" + height, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("tests/viewport/analyze.html?mode=dashboard&shell=1");
+    const values = page.locator(".analyze-widget-content :is(.latest-run-summary, .analyze-summary) dd");
+    await expect(values.first()).toBeVisible();
+    // The first React render estimates viewport height. Measure after the grid
+    // has adopted the observed frame, including the header and page insets.
+    const summary = page.locator(".analyze-widget--training-summary");
+    await expect.poll(() => summary.evaluate(widget => Math.abs(
+      widget.getBoundingClientRect().bottom -
+      widget.closest(".analyze-desktop-grid-frame")!.getBoundingClientRect().bottom,
+    ))).toBeLessThanOrEqual(2);
+    const measure = () => values.evaluateAll(nodes => nodes.map(node => {
+      const card = node.closest(".analyze-widget-content")!.getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      return { text: node.textContent, top: Math.round(rect.top - card.top),
+        fits: rect.bottom <= card.bottom + 1 && rect.right <= card.right + 1 };
+    }));
+    const view = await measure();
+    expect(view.filter(value => !value.fits)).toEqual([]);
+    await page.getByRole("button", { name: "Edit dashboard" }).click();
+    await expect.poll(measure).toEqual(view);
+    await page.getByRole("button", { name: "Hide Recent effort" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Dashboard saved on this device." })).toBeVisible();
+    await expect.poll(measure).toEqual(view);
+  });
+}
+
 test("edits, restores, saves, and reloads the desktop dashboard", async ({
   page,
 }) => {
@@ -840,7 +870,7 @@ test("keeps the selected run while switching metrics and scrubbing inside the sa
   await expect(page.getByText("Heart rate · 4 of 5")).toBeVisible();
   await cursor.press("End");
   await expect(cursor).toHaveValue("7");
-  await page.getByText("View heart rate data").click();
+  await page.getByText("View average heart rate data").click();
   await expect(page.getByRole("row", { name: /2026-10-15.*No reading/ })).toBeVisible();
   await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
   await expectPhoneAnalyzeFrame(page, "with the enlarged heart rate table");
@@ -858,12 +888,12 @@ for (const [width, height] of [[320, 640], [390, 844], [1280, 720]]) {
     const week = summary.getByRole("region", { name: "This week" });
     await expect(week).toContainText("Oct 19–23");
     await expect(week).toContainText("15 km");
-    await expect(week).toContainText("Last week · Oct 12–16 · 8 km");
+    await expect(week).toContainText("Same days last week · Oct 12–16 · 8 km");
     await expect(week).toContainText("1 as planned · 1 shortened · 1 skipped · 1 unconfirmed");
     const frame = width < 768 ? page.locator(".analyze-widget--training-summary") : summary;
     await expect.poll(() => frame.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
 
-    const open = summary.getByRole("button", { name: "View records" });
+    const open = summary.getByRole("button", { name: "See runs" });
     await expectMinimumTouchTarget(open, "weekly records");
     await open.focus();
     await page.keyboard.press("Enter");
@@ -896,3 +926,20 @@ for (const [width, height] of [[320, 640], [390, 844], [1280, 720]]) {
     await expect(dialog).toHaveCount(0);
   });
 }
+
+test("remeasures widgets on every switch from phone to desktop", async ({ page }) => {
+  await page.goto("tests/viewport/analyze.html?mode=dashboard&shell=1");
+  const frame = page.locator(".analyze-desktop-grid-frame");
+  for (const width of [1440, 1280]) {
+    await expect(frame).toHaveCount(0);
+    await page.setViewportSize({ width, height: 900 });
+    await expect(frame).toBeVisible();
+    await expect.poll(() => frame.evaluate(node => {
+      const bounds = node.getBoundingClientRect();
+      const right = Math.max(...Array.from(node.querySelectorAll(".react-grid-item"),
+        item => item.getBoundingClientRect().right));
+      return Math.abs(bounds.right - right);
+    })).toBeLessThan(32);
+    await page.setViewportSize(phoneViewport);
+  }
+});
