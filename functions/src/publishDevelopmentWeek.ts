@@ -6,6 +6,7 @@ import { developmentWeekPlanIds, developmentWeekWorkoutId } from '../../src/doma
 import { createUserId, type TrainingPlanId } from '../../src/domain/training/identifiers.js'
 import { baseOutingDurationSeconds, learnToRunBookendMinutes, type SavedLearnToRun } from '../../src/domain/training/learnToRun.js'
 import type { SavedFirstBaseWeek } from '../../src/domain/training/firstBaseWeekAccount.js'
+import { baseCalendarStart } from '../../src/domain/training/baseWeekCheck.js'
 import { savedBaseBlock } from '../../src/domain/training/baseWeekProgress.js'
 import { addDays } from '../../src/domain/training/rehearsalWeekCalendar.js'
 import type { PlannedWorkout, RunWorkout, TrainingPlan, WalkRunWorkout } from '../../src/domain/training/types.js'
@@ -44,7 +45,7 @@ export function fiveDayCalendar(week: Parameters<typeof fiveDayCalendarTargets>[
 export function baseWeekCalendar(plan: SavedFirstBaseWeek): Week {
   const progress = savedBaseBlock(plan.week, plan)
   const week = progress?.week ?? plan.week
-  const start = addDays(plan.weekStart, progress ? 7 * (1 + progress.reviews.length) : 0)
+  const start = baseCalendarStart(plan.weekStart, plan.week, week)
   return {
     planId: developmentWeekPlanIds.learnToRun, name: 'Base building', phase: 'base_building', start,
     outings: week.workouts.map(({ date, minutes, longer }) => {

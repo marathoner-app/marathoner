@@ -4,7 +4,7 @@ import type { BaseBlockState } from "../domain/training/baseBlock";
 import type { BaseWeekCheckAction } from "../domain/training/baseWeekCheck";
 import type { DateOnly } from "../domain/training/dates";
 import ThreeDayCalendarProposal from "./ThreeDayCalendarProposal";
-import { latestOpeningPair, summarizeOpeningWeek } from "../domain/training/threeDayOpeningEvidence";
+import { currentOpeningWeeks, latestOpeningPair, summarizeOpeningWeek } from "../domain/training/threeDayOpeningEvidence";
 
 const showDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const longOutcome = {
@@ -24,8 +24,7 @@ interface Props {
 export default function ThreeDayOpeningReadiness({ block, today, savedRevision, familiarLongMinutes, currentResults }: Props) {
   const [expanded, setExpanded] = useState<"unopened" | "open" | "closed">("unopened");
   const showCalendar = expanded === "open";
-  const weeks = block.reportedChecks.map(({ reviewedWeek, check }) =>
-    summarizeOpeningWeek(reviewedWeek, check.action.results, familiarLongMinutes));
+  const weeks = currentOpeningWeeks(block, familiarLongMinutes);
   if (currentResults) weeks.push(summarizeOpeningWeek(block.week, currentResults, familiarLongMinutes));
   const pair = latestOpeningPair(weeks);
   return (

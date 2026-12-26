@@ -1,3 +1,4 @@
+import { installTrainingClock } from "./trainingClock";
 import { installFoundingTraining, testingBeta } from "./foundingTraining";
 import { checkOptionalFiveDayWeek } from "./optionalFiveDayWeek";
 import { checkSevenDayWeek } from "./sevenDayWeek";
@@ -315,15 +316,14 @@ for (const source of ["trainingFirstBaseWeek", "trainingReturnWeek"] as const) {
   });
 }
 
-test("an established three-day runner can return from Plan and use pre-install training", async ({ page }) => {
-  test.skip(!testingBeta, "The personal Plan entry replaces the legacy builder in beta.");
+async function acceptReportedBase(page: Page, hour: boolean) {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const see = expect.configure({ timeout: 15_000 });
+  const see = expect.configure({ timeout: 30_000 });
   await page.getByRole("radio", { name: "I run consistently now" }).check();
   await page.getByRole("spinbutton", { name: /consecutive weeks/ }).fill("6");
-  await page.getByRole("spinbutton", { name: /current week/ }).fill("6");
+  await page.getByRole("spinbutton", { name: /current week/ }).fill(hour ? "12" : "6");
   await page.getByRole("spinbutton", { name: /days per week/ }).fill("3");
-  await page.getByRole("spinbutton", { name: /longest recent continuous/ }).fill("2");
+  await page.getByRole("spinbutton", { name: /longest recent continuous/ }).fill(hour ? "6" : "2");
   for (const day of ["Tue", "Thu", "Sun"]) await page.getByRole("checkbox", { name: day, exact: true }).check();
   await page.getByRole("combobox", { name: "Preferred long-run day" }).selectOption("sunday");
   await button("Complete setup").click();
@@ -332,7 +332,9 @@ test("an established three-day runner can return from Plan and use pre-install t
   await see(button("Create plan proposal")).toHaveCount(0);
   await button("Review my starting week").click();
   const dialog = page.getByRole("dialog", { name: "Training Check" });
-  for (const day of ["Tuesday", "Thursday", "Sunday"]) await dialog.getByLabel(day + " minutes").fill("20");
+  for (const day of ["Tuesday", "Thursday", "Sunday"]) {
+    await dialog.getByLabel(day + " minutes").fill(!hour ? "20" : day === "Sunday" ? "60" : "30");
+  }
   await see(dialog.getByLabel("Longer outing day")).toHaveValue("sunday");
   await dialog.getByLabel("How do you usually run?").selectOption("continuous");
   const history = dialog.getByRole("group", { name: "Your last three completed weeks" }).getByRole("combobox");
@@ -343,11 +345,91 @@ test("an established three-day runner can return from Plan and use pre-install t
   await dialog.getByLabel("Do you feel ready to build?").selectOption("true");
   await dialog.getByLabel(/Any unusual pain/).selectOption("clear");
   await button("Review first base week").click();
-  await see(dialog).toContainText("62 min");
+  await see(dialog).toContainText(hour ? "122 min" : "62 min");
   await button("Accept this week").click();
   await see(dialog).toHaveCount(0);
-  await see(page.locator(".next-workout-summary")).toContainText("20 min");
+  await see(page.locator(".next-workout-summary")).toContainText(hour ? "30 min" : "20 min");
+  return { button, see, dialog };
+}
+
+test("an established three-day runner can return from Plan and use pre-install training", async ({ page }) => {
+  test.skip(!testingBeta, "The personal Plan entry replaces the legacy builder in beta.");
+  const { button, see } = await acceptReportedBase(page, false);
   await page.reload();
   await button("Plan").click();
   await see(page.locator(".plan-container")).toContainText("22 min");
 });
+
+for (const scenario of ["delayed check-in", "comfortable hour"] as const) {
+  test("an established three-day runner continues after a " + scenario, async ({ page }) => {
+    test.skip(!testingBeta, "The personal calendar requires the beta app.");
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const clock = await installTrainingClock(page);
+    try {
+      await clock.set("2026-11-09");
+      const { button, see, dialog } = await acceptReportedBase(page, scenario === "comfortable hour");
+      const check = dialog.getByRole("region", { name: /^(First base|Base) week check-in$/ });
+      async function review(date: string, choice: string, preview: string, next: string) {
+        await clock.set(date);
+        await button("Review my week").click();
+        for (const day of ["Tuesday", "Thursday", "Sunday"]) {
+          await check.getByRole("combobox", { name: new RegExp("^" + day + ",") }).selectOption("comfortable");
+        }
+        await check.getByLabel(/Any unusual pain/).selectOption("clear");
+        if (choice === "resume") {
+          await see(check.getByRole("list", { name: "Resume on these dates" })).toContainText(/Nov 24.*Nov 26.*Nov 29/);
+          await check.getByLabel(/Have you kept running/).selectOption("yes");
+        } else {
+          if (choice === "start_bridge_familiar") await check.getByLabel(/Usual shorter Sunday/).fill("35");
+          await check.getByLabel(/Schedule for next week|Longer outing next week/).selectOption(choice);
+          await check.getByLabel(/Could you comfortably repeat/).selectOption("yes");
+        }
+        await button("Preview next week").click();
+        await see(dialog).toContainText(preview);
+        await button("Accept this week").click();
+        await see(dialog).toBeHidden();
+        await page.reload();
+        await see(page.locator(".next-workout-summary time")).toHaveAttribute("datetime", next);
+      }
+
+      if (scenario === "delayed check-in") {
+        await clock.set("2026-11-18");
+        await button("Edit runner profile").click();
+        await page.getByRole("spinbutton", { name: /current week/ }).fill("7");
+        await button("Save changes").click();
+        await see(page.getByRole("dialog")).toHaveCount(0);
+        await review("2026-11-18", "resume", "Nov 29", "2026-11-24");
+        await review("2026-11-30", "build", "24 min", "2026-12-01");
+        await button("Track").click();
+        const planned = page.getByRole("combobox", { name: "Planned workout", exact: true });
+        for (const date of ["2026-11-15", "2026-11-29", "2026-12-06"]) {
+          await see(planned.locator('option[value="development-learn-to-run/outing-' + date + '"]')).toBeAttached();
+        }
+        await see(planned.locator('option[value="development-learn-to-run/outing-2026-11-22"]')).toHaveCount(0);
+        return;
+      }
+
+      await review("2026-11-16", "ease", "60 min", "2026-11-17");
+      await review("2026-11-23", "start_bridge_familiar", "35 min", "2026-11-24");
+      await review("2026-11-30", "repeat_bridge_long", "60 min", "2026-12-01");
+      await clock.set("2026-12-06");
+      await button("Review my week").click();
+      await button("Compare a marathon date").click();
+      await page.getByLabel(/Compare a race date/).fill("2027-04-25");
+      await page.getByLabel(/Course cutoff/).fill("360");
+      await button("Accept this full schedule").click();
+      await see(dialog).toBeHidden();
+      await page.reload();
+      await button("Plan").click();
+      const plan = page.locator(".plan-container");
+      await see(plan).toContainText("Three-day marathon");
+      const weeks = plan.getByLabel("Training week", { exact: true });
+      await see(weeks.locator("option")).toHaveCount(20);
+      await weeks.selectOption("20");
+      await see(plan.getByRole("button", { name: /Race run/ }).locator('time[datetime="2027-04-25"]')).toBeVisible();
+    } finally {
+      await clock.close();
+    }
+  });
+}
