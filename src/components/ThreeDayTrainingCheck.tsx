@@ -149,7 +149,7 @@ function WeeklyReport({ week, saved, state, today, calendar, busy, resultHeading
             race && row.date === week.workouts[2].date && row.outcome === "missed" ? "Did not start" : outcomeLabels[row.outcome]}</b>
         </span>)}</div>}
       {direct ? <small>Reported · {preview.completed} of {week.workouts.filter(run => !run.skipped).length} completed{preview.unknown > 0 && " · " + preview.unknown + " unreported"}
-         · {week.workouts.filter(run => !run.skipped && logged?.has(run.date)).length} logged in Track
+         {" · "}{week.workouts.filter(run => !run.skipped && logged?.has(run.date)).length} logged in Track
         {matchesSaved && " · Report saved for week " + week.week}</small> : <p><strong>{preview.completed} of {week.workouts.filter(run => !run.skipped).length} required outings completed{report.results.some(row => row.outcome === "changed_rhythm") || race ? "" : " as planned"}.</strong> {preview.unknown} unreported.</p>}
       {race && direct && <p>Walk breaks count in full. Recording the result closes this block.</p>}
       {direct && proposal && target ? <>
