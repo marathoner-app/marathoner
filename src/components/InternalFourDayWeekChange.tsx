@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useTrainingCheck } from "./trainingCheckContext";
+import { displayCalendarDate } from "./threeDayCalendarLabels";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { fourDayNames, type FourDayWeek } from "../domain/training/fourDayCalendar";
 import type { FourDayMutation } from "../domain/training/fourDayAccountPlan";
@@ -71,6 +73,7 @@ export default function InternalFourDayWeekChange({
   keepOriginalLimits = false,
   currentDate = localToday,
 }: WeekChangeProps) {
+  const direct = Boolean(useTrainingCheck());
   const [checked, setChecked] = useState<{
     outcome: FourDayWeekReview;
     evidence: Pick<
@@ -79,6 +82,10 @@ export default function InternalFourDayWeekChange({
     >;
   } | null>(null);
   const review = checked?.outcome;
+  const decisionRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (direct && review?.status === "preview") decisionRef.current?.focus();
+  }, [direct, review]);
   const [decision, setDecision] = useState("");
   const [paceText, setPaceText] = useState(() => {
     if (secondsPerMile === null) return "";
@@ -135,11 +142,12 @@ export default function InternalFourDayWeekChange({
             : "Choose a week whose first run is still ahead."}
         </p>
       ) : (
-        <form onSubmit={preview} onChange={resetPreview}>
+        <form hidden={direct && review?.status === "preview"} onSubmit={preview} onChange={resetPreview}>
           <p>
             Adjust the minutes available for this week only.{" "}
             {keepOriginalLimits ? "Leave a field blank to keep your original limit." : "Leave a time limit blank when you have no limit that day."}
           </p>
+          {direct && <p>Open the days that changed. Other days keep their limits.</p>}
           <p>
             To move miles to another day, enter an easy distance you can comfortably repeat there. A
             blank distance keeps that day at or below its scheduled mileage.
@@ -155,10 +163,8 @@ export default function InternalFourDayWeekChange({
             />
           </label>
           {fourDayNames.map((day, i) => (
-            <fieldset key={day}>
-              <legend>
-                {day}, {week.dates[i]} · {week.miles[i]} mi scheduled
-              </legend>
+            <details className="check-day" key={day} open={!direct} onInvalid={event => { event.currentTarget.open = true; }}>
+              <summary>{direct ? displayCalendarDate(week.dates[i]) : day + ", " + week.dates[i]} · {week.miles[i]} mi scheduled</summary>
               <label>
                 {day} time limit (minutes)
                 <input
@@ -176,17 +182,18 @@ export default function InternalFourDayWeekChange({
                   <input name={`miles${i}`} type="number" step="any" min="0" />
                 </label>
               )}
-            </fieldset>
+            </details>
           ))}
           <label>
             <input type="checkbox" name="recovered" /> I feel recovered and can comfortably repeat
             these easy distances on these days, including the runs around Sunday.
           </label>
-          <button type="submit">Preview this week’s change</button>
+          <button className="first-base-primary" type="submit">Preview this week’s change</button>
         </form>
       )}
       {review && isUpcoming && !week.race && (
-        <div aria-live="polite">
+        <div aria-live="polite" className="check-decision" tabIndex={-1}
+          ref={decisionRef}>
           <p>{review.status === "preview" ? describePriority(week, priority, review) : review.reason}</p>
           {review.status === "preview" && (
             <>
@@ -204,7 +211,7 @@ export default function InternalFourDayWeekChange({
                     {fourDayNames.map((day, i) => (
                       <tr key={day}>
                         <th scope="row">
-                          {day}, {week.dates[i]}
+                          {direct ? displayCalendarDate(week.dates[i]) : day + ", " + week.dates[i]}
                         </th>
                         <td>{estimatedRun(week.miles[i], elapsedPace)}</td>
                         <td>{estimatedRun(review.miles[i], elapsedPace)}</td>
@@ -220,7 +227,7 @@ export default function InternalFourDayWeekChange({
                   </tfoot>
                 </table>
               </div>
-              <button
+              <button className="first-base-primary"
                 type="button"
                 onClick={() => {
                   if (
@@ -241,6 +248,7 @@ export default function InternalFourDayWeekChange({
               >
                 {accountMode ? "Save this week’s change" : "Apply this week in rehearsal"}
               </button>
+              {direct && <button className="check-edit" type="button" onClick={resetPreview}>Edit answers</button>}
               <button
                 type="button"
                 onClick={() => {
