@@ -16,7 +16,7 @@ import {
   submitAccountDeletionRequest,
 } from '../services/accountDeletionService'
 import SupportDiagnostics from './SupportDiagnostics'
-import AppleHealthConnection from './AppleHealthConnection'
+import AppleHealthConnection, { type ReviewHeldOuting } from './AppleHealthConnection'
 import GarminConnection from './GarminConnection'
 import type { GarminConnectionClient } from '../services/garminConnectionClient'
 import type { HealthKitAccountScope } from '../services/healthKitImport'
@@ -35,6 +35,7 @@ export interface AccountDeletionDialogProps {
   supportEmail: string
   unresolvedCommandId: string | null
   onAccepted: (receipt: AccountDeletionRequestAcceptedResult) => void
+  onReviewImport?: ReviewHeldOuting
   onClose: () => void
   onUnresolvedCommandChange: (commandId: string | null) => void
   garminClient?: GarminConnectionClient
@@ -150,6 +151,7 @@ export function AccountDeletionDialog({
   supportEmail,
   unresolvedCommandId,
   onAccepted,
+  onReviewImport,
   onClose,
   onUnresolvedCommandChange,
   garminClient,
@@ -298,7 +300,7 @@ export function AccountDeletionDialog({
 
         <SupportDiagnostics />
 
-        <AppleHealthConnection accountScope={healthKitAccountScope} />
+        <AppleHealthConnection accountScope={healthKitAccountScope} onReview={pending ? undefined : onReviewImport} />
 
         <GarminConnection accountScope={accountScope} client={garminClient} />
 

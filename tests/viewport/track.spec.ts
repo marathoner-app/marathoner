@@ -67,7 +67,8 @@ test("keeps setup navigation, draft values, and operation feedback visible", asy
   await page.getByRole("link", { name: "Return to logging" }).click();
   await expect(runForm.getByLabel("Run date")).toBeFocused();
   await expect(runForm.getByLabel("Distance (miles)")).toHaveValue("5");
-  await expect(runForm.getByLabel("Running shoes")).toHaveValue("");
+  await expect(runForm.getByLabel("Running shoes")).toHaveValue("viewport-shoe-1");
+  await runForm.getByLabel("Running shoes").selectOption("");
   await runForm.getByRole("button", { name: "Log Run", exact: true }).click();
   await expect(runForm.getByRole("alert")).toBeInViewport();
   await expect(runForm.getByRole("alert")).toHaveText("Choose running shoes for this run.");
@@ -562,7 +563,10 @@ test("grows run-entry controls around dynamically enlarged text", async ({
 test("keeps imported-run details usable at phone width", async ({ page }) => {
   await page.goto("tests/viewport/track.html?imported=1");
 
-  await expect(page.getByText("Imported from Garmin via Apple Health")).toBeVisible();
+  await expect(page.getByText("Imported from Garmin via Apple Health")).toBeInViewport();
+  await expect(page.getByText("Average heart rate", { exact: true })).toBeInViewport();
+  await page.getByRole("link", { name: "Log a run", exact: true }).click();
+  await expect(page.getByLabel("Run date", { exact: true })).toBeFocused();
   await expect(
     page.getByText(
       "No shoe assigned",
