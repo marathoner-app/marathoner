@@ -3,7 +3,7 @@ import type { FourToThreeStart } from "../domain/training/fourToThree";
 import { decodeSavedThreeDayCalendar, type SavedThreeDayCalendar } from "../domain/training/threeDayCalendarAccount";
 import { firebaseTrainingWeekTransport } from "./firebaseWeekTransport";
 
-const transport = firebaseTrainingWeekTransport<object>("internalThreeDayCalendar");
+const transport = firebaseTrainingWeekTransport<object>("threeDay");
 
 export async function acceptFinishPlan(ownerId: string, choice: FourToThreeStart, preview: SavedThreeDayCalendar) {
   function checkOwner() {

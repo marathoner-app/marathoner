@@ -1,3 +1,4 @@
+import { foundingBeta, pairedTestFlight } from "../training/runnerBuild";
 import { WeekReview } from "./WorkoutReview";
 import { lazy, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { dateOnlyInTimeZone, type DateOnly } from "../domain/training/dates";
@@ -12,10 +13,10 @@ import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { addDays } from "../domain/training/rehearsalWeekCalendar";
 import { runnerReviewPath, weeklyReviewEvidence } from "./runnerTrainingCheckRoute";
 
-const InternalSavedTrainingCheck = import.meta.env.MODE === "internal-plan-rehearsal"
+const InternalSavedTrainingCheck = foundingBeta || import.meta.env.MODE === "internal-plan-rehearsal"
   ? lazy(() => import("./InternalSavedTrainingCheck")) : null;
 
-const SevenDayTraining = import.meta.env.MODE === "internal-plan-rehearsal"
+const SevenDayTraining = foundingBeta || import.meta.env.MODE === "internal-plan-rehearsal"
   ? lazy(() => import("./SevenDayTraining")) : null;
 
 const cues = {
@@ -50,14 +51,15 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
     [ownerId, plan?.id, training.workouts, training.runs]);
   if (!profile) return fallback;
   const base = training.workouts.some(w => w.planId === plan?.id && w.phase === "base_building" && w.scheduledDate === lastDate);
-  const personalPath = runnerReviewPath(profile, plan?.id ?? null, base, import.meta.env.MODE === "ios-beta", isTwoDayTestFlightAccount(ownerId),
-    Boolean(SevenDayTraining && !practiceOnly && getFirebaseApp().options.projectId === "demo-marathoner"));
+  const fullCalendar = !practiceOnly && (foundingBeta ||
+    (SevenDayTraining && getFirebaseApp().options.projectId === "demo-marathoner"));
+  const personalPath = runnerReviewPath(profile, plan?.id ?? null, base, pairedTestFlight, pairedTestFlight && isTwoDayTestFlightAccount(ownerId),
+    Boolean(fullCalendar));
   const fourDays = personalPath === "four-days";
-  if (fourDays && !practiceOnly && (!InternalSavedTrainingCheck || getFirebaseApp().options.projectId !== "demo-marathoner")) return fallback;
+  if (fourDays && !practiceOnly && !fullCalendar) return fallback;
   const scheduling = plan?.id === developmentWeekPlanIds.fourMarathon;
-  const personalMarathon = Boolean(InternalSavedTrainingCheck && !practiceOnly &&
-    (personalPath === "five-marathon" || personalPath === "marathon" || personalPath === "base" || personalPath === "return") &&
-    getFirebaseApp().options.projectId === "demo-marathoner");
+  const personalMarathon = Boolean(InternalSavedTrainingCheck && fullCalendar &&
+    (personalPath === "five-marathon" || personalPath === "marathon" || personalPath === "base" || personalPath === "return"));
   const personalReturn = personalMarathon && personalPath === "return";
   const activeMarathon = personalMarathon && (personalPath === "marathon" || personalPath === "five-marathon");
   const ready = training.status === "current" && !training.pendingSources.some(key => ["workouts", "runs", "plans"].includes(key)) && !updating;
@@ -104,7 +106,7 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
       workouts={training.workouts} runs={training.runs} pathway={check} />;
   }
   if (InternalSavedTrainingCheck) {
-    const checkPractice = !plan && !fourDays && profile.experienceLevel !== "not_running" &&
+    const checkPractice = !foundingBeta && !plan && !fourDays && profile.experienceLevel !== "not_running" &&
       personalPath !== "seven-days" && personalPath !== "five-days" && personalPath !== "two-days" && !personalReturn;
     // Saving feedback keeps the report open. A published change returns to Home and refreshes the next due week.
     return <InternalSavedTrainingCheck

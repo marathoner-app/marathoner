@@ -15,6 +15,7 @@ import { executeThreeDayCalendar } from "../../functions/src/threeDayCalendar";
 import { preparePersonalBase, type PersonalBase } from "../fixtures/personalThreeDayBase";
 import { executeReturnWeek } from "../../functions/src/returnWeek";
 import { executeTwoDayFoundation } from "../../functions/src/twoDayFoundation";
+import { setFoundingTrainingDate } from "./foundingTraining";
 import { executeFirstBaseWeek } from "../../functions/src/firstBaseWeek";
 
 // Saves to these local endpoints need the training clock. Reads and the ordinary app use the
@@ -64,6 +65,7 @@ export async function installTrainingClock(page: Page) {
     async set(date: string) {
       now = new Date(`${date}T18:00:00Z`);
       await page.clock.setFixedTime(now);
+      setFoundingTrainingDate(page, now);
       await page.reload();
     },
     async close() {

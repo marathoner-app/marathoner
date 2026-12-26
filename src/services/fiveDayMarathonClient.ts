@@ -13,9 +13,9 @@ export function publishedFiveDayRace(plan: SavedFiveDayRace): PublishedWeek {
   };
 }
 
-const transport = firebaseTrainingWeekTransport<object>("internalFiveDayMarathon");
+const transport = firebaseTrainingWeekTransport<object>("fiveMarathon");
 
-const splitTransport = firebaseTrainingWeekTransport<object>("internalFourToFive");
+const splitTransport = firebaseTrainingWeekTransport<object>("fourToFive");
 
 async function request(ownerId: string, data: object, client = transport) {
   const check = () => {

@@ -8,7 +8,7 @@ import { canonicalJson } from '../../src/domain/materialCommands/contract.js'
 import { decodeSavedLearnToRun, evaluateLearnToRun, learnToRunBaseHandoff, learnToRunHandoffIsCurrent } from '../../src/domain/training/learnToRun.js'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { baseWeekCalendar, publishDevelopmentWeek } from './publishDevelopmentWeek.js'
-import { executeRehearsalPlan, trainingWeekScope, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { executeRehearsalPlan, personalCalendarEnabled, trainingWeekScope, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 export function executeFirstBaseWeek(call: RehearsalPlanCall) {
   const { training, request } = trainingWeekScope(call)
@@ -21,7 +21,7 @@ export function executeFirstBaseWeek(call: RehearsalPlanCall) {
     },
     isMutation: isFirstBaseWeekMutation,
     fallbackTimeZone: (mutation) => mutation.deviceTimeZone,
-    async next(current, mutation, today, readSource) {
+    async next(current, mutation, today, readSource, profile) {
       const reviewDate = 'acceptance' in mutation ? mutation.acceptance.reviewDate : mutation.reviewDate
       if (reviewDate !== today) {
         throw new Error('The check-in date has changed. Review your recent weeks and preview the dates again.')
@@ -38,7 +38,17 @@ export function executeFirstBaseWeek(call: RehearsalPlanCall) {
       }
       const { source } = mutation.acceptance
       if (Boolean(source) !== training) throw new HttpsError('invalid-argument', 'Choose the base week shown in this calendar.')
-      if (source) {
+      if (source && 'kind' in source) {
+        const { outings } = mutation.acceptance.input
+        if (!personalCalendarEnabled(call, true) || profile?.experienceLevel !== 'consistent' ||
+            profile.currentRunningFrequencyDaysPerWeek !== 3 || !Array.isArray(profile.availableTrainingDays) ||
+            profile.userId !== call.ownerId || outings.some(outing => !profile.availableTrainingDays.includes(outing.day))) {
+          throw new HttpsError('failed-precondition', 'Review your available training days before accepting this week.')
+        }
+        if (await readSource('learnToRun', decodeSavedLearnToRun)) {
+          throw new HttpsError('failed-precondition', 'Check in on your current run/walk week before moving to base building.')
+        }
+      } else if (source) {
         let starter = await readSource('learnToRun', decodeSavedLearnToRun)
         if (!starter || starter.revision !== source.starterRevision) {
           throw new HttpsError('aborted', 'Your run/walk week changed. Reopen it and review the base week again.')

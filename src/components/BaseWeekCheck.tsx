@@ -1,3 +1,4 @@
+import { pairedTestFlight } from "../training/runnerBuild";
 import { useTrainingCheck } from "./trainingCheckContext";
 import { formatTrainingMinutes } from "./elapsedDuration";
 import { useState } from "react";
@@ -228,10 +229,10 @@ export function BaseWeekCheckForm({ savedRevision, opening, block, today, review
     setRepeat("");
   }
   const familiar = bridge?.longCycle?.familiarMinutes;
-  const eligible = import.meta.env.MODE !== "ios-beta" && personal && block && savedRevision && familiar &&
+  const eligible = !pairedTestFlight && personal && block && savedRevision && familiar &&
     !threeDayAcceptanceHold(block, familiar, today);
   const readyForRace = eligible && !safetyHold && !Object.values(byDate).some(Boolean);
-  if (import.meta.env.MODE !== "ios-beta" && readyForRace && compareRace) return <>
+  if (!pairedTestFlight && readyForRace && compareRace) return <>
     <button type="button" onClick={() => setCompareRace(false)}>Back to base training</button>
     <ThreeDayCalendarProposal block={block} today={today} savedRevision={savedRevision} familiarLongMinutes={familiar} />
   </>;
@@ -295,7 +296,7 @@ export function BaseWeekCheckForm({ savedRevision, opening, block, today, review
           <option value="unknown">Unsure</option>
         </select>
       </label>
-      {import.meta.env.MODE !== "ios-beta" && block && bridge && !eligible && <ThreeDayOpeningComparison block={block} today={today} results={results} />}
+      {!pairedTestFlight && block && bridge && !eligible && <ThreeDayOpeningComparison block={block} today={today} results={results} />}
       {(safetyHold || (showOptions && options.length === 0)) && holdDecision.kind === "hold" && (
         <p role="status">{holdDecision.reason}</p>
       )}
@@ -560,7 +561,7 @@ export function BaseWeekFollowUpSchedule({ block, today, savedRevision }: { bloc
       {(check.action.choice === "build_bridge_long" || check.action.choice === "repeat_bridge_long") && block.completionBridge?.longCycle && (
         <FollowingFamiliarWeek week={check.week} minutes={block.completionBridge.longCycle.familiarMinutes} />
       )}
-      {import.meta.env.MODE !== "ios-beta" && block.completionBridge && (
+      {!pairedTestFlight && block.completionBridge && (
         <details>
           <summary>Compare with the three-day opening</summary>
           <ThreeDayOpeningComparison block={block} today={today} savedRevision={savedRevision} />

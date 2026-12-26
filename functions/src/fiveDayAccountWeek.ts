@@ -7,8 +7,8 @@ import {
 import { optionalConflicts } from '../../src/domain/training/fiveDayOptional.js'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { fiveDayCalendar, publishDevelopmentWeek } from './publishDevelopmentWeek.js'
-import { fiveDayWeekScope, requireOptionalRunDemo } from './fiveDayWeekScope.js'
-import { executeRehearsalPlan, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { fiveDayWeekScope, requireOptionalRunAccess } from './fiveDayWeekScope.js'
+import { executeRehearsalPlan, personalCalendarEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 export function executeFiveDayAccountWeek(call: RehearsalPlanCall) {
   const scope = fiveDayWeekScope(call)
@@ -21,7 +21,7 @@ export function executeFiveDayAccountWeek(call: RehearsalPlanCall) {
         throw new HttpsError('invalid-argument', 'Choose the training week shown in this calendar.')
       }
       if (mutation.kind === 'startTraining' && mutation.weeklyMiles === 30 &&
-          !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
+          !personalCalendarEnabled(call)) {
         throw new HttpsError('permission-denied', 'The retained-mileage option requires the local emulator.')
       }
       if (mutation.kind === 'startTraining' && (!profile || profile.userId !== call.ownerId ||
@@ -34,7 +34,7 @@ export function executeFiveDayAccountWeek(call: RehearsalPlanCall) {
         throw new HttpsError('failed-precondition', 'Review your saved routine and available days before accepting this five-day week.')
       }
       if (mutation.kind === 'startTraining' && mutation.optionalDays) {
-        requireOptionalRunDemo(scope.training)
+        requireOptionalRunAccess(call, scope.training)
         const conflicts = optionalConflicts(mutation.reviewedWeekStart, mutation.optionalDays, mutation.elapsedMinutesPerMile,
           today, profile?.availableTrainingDays)
         if (conflicts.length) throw new HttpsError('failed-precondition', conflicts.join(' '))

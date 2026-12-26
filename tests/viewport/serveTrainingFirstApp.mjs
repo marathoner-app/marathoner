@@ -9,7 +9,8 @@ if (!/^127\.0\.0\.1:\d+$/.test(firestoreHost) || process.env.FIREBASE_AUTH_EMULA
 const client = fileURLToPath(new URL('../../src/services/firebaseClient.ts', import.meta.url))
 const fixture = fileURLToPath(new URL('./trainingFirstFirebaseClient.ts', import.meta.url))
 const server = await createServer({
-  mode: 'internal-plan-rehearsal',
+  mode: ['closed-beta', 'ios-beta'].includes(process.env.TRAINING_TEST_BUILD)
+    ? process.env.TRAINING_TEST_BUILD : 'internal-plan-rehearsal',
   cacheDir: 'node_modules/.vite-training-first-test',
   define: {
     __TRAINING_TEST_FIRESTORE_PORT__: JSON.stringify(Number(firestoreHost.split(':')[1])),

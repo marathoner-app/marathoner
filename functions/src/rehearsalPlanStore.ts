@@ -34,7 +34,14 @@ export interface RehearsalPlanCall {
   appVerified: boolean
   enabled: boolean
   data: unknown
+  // Installed only by the attested beta callable. Recheck access on each transaction retry.
+  authorizeTraining?: (transaction: Transaction) => Promise<void>
   now?: () => Date
+}
+
+export function personalCalendarEnabled(call: RehearsalPlanCall, demoOnly = false) {
+  return Boolean(call.authorizeTraining) || ((!demoOnly || process.env.GCLOUD_PROJECT === 'demo-marathoner') &&
+    /^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? ''))
 }
 
 export function trainingWeekScope(call: RehearsalPlanCall) {
@@ -90,7 +97,7 @@ function parseRequest<Mutation>(
 }
 
 export function withRehearsalAccount<Mutation, Result>(
-  { database, ownerId, appVerified, enabled, data }: RehearsalPlanCall,
+  { database, ownerId, appVerified, enabled, data, authorizeTraining }: RehearsalPlanCall,
   isMutation: (value: unknown) => value is Mutation,
   work: (tx: Transaction, owner: DocumentReference, request: Save<Mutation> | { action: 'load' }) => Promise<Result>,
 ): Promise<Result> {
@@ -101,6 +108,10 @@ export function withRehearsalAccount<Mutation, Result>(
   const request = parseRequest(data, ownerId, isMutation)
   const owner = database.collection('users').doc(ownerId)
   return database.runTransaction(async (tx) => {
+    if (authorizeTraining) {
+      await authorizeTraining(tx)
+      return work(tx, owner, request)
+    }
     const member = await tx.get(database.doc(approvedBetaMembershipPath(ownerId)))
     if (!isApprovedBetaMembership(member.data(), ownerId)) {
       throw new HttpsError('permission-denied', 'An approved development membership is required.')

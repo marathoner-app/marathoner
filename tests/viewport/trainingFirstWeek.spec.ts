@@ -1,3 +1,4 @@
+import { installFoundingTraining, testingBeta } from "./foundingTraining";
 import { checkOptionalFiveDayWeek } from "./optionalFiveDayWeek";
 import { checkSevenDayWeek } from "./sevenDayWeek";
 import { checkFourDayRecovery, checkMarathonChoice, checkFourDayBase, checkFourDayTraining, checkFifthDay, checkSplitCallable } from "./fourDayTraining";
@@ -16,20 +17,30 @@ test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "Runs with the local Firebase em
 test.setTimeout(90_000);
 
 let email: string;
+let beta: Awaited<ReturnType<typeof installFoundingTraining>> | undefined;
+test.afterEach(async () => {
+  await beta?.close();
+  beta = undefined;
+});
 
 test.beforeEach(async ({ page }) => {
-  const path = await prepareFiveDayEmulatorRunner();
+  const path = await prepareFiveDayEmulatorRunner(testingBeta);
   const runner = new URL(path, "http://localhost").searchParams.get("runner");
   await page.route("**/*", route => {
     const host = new URL(route.request().url()).hostname;
     return ["127.0.0.1", "localhost", ""].includes(host) ? route.continue() : route.abort();
   });
+  if (testingBeta) beta = await installFoundingTraining(page);
   await page.goto("http://127.0.0.1:4228/");
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   email = `five-day-${runner}@example.test`;
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill("local-five-day-practice");
   await page.getByLabel("Password", { exact: true }).press("Enter");
+  if (testingBeta) {
+    await page.getByRole("checkbox", { name: /I understand this beta/ }).check({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Accept and continue" }).click();
+  }
   // The first local sign-in can also start the Functions emulator.
   await expect(page.getByRole("heading", { name: "Tell us where you are starting" })).toBeVisible({ timeout: 30_000 });
 });
@@ -54,7 +65,7 @@ async function completeEstablishedProfile(page: Page, longest = "9", compareFive
 }
 
 test("optional outings preserve five required runs through the next approval", async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(testingBeta ? 210_000 : 150_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await checkOptionalFiveDayWeek(page, () => completeEstablishedProfile(page));
 });
@@ -257,3 +268,40 @@ for (const source of ["trainingFirstBaseWeek", "trainingReturnWeek"] as const) {
     await checkMarathonHandoff(page, email, source);
   });
 }
+
+test("an established three-day runner can return from Plan and use pre-install training", async ({ page }) => {
+  test.skip(!testingBeta, "The personal Plan entry replaces the legacy builder in beta.");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const see = expect.configure({ timeout: 15_000 });
+  await page.getByRole("radio", { name: "I run consistently now" }).check();
+  await page.getByRole("spinbutton", { name: /consecutive weeks/ }).fill("6");
+  await page.getByRole("spinbutton", { name: /current week/ }).fill("6");
+  await page.getByRole("spinbutton", { name: /days per week/ }).fill("3");
+  await page.getByRole("spinbutton", { name: /longest recent continuous/ }).fill("2");
+  for (const day of ["Tue", "Thu", "Sun"]) await page.getByRole("checkbox", { name: day, exact: true }).check();
+  await page.getByRole("combobox", { name: "Preferred long-run day" }).selectOption("sunday");
+  await button("Complete setup").click();
+  await button("Back to Home").click();
+  await button("Plan").click();
+  await see(button("Create plan proposal")).toHaveCount(0);
+  await button("Review my starting week").click();
+  const dialog = page.getByRole("dialog", { name: "Training Check" });
+  for (const day of ["Tuesday", "Thursday", "Sunday"]) await dialog.getByLabel(day + " minutes").fill("20");
+  await see(dialog.getByLabel("Longer outing day")).toHaveValue("sunday");
+  await dialog.getByLabel("How do you usually run?").selectOption("continuous");
+  const history = dialog.getByRole("group", { name: "Your last three completed weeks" }).getByRole("combobox");
+  for (const [i, outcome] of ["comfortable_full", "travel_miss", "comfortable_full"].entries()) {
+    await history.nth(i).selectOption(outcome);
+  }
+  await dialog.getByLabel("Could you comfortably repeat your usual week?").selectOption("true");
+  await dialog.getByLabel("Do you feel ready to build?").selectOption("true");
+  await dialog.getByLabel(/Any unusual pain/).selectOption("clear");
+  await button("Review first base week").click();
+  await see(dialog).toContainText("62 min");
+  await button("Accept this week").click();
+  await see(dialog).toHaveCount(0);
+  await see(page.locator(".next-workout-summary")).toContainText("20 min");
+  await page.reload();
+  await button("Plan").click();
+  await see(page.locator(".plan-container")).toContainText("22 min");
+});

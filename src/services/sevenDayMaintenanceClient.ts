@@ -3,7 +3,7 @@ import { isWeekday } from "../domain/training/rehearsalWeekCalendar";
 import { decodeSevenDayPlan, type SevenDayChoice, type SevenDayReview } from "../domain/training/sevenDayMaintenance";
 import { firebaseTrainingWeekTransport } from "./firebaseWeekTransport";
 
-const transport = firebaseTrainingWeekTransport<object>("internalSevenDayMaintenance");
+const transport = firebaseTrainingWeekTransport<object>("sevenDay");
 
 async function request(ownerId: string, data: object) {
   function check() {

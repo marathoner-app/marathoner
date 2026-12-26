@@ -1,8 +1,7 @@
 import { isOptionalDays, optionalConflicts, type OptionalDays } from "./fiveDayOptional.js";
 import { isDateOnly, type DateOnly } from "./dates.js";
-import { startingMiles } from "./fiveDayAccountWeek.js";
 import { evaluateFiveDayWeek } from "./fiveDayOpening.js";
-import { fiveDayReviewMiles as formatMiles, type FiveDayWeekEvidence } from "./fiveDayWeekEvidence.js";
+import { fiveDayReviewMiles as formatMiles, validFiveDayTargets, type FiveDayWeekEvidence } from "./fiveDayWeekEvidence.js";
 import { addDays, scheduleWeekdays, weekdays } from "./rehearsalWeekCalendar.js";
 import type { Weekday } from "./types.js";
 
@@ -36,7 +35,7 @@ export interface FiveDayNextWeekPreview {
   readonly choice: FiveDayNextWeekChoice;
   readonly sourceWeekStart: DateOnly;
   readonly startDate: DateOnly;
-  readonly previousTotalMiles: 24 | 25 | 30;
+  readonly previousTotalMiles: number;
   readonly totalMiles: number;
   readonly goalWeeklyMiles: 30;
   readonly days: readonly {
@@ -95,11 +94,11 @@ export function elapsedFiveDayFollowup(weekStart: DateOnly, today: DateOnly): st
 }
 
 function buildNextWeek(sourceWeekStart: DateOnly, choice: FiveDayNextWeekChoice, growDay: FiveDayGrowthDay | null,
-  previousTotalMiles: 24 | 25 | 30, elapsedPace?: number | null, optionalDays?: OptionalDays): FiveDayNextWeekPreview {
+  previousTotalMiles: number, targets: readonly number[], elapsedPace?: number | null, optionalDays?: OptionalDays): FiveDayNextWeekPreview {
   const pace = elapsedPace === undefined ? exampleElapsedPace : elapsedPace;
   const startDate = addDays(sourceWeekStart, 7);
-  const days = scheduleWeekdays(startDate, weekdays).map(({ day, date }) => {
-    const previousMiles = startingMiles(day, previousTotalMiles);
+  const days = scheduleWeekdays(startDate, weekdays).map(({ day, date }, index) => {
+    const previousMiles = targets[index];
     const miles = previousMiles + (choice === "increase" && day === growDay ? 1 : 0);
     return { day, date, previousMiles, miles, estimatedMinutes: pace === null ? null : Math.ceil(miles * pace) };
   });
@@ -120,16 +119,18 @@ export function isFiveDayNextWeekPreview(value: unknown): value is FiveDayNextWe
   if (!hasFields(value, ["version", "choice", "sourceWeekStart", "startDate", "previousTotalMiles", "totalMiles", "goalWeeklyMiles", "days", ...(extras ? ["optionalDays"] : []), ...(live ? ["elapsedMinutesPerMile"] : [])])
     || (!live && value.version !== "five-day-next-week@1") || !isDateOnly(value.sourceWeekStart)
     || new Date(value.sourceWeekStart + "T00:00:00Z").getUTCDay() !== 1
-    || (value.choice !== "repeat" && value.choice !== "increase") || (value.previousTotalMiles !== 25 && (!live || (value.previousTotalMiles !== 24 && !(value.previousTotalMiles === 30 && value.choice === "repeat"))))
+    || (value.choice !== "repeat" && value.choice !== "increase") || (!live && value.previousTotalMiles !== 25) || (value.previousTotalMiles === 30 && value.choice !== "repeat")
     || value.goalWeeklyMiles !== 30 || !Array.isArray(value.days) || value.days.length !== 7) return false;
   const days: unknown[] = value.days;
+  const targets = days.map(day => record(day) ? day.previousMiles : undefined);
+  if (!validFiveDayTargets(targets, value.previousTotalMiles, live)) return false;
   const growing = days.find(day => record(day) && day.previousMiles !== day.miles);
   let growDay: FiveDayGrowthDay | null = null;
   if (value.choice === "increase") {
     if (!record(growing) || !isGrowthDay(growing.day)) return false;
     growDay = growing.day;
   }
-  const expected = buildNextWeek(value.sourceWeekStart, value.choice, growDay, value.previousTotalMiles, live ? pace as number | null : undefined);
+  const expected = buildNextWeek(value.sourceWeekStart, value.choice, growDay, value.previousTotalMiles, targets as number[], live ? pace as number | null : undefined);
   if (isOptionalDays(value.optionalDays) && optionalConflicts(expected.startDate, value.optionalDays,
     expected.elapsedMinutesPerMile ?? null).length) return false;
   return value.startDate === expected.startDate && value.totalMiles === expected.totalMiles
@@ -212,8 +213,10 @@ export function evaluateFiveDayNextWeek(evidence: FiveDayWeekEvidence, answers: 
   const pace = fiveDayDecisionPace(evidence, answers);
   const reasons = missingChecks(evidence, answers);
   const total = evidence.plannedWeekMiles;
-  if (total !== 24 && total !== 25 && !(total === 30 && evidence.elapsedMinutesPerMile !== undefined)) return { repeat: null, increase: null, reasons: ["Review the distances in your approved week."] };
-  const repeat = buildNextWeek(evidence.weekStart, "repeat", null, total, pace, answers.optionalDays);
+  const targets = scheduleWeekdays(evidence.weekStart, weekdays).map(({ day }) =>
+    evidence.days.find(outing => outing.day === day)?.plannedMiles ?? 0);
+  if (!validFiveDayTargets(targets, total, evidence.elapsedMinutesPerMile !== undefined)) return { repeat: null, increase: null, reasons: ["Review the distances in your approved week."] };
+  const repeat = buildNextWeek(evidence.weekStart, "repeat", null, total, targets, pace, answers.optionalDays);
   reasons.push(...optionalConflicts(repeat.startDate, answers.optionalDays, pace ?? null));
   reasons.push(...scheduleConflicts(repeat, answers));
   if (reasons.length) return { repeat: null, increase: null, reasons };
@@ -227,7 +230,7 @@ export function evaluateFiveDayNextWeek(evidence: FiveDayWeekEvidence, answers: 
   }
   if (reasons.length || total === 30) return { repeat, increase: null, reasons };
   if (!answers.growDay) return { repeat, increase: null, reasons: ["Choose a weekday with room for one more easy mile to compare it with repeating this week."] };
-  const increase = buildNextWeek(evidence.weekStart, "increase", answers.growDay, total, pace, answers.optionalDays);
+  const increase = buildNextWeek(evidence.weekStart, "increase", answers.growDay, total, targets, pace, answers.optionalDays);
   const conflicts = scheduleConflicts(increase, answers);
   return { repeat, increase: conflicts.length ? null : increase, reasons: conflicts };
 }

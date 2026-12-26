@@ -30,10 +30,10 @@ function run(offset: number, miles: number): CompletedRun {
 }
 
 function week({ skipWednesday = false, confirmWednesday = true, hardWednesday = false, recovered = false,
-  importedHard = false, ratedAll = false } = {}, additionalRuns: CompletedRun[] = []) {
-  const runs = [run(0, 2), run(1, 4), run(3, 4), run(5, 4), run(6, 9)];
+  importedHard = false, ratedAll = false, easyMiles = 4 } = {}, additionalRuns: CompletedRun[] = []) {
+  const runs = [run(0, 2), run(1, easyMiles), run(3, easyMiles), run(5, 4), run(6, 9)];
   if (skipWednesday) runs.push(run(4, 2));
-  else runs.push({ ...run(2, 4), perceivedEffort: importedHard ? "harder_than_expected" : undefined });
+  else runs.push({ ...run(2, easyMiles), perceivedEffort: importedHard ? "harder_than_expected" : undefined });
   runs.push(...additionalRuns);
   let reports: FiveDayWeekReports = {};
   for (const offset of [1, 2, 3, 5, 6]) {
@@ -183,6 +183,24 @@ describe("choosing the week after the accepted 25-mile week", () => {
       expect(isFiveDayNextWeekAnswers({ ...updated, elapsedMinutesForFourMiles })).toBe(false);
     }
     expect(isFiveDayNextWeekAnswers({ ...updated, timeLimitMinutes: null })).toBe(false);
+  });
+
+  it("keeps the actual approved split until the runner chooses a different day and stops at 30", () => {
+    const evidence = { ...week({ easyMiles: 6 }), elapsedMinutesPerMile: 11 };
+    const days = evidence.days.map(row => row.day === "tuesday" ? { ...row, plannedMiles: 5 } : row);
+    const current = decodeFiveDayWeekEvidence({ ...evidence, plannedWeekMiles: 26, days });
+    const { repeat, increase } = evaluate(current, answers);
+    expect(repeat?.days.map(row => row.miles)).toEqual([0, 5, 4, 4, 0, 4, 9]);
+    expect(increase?.days.map(row => row.miles)).toEqual([0, 5, 4, 5, 0, 4, 9]);
+    expect(isFiveDayNextWeekPreview(increase)).toBe(true);
+    expect(isFiveDayNextWeekPreview(repeat)).toBe(true);
+    expect(() => decodeFiveDayWeekEvidence({ ...current, plannedWeekMiles: 27 })).toThrow();
+    const full = decodeFiveDayWeekEvidence({ ...current, plannedWeekMiles: 30, days: days.map((row, i) =>
+      ({ ...row, plannedMiles: [6, 5, 6, 4, 9][i] })) });
+    expect(evaluate(full, answers).repeat?.totalMiles).toBe(30);
+    expect(evaluate(full, answers).increase).toBeNull();
+    expect(evaluate({ ...full, plannedWeekMiles: 29, days: full.days.map((row, i) =>
+      ({ ...row, plannedMiles: [6, 6, 4, 4, 9][i] })) }, { ...answers, growDay: "tuesday" }).increase).toBeNull();
   });
 
   it("rejects plans with another date, another long run, or an unapproved second change", () => {

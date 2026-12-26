@@ -11,10 +11,14 @@ export async function setCalendarDelivery(page: Page, enabled: boolean) {
 export async function acceptWeekWithDelayedCalendar(page: Page, accept: Locator, endpoint: string, nextDate: string, refresh = false) {
   // Keep the evidence current while the runner is deciding. Delay only the calendar
   // delivery after the callable starts, before its response can reach the app.
-  const pattern = "**/" + endpoint;
+  const target = process.env.TRAINING_TEST_BUILD ? "foundingTraining" : endpoint;
+  const pattern = "**/" + target;
+  function isSave(data: { request?: { action?: string }; action?: string }) {
+    return (data.request ?? data).action === "save";
+  }
   let saves = 0;
   const delayCalendar = async (route: Route) => {
-    if (route.request().method() === "POST" && route.request().postDataJSON().data.action === "save") {
+    if (route.request().method() === "POST" && isSave(route.request().postDataJSON().data)) {
       saves++;
       await setCalendarDelivery(page, false);
     }
@@ -36,8 +40,8 @@ export async function acceptWeekWithDelayedCalendar(page: Page, accept: Locator,
     return { observer, emptyHeadings };
   });
   try {
-    const saved = page.waitForResponse(response => response.url().endsWith("/" + endpoint)
-      && response.request().method() === "POST" && response.ok());
+    const saved = page.waitForResponse(response => response.url().endsWith("/" + target)
+      && response.request().method() === "POST" && response.ok() && isSave(response.request().postDataJSON().data), { timeout: 20_000 });
     await accept.click();
     await saved;
     // Wait for the saved decision to render while Firestore is still serving the old calendar.

@@ -248,7 +248,10 @@ export function summarizeScheduledFiveDays(
 export function applyFiveDayWeekEvidence(
   plan: SavedFiveDayAccountWeek, runs: readonly CompletedRun[], reports: FiveDayWeekReports, mutation: FiveDayWeekMutation,
 ): FiveDayWeekReports {
-  const evidence = summarizeFiveDayWeekEvidence(plan, runs, reports);
+  return updateFiveDayReports(summarizeFiveDayWeekEvidence(plan, runs, reports), reports, mutation);
+}
+
+export function updateFiveDayReports(evidence: FiveDayWeekEvidence, reports: FiveDayWeekReports, mutation: FiveDayWeekMutation): FiveDayWeekReports {
   if (evidence.weekStart !== mutation.weekStart) throw new Error("That request belongs to a different week. Reopen Training Check.");
   const { weekStart, date } = mutation;
   const row = evidence.days.find(outing => outing.date === date);
@@ -314,8 +317,27 @@ export function isOutingFeedbackEvidence(value: Record<string, unknown>, date: D
     && value.status === (value.effort === "unusually_hard" ? "completed_unusually_hard" : "completed");
 }
 
+// Check the whole Monday-first schedule. A 26-mile total alone does not tell us
+// which easy run the runner lengthened. Saturday only changes in the authored 30.
+export function validFiveDayTargets(miles: readonly unknown[], total: unknown, personal: boolean): total is number {
+  if (miles.length !== 7 || typeof total !== "number" || !Number.isInteger(total) || total < 24 || total > 30) return false;
+  if (!personal && total !== 24 && total !== 25) return false;
+  const schedule = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
+  let sum = 0;
+  for (const [i, day] of schedule.entries()) {
+    const distance = miles[i];
+    if (typeof distance !== "number" || !Number.isInteger(distance)) return false;
+    const fixed = !personal || miles[5] === 5;
+    const base = startingMiles(day, fixed && (total === 25 || total === 30) ? total : 24);
+    const maximum = !fixed && i >= 1 && i <= 3 ? 6 : base;
+    if (distance < base || distance > maximum) return false;
+    sum += distance;
+  }
+  return sum === total;
+}
+
 function isWeekEvidence(value: unknown): value is FiveDayWeekEvidence {
-  if (!object(value) || !isDateOnly(value.weekStart) || (value.plannedWeekMiles !== 24 && value.plannedWeekMiles !== 25 && (value.plannedWeekMiles !== 30 || value.elapsedMinutesPerMile === undefined)) || value.goalWeeklyMiles !== 30
+  if (!object(value) || !isDateOnly(value.weekStart) || value.goalWeeklyMiles !== 30
     || !finiteMiles(value.actualMiles) || !finiteMiles(value.optionalMiles) || value.optionalMiles > value.actualMiles
     || !Array.isArray(value.optionalRuns) || !Array.isArray(value.days) || value.days.length !== requiredDays.length) return false;
   if (value.elapsedMinutesPerMile != null && (typeof value.elapsedMinutesPerMile !== "number"
@@ -336,18 +358,20 @@ function isWeekEvidence(value: unknown): value is FiveDayWeekEvidence {
   if (optionalMeters === null || optionalMeters !== Math.round(value.optionalMiles * METERS_PER_MILE)) return false;
   let meters = optionalMeters;
   let completed = 0;
+  const targets = Array<number>(7).fill(0);
   for (const [index, row] of value.days.entries()) {
     const target = requiredDays[index];
     const date = addDays(weekStart, target.offset);
-    const plannedMiles = startingMiles(target.day, value.plannedWeekMiles);
-    if (!object(row) || row.day !== target.day || row.date !== date || row.plannedMiles !== plannedMiles
+    if (!object(row) || row.day !== target.day || row.date !== date || typeof row.plannedMiles !== "number"
       || !finiteMiles(row.recordedMiles) || !isOutingFeedbackEvidence(row, date) || !Array.isArray(row.candidates)) return false;
+    targets[target.offset] = row.plannedMiles;
     const recordedMeters = countOutings(row.candidates, [date]);
     if (recordedMeters === null || recordedMeters !== Math.round(row.recordedMiles * METERS_PER_MILE)) return false;
     meters += recordedMeters;
     if (row.creditedRunId !== null && row.workoutAssessment !== "shortened") completed++;
   }
-  return value.requiredCompleted === completed && meters === Math.round(value.actualMiles * METERS_PER_MILE);
+  return validFiveDayTargets(targets, value.plannedWeekMiles, value.elapsedMinutesPerMile !== undefined)
+    && value.requiredCompleted === completed && meters === Math.round(value.actualMiles * METERS_PER_MILE);
 }
 
 export function decodeFiveDayWeekEvidence(value: unknown): FiveDayWeekEvidence {

@@ -144,3 +144,15 @@ it('admits personal training only in the paired iOS candidate and still excludes
   const paired = await findInternalPlanRehearsalLeaks(directory, { pairedRunnerIos: true, allowClosedBetaProvisionalMethodology: true })
   expect(paired.map(leak => leak.forbiddenText)).toEqual(['internalLearnToRun', 'internalTwoDayFoundation', 'Save the 24-mile practice week'])
 })
+
+it('admits the personal calendars only in dedicated beta clients and rejects all practice endpoints', async () => {
+  const controls = ['beta-959-beginner', 'beta-959-established', 'beta-967-two-day', 'testFlightRunnerWeek', 'internalLearnToRun', 'internalFirstBaseWeek', 'internalReturnWeek',
+    'internalTwoDayFoundation', 'internalThreeDayCalendar', 'internalFourDayTraining', 'internalFourToFive',
+    'internalSevenDayMaintenance', 'internalFuturePlanGoal', 'internalFiveDayMarathon', 'internalFiveDayAccountWeek',
+    'internalFiveDayNextWeek', 'internalFiveDayWeekEvidence', 'Save the 24-mile practice week', 'Development plan rehearsals']
+  const directory = await createBuild(['founding-training@1', 'learn-to-run@1', 'three-day-marathon@1', ...controls].join(' '))
+  const leaks = await findInternalPlanRehearsalLeaks(directory, { foundingRunners: true, allowClosedBetaProvisionalMethodology: true })
+  expect(leaks.map(leak => leak.forbiddenText).sort()).toEqual(controls.sort())
+  await expect(findInternalPlanRehearsalLeaks(directory, { foundingRunners: true })).rejects.toThrow('dedicated closed-beta')
+  expect((await findInternalPlanRehearsalLeaks(directory)).map(l => l.forbiddenText)).toContain('founding-training@1')
+})

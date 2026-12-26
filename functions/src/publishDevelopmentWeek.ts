@@ -49,12 +49,13 @@ export function baseWeekCalendar(plan: SavedFirstBaseWeek): Week {
     planId: developmentWeekPlanIds.learnToRun, name: 'Base building', phase: 'base_building', start,
     outings: week.workouts.map(({ date, minutes, longer }) => {
       const blockSeconds = Math.round(minutes * 60)
-      const targetDuration = createDurationSeconds(baseOutingDurationSeconds(minutes))
+      const reported = plan.source && 'kind' in plan.source
+      const targetDuration = createDurationSeconds(reported ? blockSeconds : baseOutingDurationSeconds(minutes))
       const duration = blockSeconds % 60 === 0 ? `${blockSeconds / 60} min` : `${Math.floor(blockSeconds / 60)} min ${blockSeconds % 60} sec`
       const rhythm = week.mode.kind === 'run_walk'
         ? `Alternate ${week.mode.runSeconds} seconds running and ${week.mode.walkSeconds} seconds walking for ${duration}.`
         : `Run easy for ${duration}.`
-      const notes = `Walk ${learnToRunBookendMinutes} min to warm up. ${rhythm} Walk ${learnToRunBookendMinutes} min to cool down.`
+      const notes = reported ? rhythm : `Walk ${learnToRunBookendMinutes} min to warm up. ${rhythm} Walk ${learnToRunBookendMinutes} min to cool down.`
       return week.mode.kind === 'run_walk'
         ? { date, kind: 'walk_run', targetDuration, notes }
         : { date, kind: 'run', purpose: longer ? 'long' : 'easy', targetDuration, notes }

@@ -7,12 +7,12 @@ import { decodeSavedThreeDayCalendar, type SavedThreeDayCalendar } from '../../s
 import { personalThreeDayOutings } from '../../src/domain/training/threeDayPersonalCalendar.js'
 import { readFourDayFacts } from './fourDayTraining.js'
 import { openMarathonPlan } from './marathonPlanStore.js'
-import { checkRehearsalSave, readRehearsalRecord, withRehearsalAccount, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { checkRehearsalSave, readRehearsalRecord, withRehearsalAccount, personalCalendarEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 // Write the same calendar record the ordinary three-day Training Check reads.
 // Retain the earlier training records and links when the runner leaves base.
 export function acceptFourToThree(call: RehearsalPlanCall) {
-  if (process.env.GCLOUD_PROJECT !== 'demo-marathoner' || !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
+  if (!personalCalendarEnabled(call, true)) {
     throw new HttpsError('permission-denied', 'Use the local demo calendar.')
   }
   return withRehearsalAccount<FourToThreeStart, { plan: SavedThreeDayCalendar }>(

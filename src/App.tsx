@@ -60,6 +60,8 @@ import {
   type TrainingSection,
 } from "./components/trainingSections";
 import { isBetaRunCommandRehearsalMode } from "./components/betaRunCommandRehearsalMode";
+import { runnerReviewPath } from "./components/runnerTrainingCheckRoute";
+import { foundingBeta, pairedTestFlight } from "./training/runnerBuild";
 import { isInternalPlanProposalRehearsalMode } from "./components/internalPlanProposalRehearsalMode";
 import { isInternalAdaptationDogfoodEnabled } from "./components/internalAdaptationDogfoodMode";
 import { resolvePlanSurfaceData } from "./training/planSurfaceData";
@@ -83,14 +85,14 @@ const InternalPlanProposalRehearsal =
   isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/InternalPlanProposalRehearsalLive"))
     : null;
-const pairedTestFlight = import.meta.env.MODE === "ios-beta" && import.meta.env.VITE_PAIRED_RUNNER_TESTFLIGHT === "true";
+
 const RunnerTrainingWeeks =
-  pairedTestFlight || isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
+  foundingBeta || pairedTestFlight || isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/RunnerTrainingWeeks"))
     : null;
 const RunnerHomeTrainingCheck = RunnerTrainingWeeks ? lazy(() => import("./components/RunnerHomeTrainingCheck")) : null;
 const RunnerPathwayEntry =
-  isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
+  foundingBeta || isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/RunnerPathwayEntry"))
     : pairedTestFlight ? lazy(() => import("./components/TestFlightRunnerEntry")) : null;
 const InternalSessionPlanNotice =
@@ -975,6 +977,9 @@ function TrainingScreens({
               trackInitialFocusTarget={trackInitialFocusTarget}
               analyzeDashboardEditor={analyzeDashboardEditor}
               startupDelayElapsed={startupDelayElapsed}
+              onStartWeek={foundingBeta && training.profile && onboardingComplete &&
+                runnerReviewPath(training.profile, null, false, false, false, true)
+                ? () => { setFirstWeekRequested(true); onSelectHome(); } : undefined}
               onEditRunnerProfile={editRunnerProfile}
             />
           {activeSection === "plan" && runsReady && InternalPlanProposalRehearsal && (
@@ -1033,6 +1038,7 @@ type SectionContentProps = {
   trackInitialFocusTarget: ShoeTrackerInitialFocusTarget | null;
   analyzeDashboardEditor: AnalyzeDashboardEditorController;
   startupDelayElapsed: boolean;
+  onStartWeek?: () => void;
   onEditRunnerProfile: () => void;
 };
 
@@ -1047,6 +1053,7 @@ function SectionContent({
   analyzeDashboardEditor,
   startupDelayElapsed,
   onEditRunnerProfile,
+  onStartWeek,
 }: SectionContentProps) {
   const training = useTrainingData();
   const hasReadableTraining =
@@ -1114,7 +1121,7 @@ function SectionContent({
       )}
       {hasReadableTraining && section === "plan" && (
         <>
-          {fiveDayWeek}
+          {!foundingBeta && fiveDayWeek}
           {InternalSessionPlanNotice && sessionPlanProjection && (
             <Suspense fallback={null}>
               <InternalSessionPlanNotice
@@ -1123,7 +1130,15 @@ function SectionContent({
               />
             </Suspense>
           )}
-          {planSurfaceData.activePlan === null && PlanProposalBuilder ? (
+          {planSurfaceData.activePlan === null && onStartWeek ? (
+            <section className="first-base-week" aria-label="Your first training week">
+              <h2>Your first training week</h2>
+              <p>See how your recent running and available days fit together. You can review the dates before saving.</p>
+              <button type="button" className="first-base-primary" onClick={onStartWeek} disabled={!training.canWrite}>
+                Review my starting week
+              </button>
+            </section>
+          ) : planSurfaceData.activePlan === null && PlanProposalBuilder ? (
             <Suspense
               fallback={
                 <p className="training-status" role="status">

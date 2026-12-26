@@ -6,9 +6,9 @@ import { dateOnlyInTimeZone, type DateOnly } from "../domain/training/dates";
 
 export type RunnerReviewPath = "first-runs" | "two-days" | "return" | "base" | "marathon" | "five-days" | "five-marathon" | "four-days" | "seven-days";
 
-export function runnerReviewPath(profile: UserProfile, planId: string | null, base: boolean, paired: boolean, twoDayAccount: boolean, demo = false): RunnerReviewPath | null {
+export function runnerReviewPath(profile: UserProfile, planId: string | null, base: boolean, paired: boolean, twoDayAccount: boolean, fullCalendar = false): RunnerReviewPath | null {
   if (paired && twoDayAccount) return !planId || planId === developmentWeekPlanIds.twoDay ? "two-days" : null;
-  if (demo && !paired && (planId === developmentWeekPlanIds.sevenDay ||
+  if (fullCalendar && !paired && (planId === developmentWeekPlanIds.sevenDay ||
       (!planId && profile.experienceLevel === "consistent" && profile.currentRunningFrequencyDaysPerWeek === 7))) return "seven-days";
   if (!paired && (planId === developmentWeekPlanIds.fourBase || planId === developmentWeekPlanIds.fourMarathon ||
       (!planId && profile.experienceLevel === "consistent" && profile.currentRunningFrequencyDaysPerWeek === 4))) return "four-days";
@@ -21,6 +21,11 @@ export function runnerReviewPath(profile: UserProfile, planId: string | null, ba
   if (planId) return null;
   if (fitsFiveDayTrainingStart(profile, 24)) return "five-days";
   if (!paired && profile.experienceLevel === "returning") return "return";
+  if (fullCalendar && !paired && profile.experienceLevel === "consistent") {
+    const available = profile.availableTrainingDays?.length ?? 0;
+    if (profile.currentRunningFrequencyDaysPerWeek === 2 && available >= 2) return "two-days";
+    if (profile.currentRunningFrequencyDaysPerWeek === 3 && available >= 3) return "base";
+  }
   if (!paired && profile.availableTrainingDays?.length === 2) return "two-days";
   if (profile.experienceLevel === "consistent") return null;
   return "first-runs";

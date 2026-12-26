@@ -18,7 +18,7 @@ import { plannedWorkoutFromAdminDocument } from './firestoreCompletedRunDocument
 import { fiveDayWeekScope } from './fiveDayWeekScope.js'
 import { readFiveDayWeekReview, readWeekRuns } from './fiveDayWeekEvidence.js'
 import { openMarathonPlan } from './marathonPlanStore.js'
-import { checkRehearsalSave, readRehearsalRecord, withRehearsalAccount, type RehearsalPlanCall } from './rehearsalPlanStore.js'
+import { checkRehearsalSave, readRehearsalRecord, withRehearsalAccount, personalCalendarEnabled, type RehearsalPlanCall } from './rehearsalPlanStore.js'
 
 function hold(evidence: FiveDayWeekEvidence, consistent: boolean, reviewedPickupId?: string) {
   const records = [...evidence.optionalRuns, ...evidence.days.flatMap(day => day.candidates)]
@@ -54,7 +54,7 @@ async function currentEvidence(tx: Transaction, owner: DocumentReference, scope:
   const { record: next } = await readRehearsalRecord(tx, owner.collection('internalRehearsals').doc(scope.next),
     owner.id, 'plan', decodeSavedFiveDayNextWeek)
   if (next) {
-    if (next.week.version !== 'five-day-next-week@2' || next.week.sourceWeekStart !== source.weekStart) {
+    if (next.week.version !== 'five-day-next-week@2' || next.week.startDate !== addDays(source.weekStart, 7 * next.revision)) {
       throw new HttpsError('failed-precondition', 'Reopen your current training week.')
     }
     return summarizeScheduledFiveDays(next.week, await readWeekRuns(tx, owner, next.week.startDate), {}, ids.fiveDay, next.week.elapsedMinutesPerMile)
@@ -144,7 +144,7 @@ async function applyAdjustment(tx: Transaction, owner: DocumentReference, store:
 
 export async function executeFiveDayMarathon(call: RehearsalPlanCall) {
   const scope = fiveDayWeekScope(call)
-  if (!scope.training || !/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
+  if (!scope.training || !personalCalendarEnabled(call)) {
     throw new HttpsError('permission-denied', 'Personal five-day calendars require the local emulator.')
   }
   return withRehearsalAccount<FiveDayRaceAction, { plan: SavedFiveDayRace | null; facts?: ReviewFacts }>(

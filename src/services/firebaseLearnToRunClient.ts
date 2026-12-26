@@ -6,7 +6,7 @@ import {
 import { firebaseWeekTransport } from "./firebaseWeekTransport";
 
 const transport =
-  firebaseWeekTransport<LearnToRunRequest>("internalLearnToRun");
+  firebaseWeekTransport<LearnToRunRequest>("firstRuns");
 
 export function createFirebaseLearnToRunClient(
   ownerId: string,

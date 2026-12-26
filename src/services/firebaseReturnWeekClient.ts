@@ -6,9 +6,9 @@ import {
 import { firebaseTrainingWeekTransport, firebaseWeekTransport } from "./firebaseWeekTransport";
 
 const transport =
-  firebaseWeekTransport<ReturnWeekRequest>("internalReturnWeek");
+  firebaseWeekTransport<ReturnWeekRequest>("return");
 
-const trainingTransport = firebaseTrainingWeekTransport<ReturnWeekRequest>("internalReturnWeek");
+const trainingTransport = firebaseTrainingWeekTransport<ReturnWeekRequest>("return");
 
 export function createFirebaseReturnWeekClient(
   ownerId: string,

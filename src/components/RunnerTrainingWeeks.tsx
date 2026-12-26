@@ -1,3 +1,4 @@
+import { foundingBeta, pairedTestFlight } from "../training/runnerBuild";
 import { fiveDayCalendarTargets } from "../domain/training/fiveDayOptional";
 import { getFirebaseApp } from "../services/firebaseClient";
 import { useMemo, type ReactNode } from "react";
@@ -62,13 +63,13 @@ export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
   }, [ownerId, publish, reload]);
   const evidenceClient = useMemo(() => createFirebaseFiveDayWeekEvidenceClient(ownerId), [ownerId]);
 
-  const demo = import.meta.env.MODE === "internal-plan-rehearsal" && surface === "home"
-    && getFirebaseApp().options.projectId === "demo-marathoner";
-  const allowMarathon = demo && (activePlan ? activePlan.id === developmentWeekPlanIds.fiveDay : fitsFiveDayTrainingStart(training.profile, 30));
+  const fullCalendar = surface === "home" && (foundingBeta || (import.meta.env.MODE === "internal-plan-rehearsal"
+    && getFirebaseApp().options.projectId === "demo-marathoner"));
+  const allowMarathon = fullCalendar && (activePlan ? activePlan.id === developmentWeekPlanIds.fiveDay : fitsFiveDayTrainingStart(training.profile, 30));
 
   return <PublishWeekContext.Provider value={publish}>
-    {import.meta.env.MODE === "ios-beta" && isTwoDayTestFlightAccount(ownerId) ? children(null, weekUpdate, false) :
-    <InternalFiveDayAccountWeek allowOptional={demo} allowMarathon={allowMarathon} ownerId={ownerId} client={client} evidenceClient={evidenceClient}
+    {pairedTestFlight && isTwoDayTestFlightAccount(ownerId) ? children(null, weekUpdate, false) :
+    <InternalFiveDayAccountWeek allowOptional={fullCalendar} allowMarathon={allowMarathon} ownerId={ownerId} client={client} evidenceClient={evidenceClient}
       nextWeekClient={nextWeekClient} surface={surface} trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
       {(panel, reviewAvailable) => children(panel, weekUpdate, reviewAvailable)}
     </InternalFiveDayAccountWeek>}

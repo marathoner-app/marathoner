@@ -87,6 +87,12 @@ const pairedRunnerMarkers = new Set([
   'Review week in Training Check', 'first-base-week@1', 'base-week-check@1', 'base-block@1',
   'base-block@2', 'base-block@3', 'learn-to-run@1', 'two-day-foundation@1',
 ])
+// The release path shares calendar decoders with the rehearsals, never their callables.
+const foundingRunnerMarkers = new Set([
+  ...pairedRunnerMarkers, 'seven-day-maintenance@1', 'personal-four-day@1',
+  'personal-five-day-marathon@1', 'three-day-marathon@1', 'three-day-training-check@1',
+  'three-day-training-check@2', 'What fits before race day?', 'return-week@1',
+])
 const textExtensions = new Set(['.css', '.html', '.js', '.json', '.map', '.txt'])
 
 async function collectTextFiles(directory) {
@@ -109,6 +115,7 @@ export async function findInternalPlanRehearsalLeaks(
   directory,
   {
     pairedRunnerIos = false,
+    foundingRunners = false,
     allowProvisionalPlanDogfood = false,
     allowClosedBetaProvisionalMethodology = false,
   } = {},
@@ -119,10 +126,16 @@ export async function findInternalPlanRehearsalLeaks(
     )
   }
 
+  if (foundingRunners && (!allowClosedBetaProvisionalMethodology || pairedRunnerIos)) {
+    throw new Error('Personal calendars require a dedicated closed-beta build.')
+  }
   const leaks = []
   const files = await collectTextFiles(directory)
   const forbiddenValues = [
-    ...forbiddenBuildText.filter(marker => !(pairedRunnerIos && pairedRunnerMarkers.has(marker))),
+    ...forbiddenBuildText.filter(marker => !(pairedRunnerIos && pairedRunnerMarkers.has(marker)) &&
+      !(foundingRunners && foundingRunnerMarkers.has(marker))),
+    ...(foundingRunners ? ['Save the 24-mile practice week', 'Development plan rehearsals', 'Saved five-day rehearsal',
+      'beta-959-beginner', 'beta-959-established', 'beta-967-two-day'] : ['founding-training@1']),
     ...(pairedRunnerIos ? ['Save the 24-mile practice week'] : ['testFlightRunnerWeek']),
     ...(allowProvisionalPlanDogfood ||
     allowClosedBetaProvisionalMethodology
@@ -138,7 +151,7 @@ export async function findInternalPlanRehearsalLeaks(
     const contents = await readFile(file, 'utf8')
     for (const forbiddenText of forbiddenValues) {
       // Shared stylesheet selectors do not expose the internal page or its entry points.
-      if (pairedRunnerIos && forbiddenText === 'internal-plan-rehearsal' && path.extname(file) === '.css') continue
+      if ((pairedRunnerIos || foundingRunners) && forbiddenText === 'internal-plan-rehearsal' && path.extname(file) === '.css') continue
       if (contents.includes(forbiddenText)) {
         leaks.push({ file, forbiddenText })
       }
@@ -174,7 +187,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   )
   const pairedRunnerIos = process.env.VITE_PAIRED_RUNNER_TESTFLIGHT === 'true' &&
     path.basename(resolvedOutputDirectory) === 'dist-ios' && allowClosedBetaProvisionalMethodology
+  const foundingRunners = allowClosedBetaProvisionalMethodology && !pairedRunnerIos &&
+    ['dist-closed-beta', 'dist-ios'].includes(path.basename(resolvedOutputDirectory))
+  if (foundingRunners) {
+    const required = new Set(['founding-training@1', 'learn-to-run@1', 'two-day-foundation@1',
+      'return-week@1', 'base-block@3', 'three-day-marathon@1', 'personal-four-day@1',
+      'personal-five-day-marathon@1', 'seven-day-maintenance@1'])
+    for (const file of await collectTextFiles(resolvedOutputDirectory)) {
+      if (path.extname(file) !== '.js') continue
+      const contents = await readFile(file, 'utf8')
+      for (const marker of required) if (contents.includes(marker)) required.delete(marker)
+    }
+    if (required.size) throw new Error('Missing personal training features: ' + [...required].join(', '))
+  }
   const leaks = await findInternalPlanRehearsalLeaks(resolvedOutputDirectory, {
+    foundingRunners,
     pairedRunnerIos,
     allowProvisionalPlanDogfood,
     allowClosedBetaProvisionalMethodology,

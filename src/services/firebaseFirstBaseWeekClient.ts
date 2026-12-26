@@ -1,30 +1,18 @@
 import type { IanaTimeZone } from "../domain/training/dates";
-import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
-import { getFirebaseApp, getFirebaseAuth } from "./firebaseClient";
-import {
-  createFirstBaseWeekClient,
-  type FirstBaseWeekRequest,
-} from "./firstBaseWeekClient";
+import { foundingBeta } from "../training/runnerBuild";
+import { firebaseWeekTransport } from "./firebaseWeekTransport";
+import { createFirstBaseWeekClient, type FirstBaseWeekRequest } from "./firstBaseWeekClient";
 
-let callable: ReturnType<typeof httpsCallable<FirstBaseWeekRequest, unknown>> | undefined;
-
-function getCallable() {
-  if (!callable) {
-    const functions = getFunctions(getFirebaseApp(), "us-central1");
-    if (import.meta.env.VITE_FIREBASE_FUNCTIONS_EMULATOR === "true") {
-      connectFunctionsEmulator(functions, "127.0.0.1", 5001);
-    }
-    callable = httpsCallable<FirstBaseWeekRequest, unknown>(
-      functions,
-      "internalFirstBaseWeek",
-    );
-  }
-  return callable;
-}
+const transport = firebaseWeekTransport<FirstBaseWeekRequest>("base");
 
 export function createFirebaseFirstBaseWeekClient(ownerId: string, deviceTimeZone: IanaTimeZone, trainingWeek = false) {
   return createFirstBaseWeekClient(ownerId, {
-    currentOwner: () => getFirebaseAuth().currentUser?.uid ?? null,
-    call: async (request) => (await getCallable()(request)).data,
+    currentOwner: transport.currentOwner,
+    call: request => {
+      if (!foundingBeta) return transport.call(request);
+      const { trainingWeek: personal, ...envelope } = request;
+      if (!personal) throw new Error("Reopen your personal base week.");
+      return transport.call(envelope);
+    },
   }, deviceTimeZone, trainingWeek);
 }

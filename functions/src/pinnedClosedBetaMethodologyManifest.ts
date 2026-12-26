@@ -25,7 +25,7 @@ function manifestPath(): string {
         'methodology',
         'artifacts',
         'closed-beta-provisional-methodology',
-        '0.1.0',
+        '0.2.0',
         'manifest.json',
       )
 }
