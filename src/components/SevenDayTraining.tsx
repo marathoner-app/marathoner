@@ -1,5 +1,6 @@
+import { foundingBeta } from "../training/runnerBuild";
 import { CheckProgress } from "./CheckControls";
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import MinutesAndMiles from "./MinutesAndMiles";
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { maintenanceFit, maintenanceOutings, type SevenDayChoice, type SevenDayReview } from "../domain/training/sevenDayMaintenance";
@@ -11,15 +12,18 @@ import "./FirstBaseWeekRehearsal.css";
 import "./InternalFiveDayAccountWeek.css";
 
 const dateLabel = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const UsualWeek = foundingBeta ? lazy(() => import("./UsualWeek")) : null;
 const dayName = (day: string) => day[0].toUpperCase() + day.slice(1);
 
-function Review({ review, fiveDays, busy, accept }: {
+function Review({ ownerId, review, fiveDays, busy, accept }: {
+  ownerId: string;
   review: SevenDayReview; fiveDays: ReactNode; busy: boolean; accept: (choice: SevenDayChoice) => void;
 }) {
   const check = useTrainingCheck();
   const { plan, start, digest } = review;
   const shortened = plan ? maintenanceOutings(plan.accepted.start).filter(run =>
     review.completed.includes(run.day) && check?.assessments?.get(run.date) === "shortened").length : 0;
+  const [custom, setCustom] = useState(false);
   const [compare, setCompare] = useState(false);
   const [choice, setChoice] = useState<SevenDayChoice>({
     start, digest, confirmed: false, recovery: null, missedForTravel: false,
@@ -27,6 +31,10 @@ function Review({ review, fiveDays, busy, accept }: {
   });
   const { missed, days, ready, conflicts } = maintenanceFit(review, choice);
   const outings = maintenanceOutings(start);
+  if (custom && UsualWeek && !plan) return <>
+    <button type="button" onClick={() => setCustom(false)}>Back to example week</button>
+    <UsualWeek ownerId={ownerId} />
+  </>;
   if (compare && !plan) return <>
     <div className="first-base-week">
       <button type="button" onClick={() => setCompare(false)}>Back to seven days</button>
@@ -46,6 +54,7 @@ function Review({ review, fiveDays, busy, accept }: {
       </> : <>
         <p>30 miles · 7 easy runs · 9 miles on Sunday</p>
         {review.longest > 9 && <p>Your longest recent run was {review.longest} miles. Use this week only if nine is your usual Sunday.</p>}
+        {UsualWeek && <button type="button" onClick={() => setCustom(true)}>Use my usual distances</button>}
         {fiveDays && <button type="button" onClick={() => setCompare(true)}>Compare five days</button>}
       </>}
       <label>{plan ? "How did you recover this week?" : "How do you feel running every day?"}
@@ -138,5 +147,5 @@ export default function SevenDayTraining({ ownerId, fiveDays }: { ownerId: strin
     }}>Reload review</button>
   </div>;
   if (!review) return <CheckProgress>Loading your routine…</CheckProgress>;
-  return <Review key={review.digest} review={review} fiveDays={fiveDays} busy={busy} accept={choice => void save(choice)} />;
+  return <Review ownerId={ownerId} key={review.digest} review={review} fiveDays={fiveDays} busy={busy} accept={choice => void save(choice)} />;
 }

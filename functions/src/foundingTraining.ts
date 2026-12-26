@@ -1,3 +1,4 @@
+import { executeUsualWeek } from './usualWeek.js'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { foundingTrainingVersion, type TrainingOperation } from '../../src/domain/training/foundingTraining.js'
 import type { ClosedBetaProvisionalMethodologyManifest } from '../../src/domain/methodology/closedBetaProvisionalMethodology.js'
@@ -55,9 +56,13 @@ export async function executeFoundingTraining({ database, ownerId, data, now, pr
   const eligibility = new FirestoreClosedBetaMethodologyEligibilityStore(database, manifest)
   // The general control pins every artifact. The separate versioned allowlist lets
   // an operator pause a path without disabling unrelated Track and calendar reads.
-  return handlers[operation]({
+  const usual = operation === 'base' && 'routine' in data.request && data.request.routine === true
+  const handler = usual ? executeUsualWeek : handlers[operation]
+  const request = { ...data.request }
+  if (usual && 'routine' in request) delete request.routine
+  return handler({
     database, ownerId, now, enabled: true, appVerified: true,
-    data: operation === 'firstRuns' ? data.request : { ...data.request, trainingWeek: true },
+    data: operation === 'firstRuns' || usual ? request : { ...request, trainingWeek: true },
     async authorizeTraining(transaction) {
       const control = (await transaction.get(database.doc(foundingTrainingControlPath))).data()
       if (control?.version !== foundingTrainingVersion || !Array.isArray(control.enabledOperations) ||

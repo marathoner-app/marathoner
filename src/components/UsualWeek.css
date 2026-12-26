@@ -1,0 +1,21 @@
+.usual-week {
+  display: grid;
+  gap: .75rem;
+  min-inline-size: 0;
+}
+
+.usual-week .usual-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+.usual-week .usual-day input {
+  width: 7rem;
+  max-width: 100%;
+  min-height: 44px;
+  font-size: max(1rem, 16px);
+  text-align: end;
+}

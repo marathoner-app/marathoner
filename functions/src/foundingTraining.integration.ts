@@ -113,3 +113,42 @@ describe('founding training entry and calendar ownership', () => {
     expect((await active.get()).get('activePlanRevision')).toBe(2)
   })
 })
+
+it('protects the usual-week calendar with the base gate, current profile, approval and revision', async () => {
+  const uid = randomUUID()
+  const user = database.doc('users/' + uid)
+  await database.doc('betaMemberships/' + uid).set({ schemaVersion: 1, userId: uid,
+    approvedAt: Timestamp.now(), approvedBy: 'test', status: 'approved' })
+  await database.doc(closedBetaMethodologyConsentPath(uid)).set({ ...acceptance, userId: uid })
+  await user.set({ userId: uid, timeZone: 'UTC', experienceLevel: 'consistent', preferredDistanceUnit: 'mile',
+    availableTrainingDays: ['sunday'], currentRunningFrequencyDaysPerWeek: 1,
+    currentWeeklyDistanceMeters: 4828, longestRecentRunDistanceMeters: 4828 })
+  const routine = (request: object, date = '2026-12-07') =>
+    run({ version, operation: 'base', request: { expectedOwnerId: uid, routine: true, ...request } },
+      { ownerId: uid, now: () => new Date(date + 'T16:00:00Z') })
+  const { digest } = await routine({ action: 'load' }) as { digest: string }
+  const mutation = { start: '2026-12-07', runs: [{ day: 'sunday', meters: 4828 }], confirmed: true, comfortable: false, digest }
+  const save = { action: 'save', expectedRevision: 0, requestId: randomUUID(), mutation }
+  await rollout.update({ enabledOperations: ['firstRuns'] })
+  await expect(routine(save)).rejects.toMatchObject({ code: 'permission-denied' })
+  await rollout.update({ enabledOperations: ['base'] })
+  await expect(routine({ ...save, mutation: { ...mutation, confirmed: false } })).rejects.toMatchObject({ code: 'invalid-argument' })
+  await user.update({ currentWeeklyDistanceMeters: 4000 })
+  await expect(routine(save)).rejects.toMatchObject({ code: 'failed-precondition' })
+  expect((await user.collection('plans').get()).empty).toBe(true)
+  await user.update({ currentWeeklyDistanceMeters: 4828 })
+  const plan = await routine(save)
+  expect(plan).toMatchObject({ revision: 1, runs: mutation.runs })
+  expect(await routine(save)).toEqual(plan)
+  await expect(routine({ ...save, requestId: randomUUID() })).rejects.toBeDefined()
+  expect(await routine({ action: 'load' })).toMatchObject({ hold: 'Check in after your last scheduled run.' })
+  const date = '2026-12-13'
+  const next = await routine({ action: 'load' }, date) as { digest: string; start: string }
+  const repeat = { ...save, expectedRevision: 1, requestId: randomUUID(),
+    mutation: { ...mutation, digest: next.digest, start: next.start } }
+  await expect(routine(repeat, date)).rejects.toMatchObject({ code: 'failed-precondition' })
+  await expect(routine({ ...repeat, mutation: { ...repeat.mutation, comfortable: true } }, date))
+    .resolves.toMatchObject({ revision: 2, runs: mutation.runs, start: '2026-12-14' })
+  const planRef = (await user.collection('plans').get()).docs[0].ref
+  expect((await planRef.collection('workouts').get()).docs.map(row => row.id)).toEqual(['outing-2026-12-13', 'outing-2026-12-20'])
+})

@@ -1,6 +1,7 @@
 import { installTrainingClock } from "./trainingClock";
 import { installFoundingTraining, testingBeta } from "./foundingTraining";
 import { checkOptionalFiveDayWeek } from "./optionalFiveDayWeek";
+import { checkUsualRoutine } from "./usualRoutine";
 import { checkSevenDayWeek } from "./sevenDayWeek";
 import { checkFourDayRecovery, checkMarathonChoice, checkFourDayBase, checkFourDayTraining, checkFifthDay, checkSplitCallable } from "./fourDayTraining";
 import { checkFiveDayMarathon } from "./fiveDayMarathon";
@@ -69,6 +70,13 @@ async function completeEstablishedProfile(page: Page, longest = "9", compareFive
   if (compareFive) await page.getByRole("button", { name: "Compare five days" }).click();
 }
 
+for (const count of [1, 5] as const) {
+  test("an established runner keeps their actual " + count + "-day routine without new mileage", async ({ page }) => {
+    test.skip(!testingBeta, "Founding beta routine");
+    await checkUsualRoutine(page, count);
+  });
+}
+
 test("Saturday preference gets a comparison without changing the saved day or requiring a race", async ({ page }) => {
   test.skip(!testingBeta, "Founding beta personal plan entry");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -88,6 +96,9 @@ test("Saturday preference gets a comparison without changing the saved day or re
   await button("Compare schedule").click();
   await expect(page.getByLabel("Starting schedule")).toContainText("You chose Saturday");
   await expect(button("Finish runner setup")).toHaveCount(0);
+  await button("Keep my usual days and distances").click();
+  await expect(page.getByRole("spinbutton", { name: "Saturday distance" })).toBeVisible();
+  await button("Back to comparison").click();
   await button("Review my preferences").click();
   await expect(preference).toHaveValue("saturday");
   await preference.selectOption("sunday");
