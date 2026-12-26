@@ -9,6 +9,7 @@ export const developmentWeekPlanIds = {
   fourBase: createTrainingPlanId("development-four-day-base"),
   fourMarathon: createTrainingPlanId("development-four-day-marathon"),
   fiveDayMarathon: createTrainingPlanId("development-five-day-marathon"),
+  usual: createTrainingPlanId("development-usual-week"),
   sevenDay: createTrainingPlanId("development-seven-day"),
   fiveDay: createTrainingPlanId("development-five-day"),
 };

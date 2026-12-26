@@ -4,10 +4,11 @@ import { linkedRun, workoutResult } from "../domain/training/workoutOutcome";
 import type { WorkoutAssessment, UserProfile, PlannedWorkout, CompletedRun } from "../domain/training/types";
 import { dateOnlyInTimeZone, type DateOnly } from "../domain/training/dates";
 
-export type RunnerReviewPath = "first-runs" | "two-days" | "return" | "base" | "marathon" | "five-days" | "five-marathon" | "four-days" | "seven-days";
+export type RunnerReviewPath = "usual" | "first-runs" | "two-days" | "return" | "base" | "marathon" | "five-days" | "five-marathon" | "four-days" | "seven-days";
 
-export function runnerReviewPath(profile: UserProfile, planId: string | null, base: boolean, paired: boolean, twoDayAccount: boolean, fullCalendar = false): RunnerReviewPath | null {
+export function runnerReviewPath(profile: UserProfile, planId: string | null, base: boolean, paired: boolean, twoDayAccount: boolean, fullCalendar = false, usualWeeks = false): RunnerReviewPath | null {
   if (paired && twoDayAccount) return !planId || planId === developmentWeekPlanIds.twoDay ? "two-days" : null;
+  if (usualWeeks && !paired && planId === developmentWeekPlanIds.usual) return "usual";
   if (fullCalendar && !paired && (planId === developmentWeekPlanIds.sevenDay ||
       (!planId && profile.experienceLevel === "consistent" && profile.currentRunningFrequencyDaysPerWeek === 7))) return "seven-days";
   if (!paired && (planId === developmentWeekPlanIds.fourBase || planId === developmentWeekPlanIds.fourMarathon ||
@@ -23,6 +24,11 @@ export function runnerReviewPath(profile: UserProfile, planId: string | null, ba
   if (!paired && profile.experienceLevel === "returning") return "return";
   if (fullCalendar && !paired && profile.experienceLevel === "consistent") {
     const available = profile.availableTrainingDays?.length ?? 0;
+    const count = profile.currentRunningFrequencyDaysPerWeek;
+    if (usualWeeks && count && available >= count && profile.currentWeeklyDistance && profile.longestRecentRunDistance &&
+        (count === 1 || (count >= 5 && !fitsFiveDayTrainingStart({ ...profile, preferredLongRunDay: "sunday" }, 24)))) {
+      return "usual";
+    }
     if (profile.currentRunningFrequencyDaysPerWeek === 2 && available >= 2) return "two-days";
     if (profile.currentRunningFrequencyDaysPerWeek === 3 && available >= 3) return "base";
   }

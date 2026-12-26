@@ -54,6 +54,41 @@ function workout(
 }
 
 describe("selectNextPlannedWorkout", () => {
+  it.each([
+    ["learn_to_run", developmentWeekPlanIds.learnToRun],
+    ["base_building", developmentWeekPlanIds.learnToRun],
+    ["base_building", developmentWeekPlanIds.usual],
+  ] as const)(
+    "shows the latest approved rolling %s week without editing the prior self-reported workout",
+    (phase, id) => {
+      const zone = createIanaTimeZone("UTC");
+      const now = new Date("2026-11-15T18:00:00Z");
+      const sunday = { ...workout("previous", "2026-11-15", { planId: id }), phase };
+      const tuesday = { ...workout("next", "2026-11-17", { planId: id }), phase };
+      const prior = { ...plan, id, startDate: createDateOnly("2026-11-10"), endDate: createDateOnly("2026-11-16") };
+      const approved = { ...prior, endDate: createDateOnly("2026-11-23") };
+      const unrelated = workout("other", "2026-11-17", { planId: id, userId: otherUserId });
+      expect(selectNextPlannedWorkout(prior, [sunday], zone, now)).toBe(sunday);
+      expect(selectNextPlannedWorkout(approved, [unrelated, sunday, tuesday], zone, now)).toBe(tuesday);
+      expect(selectNextPlannedWorkout(approved, [sunday, { ...tuesday, status: "completed" }], zone, now)).toBeNull();
+      expect(sunday.status).toBe("planned");
+    },
+  );
+
+  it("ignores a pending starter day when the runner enters base training early", () => {
+    const id = developmentWeekPlanIds.learnToRun;
+    const active = { ...plan, id, startDate: createDateOnly("2026-11-09"), endDate: createDateOnly("2026-11-22") };
+    const prior = { ...workout("prior", "2026-11-16", { planId: id }), phase: "learn_to_run" as const };
+    const base = workout("base", "2026-11-17", { planId: id });
+    const zone = createIanaTimeZone("UTC");
+    const now = new Date("2026-11-16T18:00:00Z");
+    expect(selectNextPlannedWorkout(active, [prior, base], zone, now)).toBe(base);
+    expect(selectNextPlannedWorkout(active, [prior, { ...base, status: "completed" }], zone, now)).toBeNull();
+    expect(selectNextPlannedWorkout({ ...active, id: planId }, [
+      workout("ordinary", "2026-11-15"),
+    ], zone, new Date("2026-11-15T18:00:00Z"))?.id).toBe("ordinary");
+  });
+
   it("separates upcoming extras only on the five-day base calendar", () => {
     const today = new Date("2026-01-05T12:00:00Z");
     const zone = createIanaTimeZone("UTC");

@@ -1,6 +1,7 @@
 import { workoutPurpose, workoutPurposeAvailable, type ExplainWorkout } from "./domain/guidance/workoutPurpose";
 import type { ClosedBetaGuidanceResult } from "./domain/guidance/closedBetaGuidance";
 import { isTestFlightRunnerAccount } from "./domain/training/testFlightRunnerAccounts";
+import { useCalendarClock } from "./training/useCalendarClock";
 import {
   lazy,
   Suspense,
@@ -591,6 +592,7 @@ function TrainingScreens({
       }),
     [sessionPlanProjection, synchronizedActivePlan, training.workouts],
   );
+  const calendarNow = useCalendarClock(training.profile?.timeZone);
   const nextWorkout = useMemo(
     () =>
       training.profile === null
@@ -598,13 +600,13 @@ function TrainingScreens({
         : selectNextPlannedWorkout(
             planSurfaceData.activePlan,
             planSurfaceData.workouts,
-            training.profile.timeZone,
+            training.profile.timeZone, calendarNow,
           ),
-    [planSurfaceData, training.profile],
+    [planSurfaceData, training.profile, calendarNow],
   );
   const unmatchedStart = foundingBeta && onboardingComplete && training.profile && !training.profile.targetRace &&
     !planSurfaceData.activePlan &&
-    !runnerReviewPath(training.profile, null, false, false, false, true);
+    !runnerReviewPath(training.profile, null, false, false, false, true, true);
   const latestRun = useMemo(
     () =>
       [...training.runs].sort((left, right) =>
@@ -814,7 +816,7 @@ function TrainingScreens({
       plan={planSurfaceData.activePlan}
       workout={nextWorkout}
       optionalRuns={training.profile ? selectUpcomingOptionalRuns(
-        planSurfaceData.activePlan, planSurfaceData.workouts, training.profile.timeZone,
+        planSurfaceData.activePlan, planSurfaceData.workouts, training.profile.timeZone, calendarNow,
       ) : []}
       distanceUnit={training.profile?.preferredDistanceUnit ?? "mile"}
       onOpenPlan={() => {
@@ -1008,7 +1010,7 @@ function TrainingScreens({
               analyzeDashboardEditor={analyzeDashboardEditor}
               startupDelayElapsed={startupDelayElapsed}
               onStartWeek={foundingBeta && training.profile && onboardingComplete &&
-                runnerReviewPath(training.profile, null, false, false, false, true)
+                runnerReviewPath(training.profile, null, false, false, false, true, true)
                 ? () => { setFirstWeekRequested(true); onSelectHome(); } : undefined}
               onEditRunnerProfile={editRunnerProfile}
             />

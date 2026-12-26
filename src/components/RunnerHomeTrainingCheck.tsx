@@ -1,6 +1,7 @@
 import { foundingBeta, pairedTestFlight } from "../training/runnerBuild";
 import { WeekReview } from "./WorkoutReview";
-import { lazy, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { useCalendarClock } from "../training/useCalendarClock";
+import { lazy, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { dateOnlyInTimeZone, type DateOnly } from "../domain/training/dates";
 import { isTwoDayTestFlightAccount } from "../domain/training/testFlightRunnerAccounts";
 import { getFirebaseApp } from "../services/firebaseClient";
@@ -13,6 +14,18 @@ import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
 import { addDays } from "../domain/training/rehearsalWeekCalendar";
 import { runnerReviewPath, weeklyReviewEvidence } from "./runnerTrainingCheckRoute";
 
+const UsualWeek = foundingBeta ? lazy(() => import("./UsualWeek")) : null;
+
+function FiveDayChoice({ ownerId, children }: { ownerId: string; children: ReactNode }) {
+  const [usual, setUsual] = useState(false);
+  return <>
+    <button type="button" onClick={() => setUsual(!usual)}>
+      {usual ? "Compare five days" : "Use my usual distances"}
+    </button>
+    {usual && UsualWeek ? <UsualWeek ownerId={ownerId} /> : children}
+  </>;
+}
+
 const InternalSavedTrainingCheck = foundingBeta || import.meta.env.MODE === "internal-plan-rehearsal"
   ? lazy(() => import("./InternalSavedTrainingCheck")) : null;
 
@@ -20,6 +33,7 @@ const SevenDayTraining = foundingBeta || import.meta.env.MODE === "internal-plan
   ? lazy(() => import("./SevenDayTraining")) : null;
 
 const cues = {
+  usual: "Check how the week felt before repeating your usual runs.",
   "seven-days": "See your recorded miles and decide whether to repeat your seven days.",
   "two-days": "See how your two outings went and decide whether to repeat the week.",
   "first-runs": "Tell us how the run/walk intervals felt before choosing your next week.",
@@ -40,13 +54,7 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
   const training = useTrainingData();
   const plan = training.plans.find(p => p.status === "active");
   const profile = training.profile;
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    const timer = window.setInterval(refresh, 60_000);
-    window.addEventListener("focus", refresh);
-    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, []);
+  const now = useCalendarClock(profile?.timeZone);
   const { lastDate, linkedMinutes, assessments } = useMemo(() => weeklyReviewEvidence(ownerId, plan?.id ?? null, training.workouts, training.runs),
     [ownerId, plan?.id, training.workouts, training.runs]);
   if (!profile) return fallback;
@@ -54,7 +62,7 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
   const fullCalendar = !practiceOnly && (foundingBeta ||
     (SevenDayTraining && getFirebaseApp().options.projectId === "demo-marathoner"));
   const personalPath = runnerReviewPath(profile, plan?.id ?? null, base, pairedTestFlight, pairedTestFlight && isTwoDayTestFlightAccount(ownerId),
-    Boolean(fullCalendar));
+    Boolean(fullCalendar), foundingBeta);
   const fourDays = personalPath === "four-days";
   if (fourDays && !practiceOnly && !fullCalendar) return fallback;
   const scheduling = plan?.id === developmentWeekPlanIds.fourMarathon;
@@ -92,7 +100,9 @@ export default function RunnerHomeTrainingCheck({ ownerId, Entry, fiveDayWeek, f
           {!ready && !updating && <div role="status">Waiting for your current training week…
             <button type="button" onClick={() => void training.reload()}>Retry loading training</button></div>}
           <fieldset className="pathway-check-content" disabled={!ready}>
-          {path === "seven-days" ? SevenDayTraining && <SevenDayTraining key={ownerId} ownerId={ownerId} fiveDays={fiveDayWeek} />
+          {path === "usual" ? UsualWeek && <UsualWeek key={ownerId} ownerId={ownerId} />
+            : path === "seven-days" ? SevenDayTraining && <SevenDayTraining key={ownerId} ownerId={ownerId} fiveDays={fiveDayWeek} />
+            : path === "five-days" && !plan && UsualWeek ? <FiveDayChoice key={ownerId} ownerId={ownerId}>{fiveDayWeek}</FiveDayChoice>
             : path === "five-days" ? fiveDayWeek : <Entry ownerId={ownerId} directPath={path}
             entryPoint={reviewing ? "training-check" : "first-week"} activePlanId={practice ? null : plan?.id ?? null}
             personalMarathon={personalMarathon && !practice}

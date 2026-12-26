@@ -84,3 +84,12 @@ describe("Home Training Check", () => {
     }
   });
 });
+
+it.each([1, 5, 6] as const)("offers an unchanged %i-day routine in founding beta", count => {
+  const runner: UserProfile = { ...profile, experienceLevel: "consistent", currentRunningFrequencyDaysPerWeek: count,
+    currentWeeklyDistance: createDistanceMeters(count * 4828), longestRecentRunDistance: createDistanceMeters(4828),
+    availableTrainingDays: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] };
+  expect(runnerReviewPath(runner, null, false, false, false, true, true)).toBe("usual");
+  expect(runnerReviewPath(runner, null, false, false, false, true)).not.toBe("usual");
+  expect(runnerReviewPath(runner, developmentWeekPlanIds.usual, false, false, false, true, true)).toBe("usual");
+});

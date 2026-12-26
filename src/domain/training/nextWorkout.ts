@@ -1,4 +1,4 @@
-import { isOptionalFiveDayRun } from "./developmentWeekIds.js";
+import { developmentWeekPlanIds, isOptionalFiveDayRun } from "./developmentWeekIds.js";
 import { createDateOnly, type DateOnly, type IanaTimeZone } from "./dates.js";
 import type { PlannedWorkout, TrainingPlan } from "./types.js";
 
@@ -58,7 +58,19 @@ export function selectNextPlannedWorkout(
   timeZone: IanaTimeZone,
   instant = new Date(),
 ): PlannedWorkout | null {
-  return upcomingWorkouts(plan, workouts, timeZone, instant).find(run => !isOptionalFiveDayRun(run)) ?? null;
+  const upcoming = upcomingWorkouts(plan, workouts, timeZone, instant);
+  if (plan?.endDate && (plan.id === developmentWeekPlanIds.learnToRun || plan.id === developmentWeekPlanIds.usual)) {
+    // Each approval publishes exactly seven calendar days, even for a midweek
+    // start. An earlier self-report does not create a Track run or change Plan.
+    const end = Date.parse(plan.endDate);
+    const startedBase = workouts.some(run => run.userId === plan.userId && run.planId === plan.id &&
+      run.phase === "base_building");
+    return upcoming.find(run => {
+      const offset = end - Date.parse(run.scheduledDate);
+      return offset >= 0 && offset < 7 * 86_400_000 && (!startedBase || run.phase === "base_building");
+    }) ?? null;
+  }
+  return upcoming.find(run => !isOptionalFiveDayRun(run)) ?? null;
 }
 
 export function selectUpcomingOptionalRuns(
