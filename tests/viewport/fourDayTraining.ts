@@ -146,12 +146,14 @@ export async function checkFourDayTraining(page: Page, priority: "longRun" | "we
     await button("Review my week").click();
     await see(review).toContainText(preserve ? "Keep weekly mileage" : "Protect Sunday");
     await review.getByLabel("Week to check").selectOption("6");
+    await review.locator(".check-day summary").filter({ hasText: /^Thu,/ }).click();
     await review.getByLabel("Thursday time limit (minutes)").fill("60");
     await review.getByLabel(/I feel recovered/).check();
     await button("Preview this week’s change").click();
     const table = page.getByRole("table", { name: "Week 6 changes" });
     await see(table.locator("tfoot td")).toHaveText(["33 mi", "32 mi"]);
     await button("Keep current week").click();
+    await review.locator(".check-day summary").filter({ hasText: /^Tue,/ }).click();
     await review.getByLabel("Tuesday comfortable easy distance (miles)").fill("7");
     await review.getByLabel("Tuesday time limit (minutes)").fill("70");
     // With only 50 minutes on Thursday, the 6-mile Tuesday no longer fits a straight swap.
@@ -276,8 +278,8 @@ export async function checkFifthDay(page: Page, late = false, easy?: 30 | 32) {
     await see(check).toContainText("Wednesday was your new day");
     await see(check).toContainText("5/5 prescribed runs · 30 recorded miles");
     await see(button("Add pickups to Tuesday")).toHaveCount(0);
-    await check.getByLabel("How did these five days feel?").selectOption("comfortable");
-    await check.getByLabel("Could you repeat this week?").selectOption("yes");
+    await check.getByRole("group", { name: "How did these five days feel?" }).getByRole("radio", { name: "Comfortable", exact: true }).check();
+    await check.getByRole("group", { name: "Could you repeat this week?" }).getByRole("radio", { name: "Yes", exact: true }).check();
     const references = check.getByText("Goal and pace references (optional)", { exact: true });
     if (late) {
       await references.click();
@@ -315,10 +317,10 @@ export async function checkFifthDay(page: Page, late = false, easy?: 30 | 32) {
       ({ date: date(n), miles: [4, 2, 6, 6, 12][i] })));
     await button("Home").click();
     await button("Review my week").click();
-    await check.getByLabel("How did these five days feel?").selectOption("comfortable");
-    await check.getByLabel("Could you repeat this week?").selectOption("yes");
+    await check.getByRole("group", { name: "How did these five days feel?" }).getByRole("radio", { name: "Comfortable", exact: true }).check();
+    await check.getByRole("group", { name: "Could you repeat this week?" }).getByRole("radio", { name: "Yes", exact: true }).check();
     const pickups = check.getByLabel("How did Tuesday’s four pickups feel?");
-    const repeat = check.getByLabel("Could you comfortably repeat the pickups?");
+    const repeat = check.getByRole("group", { name: "Could you comfortably repeat the pickups?" });
     const offer = check.getByRole("article", { name: "Pickup preview" });
     if (easy) {
       const comparison = check.getByRole("article", { name: "Compare easy weeks" });
@@ -360,11 +362,11 @@ export async function checkFifthDay(page: Page, late = false, easy?: 30 | 32) {
     } else {
       await see(offer).toHaveCount(0);
       await pickups.selectOption("hard");
-      await repeat.selectOption("no");
+      await repeat.getByRole("radio", { name: "No", exact: true }).check();
       await see(offer).toContainText("2 × 20 seconds");
       await pickups.selectOption("controlled");
       await see(offer).toHaveCount(0);
-      await repeat.selectOption("yes");
+      await repeat.getByRole("radio", { name: "Yes", exact: true }).check();
       await see(offer).toContainText("5 × 20 seconds");
       await see(offer).toContainText("90 seconds");
       await see(button("Save and keep 32 miles easy")).toBeVisible();
@@ -389,10 +391,10 @@ export async function checkFifthDay(page: Page, late = false, easy?: 30 | 32) {
         ({ date: date(n), miles: [4, 2, 6, 6, 12][i] })));
       await button("Home").click();
       await button("Review my week").click();
-      await check.getByLabel("How did these five days feel?").selectOption("comfortable");
-      await check.getByLabel("Could you repeat this week?").selectOption("yes");
+      await check.getByRole("group", { name: "How did these five days feel?" }).getByRole("radio", { name: "Comfortable", exact: true }).check();
+      await check.getByRole("group", { name: "Could you repeat this week?" }).getByRole("radio", { name: "Yes", exact: true }).check();
       await pickups.selectOption("controlled");
-      await repeat.selectOption("yes");
+      await repeat.getByRole("radio", { name: "Yes", exact: true }).check();
       await see(offer).toHaveCount(0);
       await button("Save weekly report").click();
       await see(check).toContainText("Your schedule is unchanged.");

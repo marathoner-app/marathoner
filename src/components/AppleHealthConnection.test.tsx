@@ -136,47 +136,29 @@ describe('AppleHealthConnection', () => {
         '0 workout changes were saved. Marathoner held back 1 possible duplicate, so no second run was added.',
       ),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Keep existing run' }),
-    ).toBeEnabled()
-    await user.click(
-      screen.getByRole('button', { name: 'They were separate runs' }),
-    )
-    expect(
-      await screen.findByText(
-        'Open Track and log the other run manually. Marathoner did not add a duplicate.',
-      ),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Keep existing run' }),
-    ).not.toBeInTheDocument()
+    expect(screen.getByText(/Log it manually only if/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Keep existing run' })).toBeNull()
   })
 
-  it('can keep the existing run after a possible duplicate is held back', async () => {
+  it('keeps held dates and failures distinct and opens the selected day without another sync', async () => {
     const user = userEvent.setup()
+    const review = vi.fn()
     mockedGetState.mockResolvedValue({
-      availability: 'enabled',
-      monitoring: true,
-      authorizationRequestStatus: 'unnecessary',
+      availability: 'enabled', monitoring: true, authorizationRequestStatus: 'unnecessary',
     })
     mockedSynchronize.mockResolvedValue({
-      ...emptySummary,
-      reviewRequired: 1,
+      ...emptySummary, failed: 1, reviewRequired: 2, heldOutings: [
+        { date: '2026-11-01', time: '9:00 AM' }, { date: '2026-11-03', time: '7:00 AM' },
+      ],
     })
-    render(<AppleHealthConnection accountScope={accountScope} />)
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Check for runs now' }),
-    )
-    await user.click(
-      await screen.findByRole('button', { name: 'Keep existing run' }),
-    )
-
-    expect(
-      await screen.findByText(
-        'Kept the existing run. Marathoner did not add a duplicate.',
-      ),
-    ).toBeInTheDocument()
+    render(<AppleHealthConnection accountScope={accountScope} onReview={review} />)
+    await user.click(await screen.findByRole('button', { name: 'Check for runs now' }))
+    expect(await screen.findByText(/1 could not be saved.*2 possible duplicates/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /Review in Track 2026-11-03/ }))
+    expect(review).toHaveBeenCalledWith([
+      { date: '2026-11-01', time: '9:00 AM' }, { date: '2026-11-03', time: '7:00 AM' },
+    ], 1)
+    expect(mockedSynchronize).toHaveBeenCalledOnce()
   })
 
   it('keeps the web product usable without invoking a native permission flow', async () => {

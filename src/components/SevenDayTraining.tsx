@@ -1,3 +1,4 @@
+import { CheckProgress } from "./CheckControls";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import MinutesAndMiles from "./MinutesAndMiles";
 import { developmentWeekPlanIds } from "../domain/training/developmentWeekIds";
@@ -93,7 +94,7 @@ function Review({ review, fiveDays, busy, accept }: {
           {plan ? "Accept another seven days" : "Accept my seven-day week"}
         </button>
       </>}
-      {busy && <p role="status">Saving your week…</p>}
+      {busy && <CheckProgress>Saving your week…</CheckProgress>}
     </fieldset>
   </section>;
 }
@@ -136,6 +137,6 @@ export default function SevenDayTraining({ ownerId, fiveDays }: { ownerId: strin
       setReview(undefined); setError(""); setAttempt(n => n + 1);
     }}>Reload review</button>
   </div>;
-  if (!review) return <p role="status">Loading your routine…</p>;
+  if (!review) return <CheckProgress>Loading your routine…</CheckProgress>;
   return <Review key={review.digest} review={review} fiveDays={fiveDays} busy={busy} accept={choice => void save(choice)} />;
 }

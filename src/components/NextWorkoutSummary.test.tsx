@@ -114,7 +114,7 @@ describe("NextWorkoutSummary", () => {
 
     expect(screen.getByRole("heading", { name: "Rest day" })).toBeInTheDocument();
     expect(screen.queryByText(/mi|km|min/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Open Plan" }));
+    await user.click(screen.getByRole("button", { name: "View workout" }));
     expect(onOpenPlan).toHaveBeenCalledOnce();
   });
 

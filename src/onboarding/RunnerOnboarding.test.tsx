@@ -53,6 +53,41 @@ describe("RunnerOnboarding", () => {
     expect(await findBetaBlockingAccessibilityViolations()).toEqual([]);
   });
 
+  it("focuses the missing days and clears only untouched starter zeros", async () => {
+    const user = userEvent.setup();
+    render(<RunnerOnboarding profile={null} allowTrainingFirst onSave={onSave} onClose={onClose} />);
+    await user.click(screen.getByLabelText("I am not currently running"));
+    await user.click(screen.getByRole("button", { name: "Complete setup" }));
+    expect(screen.getByRole("checkbox", { name: "Mon" })).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("available days");
+    const frequency = screen.getByRole("spinbutton", { name: /days per week/ });
+    await user.clear(frequency);
+    await user.type(frequency, "0");
+    await user.click(screen.getByLabelText("I run consistently now"));
+    expect(frequency).toHaveValue(0);
+    expect(screen.getByRole("spinbutton", { name: /current week/ })).toHaveValue(null);
+  });
+
+  it("protects an unfinished start and leaves the editable running history intact", async () => {
+    const user = userEvent.setup();
+    render(<RunnerOnboarding profile={null} allowTrainingFirst onSave={onSave} onClose={onClose} />);
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Complete setup" })).toHaveFocus();
+    await user.click(screen.getByRole("checkbox", { name: "Tue" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.type(screen.getByRole("spinbutton", { name: /current week/ }), "12");
+    await user.click(screen.getByLabelText("I am not currently running"));
+    expect(screen.getByRole("spinbutton", { name: /days per week/ })).toHaveValue(0);
+    await user.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByRole("spinbutton", { name: /current week/ })).toHaveValue(12);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("moves focus into the modal, contains it, and closes with Escape", async () => {
     const user = userEvent.setup();
     render(
@@ -233,7 +268,8 @@ describe("RunnerOnboarding", () => {
       <RunnerOnboarding allowTrainingFirst onSetupComplete={onSetupComplete} profile={{ ...undated, preferredLongRunDay: undefined }}
         onSave={onSave} onClose={onClose} />,
     );
-    expect(screen.getByRole("radio", { name: "No race date yet" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "No race date yet" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Race date (optional)" })).toHaveAttribute("aria-expanded", "false");
     await user.selectOptions(screen.getByLabelText("Preferred long-run day"), "sunday");
     await user.click(screen.getByRole("button", { name: "Complete setup" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -244,6 +280,8 @@ describe("RunnerOnboarding", () => {
 
     render(<RunnerOnboarding allowTrainingFirst onSetupComplete={onSetupComplete} profile={undated} onSave={onSave} onClose={onClose} />);
     expect(screen.getByRole("heading", { name: "Review your starting point" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Race date (optional)" }));
+    expect(screen.getByRole("radio", { name: "No race date yet" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "I have a date" }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     expect(screen.getByText("Choose a valid marathon date.")).toBeInTheDocument();
@@ -282,9 +320,9 @@ describe("RunnerOnboarding", () => {
       screen.getByText(/Enter how many consecutive weeks/i),
     ).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveFocus();
+    expect(duration).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Complete setup" }));
-    expect(screen.getByRole("alert")).toHaveFocus();
+    expect(duration).toHaveFocus();
     await user.click(duration);
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     expect(duration).toHaveFocus();

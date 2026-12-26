@@ -96,9 +96,9 @@ export default function ThreeDayCalendarProposal({ block, today, savedRevision, 
   }
 
   return (
-    <section aria-label="Full three-day marathon rehearsal">
+    <section aria-label={client?.personal ? "Three-day marathon calendar" : "Full three-day marathon rehearsal"}>
       <h3>Explore the three-day marathon calendar</h3>
-      <p>Internal rehearsal · This original schedule still needs independent review.</p>
+      <p>{client?.personal ? "This beta schedule still needs independent review." : "Internal rehearsal · This original schedule still needs independent review."}</p>
       <p>Try different dates and limits. Your saved base week stays in place while you explore.</p>
       {client?.futureGoal}
       <fieldset disabled={saving}>

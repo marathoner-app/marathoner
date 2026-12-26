@@ -31,11 +31,11 @@ function fiveDayCalendar(days: CalendarDays): PublishedWeek {
 export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
   ownerId: string;
   surface: "home" | "plan";
-  children: (panel: ReactNode, weekUpdate: WeekUpdate, fiveDayReviewAvailable: boolean) => ReactNode;
+  children: (panel: ReactNode, weekUpdate: WeekUpdate, fiveDayReviewAvailable: boolean, receipt: string) => ReactNode;
 }) {
   const training = useTrainingData();
   const activePlan = training.plans.find(plan => plan.status === "active");
-  const { publish, weekUpdate } = usePublishedWeek(training);
+  const { publish, weekUpdate, receipt } = usePublishedWeek(training);
   const { reload } = training;
   const { client, nextWeekClient } = useMemo(() => {
     const opening = createFirebaseFiveDayAccountWeekClient(ownerId);
@@ -68,10 +68,10 @@ export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
   const allowMarathon = fullCalendar && (activePlan ? activePlan.id === developmentWeekPlanIds.fiveDay : fitsFiveDayTrainingStart(training.profile, 30));
 
   return <PublishWeekContext.Provider value={publish}>
-    {pairedTestFlight && isTwoDayTestFlightAccount(ownerId) ? children(null, weekUpdate, false) :
+    {pairedTestFlight && isTwoDayTestFlightAccount(ownerId) ? children(null, weekUpdate, false, receipt) :
     <InternalFiveDayAccountWeek allowOptional={fullCalendar} allowMarathon={allowMarathon} ownerId={ownerId} client={client} evidenceClient={evidenceClient}
       nextWeekClient={nextWeekClient} surface={surface} trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
-      {(panel, reviewAvailable) => children(panel, weekUpdate, reviewAvailable)}
+      {(panel, reviewAvailable) => children(panel, weekUpdate, reviewAvailable, receipt)}
     </InternalFiveDayAccountWeek>}
   </PublishWeekContext.Provider>;
 }

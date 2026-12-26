@@ -31,16 +31,23 @@ test("reviews both compatible priorities and applies a change to just the select
   const weekSelector = dialog.getByLabel("Week to check");
   await weekSelector.selectOption("6");
   const check = dialog.getByRole("region", { name: "One-week Training Check" });
+  const days = check.locator(".check-day summary");
+  await days.filter({ hasText: /^Thu,/ }).click();
   await check.getByLabel("Thursday time limit (minutes)").fill("60");
+  await days.filter({ hasText: /^Tue,/ }).click();
   await check.getByLabel("Tuesday time limit (minutes)").fill("70");
   await check.getByLabel("Tuesday comfortable easy distance (miles)").fill("7");
+  await days.filter({ hasText: /^Sat,/ }).click();
   await check.getByLabel("Saturday time limit (minutes)").fill("60");
+  await days.filter({ hasText: /^Sun,/ }).click();
   await check.getByLabel("Sunday time limit (minutes)").fill("140");
   await check.getByLabel(/I feel recovered/).check();
   await check.getByRole("button", { name: "Preview this week’s change" }).click();
   const changes = check.getByRole("table", { name: "Week 6 changes" });
   await expect(changes.getByRole("row", { name: /Weekly total/ }).getByRole("cell")).toHaveText(["33 mi", "33 mi"]);
 
+  await check.getByRole("button", { name: "Edit answers" }).click();
+  await expect(check.getByLabel("Tuesday time limit (minutes)")).toHaveValue("70");
   await check.getByLabel("Tuesday time limit (minutes)").fill("60");
   await expect(changes).toHaveCount(0);
   await check.getByRole("button", { name: "Preview this week’s change" }).click();

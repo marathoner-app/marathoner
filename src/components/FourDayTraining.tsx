@@ -1,3 +1,4 @@
+import { CheckProgress } from "./CheckControls";
 import { useContext, useEffect, useRef, useState } from "react";
 import { isDateOnly, type DateOnly } from "../domain/training/dates";
 import { developmentWeekPlanIds as ids } from "../domain/training/developmentWeekIds";
@@ -333,13 +334,13 @@ export default function FourDayTraining({ ownerId }: { ownerId: string }) {
   return <section className="first-base-week four-day-rehearsal four-day-personal" aria-label="Four-day training">
     {error ? <div role="alert">{error}<button type="button" onClick={() => {
       setReview(undefined); setError(""); setAttempt(n => n + 1);
-    }}>Reload review</button></div> : !review ? <p role="status">Loading your routine…</p> :
+    }}>Reload review</button></div> : !review ? <CheckProgress>Loading your routine…</CheckProgress> :
       <fieldset disabled={busy} className="four-day-workspace">
         {review.facts.hold ? <p role="status">{review.facts.hold}</p> : review.plan?.race
           ? <Scheduling plan={review.plan.race} holds={review.plan.holds} changes={review.plan.dateChanges} unavailable={review.plan.unavailable}
             facts={review.facts} save={decision => void save(decision)} />
           : <Start revision={review.plan?.revision ?? 0} facts={review.facts} save={decision => void save(decision)} />}
-        {busy && <p role="status">Updating your calendar…</p>}
+        {busy && <CheckProgress>Updating your calendar…</CheckProgress>}
       </fieldset>}
   </section>;
 }

@@ -436,6 +436,17 @@
     flex: 1 1 auto;
   }
 
+  .analyze-container--desktop .analyze-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .analyze-container--desktop .analyze-page-header p {
+    margin: 0;
+  }
+
   .analyze-container--desktop .analyze-carousel {
     position: relative;
   }
@@ -520,10 +531,11 @@
     cursor: grab;
   }
 
-  .analyze-widget-drag-handle span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .analyze-widget-drag-handle {
+    justify-content: center;
+    width: 2rem;
+    padding: 0;
+    font-size: 1.15rem;
   }
 
   .analyze-widget-drag-handle:active,
@@ -583,8 +595,17 @@
     outline-offset: -3px;
   }
 
-  .analyze-desktop-grid-frame--editing .analyze-widget-content > section {
-    padding-top: 3rem;
+  /* Keep the same body height while the controls flank the title. */
+  .analyze-desktop-grid-frame--editing .analyze-widget-content > section > :is(h2, .latest-run-heading, .progress-heading) {
+    padding-inline: 1.95rem 2.85rem;
+  }
+
+  .analyze-desktop-grid-frame--editing .progress-heading {
+    min-height: 44px;
+  }
+
+  .analyze-desktop-grid-frame--editing .progress-heading button {
+    display: none;
   }
 
   .react-grid-item > .react-resizable-handle::after {
@@ -1276,14 +1297,6 @@
   .progress-comparison,
   .progress-outcomes {
     margin-top: 0.25rem;
-  }
-
-  .progress-heading button span {
-    display: none;
-  }
-
-  .progress-heading button::first-letter {
-    text-transform: uppercase;
   }
 }
 

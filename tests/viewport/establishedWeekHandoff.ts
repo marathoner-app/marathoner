@@ -103,8 +103,8 @@ export async function checkEstablishedWeekHandoff(page: Page) {
   await see(review).toContainText("5/5 prescribed runs completed");
   await see(review).toContainText("27 recorded miles");
   await see(review).toContainText("2 optional miles");
-  await review.getByLabel("How did the week feel?").selectOption("comfortable");
-  await review.getByLabel("Could you repeat these five days?").selectOption("true");
+  await review.getByRole("group", { name: "How did the week feel?" }).getByRole("radio", { name: "Comfortable" }).check();
+  await review.getByRole("group", { name: "Could you repeat these five days?" }).getByRole("radio", { name: "Yes" }).check();
   await review.getByLabel("Which weekday has room for another easy mile?").selectOption("tuesday");
   await review.getByLabel(/enough recovery time/).check();
   await button("Preview next week").click();

@@ -78,10 +78,12 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
     await see(check).toContainText("180 seconds running and 60 seconds walking");
     const thursday = addDays(start, 3);
     const friday = addDays(start, 4);
+    await check.getByText("Adjust an upcoming date", { exact: true }).click();
     await select.selectOption(thursday);
     await see(button("Move this outing")).toBeDisabled();
     await button("Back to Home").click();
     await button("Review my week").click();
+    await check.getByText("Adjust an upcoming date", { exact: true }).click();
     await see(select).toHaveValue("");
     await select.selectOption(thursday);
     await check.getByLabel(/I have time and feel recovered/).check();
@@ -107,9 +109,9 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
       await see(check).toContainText("From Track · 33 min logged");
       const outcomes = check.getByRole("combobox", { name: /^Outcome for/ });
       for (let i = 0; i < 3; i++) await outcomes.nth(i).selectOption(i === 1 ? "changed_rhythm" : "comfortable");
-      await check.getByLabel(/Any pain/).selectOption("clear");
+      await check.getByRole("radio", { name: "No concerns" }).check();
       await button("Preview Training Check").click();
-      await see(check).toContainText("3 of 3 required outings");
+      await see(check).toContainText("3 of 3 completed");
       await button("Save weekly report").click();
       await see(check).toContainText("Weekly report saved");
       await see(button("Apply this change")).toHaveCount(0);
@@ -118,7 +120,7 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
       await button("Review my week").click();
       await see(check.getByRole("combobox", { name: "Training week", exact: true })).toHaveValue("20");
       for (let i = 0; i < 3; i++) await outcomes.nth(i).selectOption(i === 2 ? "finished" : "comfortable");
-      await check.getByLabel(/Any pain/).selectOption("clear");
+      await check.getByRole("radio", { name: "No concerns" }).check();
       await button("Preview Training Check").click();
       await see(check).toContainText("Walk breaks count in full");
       await button("Save weekly report").click();
@@ -130,6 +132,7 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
     }
     await clock.set(addDays(start, 5));
     await button("Review my week").click();
+    await check.getByText("Adjust an upcoming date", { exact: true }).click();
     await select.selectOption(addDays(start, 15));
     await button("Preview skipping this outing").click();
     await see(check).toContainText("140 to 110 minutes");
@@ -161,18 +164,19 @@ export async function checkMarathonHandoff(page: Page, email: string, source: Pe
       for (let index = 0; index < count; index++) {
         await ratings.nth(index).selectOption(week === 3 ? "difficult" : "comfortable");
       }
-      await check.getByLabel(/Any pain/).selectOption("clear");
-      if (week === 4) await check.getByLabel(/Do you feel back/).selectOption("yes");
+      await check.getByRole("radio", { name: "No concerns" }).check();
+      if (week === 4) await check.getByRole("group", { name: /Do you feel back/ }).getByRole("radio", { name: "Yes", exact: true }).check();
       await button("Preview Training Check").click();
       await button("Save weekly report").click();
       await see(check).toContainText("Weekly report saved");
       if (week === 3) {
-        await see(check).toContainText("2 of 2 required outings");
+        await see(check).toContainText("2 of 2 completed");
         await see(button("Apply this change")).toHaveCount(0);
       }
     }
-    await see(page.getByRole("region", { name: "Weekly check result" })).toContainText("Suggested repeat 60 min");
-    await button("Apply this change").click();
+    await see(page.getByRole("region", { name: "Weekly check result" })).toContainText(/Suggested\s*60 min/);
+    await button("Change to 60 min").click();
+    await see(page.getByText(/is now 60 min\.$/)).toBeVisible();
     await see(page.getByRole("dialog", { name: "Training Check" })).toBeHidden();
     await see(home).toHaveAttribute("datetime", addDays(start, 27));
     await page.reload();
