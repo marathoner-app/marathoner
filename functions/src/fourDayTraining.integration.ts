@@ -482,3 +482,21 @@ it('rechecks manual weeks and the exact higher opening, then replays without los
   expect(await execute(request)).toEqual(accepted)
   expect((await load(0)).plan?.intake).toEqual({ weeks, history: checked.history })
 })
+
+it.each(['finished', 'partial', 'missed'] as const)('records a four-day %s once, preserving the calendar and runs', async outcome => {
+  const { owner, load, save, race, workouts } = await setup()
+  await execute(await save(0, opening('weeklyMiles')))
+  const snapshot = async () => (await workouts.get()).docs.map(doc => doc.data())
+  const before = await snapshot()
+  const decision = { kind: 'raceResult', raceDate: date(139), outcome } as const
+  await expect(execute(await save(138, decision))).rejects.toThrow(/race day/)
+  await expect(execute(await save(139, { ...decision, raceDate: date(138) }))).rejects.toThrow(/race day/)
+  const request = await save(139, decision)
+  const result = await execute(request)
+  expect(await execute(request)).toEqual(result)
+  expect((await load(140)).plan).toMatchObject({ revision: 2, raceOutcome: outcome })
+  await expect(execute(await save(140, { ...decision, outcome: outcome === 'missed' ? 'finished' : 'missed' }))).rejects.toThrow(/closed/)
+  expect((await race.get()).get('raceOutcome')).toBe(outcome)
+  expect(await snapshot()).toEqual(before)
+  expect((await owner.collection('runs').get()).empty).toBe(true)
+})

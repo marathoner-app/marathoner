@@ -41,6 +41,7 @@ export async function saveFiveDayRace(ownerId: string, expectedRevision: number,
   if (!plan || plan.revision !== expectedRevision + 1 ||
       ((mutation.kind === "accept" || mutation.kind === "split") && canonicalJson(plan.accepted) !== canonicalJson(mutation)) ||
       (mutation.kind === "date" && canonicalJson(plan.dateChanges?.at(-1)) !== canonicalJson(mutation.change)) ||
+      (mutation.kind === "raceResult" && plan.raceOutcome !== mutation.outcome) ||
       (mutation.kind === "report" && canonicalJson(plan.reports.at(-1)) !== canonicalJson(mutation)) ||
       (mutation.kind === "choice" && plan.pickups !== mutation.pickups)) throw new Error("Could not confirm the calendar change.");
   return plan;

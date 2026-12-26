@@ -33,7 +33,8 @@ export async function saveFourDayTraining(ownerId: string, review: FourDayReview
   }
   const { plan } = await request(ownerId, { action: "save", expectedRevision, requestId: crypto.randomUUID(),
     mutation: { decision, digest: review.facts.digest } });
-  if (!plan || plan.revision !== expectedRevision + 1 || (decision.kind === "base" ? !plan.base || plan.race : !plan.race)) {
+  if (!plan || plan.revision !== expectedRevision + 1 ||
+      (decision.kind === "raceResult" && plan.raceOutcome !== decision.outcome) || (decision.kind === "base" ? !plan.base || plan.race : !plan.race)) {
     throw new Error("Could not confirm the approval.");
   }
   return plan;

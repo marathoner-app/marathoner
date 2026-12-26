@@ -1,3 +1,4 @@
+import { isMarathonOutcome, type MarathonOutcome, type RaceResultDecision } from "./marathonResult.js";
 import { isPaceContext, pickupReference, savedPacing, validPacingToday, type PaceContext } from "./fiveDayPacing.js";
 import { plannedSkipNotes } from "./developmentWeekIds.js";
 import { fiveDayHold, fiveDaySchedule, validateDateChange, type FiveDayHold } from "./fiveDayAdjustments.js";
@@ -63,6 +64,7 @@ export interface WeekReport {
 }
 
 export type FiveDayRaceAction = WeekReport |
+  (RaceResultDecision & { digest: string }) |
   { kind: "date"; change: DateChange; digest: string } |
   { kind: "accept"; comparison: RaceComparison; comfortable: true; digest: string } |
   { kind: "choice"; pickups: boolean; digest: string };
@@ -83,6 +85,7 @@ export interface SavedFiveDayRace {
   revision: number;
   accepted: Extract<FiveDayRaceAction, { kind: "accept" }> | FourToFiveStart;
   reports: WeekReport[];
+  raceOutcome?: MarathonOutcome;
   dateChanges?: DateChange[];
   pickups: boolean | null;
 }
@@ -134,6 +137,10 @@ function isPickupFeedback(value: unknown): value is PickupFeedback {
 export function isRaceAction(value: unknown): value is FiveDayRaceAction {
   if (!value || typeof value !== "object" || !("digest" in value) || typeof value.digest !== "string" ||
       !/^[a-f0-9]{64}$/.test(value.digest)) return false;
+  if ("kind" in value && value.kind === "raceResult") {
+    return fields(value, ["kind", "raceDate", "outcome", "digest"]) &&
+      isDateOnly(value.raceDate) && isMarathonOutcome(value.outcome);
+  }
   if ("kind" in value && value.kind === "accept") {
     if (!fields(value, ["kind", "comparison", "comfortable", "digest"])) return false;
     return value.kind === "accept" && value.comfortable === true && isComparison(value.comparison);
@@ -155,14 +162,17 @@ export function isRaceAction(value: unknown): value is FiveDayRaceAction {
 export function decodeRace(value: unknown): SavedFiveDayRace {
   const edited = !!value && typeof value === "object" && "dateChanges" in value;
   const changes = edited ? value.dateChanges : [];
+  const closed = !!value && typeof value === "object" && "raceOutcome" in value;
+  if (closed && !isMarathonOutcome(value.raceOutcome)) throw new Error("Invalid race result.");
   if (!Array.isArray(changes) || changes.length > 76 || !changes.every(isFourDayDateChange) ||
-      !fields(value, ["version", "revision", "accepted", "reports", "pickups", ...(edited ? ["dateChanges"] as const : [])]) || value.version !== fiveDayVersion ||
+      !fields(value, ["version", "revision", "accepted", "reports", "pickups", ...(closed ? ["raceOutcome"] as const : []), ...(edited ? ["dateChanges"] as const : [])]) || value.version !== fiveDayVersion ||
       !(isFourToFiveStart(value.accepted) || (isRaceAction(value.accepted) && value.accepted.kind === "accept")) ||
       !buildFiveDayMarathonCalendar(value.accepted.comparison.raceDate) ||
       !Array.isArray(value.reports) || !value.reports.every((r, i) => isRaceAction(r) && r.kind === "report" && r.week === i + 1) ||
       !(value.pickups === null || typeof value.pickups === "boolean" && value.reports.length > 0) ||
-      value.revision !== 1 + value.reports.length + Number(value.pickups !== null) + changes.length) throw new Error("Invalid five-day race record.");
+      value.revision !== 1 + value.reports.length + Number(value.pickups !== null) + changes.length + Number(closed)) throw new Error("Invalid five-day race record.");
   const plan: SavedFiveDayRace = { version: value.version, revision: value.revision, accepted: value.accepted, reports: value.reports, pickups: value.pickups };
+  if (closed && isMarathonOutcome(value.raceOutcome)) plan.raceOutcome = value.raceOutcome;
   for (const change of changes) {
     validateDateChange(plan, change);
     plan.dateChanges = [...(plan.dateChanges ?? []), change];
@@ -282,6 +292,12 @@ export function splitRepeatPreview(plan: SavedFiveDayRace, facts: ReviewFacts, r
 export function decideRace(review: RaceReview, action: FiveDayRaceAction, today: DateOnly): SavedFiveDayRace {
   const { facts, plan } = review;
   if (action.digest !== facts.digest) throw new Error("Your activity or routine changed. Reopen Training Check.");
+  if (plan?.raceOutcome) throw new Error("This training block is closed.");
+  if (action.kind === "raceResult") {
+    if (!plan || action.raceDate !== plan.accepted.comparison.raceDate || today < action.raceDate ||
+        !isMarathonOutcome(action.outcome)) throw new Error("Record your result on or after race day.");
+    return { ...plan, revision: plan.revision + 1, raceOutcome: action.outcome };
+  }
   if (action.kind === "accept") {
     if (plan) throw new Error("You already have a marathon calendar.");
     const { reasons } = compareFiveDayRace(facts, action.comparison, today);

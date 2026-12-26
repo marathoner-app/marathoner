@@ -304,3 +304,17 @@ describe("optional pace context", () => {
       ...pacing, race: { ...pacing.race, date: date(14) } } }, date(13))).toThrow();
   });
 });
+
+it("closes after all 19 reports without an ordinary week 20 review", () => {
+  const reviewed = { ...plan, revision: 20, reports: Array.from({ length: 19 }, (_, i) => ({ ...report, week: i + 1 })) };
+  const decision = { kind: "raceResult", raceDate: date(146), outcome: "finished", digest } as const;
+  expect(isRaceAction(decision)).toBe(true);
+  expect(isRaceAction({ ...decision, elapsedTime: 123 })).toBe(false);
+  expect(isRaceAction({ ...decision, outcome: "fast" })).toBe(false);
+  expect(isRaceAction({ ...report, week: 20 })).toBe(false);
+  expect(() => decideRace({ facts, plan: reviewed }, decision, date(145))).toThrow(/race day/);
+  const closed = decideRace({ facts, plan: reviewed }, decision, date(146));
+  expect(decodeRace(closed)).toEqual({ ...reviewed, revision: 21, raceOutcome: "finished" });
+  expect(() => decideRace({ facts, plan: closed }, decision, date(147))).toThrow(/closed/);
+  expect(() => decodeRace({ ...closed, raceOutcome: "unknown" })).toThrow();
+});

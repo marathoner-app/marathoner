@@ -186,7 +186,9 @@ export async function executeFiveDayMarathon(call: RehearsalPlanCall) {
       } catch (error) {
         throw new HttpsError('failed-precondition', error instanceof Error ? error.message : 'Reopen your calendar.')
       }
-      if (action.kind === 'accept') {
+      if (action.kind === 'raceResult') {
+        await store.recordResult(action.raceDate, action.outcome)
+      } else if (action.kind === 'accept') {
         const calendar = buildFiveDayMarathonCalendar(action.comparison.raceDate)!
         await store.start('Five-day marathon', calendar.startDate, fiveDayRaceOutings(next))
       } else if (plan && (action.kind === 'date' || (action.kind === 'report' && (action.hold || action.intro || action.pickup?.approved)))) {

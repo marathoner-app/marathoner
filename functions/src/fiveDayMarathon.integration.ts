@@ -326,3 +326,23 @@ it.each([5, 9])('holds week %s distances through a later introduction and a revi
     expect(next[0].data()).toMatchObject({ purpose: 'intervals', notes: expect.stringContaining(n === week ? '4 × 20' : '5 × 20') })
   }
 })
+
+it.each(['finished', 'partial', 'missed'] as const)('records a five-day %s without requiring missing weekly reports', async outcome => {
+  const { owner, accept, load, save, race, workouts } = await setup()
+  await executeFiveDayMarathon(await accept())
+  const snapshot = async () => (await workouts.get()).docs.map(doc => doc.data())
+  const before = await snapshot()
+  const runIds = async () => (await owner.collection('runs').get()).docs.map(doc => doc.id)
+  const prior = await runIds()
+  const decision = { kind: 'raceResult', raceDate: date(146), outcome, digest: (await load(146)).facts!.digest }
+  await expect(executeFiveDayMarathon(save(145, 1, decision))).rejects.toThrow(/race day/)
+  await expect(executeFiveDayMarathon(save(146, 1, { ...decision, outcome: 'unknown' }))).rejects.toThrow()
+  const request = save(146, 1, decision)
+  const result = await executeFiveDayMarathon(request)
+  expect(await executeFiveDayMarathon(request)).toEqual(result)
+  expect((await load(147)).plan).toMatchObject({ revision: 2, reports: [], raceOutcome: outcome })
+  await expect(executeFiveDayMarathon(save(147, 2, { ...decision, outcome: outcome === 'missed' ? 'finished' : 'missed' }))).rejects.toThrow(/closed/)
+  expect((await race.get()).get('raceOutcome')).toBe(outcome)
+  expect(await snapshot()).toEqual(before)
+  expect(await runIds()).toEqual(prior)
+})

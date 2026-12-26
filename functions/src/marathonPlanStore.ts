@@ -1,10 +1,11 @@
+import { isMarathonOutcome } from '../../src/domain/training/marathonResult.js'
 import { Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { createUtcDateTime, type DateOnly } from '../../src/domain/training/dates.js'
 import { developmentWeekWorkoutId } from '../../src/domain/training/developmentWeekIds.js'
 import { createUserId, type TrainingPlanId } from '../../src/domain/training/identifiers.js'
 import { TRAINING_SCHEMA_VERSION } from '../../src/persistence/trainingSchema.js'
-import { plannedWorkoutAdminDocument, trainingPlanFromAdminDocument } from './firestoreCompletedRunDocuments.js'
+import { plannedWorkoutAdminDocument, plannedWorkoutFromAdminDocument, trainingPlanFromAdminDocument } from './firestoreCompletedRunDocuments.js'
 import { parseActivePlanState, trainingPlanDocument } from './firestorePlanApprovalStore.js'
 import { ACTIVE_PLAN_STATE_SCHEMA_VERSION } from './planApprovalPersistenceProjection.js'
 
@@ -67,5 +68,18 @@ export async function openMarathonPlan(
     advanceRevision()
   }
 
-  return { start, advanceRevision, workouts, plan, timestamp }
+  // Keep the active calendar readable and its original run links intact. Recording
+  // a result updates only its summary, never the workout or its completion guard.
+  async function recordResult(raceDate: DateOnly, outcome: unknown) {
+    if (expectedId !== planId || stored?.endDate !== raceDate || stored.targetRaceDate !== raceDate ||
+        current.get('raceOutcome') !== undefined || !isMarathonOutcome(outcome)) stale()
+    const id = developmentWeekWorkoutId(raceDate)
+    const race = plannedWorkoutFromAdminDocument(id, (await tx.get(workouts.doc(id))).data())
+    if (!race || race.userId !== userId || race.planId !== planId || race.kind !== 'run' ||
+        race.purpose !== 'race' || race.scheduledDate !== raceDate || race.targetDistance !== 42195 ||
+        race.status === 'skipped') stale()
+    tx.update(plan, { raceOutcome: outcome, updatedAt: timestamp })
+  }
+
+  return { start, advanceRevision, workouts, plan, timestamp, recordResult }
 }

@@ -100,6 +100,16 @@ function renderCalendar(
 }
 
 describe("Calendar", () => {
+  it.each([["finished", "Reported finish"], ["partial", "Did not finish"], ["missed", "Did not start"]] as const)(
+    "shows the %s race report separately from linked activities", async (raceOutcome, label) => {
+      renderCalendar({ plan: { ...plan, targetRaceDate: workouts[0].scheduledDate, raceOutcome }, workouts: [workouts[0]] });
+      expect(screen.getByText("0 of 1 logged in Track")).toBeVisible();
+      const outcome = screen.getByText(label);
+      await userEvent.setup().click(outcome);
+      expect(within(screen.getByRole("dialog")).getByText(label)).toBeVisible();
+    },
+  );
+
   it("shows an honest empty state without a plan", () => {
     renderCalendar({ plan: null, workouts: [] });
 

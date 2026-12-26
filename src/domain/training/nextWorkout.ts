@@ -31,7 +31,7 @@ function upcomingWorkouts(
   timeZone: IanaTimeZone,
   instant = new Date(),
 ): PlannedWorkout[] {
-  if (plan === null || plan.status !== "active") {
+  if (plan === null || plan.status !== "active" || plan.raceOutcome !== undefined) {
     return [];
   }
 

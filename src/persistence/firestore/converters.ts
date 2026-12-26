@@ -1,3 +1,4 @@
+import { isMarathonOutcome } from "../../domain/training/marathonResult";
 import { Timestamp } from "firebase/firestore";
 import {
   createCompletedRunId,
@@ -520,6 +521,7 @@ export function trainingPlanToDocument(plan: TrainingPlan): Record<string, unkno
     document.endDate = plan.endDate;
   }
 
+  if (plan.raceOutcome !== undefined) document.raceOutcome = plan.raceOutcome;
   if (plan.completionGoal !== undefined) {
     document.completionGoal = plan.completionGoal;
   }
@@ -537,7 +539,11 @@ export function trainingPlanFromDocument(
   const endDate = readOptionalString(data, "endDate");
   const targetRaceDate = readOptionalString(data, "targetRaceDate");
 
+  if (data.raceOutcome !== undefined && (!targetRaceDate || !isMarathonOutcome(data.raceOutcome))) {
+    invalidData("Invalid marathon result.");
+  }
   const plan: TrainingPlan = {
+    ...(isMarathonOutcome(data.raceOutcome) && { raceOutcome: data.raceOutcome }),
     id: createTrainingPlanId(id),
     userId: verifyOwner(readString(data, "userId"), expectedUserId),
     name: readString(data, "name"),
