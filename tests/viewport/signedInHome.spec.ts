@@ -571,10 +571,10 @@ test("emphasizes the existing next-workout targets without hiding its Plan actio
   await expect(workout.locator(".next-workout-target-duration")).toContainText("45 min");
   await expect(workout).toContainText("Thursday, November 26, 2026");
   await expect(workout).toHaveCSS("background-color", "rgb(32, 76, 186)");
-  await expectMinimumTouchTarget(workout.getByRole("button", { name: "Open Plan" }), "next workout Plan action");
+  await expectMinimumTouchTarget(workout.getByRole("button", { name: "View workout" }), "next workout Plan action");
   await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
   await expectNoHorizontalOverflow(page, "populated next workout", "at 200% text");
-  await workout.getByRole("button", { name: "Open Plan" }).click();
+  await workout.getByRole("button", { name: "View workout" }).click();
   await expect(page.getByRole("button", { name: "Plan", exact: true })).toHaveAttribute("aria-current", "page");
 });
 

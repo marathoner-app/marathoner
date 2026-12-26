@@ -45,6 +45,13 @@ export async function checkBeginnerJourney(page: Page) {
   const nextRun = page.getByRole("region", { name: "Walk/run", exact: true });
   await see(nextRun.locator("time")).toHaveAttribute("datetime", today.date);
   await see(nextRun).toContainText("15 min");
+  await see(nextRun).toContainText(/90 seconds.*60 seconds/i);
+  await button("View workout").click();
+  const opened = page.getByRole("dialog", { name: "Walk/run" });
+  await see(opened).toContainText(/90 seconds.*60 seconds/i);
+  await opened.getByRole("button", { name: "Close" }).click();
+  await see(page.locator('.plan-day[aria-current="date"]')).toContainText("Today");
+  await see(page.getByRole("navigation", { name: "Training week navigation" })).toHaveCount(0);
   await page.reload();
   await see(nextRun.locator("time")).toHaveAttribute("datetime", today.date);
   await button("Plan").click();

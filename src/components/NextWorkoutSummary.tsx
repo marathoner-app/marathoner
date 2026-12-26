@@ -162,10 +162,11 @@ export default function NextWorkoutSummary({
           )}
         </dl>
       )}
+      {workout.notes?.trim() && <p className="next-workout-instructions">{workout.notes}</p>}
       {purpose && <p className="next-workout-purpose">{purpose}</p>}
       {extras}
       <button type="button" onClick={onOpenPlan}>
-        Open Plan
+        View workout
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 12h14m-6-6 6 6-6 6" />
         </svg>

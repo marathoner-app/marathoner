@@ -18,6 +18,8 @@ type CalendarProps = {
   readonly plan: TrainingPlan | null;
   readonly workouts: readonly PlannedWorkout[];
   readonly distanceUnit: DistanceUnit;
+  readonly today?: DateOnly;
+  readonly initialWorkout?: PlannedWorkout | null;
   readonly initialDate?: DateOnly;
 };
 
@@ -108,8 +110,12 @@ export default function Calendar({
   workouts,
   distanceUnit,
   initialDate,
+  initialWorkout,
+  today,
 }: CalendarProps) {
-  const [selectedId, setSelectedId] = useState<PlannedWorkout["id"] | null>(null);
+  const openingId = initialWorkout && initialWorkout.planId === plan?.id && initialWorkout.userId === plan.userId
+    ? initialWorkout.id : null;
+  const [selectedId, setSelectedId] = useState<PlannedWorkout["id"] | null>(openingId);
   const selectedWorkout = selectedId === null ? null : workouts.find(item =>
     item.id === selectedId && item.planId === plan?.id && item.userId === plan.userId
   ) ?? null;
@@ -137,8 +143,8 @@ export default function Calendar({
 
   useEffect(() => {
     setSelectedWeek(initialWeek);
-    setSelectedId(null);
-  }, [initialWeek, plan?.id]);
+    setSelectedId(openingId);
+  }, [initialWeek, plan?.id, openingId]);
 
   useEffect(() => {
     if (selectedWorkout?.id) {
@@ -239,7 +245,7 @@ export default function Calendar({
           </p>
         </div>
 
-        <nav className="plan-week-controls" aria-label="Training week navigation">
+        {weekCount > 1 && <nav className="plan-week-controls" aria-label="Training week navigation">
           <button
             type="button"
             aria-label="Previous week"
@@ -275,7 +281,7 @@ export default function Calendar({
               <path d="m9 18 6-6-6-6" />
             </svg>
           </button>
-        </nav>
+        </nav>}
       </div>
 
         <dl className="plan-week-summary" aria-label="Selected week summary">
@@ -305,6 +311,10 @@ export default function Calendar({
             return <li key={workout.id}>
               <button
                 type="button"
+                aria-current={today === workout.scheduledDate ? "date" : undefined}
+                ref={node => {
+                  if (node && workout.id === selectedId) workoutTriggerRef.current = node;
+                }}
                 className={`plan-day ${workoutColorClass(workout)} ${workout.status}`}
                 onClick={(event) => {
                   workoutTriggerRef.current = event.currentTarget;
@@ -314,7 +324,7 @@ export default function Calendar({
                 <span className="plan-day-date">
                   <time dateTime={workout.scheduledDate}>
                     <span className="plan-day-weekday">
-                      {formatWeekday(workout.scheduledDate)}
+                      {today === workout.scheduledDate ? "Today" : formatWeekday(workout.scheduledDate)}
                     </span>
                     <span className="plan-day-month-day" aria-hidden="true">
                       {workout.scheduledDate.slice(-2)}
