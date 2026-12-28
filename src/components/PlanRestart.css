@@ -1,0 +1,59 @@
+.plan-restart {
+  margin-inline-start: auto;
+}
+
+.plan-restart button {
+  min-height: 44px;
+  padding: .5rem .75rem;
+  color: var(--app-accent);
+  font: inherit;
+  font-size: .9375rem;
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.plan-restart button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.restart-review > h2 {
+  margin-block: .25rem 1rem;
+  font-size: clamp(1.375rem, 5vw, 1.625rem);
+  line-height: 1.2;
+}
+
+.restart-summary {
+  margin-block: 1rem 1.5rem;
+  padding: .25rem 1rem;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-large);
+}
+
+.restart-summary p {
+  padding-block: .875rem;
+  color: var(--app-muted);
+  line-height: 1.5;
+}
+
+.restart-summary p + p {
+  border-top: 1px solid var(--app-border);
+}
+
+.restart-summary strong {
+  display: block;
+  color: var(--app-ink);
+  margin-bottom: .25rem;
+}
+
+.restart-actions {
+  display: grid;
+  gap: .625rem;
+}
+
+.restart-review .restart-edit {
+  margin-block: .75rem 1rem;
+}

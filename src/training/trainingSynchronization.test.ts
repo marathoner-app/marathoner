@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  createPlannedWorkoutId,
   createCompletedRunId,
   createDateOnly,
   createDistanceMeters,
@@ -204,6 +205,30 @@ function currentKernel(
     sourceEvents(),
   )
 }
+
+it('keeps the last calendar visible while a second device restarts the same path', () => {
+  const id = createTrainingPlanId('development-learn-to-run')
+  const events = sourceEvents({
+    activePlanState: { ...activePlanState, activePlanId: id, approvedAt: createdAt },
+    plans: [{ ...plan, id }],
+  })
+  const outing = { userId: ownerId, id: createPlannedWorkoutId('outing-2026-10-12'), planId: id,
+    scheduledDate: plan.startDate, status: 'planned', phase: 'learn_to_run', kind: 'walk_run',
+    targetDuration: createDurationSeconds(900), createdAt, updatedAt: createdAt } as const
+  const current = applyEvents(currentKernel(), [...events, { ...events[3], value: [outing] }])
+  expect(current.state).toMatchObject({ snapshot: { workouts: [outing] } })
+  const incoming = sourceEvents({
+    activePlanState: { ...activePlanState, activePlanId: id, approvedAt: updatedAt, activePlanRevision: 2 },
+    plans: [{ ...plan, id, createdAt: updatedAt }],
+  })
+  const next = { ...outing, createdAt: updatedAt, updatedAt, targetDuration: createDurationSeconds(1200) }
+  for (const order of [[incoming[1], incoming[2]], [incoming[2], incoming[1]]]) {
+    const partial = applyEvents(current, [...order, { ...events[3], value: [] }])
+    expect(partial.state).toMatchObject({ snapshot: { workouts: [outing] } })
+    const synced = applyEvents(partial, [{ ...events[3], value: [next] }])
+    expect(synced.state).toMatchObject({ snapshot: { workouts: [next] } })
+  }
+})
 
 function sessionEvent<Event extends object>(event: Event) {
   return { ownerId, sessionGeneration, ...event }

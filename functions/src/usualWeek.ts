@@ -13,13 +13,13 @@ import { checkRehearsalSave, readRehearsalRecord, withRehearsalAccount, type Reh
 // This is an alternate base week behind the existing founding beta base control.
 export function executeUsualWeek(call: RehearsalPlanCall) {
   if (!call.authorizeTraining) throw new HttpsError('permission-denied', 'Check your beta access.')
-  return withRehearsalAccount<RoutineChoice, RoutineReview | UsualWeek>(call, isRoutineChoice, async (tx, owner, request) => {
+  return withRehearsalAccount<RoutineChoice, RoutineReview | UsualWeek>(call, isRoutineChoice, async (tx, owner, request, restart) => {
     const ref = owner.collection('internalRehearsals').doc('trainingUsualWeek')
-    const { record: previous, receipt } = await readRehearsalRecord(tx, ref, owner.id, 'plan', decodeUsualWeek)
+    const { record: previous, receipt } = restart ? { record: null, receipt: null } : await readRehearsalRecord(tx, ref, owner.id, 'plan', decodeUsualWeek)
     const revision = previous?.revision ?? 0
     const check = request.action === 'save' ? checkRehearsalSave(revision, receipt, request) : null
     if (check?.replay && previous) return previous
-    const profile = (await tx.get(owner)).data()
+    const profile = restart?.profile ?? (await tx.get(owner)).data()
     if (!profile || profile.userId !== owner.id || profile.experienceLevel !== 'consistent' ||
         !isIanaTimeZone(profile.timeZone) || !Array.isArray(profile.availableTrainingDays) ||
         !profile.availableTrainingDays.every(isWeekday) || !profile.availableTrainingDays.length ||
@@ -51,7 +51,7 @@ export function executeUsualWeek(call: RehearsalPlanCall) {
     await publishDevelopmentWeek(tx, owner, {
       start, planId: developmentWeekPlanIds.usual, phase: 'base_building', name: 'My usual week',
       outings: routineOutings(plan).map(({ date, meters, kind }) => ({ date, kind, purpose: 'easy', targetDistance: meters })),
-    }, now)
+    }, now, restart)
     tx.set(ref, { ownerId: owner.id, plan, lastReceipt: { requestId: request.requestId, revision: plan.revision, digest: check!.digest } })
     return plan
   })

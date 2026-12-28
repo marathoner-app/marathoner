@@ -95,6 +95,7 @@ const RunnerTrainingWeeks =
   foundingBeta || pairedTestFlight || isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
     ? lazy(() => import("./components/RunnerTrainingWeeks"))
     : null;
+const PlanRestart = foundingBeta ? lazy(() => import("./components/PlanRestart")) : null;
 const RunnerHomeTrainingCheck = RunnerTrainingWeeks ? lazy(() => import("./components/RunnerHomeTrainingCheck")) : null;
 const RunnerPathwayEntry =
   foundingBeta || isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
@@ -955,7 +956,7 @@ function TrainingScreens({
             )}
           {runsReady && weekUpdate !== "saved" && (pathwayEnabled && RunnerHomeTrainingCheck && onboardingComplete && !showOnboarding ? (
             <Suspense fallback={null}>
-              <RunnerHomeTrainingCheck key={ownerId} ownerId={ownerId} Entry={RunnerPathwayEntry}
+              <RunnerHomeTrainingCheck key={ownerId + training.activePlanState?.approvedAt} ownerId={ownerId} Entry={RunnerPathwayEntry}
                 fiveDayWeek={fiveDayWeek} fiveDayReviewAvailable={Boolean(fiveDayReviewAvailable)} updating={weekUpdate === "saving"} manifest={closedBetaMethodologyManifest}
                 startAfterSetup={firstWeekRequested ? () => setFirstWeekRequested(false) : undefined}
                 fallback={normalTrainingCheck} />
@@ -1204,6 +1205,7 @@ function SectionContent({
             <>
             {planSurfaceData.activePlan?.raceOutcome && <MarathonResultSummary plan={planSurfaceData.activePlan} />}
             <Calendar
+              planAction={PlanRestart && <Suspense fallback={null}><PlanRestart key={training.profile?.id} /></Suspense>}
               explainWorkout={explainWorkout}
               plan={planSurfaceData.activePlan}
               runs={training.runs}

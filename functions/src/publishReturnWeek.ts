@@ -1,3 +1,4 @@
+import type { PlanRestart } from './planRestart.js'
 import { Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { materialCommandIdFrom } from '../../src/domain/materialCommands/contract.js'
@@ -20,12 +21,12 @@ function stale(): never {
 // Read every affected document before publishing. A retry uses the same receipt as the week.
 export async function publishReturnWeek(
   tx: Transaction, owner: DocumentReference, plan: SavedReturnWeek, now: Date,
-  action: ReturnWeekAction, previous: SavedReturnWeek | null, requestId: string,
+  action: ReturnWeekAction, previous: SavedReturnWeek | null, requestId: string, restart?: PlanRestart,
 ) {
   const userId = createUserId(owner.id)
   const ref = owner.collection('plans').doc(planId)
   const workouts = ref.collection('workouts')
-  if ((await tx.get(ref)).exists !== Boolean(previous)) stale()
+  if (!restart && (await tx.get(ref)).exists !== Boolean(previous)) stale()
   const writes: (() => void)[] = []
   if (action.kind === 'start') {
     const evidence = action.recordedRun
@@ -91,6 +92,6 @@ export async function publishReturnWeek(
     planId, name: plan.week.kind === 'base' ? 'Base building' : 'Return to running',
     phase: 'base_building', start, outings,
     completedDate: action.kind === 'start' ? action.firstRunDate : undefined,
-  }, now)
+  }, now, restart)
   for (const write of writes) write()
 }

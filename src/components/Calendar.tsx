@@ -3,7 +3,7 @@ import { formatDate, formatDistance, formatDuration } from "./workoutFormatting"
 import { linkedRun, weekOutcomes, workoutResult } from "../domain/training/workoutOutcome";
 import type { CompletedRun } from "../domain/training/types";
 import { developmentWeekPlanIds, isOptionalFiveDayRun, isPlannedSkip } from "../domain/training/developmentWeekIds";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   createDistanceMeters,
   type DateOnly,
@@ -13,6 +13,7 @@ import {
 } from "../domain/training";
 
 type CalendarProps = {
+  readonly planAction?: ReactNode;
   readonly explainWorkout?: ExplainWorkout;
   readonly runs?: readonly CompletedRun[];
   readonly plan: TrainingPlan | null;
@@ -104,6 +105,7 @@ function workoutStatusMark(workout: PlannedWorkout): string {
 }
 
 export default function Calendar({
+  planAction,
   explainWorkout,
   plan,
   runs = [],
@@ -253,6 +255,7 @@ export default function Calendar({
           </p>
         </div>
 
+        {planAction}
         {weekCount > 1 && <nav className="plan-week-controls" aria-label="Training week navigation">
           <button
             type="button"

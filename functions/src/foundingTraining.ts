@@ -58,10 +58,16 @@ export async function executeFoundingTraining({ database, ownerId, data, now, pr
   // an operator pause a path without disabling unrelated Track and calendar reads.
   const usual = operation === 'base' && 'routine' in data.request && data.request.routine === true
   const handler = usual ? executeUsualWeek : handlers[operation]
-  const request = { ...data.request }
+  const { restart, approval, ...request } = data.request as Record<string, unknown>
+  if (restart !== undefined && !['firstRuns', 'twoDay', 'return', 'base', 'fourDay', 'fiveDay', 'sevenDay'].includes(operation)) {
+    throw new HttpsError('invalid-argument', 'Choose a starting week before replacing your plan.')
+  }
   if (usual && 'routine' in request) delete request.routine
+  // Use one instant across profile, approval and dated workout writes, even if the transaction retries.
+  const requestedAt = now?.() ?? new Date()
   return handler({
-    database, ownerId, now, enabled: true, appVerified: true,
+    database, ownerId, now: () => requestedAt, enabled: true,
+    ...(restart !== undefined && { restart: { input: restart, operation: usual ? 'usual' : operation } }), appVerified: true,
     data: operation === 'firstRuns' || usual ? request : { ...request, trainingWeek: true },
     async authorizeTraining(transaction) {
       const control = (await transaction.get(database.doc(foundingTrainingControlPath))).data()
@@ -69,6 +75,16 @@ export async function executeFoundingTraining({ database, ownerId, data, now, pr
           !control.enabledOperations.includes(operation) ||
           !control.enabledOperations.every(key => typeof key === 'string' && Object.hasOwn(handlers, key))) {
         throw new HttpsError('permission-denied', 'This training option is paused. Your saved calendar is unchanged.')
+      }
+      if (request.action === 'save' && restart === undefined) {
+        const owner = database.collection('users').doc(ownerId)
+        const marker = await transaction.get(owner.collection('internalRehearsals').doc('latestRestart'))
+        if (marker.exists) {
+          const state = await transaction.get(owner.collection('planState').doc('active'))
+          if (!state.exists || state.get('approvedAt').toDate().toISOString() !== approval) {
+            throw new HttpsError('aborted', 'This plan has been replaced. Reopen your current week.')
+          }
+        }
       }
       // Eligibility checks every artifact version, including adaptation, in one snapshot.
       const serverArtifactVersion = manifest.artifacts.find(a => a.kind === 'plan')?.version ?? ''

@@ -1,3 +1,4 @@
+import type { PlanRestart } from './planRestart.js'
 import type { Transaction, DocumentReference } from 'firebase-admin/firestore'
 import { isDateOnly, isIanaTimeZone, type DateOnly, type IanaTimeZone } from '../../src/domain/training/dates.js'
 import { executeRehearsalPlan, type RehearsalPlanCall } from './rehearsalPlanStore.js'
@@ -13,7 +14,7 @@ export function reviewedWeekHandler<Action, Plan extends { revision: number }>(r
   document: 'learnToRun' | 'twoDayFoundation' | 'trainingTwoDayWeek' | 'returnWeek' | 'trainingReturnWeek'
   version: string
   isAction(value: unknown): value is Action
-  publish?(tx: Transaction, owner: DocumentReference, next: Plan, now: Date, action: Action, previous: Plan | null, requestId: string): Promise<void>
+  publish?(tx: Transaction, owner: DocumentReference, next: Plan, now: Date, action: Action, previous: Plan | null, requestId: string, restart?: PlanRestart): Promise<void>
   decode(value: unknown): Plan
   evaluate(current: Plan | null, action: Action, today: DateOnly):
     | { kind: 'preview'; plan: Plan }
@@ -32,8 +33,8 @@ export function reviewedWeekHandler<Action, Plan extends { revision: number }>(r
   return (call: RehearsalPlanCall) => executeRehearsalPlan(call, {
     document: rules.document,
     decode: rules.decode,
-    async publish(tx, owner, plan, now, mutation, previous, requestId) {
-      await rules.publish?.(tx, owner, plan, now, mutation.action, previous, requestId)
+    async publish(tx, owner, plan, now, mutation, previous, requestId, restart) {
+      await rules.publish?.(tx, owner, plan, now, mutation.action, previous, requestId, restart)
     },
     isMutation: isReviewedAction,
     fallbackTimeZone: (mutation) => mutation.deviceTimeZone,

@@ -1,3 +1,4 @@
+import { developmentWeekPlanIds } from '../domain/training/developmentWeekIds'
 import type {
   ActivePlanState,
   CompletedRun,
@@ -310,6 +311,8 @@ function sourceSlots(sources: TrainingSourceSlots) {
   return trainingSnapshotSources.map((source) => sources[source])
 }
 
+const personalPlans = new Set<string>(Object.values(developmentWeekPlanIds))
+
 function readableCandidate(
   ownerId: UserId,
   sources: TrainingSourceSlots,
@@ -318,6 +321,16 @@ function readableCandidate(
     trainingInitialRenderSources.some((source) => !sources[source].received)
   ) {
     return null
+  }
+
+  // Firestore delivers a replacement through separate listeners. Even a reused
+  // plan ID can temporarily refer to the previous generation of workouts.
+  const pointer = sources.activePlanState.value
+  const active = sources.plans.value.find(plan => plan.status === 'active')
+  if ((pointer && personalPlans.has(pointer.activePlanId)) || (active && personalPlans.has(active.id))) {
+    if (!active || !pointer || active.id !== pointer.activePlanId || active.createdAt !== pointer.approvedAt) return null
+    const current = sources.workouts.value.filter(workout => workout.planId === active.id)
+    if (!current.length || current.some(workout => workout.createdAt < active.createdAt)) return null
   }
 
   return {

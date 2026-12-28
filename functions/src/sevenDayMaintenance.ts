@@ -1,3 +1,4 @@
+import type { PlanRestart } from './planRestart.js'
 import { createHash } from 'node:crypto'
 import type { DocumentReference, Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
@@ -20,8 +21,8 @@ function stop(message: string): never {
   throw new HttpsError('failed-precondition', message)
 }
 
-async function reviewWeek(tx: Transaction, owner: DocumentReference, plan: SevenDayPlan | null, now: Date): Promise<SevenDayReview> {
-  const profile = (await tx.get(owner)).data()
+async function reviewWeek(tx: Transaction, owner: DocumentReference, plan: SevenDayPlan | null, now: Date, restart?: PlanRestart): Promise<SevenDayReview> {
+  const profile = restart?.profile ?? (await tx.get(owner)).data()
   if (!profile || profile.userId !== owner.id || !isIanaTimeZone(profile.timeZone) ||
       !Array.isArray(profile.availableTrainingDays) || !profile.availableTrainingDays.every(isWeekday) ||
       !Number.isSafeInteger(profile.longestRecentRunDistanceMeters)) stop('Review your saved routine.')
@@ -71,21 +72,21 @@ export async function executeSevenDayMaintenance(call: RehearsalPlanCall) {
     throw new HttpsError('permission-denied', 'Use the local training calendar.')
   }
   return withRehearsalAccount<SevenDayChoice, { plan: SevenDayPlan } | SevenDayReview>(
-    scope.request, isSevenDayChoice, async (tx, owner, request) => {
+    scope.request, isSevenDayChoice, async (tx, owner, request, restart) => {
       const ref = owner.collection('internalRehearsals').doc('trainingSevenDay')
-      const { record, receipt } = await readRehearsalRecord(tx, ref, owner.id, 'plan', decodeSevenDayPlan)
+      const { record, receipt } = restart ? { record: null, receipt: null } : await readRehearsalRecord(tx, ref, owner.id, 'plan', decodeSevenDayPlan)
       const now = call.now?.() ?? new Date()
-      if (request.action === 'load') return reviewWeek(tx, owner, record, now)
+      if (request.action === 'load') return reviewWeek(tx, owner, record, now, restart)
       const revision = record?.revision ?? 0
       const check = checkRehearsalSave(revision, receipt, request)
       if (check.replay && record) return { plan: record }
-      const review = await reviewWeek(tx, owner, record, now)
+      const review = await reviewWeek(tx, owner, record, now, restart)
       if (!maintenanceFit(review, request.mutation).ready) stop('Review the latest week before accepting.')
       const plan: SevenDayPlan = { version: sevenDayVersion, revision: revision + 1, accepted: request.mutation }
       await publishDevelopmentWeek(tx, owner, { planId, start: review.start, phase: 'base_building', name: 'Seven-day maintenance',
         outings: maintenanceOutings(review.start).map(({ day, date, miles }) => ({
           date, kind: 'run', purpose: day === 'sunday' ? 'long' : 'easy', targetDistance: milesToMeters(miles),
-        })) }, now)
+        })) }, now, restart)
       tx.set(ref, { ownerId: owner.id, plan, lastReceipt: { requestId: request.requestId, revision: plan.revision, digest: check.digest } })
       return { plan }
     })

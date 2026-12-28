@@ -12,6 +12,6 @@ export const executeLearnToRun = reviewedWeekHandler({
   version: LEARN_TO_RUN_VERSION,
   decode: decodeSavedLearnToRun,
   evaluate: evaluateLearnToRun,
-  publish: (tx, owner, plan, now) => publishDevelopmentWeek(tx, owner, learnToRunCalendar(plan), now),
+  publish: (tx, owner, plan, now, _action, _previous, _id, restart) => publishDevelopmentWeek(tx, owner, learnToRunCalendar(plan), now, restart),
   isAction: isLearnToRunAction,
 })

@@ -1,3 +1,4 @@
+import { createRunnerProfileDraft } from '../../src/onboarding/runnerProfileDraft.js'
 import { randomUUID } from 'node:crypto'
 import { deleteApp, initializeApp } from 'firebase-admin/app'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
@@ -151,4 +152,131 @@ it('protects the usual-week calendar with the base gate, current profile, approv
     .resolves.toMatchObject({ revision: 2, runs: mutation.runs, start: '2026-12-14' })
   const planRef = (await user.collection('plans').get()).docs[0].ref
   expect((await planRef.collection('workouts').get()).docs.map(row => row.id)).toEqual(['outing-2026-12-13', 'outing-2026-12-20'])
+})
+
+describe('replace a calendar from Plan', () => {
+  const updated = '2026-12-01T12:00:00.000Z'
+  const date = Timestamp.fromDate(new Date(updated))
+  const draft = { ...createRunnerProfileDraft(null), experienceLevel: 'inconsistent',
+    currentRunningFrequencyDaysPerWeek: '1', currentWeeklyDistance: '2', longestRecentRunDistance: '2',
+    preferredLongRunDay: 'saturday', availableTrainingDays: ['monday','wednesday','saturday'] }
+
+  async function existing() {
+    const uid = randomUUID()
+    const runner = database.doc('users/' + uid)
+    const state = runner.collection('planState').doc('active')
+    const legacy = runner.collection('plans').doc('original')
+    const stamp = { userId: uid, schemaVersion: 1, updatedAt: date, createdAt: date }
+    await Promise.all([
+      database.doc('betaMemberships/' + uid).set({ schemaVersion: 1, userId: uid, approvedAt: date, approvedBy: 'test', status: 'approved' }),
+      database.doc(closedBetaMethodologyConsentPath(uid)).set({ ...acceptance, userId: uid }),
+      runner.set({ ...stamp, timeZone: 'UTC', preferredDistanceUnit: 'mile', defaultShoeId: 'shoe',
+        experienceLevel: 'consistent', consistentRunningWeeks: 20, targetRace: { kind: 'date', date: '2027-04-04' } }),
+      legacy.set({ ...stamp, status: 'active', name: 'Original', startDate: '2026-12-01' }),
+      state.set({ schemaVersion: 1, trainingSchemaVersion: 1, userId: uid, activePlanId: legacy.id,
+        activePlanRevision: 3, approvedAt: date, updatedAt: date }),
+    ])
+    const restart = { planId: legacy.id, revision: 3, profileUpdatedAt: updated, draft, today: '2026-12-07' }
+    const request = { ...opening, expectedOwnerId: uid, requestId: randomUUID(), restart }
+    const send = (input: object, operation = 'firstRuns', time = '2026-12-07T16:00:00Z') =>
+      run({ version, operation, request: input }, { ownerId: uid, now: () => new Date(time) })
+    return { runner, state, legacy, restart, request, send, uid }
+  }
+
+  it('previews without writes, rejects stale and cross-account saves and accepts one of two competing approvals', async () => {
+    const { runner, state, legacy, request, send, restart, uid } = await existing()
+    await expect(send({ action: 'load', expectedOwnerId: uid, restart })).resolves.toEqual({ plan: null })
+    for (const input of [{ ...request, expectedOwnerId: ownerId }, { ...request, restart: { ...restart, revision: 2 } },
+      { ...request, restart: { ...restart, profileUpdatedAt: 'old' } }, { ...request, restart: { ...restart, draft: { ...draft, userId: ownerId } } },
+      { ...request, restart: { ...restart, draft: { ...draft, availableTrainingDays: ['saturday'] } } }]) {
+      await expect(send(input)).rejects.toBeDefined()
+    }
+    expect((await runner.get()).get('consistentRunningWeeks')).toBe(20)
+    expect((await legacy.get()).get('status')).toBe('active')
+    const attempts = await Promise.allSettled([send(request), send({ ...request, requestId: randomUUID() })])
+    expect(attempts.filter(x => x.status === 'fulfilled')).toHaveLength(1)
+    expect((await state.get()).get('activePlanRevision')).toBe(4)
+    expect((await legacy.get()).get('status')).toBe('archived')
+    const data = (await runner.get()).data()!
+    expect(data).toMatchObject({ experienceLevel: 'inconsistent', defaultShoeId: 'shoe', currentRunningFrequencyDaysPerWeek: 1 })
+    expect(data).not.toHaveProperty('consistentRunningWeeks')
+    expect(data).not.toHaveProperty('targetRace')
+  })
+
+  it('refuses to overwrite orphaned workouts and keeps the profile and legacy plan active', async () => {
+    const { runner, request, legacy, send, state } = await existing()
+    const orphan = runner.collection('plans').doc('development-learn-to-run').collection('workouts').doc('outing-2026-12-07')
+    await orphan.set({ status: 'completed' })
+    await expect(send(request)).rejects.toMatchObject({ code: 'failed-precondition' })
+    expect((await orphan.get()).data()).toEqual({ status: 'completed' })
+    expect((await state.get()).get('activePlanRevision')).toBe(3)
+    expect((await legacy.get()).get('status')).toBe('active')
+    expect((await runner.get()).get('experienceLevel')).toBe('consistent')
+  })
+
+  it('switches from a five-day plan to the newly reported schedule, with no inherited check-in', async () => {
+    const { runner, state, request, send, restart, uid } = await existing()
+    const established = { ...draft, experienceLevel: 'consistent', consistentRunningWeeks: '12',
+      currentRunningFrequencyDaysPerWeek: '5', currentWeeklyDistance: '30', longestRecentRunDistance: '10',
+      preferredLongRunDay: 'sunday', availableTrainingDays: ['tuesday', 'wednesday', 'thursday', 'saturday', 'sunday'] }
+    await send({ ...request, restart: { ...restart, draft: established }, mutation: {
+      kind: 'startTraining', reviewedWeekStart: '2026-12-07', weeklyMiles: 25, elapsedMinutesPerMile: null,
+    } }, 'fiveDay')
+    const planId = (await state.get()).get('activePlanId')
+    const changed = { ...restart, planId, revision: 4, profileUpdatedAt: '2026-12-07T16:00:00.000Z',
+      draft: { ...established, availableTrainingDays: ['monday','tuesday','wednesday','friday','sunday'],
+        currentWeeklyDistance: '15', longestRecentRunDistance: '3' } }
+    const routine = { routine: true, expectedOwnerId: uid, restart: changed }
+    const when = '2026-12-07T18:00:00Z'
+    const review = await send({ ...routine, action: 'load' }, 'base', when) as { start: string; digest: string; previous: unknown }
+    expect(review.previous).toBeNull()
+    const runs = changed.draft.availableTrainingDays.map(day => ({ day, meters: 4828 }))
+    await send({ ...request, ...routine, requestId: randomUUID(), mutation: {
+      start: review.start, digest: review.digest, confirmed: true, comfortable: false, runs,
+    } }, 'base', when)
+    const active = (await state.get()).get('activePlanId')
+    expect(active).not.toBe(planId)
+    const workouts = await runner.collection('plans').doc(active).collection('workouts').get()
+    expect(workouts.docs.map(d => d.get('scheduledDate')).sort()).toEqual([
+      '2026-12-07','2026-12-08','2026-12-09','2026-12-11','2026-12-13',
+    ])
+    expect((await runner.collection('internalRehearsals').doc('trainingFiveDayWeek').get()).exists).toBe(false)
+    expect((await runner.get()).get('defaultShoeId')).toBe('shoe')
+  })
+
+  it('restarts the same path across overlapping dates, preserves the completed link and rejects the previous check-in', async () => {
+    const { runner, state, request, send, restart, uid } = await existing()
+    const saved = await send(request)
+    await expect(send(request)).resolves.toEqual(saved)
+    const planId = (await state.get()).get('activePlanId')
+    const workoutId = 'outing-2026-12-07'
+    const workout = runner.collection('plans').doc(planId).collection('workouts').doc(workoutId)
+    const logged = runner.collection('runs').doc('prior')
+    await workout.update({ status: 'completed' })
+    await workout.collection('completionState').doc('current').set({ planId, userId: uid, plannedWorkoutId: workoutId, completedRunId: logged.id })
+    const recorded = { userId: uid, plannedWorkoutId: workoutId, distanceMeters: 3000, shoeId: 'shoe',
+      averageHeartRateBpm: 146, importSource: 'garmin' }
+    await logged.set({ ...recorded, plannedWorkoutPlanId: planId })
+    const replacement = { ...request, requestId: randomUUID(), restart: { ...restart, revision: 4, planId,
+      profileUpdatedAt: '2026-12-07T16:00:00.000Z' } }
+    await send(replacement, 'firstRuns', '2026-12-07T17:00:00Z')
+    expect((await workout.get()).get('status')).toBe('planned')
+    const historical = await logged.get()
+    expect(historical.data()).toMatchObject(recorded)
+    const archive = historical.get('plannedWorkoutPlanId')
+    expect(archive).not.toBe(planId)
+    const old = runner.collection('plans').doc(archive)
+    expect((await old.get()).get('status')).toBe('archived')
+    const prior = old.collection('workouts').doc(workoutId)
+    expect((await prior.get()).get('status')).toBe('completed')
+    expect((await prior.collection('completionState').doc('current').get()).get('completedRunId')).toBe('prior')
+    const check = { ...opening, requestId: randomUUID(), expectedOwnerId: uid, expectedRevision: 1, mutation: {
+      ...opening.mutation, reviewDate: '2026-12-12', action: { kind: 'check', choice: 'repeat',
+        feedback: { completion: 'all', feeling: 'comfortable', repeatable: true, safety: 'clear' } } } }
+    const later = '2026-12-12T19:00:00Z'
+    await expect(send(check, 'firstRuns', later)).rejects.toMatchObject({ code: 'aborted' })
+    await expect(send({ ...check, approval: '2026-12-07T16:00:00.000Z' }, 'firstRuns', later)).rejects.toMatchObject({ code: 'aborted' })
+    await expect(send({ ...check, approval: '2026-12-07T17:00:00.000Z' }, 'firstRuns', later)).resolves.toMatchObject({ plan: { revision: 2 } })
+    expect((await state.get()).get('activePlanRevision')).toBe(6)
+  })
 })
