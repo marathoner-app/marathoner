@@ -1,3 +1,4 @@
+import { startStartupStage } from "../services/startupTiming";
 import {
   useEffect,
   useId,
@@ -109,6 +110,7 @@ export default function ClosedBetaMethodologyConsentGate({
     setState({ kind: "loading" });
     void client
       .getStatus()
+      .finally(startStartupStage("consent"))
       .then((result) => {
         if (requestSequence.current === requestId) {
           setState(stateFromResult(result, manifest));

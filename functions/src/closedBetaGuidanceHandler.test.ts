@@ -1,3 +1,5 @@
+import { getClosedBetaHome } from './closedBetaHome.js'
+import { loadPinnedClosedBetaMethodologyManifest } from './pinnedClosedBetaMethodologyManifest.js'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ClosedBetaMethodologyEligibilityDecision } from './closedBetaMethodologyEligibility.js'
@@ -67,6 +69,31 @@ function request(overrides: Record<string, unknown> = {}) {
 }
 
 describe('closed-beta guidance handler', () => {
+  it('shares a service without sharing authorization, accepting consent or presenting guidance early', async () => {
+    const guidance = dependencies()
+    const consent = {
+      projectId: guidance.projectId,
+      manifest: loadPinnedClosedBetaMethodologyManifest(),
+      store: { get: vi.fn().mockResolvedValue({ kind: 'required', reason: 'missing' }), accept: vi.fn() },
+    }
+    const check = { operation: 'consent' }
+    await expect(getClosedBetaHome({ ...caller, appCheckVerified: false }, check, consent, guidance))
+      .resolves.toMatchObject({ code: 'app-check-required' })
+    await expect(getClosedBetaHome({ ...caller, ownerId: null }, check, consent, guidance))
+      .resolves.toMatchObject({ code: 'sign-in-required' })
+    await expect(getClosedBetaHome(caller, { ...check, ownerId: 'another' }, consent, guidance))
+      .resolves.toMatchObject({ status: 'validation_error' })
+    expect(consent.store.get).not.toHaveBeenCalled()
+    await expect(getClosedBetaHome(caller, check, consent, guidance))
+      .resolves.toMatchObject({ status: 'consent_required' })
+    expect(consent.store.get).toHaveBeenCalledWith(expect.objectContaining({ ownerId: caller.ownerId }))
+    expect(consent.store.accept).not.toHaveBeenCalled()
+    expect(guidance.eligibility.evaluate).not.toHaveBeenCalled()
+    await getClosedBetaHome(caller, request(), consent, guidance)
+    expect(guidance.eligibility.evaluate).toHaveBeenCalledOnce()
+    expect(consent.store.get).toHaveBeenCalledOnce()
+  })
+
   it('requires authentication, App Check, and exact request fields', async () => {
     await expect(
       getClosedBetaGuidance(

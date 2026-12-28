@@ -40,17 +40,11 @@ export class FirestoreClosedBetaMethodologyEligibilityStore {
 
     const ownerId = request.ownerId
     const evaluate = async (transaction: Transaction) => {
-      const [membership, control, consent] = await Promise.all([
-        transaction.get(
-          this.database.doc(`betaMemberships/${ownerId}`),
-        ),
-        transaction.get(
-          this.database.doc(CLOSED_BETA_METHODOLOGY_CONTROL_PATH),
-        ),
-        transaction.get(
-          this.database.doc(closedBetaMethodologyConsentPath(ownerId)),
-        ),
-      ])
+      const [membership, control, consent] = await transaction.getAll(
+        this.database.doc(`betaMemberships/${ownerId}`),
+        this.database.doc(CLOSED_BETA_METHODOLOGY_CONTROL_PATH),
+        this.database.doc(closedBetaMethodologyConsentPath(ownerId)),
+      )
       const acceptance =
         closedBetaMethodologyConsentAcceptanceFromDocument(
           consent.data(),
@@ -73,6 +67,6 @@ export class FirestoreClosedBetaMethodologyEligibilityStore {
         consent: consentEligibility,
       })
     }
-    return transaction ? evaluate(transaction) : this.database.runTransaction(evaluate)
+    return transaction ? evaluate(transaction) : this.database.runTransaction(evaluate, { readOnly: true })
   }
 }

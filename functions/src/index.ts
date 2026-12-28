@@ -98,8 +98,8 @@ import { FirestoreClosedBetaMethodologyEligibilityStore } from './firestoreClose
 import type { ClosedBetaMethodologyEligibilityRequest } from './closedBetaMethodologyEligibility.js'
 import {
   dismissClosedBetaGuidance as executeDismissClosedBetaGuidance,
-  getClosedBetaGuidance as executeGetClosedBetaGuidance,
 } from './closedBetaGuidanceHandler.js'
+import { getClosedBetaHome } from './closedBetaHome.js'
 import { FirestoreClosedBetaGuidanceStore } from './firestoreClosedBetaGuidanceStore.js'
 import { loadPinnedClosedBetaSafetyArtifact } from './pinnedClosedBetaSafetyArtifact.js'
 
@@ -567,9 +567,10 @@ const closedBetaGuidanceDependencies = {
 export const getClosedBetaGuidance = onCall(
   { enforceAppCheck: false, invoker: 'public' },
   (request) =>
-    executeGetClosedBetaGuidance(
+    getClosedBetaHome(
       closedBetaMethodologyConsentCaller(request),
       request.data,
+      closedBetaMethodologyConsentDependencies,
       closedBetaGuidanceDependencies,
     ),
 )

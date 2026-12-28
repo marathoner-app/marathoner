@@ -25,6 +25,23 @@
         color-scheme: dark;
       }
 
+      html[data-public-entry], html[data-public-entry] body, html[data-public-entry] #root {
+        background: #f4f5f6;
+        color-scheme: light;
+      }
+
+      html[data-public-entry] .startup-shell:not([data-failed]) {
+        display: none;
+      }
+
+      html[data-public-entry] .startup-shell {
+        color: #16191f;
+      }
+
+      html[data-public-entry] .startup-shell :is(p, a) {
+        color: #2155d8;
+      }
+
       .startup-shell {
         display: flex;
         min-height: 100vh;
@@ -67,6 +84,18 @@
         display: none;
       }
     </style>
+    <script>
+      // Presentation hint only. Firebase still restores and verifies every session.
+      if (!"%MODE%".startsWith("ios-") && !window.Capacitor?.isNativePlatform?.()) {
+        try {
+          if (localStorage.getItem("marathoner:auth-session-present") !== "true") {
+            document.documentElement.dataset.publicEntry = ""
+          }
+        } catch {
+          document.documentElement.dataset.publicEntry = ""
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root">
@@ -81,6 +110,7 @@
         const startupShell = document.querySelector('[data-marathoner-startup]')
         if (!startupShell) return
 
+        startupShell.dataset.failed = ""
         const status = startupShell.querySelector('[data-startup-status]')
         const recovery = startupShell.querySelector('[data-startup-recovery]')
         if (status) status.textContent = "Marathoner couldn't start."

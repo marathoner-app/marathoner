@@ -5,7 +5,7 @@ import {
   type TrainingSnapshotSource,
 } from "./trainingSynchronization";
 
-const timingPrefix = "marathoner:training-startup";
+import { performanceNow, recordDuration, timingPrefix } from "../services/startupTiming";
 
 export const trainingStartupTimingNames = {
   infrastructureReady: `${timingPrefix}:infrastructure-ready`,
@@ -13,25 +13,6 @@ export const trainingStartupTimingNames = {
   readable: `${timingPrefix}:readable`,
   complete: `${timingPrefix}:complete`,
 } as const;
-
-function performanceNow(): number {
-  try {
-    return globalThis.performance?.now() ?? Date.now();
-  } catch {
-    return Date.now();
-  }
-}
-
-function recordDuration(name: string, startedAt: number): void {
-  try {
-    globalThis.performance?.measure(name, {
-      start: startedAt,
-      end: performanceNow(),
-    });
-  } catch {
-    // Privacy-safe startup timing must never change synchronization behavior.
-  }
-}
 
 export interface TrainingStartupRecorder {
   readonly infrastructureReady: () => void;

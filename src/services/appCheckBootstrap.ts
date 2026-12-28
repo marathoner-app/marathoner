@@ -239,8 +239,10 @@ export function createAppCheckInitializer(
         initializedApp = app
       }
 
+      // The SDK checks expiry and obtains a new token on a cache miss. Keep
+      // the proof mandatory, without forcing a provider round trip on relaunch.
       const tokenResult = await withTimeout(
-        dependencies.getJsToken(appCheck, true),
+        dependencies.getJsToken(appCheck, false),
         dependencies.timeoutMs,
       )
       requireToken(tokenResult.token)

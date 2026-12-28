@@ -1,3 +1,4 @@
+import { startStartupStage } from "./startupTiming";
 import {
   EmailAuthProvider,
   getIdToken,
@@ -128,7 +129,7 @@ const validateRestoredUser = async (user: User): Promise<AuthUser> => {
   try {
     const deviceIsOnline =
       typeof navigator === "undefined" || navigator.onLine;
-    await getIdToken(user, deviceIsOnline);
+    await getIdToken(user, deviceIsOnline).finally(startStartupStage("token"));
     markAuthSessionPresent();
     return { uid: user.uid, email: user.email };
   } catch (error) {
