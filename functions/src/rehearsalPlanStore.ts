@@ -1,3 +1,4 @@
+import { withPlanRestart, type PlanRestart, type RestartRequest } from './planRestart.js'
 import { createHash } from 'node:crypto'
 import type { DocumentData, DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
@@ -37,6 +38,7 @@ export interface RehearsalPlanCall {
   // Installed only by the attested beta callable. Recheck access on each transaction retry.
   authorizeTraining?: (transaction: Transaction) => Promise<void>
   now?: () => Date
+  restart?: RestartRequest
 }
 
 export function personalCalendarEnabled(call: RehearsalPlanCall, demoOnly = false) {
@@ -97,9 +99,9 @@ function parseRequest<Mutation>(
 }
 
 export function withRehearsalAccount<Mutation, Result>(
-  { database, ownerId, appVerified, enabled, data, authorizeTraining }: RehearsalPlanCall,
+  { database, ownerId, appVerified, enabled, data, authorizeTraining, restart, now }: RehearsalPlanCall,
   isMutation: (value: unknown) => value is Mutation,
-  work: (tx: Transaction, owner: DocumentReference, request: Save<Mutation> | { action: 'load' }) => Promise<Result>,
+  work: (tx: Transaction, owner: DocumentReference, request: Save<Mutation> | { action: 'load' }, restart?: PlanRestart) => Promise<Result>,
 ): Promise<Result> {
   if (!ownerId) throw new HttpsError('unauthenticated', 'Sign in to open your rehearsal plan.')
   if (!enabled || !appVerified || ownerId.includes('/')) {
@@ -110,6 +112,8 @@ export function withRehearsalAccount<Mutation, Result>(
   return database.runTransaction(async (tx) => {
     if (authorizeTraining) {
       await authorizeTraining(tx)
+      if (restart) return withPlanRestart(tx, owner, restart, request, now?.() ?? new Date(),
+        context => work(tx, owner, request, context))
       return work(tx, owner, request)
     }
     const member = await tx.get(database.doc(approvedBetaMembershipPath(ownerId)))
@@ -175,21 +179,21 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
     document: RehearsalDocument
     decode(value: unknown): Plan
     isMutation(value: unknown): value is Mutation
-    publish?(tx: Transaction, owner: DocumentReference, next: Plan, now: Date, mutation: Mutation, previous: Plan | null, requestId: string): Promise<void>
+    publish?(tx: Transaction, owner: DocumentReference, next: Plan, now: Date, mutation: Mutation, previous: Plan | null, requestId: string, restart?: PlanRestart): Promise<void>
     fallbackTimeZone?(mutation: Mutation): IanaTimeZone
     next(current: Plan | null, mutation: Mutation, today: DateOnly, readSource: ReadSource, profile: DocumentData | undefined): Plan | Promise<Plan>
   },
 ): Promise<{ plan: Plan | null }> {
-  return withRehearsalAccount(call, rules.isMutation, async (tx, owner, request) => {
+  return withRehearsalAccount(call, rules.isMutation, async (tx, owner, request, restart) => {
     const rehearsals = owner.collection('internalRehearsals')
     const planRef = rehearsals.doc(rules.document)
-    const { record: plan, receipt } = await readRehearsalRecord(tx, planRef, owner.id, 'plan', rules.decode)
+    const { record: plan, receipt } = restart ? { record: null, receipt: null } : await readRehearsalRecord(tx, planRef, owner.id, 'plan', rules.decode)
     if (request.action === 'load') return { plan }
     const { digest, replay } = checkRehearsalSave(plan?.revision ?? 0, receipt, request)
     if (replay) return { plan }
 
-    const profile = await tx.get(owner)
-    const profileZone = profile.get('timeZone')
+    const profile = restart?.profile ?? (await tx.get(owner)).data()
+    const profileZone = profile?.timeZone
     const zone = isIanaTimeZone(profileZone)
       ? profileZone
       : rules.fallbackTimeZone?.(request.mutation) ?? createIanaTimeZone('UTC')
@@ -198,7 +202,7 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
     let next: Plan
     try {
       next = await rules.next(plan, request.mutation, today, async (document, decode) =>
-        (await readRehearsalRecord(tx, rehearsals.doc(document), owner.id, 'plan', decode)).record, profile.data())
+        restart ? null : (await readRehearsalRecord(tx, rehearsals.doc(document), owner.id, 'plan', decode)).record, profile)
     } catch (error) {
       // Preserve original Firestore read errors so the SDK can retry a contended transaction.
       if (error instanceof HttpsError || (error instanceof Error && 'code' in error && typeof error.code === 'number')) throw error
@@ -207,7 +211,7 @@ export async function executeRehearsalPlan<Plan extends { revision: number }, Mu
         error instanceof Error ? error.message : 'The requested rehearsal plan change does not fit.',
       )
     }
-    await rules.publish?.(tx, owner, next, now, request.mutation, plan, request.requestId)
+    await rules.publish?.(tx, owner, next, now, request.mutation, plan, request.requestId, restart)
     tx.set(planRef, {
       ownerId: owner.id,
       plan: next,

@@ -27,9 +27,15 @@ interface RunnerOnboardingProps {
   readonly onSetupComplete?: () => void;
   readonly allowTrainingFirst?: boolean;
   readonly profile: UserProfile | null;
-  readonly onSave: (input: SaveUserProfileInput) => Promise<UserProfile>;
   readonly onClose: () => void;
 }
+type SetupAction = {
+  readonly onSave: (input: SaveUserProfileInput) => Promise<UserProfile>;
+  readonly restart?: never;
+} | {
+  readonly onSave?: never;
+  readonly restart: { initial: RunnerProfileDraft; preview(draft: RunnerProfileDraft): void };
+};
 
 const errorLabels: Record<keyof RunnerProfileDraftErrors, string> = {
   experienceLevel: "recent running", currentWeeklyDistance: "weekly distance",
@@ -86,11 +92,12 @@ export default function RunnerOnboarding({
   onSetupComplete,
   allowTrainingFirst = false,
   profile,
+  restart,
   onSave,
   onClose,
-}: RunnerOnboardingProps) {
+}: RunnerOnboardingProps & SetupAction) {
   const filledZeros = useRef(new Set<keyof RunnerProfileDraft>());
-  const [initial] = useState(() => createRunnerProfileDraft(profile));
+  const [initial] = useState(() => restart?.initial ?? createRunnerProfileDraft(profile));
   const [draft, setDraft] = useState(initial);
   const [leaving, setLeaving] = useState(false);
   const [showRace, setShowRace] = useState(Boolean(initial.raceTimingMode));
@@ -109,7 +116,7 @@ export default function RunnerOnboarding({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const [invalidSubmissions, setInvalidSubmissions] = useState(0);
-  const wasComplete = isRunnerProfileOnboardingComplete(profile, allowTrainingFirst);
+  const wasComplete = !restart && isRunnerProfileOnboardingComplete(profile, allowTrainingFirst);
   const unitLabel = distanceLabel(draft.preferredDistanceUnit);
 
   const update = <Key extends keyof RunnerProfileDraft>(
@@ -189,6 +196,7 @@ export default function RunnerOnboarding({
       return;
     }
 
+    if (restart) { restart.preview(draft); return; }
     setIsSaving(true);
     try {
       await onSave(runnerProfileDraftToInput(draft, currentTimeZone(profile)));
@@ -237,7 +245,7 @@ export default function RunnerOnboarding({
     <section
       ref={dialogRef}
       className={`onboarding-panel${
-        wasComplete ? " onboarding-panel--editing" : ""
+        restart || wasComplete ? " onboarding-panel--editing" : ""
       }`}
       role="dialog"
       aria-modal="true"
@@ -251,12 +259,14 @@ export default function RunnerOnboarding({
       <div className="onboarding-card">
         <header className="onboarding-header">
           <div>
-            <p className="onboarding-eyebrow">Runner setup</p>
+            <p className="onboarding-eyebrow">{restart ? "Start over" : "Runner setup"}</p>
             <h1 ref={headingRef} id="onboarding-title" tabIndex={-1}>
               {leaving ? "Unsaved answers" : wasComplete ? "Review your starting point" : "Tell us where you are starting"}
             </h1>
             <p id="onboarding-description">
-              {leaving ? "Your changes have not been saved." : allowTrainingFirst
+              {leaving ? "Your changes have not been saved." : restart
+                ? "Choose how you run today. A race is optional. Your current plan and profile stay in place until you confirm a new week."
+                : allowTrainingFirst
                 ? "Tell us how you run now and which days fit your week. You can add a race when you have one."
                 : "These answers give Marathoner the context to evaluate a first-marathon path. They do not create a plan or promise a finish time yet."}
             </p>
@@ -265,7 +275,7 @@ export default function RunnerOnboarding({
             type="button"
             className="onboarding-close"
             aria-label={
-              leaving ? "Keep editing runner setup" : wasComplete
+              leaving ? "Keep editing runner setup" : restart ? "Cancel restart" : wasComplete
                 ? "Close runner setup"
                 : "Continue runner setup later"
             }
@@ -280,7 +290,7 @@ export default function RunnerOnboarding({
           <p>Keep editing or discard your changes?</p>
           <div>
             <button type="button" onClick={() => setLeaving(false)}>Keep editing</button>
-            {!wasComplete && <button type="button" onClick={() => void save(false)}>Save progress</button>}
+            {!restart && !wasComplete && <button type="button" onClick={() => void save(false)}>Save progress</button>}
             <button type="button" className="onboarding-secondary-action" onClick={onClose}>Discard changes</button>
           </div>
         </div>}
@@ -800,18 +810,18 @@ export default function RunnerOnboarding({
           </div>
 
           <footer className="onboarding-actions">
-            <p>Saving progress does not generate or activate a training plan.</p>
+            <p>{restart ? "Your logged runs, imports, shoes and account stay with you." : "Saving progress does not generate or activate a training plan."}</p>
             <div>
               <button
                 type="button"
                 className="onboarding-secondary-action"
                 disabled={isSaving}
-                onClick={() => void save(false)}
+                onClick={restart ? requestClose : () => void save(false)}
               >
-                {isSaving ? "Saving…" : "Save progress"}
+                {restart ? "Cancel" : isSaving ? "Saving…" : "Save progress"}
               </button>
               <button type="submit" disabled={isSaving}>
-                {isSaving
+                {restart ? "Continue to Training Check" : isSaving
                   ? "Saving…"
                   : wasComplete
                     ? "Save changes"

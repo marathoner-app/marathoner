@@ -1,3 +1,4 @@
+import type { PlanRestart } from './planRestart.js'
 import { trackWeeks } from '../../src/domain/training/fourDayHistory.js'
 import { createHash } from 'node:crypto'
 import { HttpsError } from 'firebase-functions/v2/https'
@@ -33,8 +34,8 @@ function miles(meters: number) {
   return Math.round(meters / METERS_PER_MILE * 100) / 100
 }
 
-export async function readFourDayFacts(tx: Transaction, owner: DocumentReference, current: PersonalFourDay | null, now: Date): Promise<FourDayFacts> {
-  const profile = (await tx.get(owner)).data()
+export async function readFourDayFacts(tx: Transaction, owner: DocumentReference, current: PersonalFourDay | null, now: Date, restart?: PlanRestart): Promise<FourDayFacts> {
+  const profile = restart?.profile ?? (await tx.get(owner)).data()
   if (!profile || profile.userId !== owner.id || !isIanaTimeZone(profile.timeZone) ||
       !Array.isArray(profile.availableTrainingDays) || !profile.availableTrainingDays.every(isWeekday) ||
       !Number.isSafeInteger(profile.currentWeeklyDistanceMeters) || !Number.isSafeInteger(profile.longestRecentRunDistanceMeters)) {
@@ -150,7 +151,7 @@ async function applyDateChange(tx: Transaction, owner: DocumentReference, now: D
 }
 
 async function approve(tx: Transaction, owner: DocumentReference, now: Date, previous: PersonalFourDay | null,
-  facts: FourDayFacts, decision: PersonalDecision): Promise<PersonalFourDay> {
+  facts: FourDayFacts, decision: PersonalDecision, restart?: PlanRestart): Promise<PersonalFourDay> {
   const revision = (previous?.revision ?? 0) + 1
   if (previous?.raceOutcome) stop('This training block is closed.')
   if (decision.kind === 'raceResult') {
@@ -168,7 +169,7 @@ async function approve(tx: Transaction, owner: DocumentReference, now: Date, pre
     const issue = baseIssue(facts, decision)
     if (issue || !facts.longDay) stop(issue ?? 'Choose your long day.')
     await publishDevelopmentWeek(tx, owner, { name: 'Four-day base', phase: 'base_building', start: decision.start,
-      planId: ids.fourBase, outings: baseOutings(decision, facts.longDay) }, now)
+      planId: ids.fourBase, outings: baseOutings(decision, facts.longDay) }, now, restart)
     return { version: personalVersion, revision, base: decision, race: null }
   }
   if (decision.kind === 'race') {
@@ -217,18 +218,19 @@ export async function executeFourDayTraining(call: RehearsalPlanCall) {
     throw new HttpsError('permission-denied', 'Use a local personal calendar.')
   }
   return withRehearsalAccount<Request, { plan: PersonalFourDay | null; facts?: FourDayFacts }>(
-    scope.request, valid, async (tx, owner, request) => {
+    scope.request, valid, async (tx, owner, request, restart) => {
       const ref = owner.collection('internalRehearsals').doc('trainingFourDay')
-      const { record: plan, receipt } = await readRehearsalRecord(tx, ref, owner.id, 'plan', decodePersonalFourDay)
+      const { record: plan, receipt } = restart ? { record: null, receipt: null } : await readRehearsalRecord(tx, ref, owner.id, 'plan', decodePersonalFourDay)
       const check = request.action === 'save' ? checkRehearsalSave(plan?.revision ?? 0, receipt, request) : null
       if (check?.replay) return { plan }
       const now = call.now?.() ?? new Date()
-      const facts = await readFourDayFacts(tx, owner, plan, now)
+      const facts = await readFourDayFacts(tx, owner, plan, now, restart)
       if (request.action === 'load' || !check) return { plan, facts }
       if (request.mutation.digest !== facts.digest) stop('Your runs, dates or routine changed. Reopen Training Check.')
       let next: PersonalFourDay
       try {
-        next = await approve(tx, owner, now, plan, facts, request.mutation.decision)
+        if (restart && request.mutation.decision.kind !== 'base') stop('Review a base week before choosing a race plan.')
+        next = await approve(tx, owner, now, plan, facts, request.mutation.decision, restart)
       } catch (error) {
         if (error instanceof HttpsError || (error instanceof Error && 'code' in error)) throw error
         stop('The proposed week no longer matches your calendar. Reopen Training Check.')

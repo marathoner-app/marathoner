@@ -10,7 +10,7 @@ import { useTrainingCheck } from "./trainingCheckContext";
 import { formatDate } from "./workoutFormatting";
 import "./UsualWeek.css";
 
-function Editor({ review, save, busy }: {
+export function Editor({ review, save, busy }: {
   review: RoutineReview; save: (runs: UsualRun[]) => void; busy: boolean;
 }) {
   const { previous, available, count, unit } = review;

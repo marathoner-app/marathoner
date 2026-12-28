@@ -15,7 +15,8 @@ const dateLabel = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "s
 const UsualWeek = foundingBeta ? lazy(() => import("./UsualWeek")) : null;
 const dayName = (day: string) => day[0].toUpperCase() + day.slice(1);
 
-function Review({ ownerId, review, fiveDays, busy, accept }: {
+export function Review({ ownerId, review, fiveDays, busy, accept, restarting }: {
+  restarting?: boolean;
   ownerId: string;
   review: SevenDayReview; fiveDays: ReactNode; busy: boolean; accept: (choice: SevenDayChoice) => void;
 }) {
@@ -54,7 +55,7 @@ function Review({ ownerId, review, fiveDays, busy, accept }: {
       </> : <>
         <p>30 miles · 7 easy runs · 9 miles on Sunday</p>
         {review.longest > 9 && <p>Your longest recent run was {review.longest} miles. Use this week only if nine is your usual Sunday.</p>}
-        {UsualWeek && <button type="button" onClick={() => setCustom(true)}>Use my usual distances</button>}
+        {!restarting && UsualWeek && <button type="button" onClick={() => setCustom(true)}>Use my usual distances</button>}
         {fiveDays && <button type="button" onClick={() => setCompare(true)}>Compare five days</button>}
       </>}
       <label>{plan ? "How did you recover this week?" : "How do you feel running every day?"}

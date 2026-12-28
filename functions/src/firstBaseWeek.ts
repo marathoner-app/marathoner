@@ -67,8 +67,8 @@ export function executeFirstBaseWeek(call: RehearsalPlanCall) {
       }
       return acceptedFirstBaseWeek(mutation.acceptance, (current?.revision ?? 0) + 1)
     },
-    async publish(tx, owner, plan, now) {
-      if (plan.source) await publishDevelopmentWeek(tx, owner, baseWeekCalendar(plan), now)
+    async publish(tx, owner, plan, now, _action, _previous, _id, restart) {
+      if (plan.source) await publishDevelopmentWeek(tx, owner, baseWeekCalendar(plan), now, restart)
     },
   })
 }

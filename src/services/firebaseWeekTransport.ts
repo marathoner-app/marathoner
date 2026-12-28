@@ -45,12 +45,27 @@ const developmentEndpoints: Record<TrainingOperation, string> | null = foundingB
   futureGoal: "internalFuturePlanGoal",
 };
 
+// Pin check-ins to the calendar on screen, including after a same-path restart
+// where the plan ID and the opening week's revision can both be reused.
+let visiblePlan: { ownerId: string; approval: string } | undefined;
+export function bindVisiblePlan(ownerId: string, approval: string | undefined) {
+  const binding = approval ? { ownerId, approval } : undefined;
+  visiblePlan = binding;
+  return () => { if (visiblePlan === binding) visiblePlan = undefined; };
+}
+
 export function firebaseWeekTransport<Request>(operation: TrainingOperation): WeekTransport<Request> {
   if (developmentEndpoints) return callableTransport<Request>(developmentEndpoints[operation]);
   const transport = callableTransport<{ version: string; operation: TrainingOperation; request: Request }>("foundingTraining");
   return {
     currentOwner: transport.currentOwner,
-    call: request => transport.call({ version: foundingTrainingVersion, operation, request }),
+    call(request) {
+      const pin = visiblePlan && request && typeof request === "object" &&
+        "expectedOwnerId" in request && request.expectedOwnerId === visiblePlan.ownerId &&
+        "action" in request && request.action === "save" && !("restart" in request)
+        ? { ...request, approval: visiblePlan.approval } : request;
+      return transport.call({ version: foundingTrainingVersion, operation, request: pin });
+    },
   };
 }
 

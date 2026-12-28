@@ -1,3 +1,4 @@
+import type { PlanRestart } from './planRestart.js'
 import { fiveDayCalendarTargets } from '../../src/domain/training/fiveDayOptional.js'
 import { Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
@@ -66,7 +67,7 @@ export function baseWeekCalendar(plan: SavedFirstBaseWeek): Week {
 
 // These writes share the same transaction and receipt as the runner's explicit approval.
 // Every dated outing keeps its ID across changes; completed workouts remain the source for Track links.
-export async function publishDevelopmentWeek(tx: Transaction, owner: DocumentReference, week: Week, now: Date) {
+export async function publishDevelopmentWeek(tx: Transaction, owner: DocumentReference, week: Week, now: Date, restart?: PlanRestart) {
   const planRef = owner.collection('plans').doc(week.planId)
   const stateRef = owner.collection('planState').doc('active')
   const refs = week.outings.map(({ date }) => planRef.collection('workouts').doc(developmentWeekWorkoutId(date)))
@@ -75,17 +76,21 @@ export async function publishDevelopmentWeek(tx: Transaction, owner: DocumentRef
     tx.get(planRef), tx.getAll(...refs),
   ])
   const state = parseActivePlanState(stateSnapshot.data(), owner.id)
-  if ((state && state.activePlanId !== week.planId) || activePlans.docs.some(plan => plan.id !== week.planId)) {
+  if (!restart && ((state && state.activePlanId !== week.planId) || activePlans.docs.some(plan => plan.id !== week.planId))) {
     throw new HttpsError('failed-precondition', 'You already have an active training plan. Open Plan to review it.')
   }
   // Protect an archived plan, an unexpected document at the reserved ID, and a pointer whose plan is missing.
-  const stored = trainingPlanFromAdminDocument(planRef.id, planSnapshot.data())
-  if (Boolean(stored) !== Boolean(state) || (stored && (stored.userId !== owner.id || stored.status !== 'active'
+  if (restart && !planSnapshot.exists) {
+    const orphan = await tx.get(planRef.collection('workouts').limit(1))
+    if (!orphan.empty) throw new HttpsError('failed-precondition', 'Review the previous calendar before starting over.')
+  }
+  const stored = restart ? null : trainingPlanFromAdminDocument(planRef.id, planSnapshot.data())
+  if (Boolean(stored) !== Boolean(!restart && state) || (stored && (stored.userId !== owner.id || stored.status !== 'active'
     || planSnapshot.get('developmentWeekSource') !== week.planId))) {
     throw new HttpsError('failed-precondition', 'The active training plan needs review before publishing another week.')
   }
   const baseHandoff = week.planId === developmentWeekPlanIds.learnToRun && week.phase === 'base_building'
-  const baseAlreadyStarted = planSnapshot.get('developmentWeekPhase') === 'base_building'
+  const baseAlreadyStarted = !restart && planSnapshot.get('developmentWeekPhase') === 'base_building'
   if (baseAlreadyStarted && week.phase === 'learn_to_run') {
     throw new HttpsError('failed-precondition', 'Your base-building week is active. Open Training Check to review it.')
   }
@@ -96,7 +101,8 @@ export async function publishDevelopmentWeek(tx: Transaction, owner: DocumentRef
     startDate: stored && stored.startDate < week.start ? stored.startDate : week.start,
     endDate: stored?.endDate && stored.endDate > end ? stored.endDate : end,
     createdAt: stored?.createdAt ?? timestamp, updatedAt: timestamp }
-  if (baseHandoff && !baseAlreadyStarted && stored) {
+  restart?.publish(week.planId, week.outings.map(outing => outing.date))
+  if (!restart && baseHandoff && !baseAlreadyStarted && stored) {
     // Accepting an edited routine may replace pending starter dates in the first base week.
     // Everything before the transition and every recorded outcome remain in the runner's history.
     const pending = await tx.get(planRef.collection('workouts')
@@ -113,7 +119,7 @@ export async function publishDevelopmentWeek(tx: Transaction, owner: DocumentRef
   }
   for (const [index, outing] of week.outings.entries()) {
     const ref = refs[index]
-    const previous = plannedWorkoutFromAdminDocument(ref.id, workoutSnapshots[index].data())
+    const previous = restart ? null : plannedWorkoutFromAdminDocument(ref.id, workoutSnapshots[index].data())
     if (previous && (!stored || previous.userId !== owner.id || previous.planId !== week.planId
       || previous.scheduledDate !== outing.date || (previous.kind !== outing.kind && !(baseHandoff && previous.phase === 'learn_to_run')))) {
       throw new HttpsError('failed-precondition', 'A dated workout needs review before updating the calendar.')
@@ -136,5 +142,5 @@ export async function publishDevelopmentWeek(tx: Transaction, owner: DocumentRef
     ...(baseHandoff && { developmentWeekPhase: 'base_building' }) }, { merge: true })
   tx.set(stateRef, { schemaVersion: ACTIVE_PLAN_STATE_SCHEMA_VERSION, trainingSchemaVersion: TRAINING_SCHEMA_VERSION,
     userId, activePlanId: week.planId, activePlanRevision: revision,
-    approvedAt: stateSnapshot.get('approvedAt') ?? Timestamp.fromDate(now), updatedAt: Timestamp.fromDate(now) })
+    approvedAt: restart ? Timestamp.fromDate(now) : stateSnapshot.get('approvedAt') ?? Timestamp.fromDate(now), updatedAt: Timestamp.fromDate(now) })
 }

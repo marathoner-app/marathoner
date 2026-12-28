@@ -41,7 +41,7 @@ type Decision = PersonalDecision | FourToFiveStart | FourToThreeStart;
 type Save = (decision: Decision) => void;
 const name = (day: string) => day[0].toUpperCase() + day.slice(1);
 
-function BaseWeek({ facts, save }: { facts: FourDayFacts; save: Save }) {
+export function BaseWeek({ facts, save }: { facts: FourDayFacts; save: Save }) {
   const [miles, setMiles] = useState<Partial<Record<Weekday, number>>>({});
   const [donor, setDonor] = useState<Weekday | null>(null);
   const long = facts.longDay;

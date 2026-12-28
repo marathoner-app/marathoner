@@ -1,7 +1,8 @@
 import { foundingBeta, pairedTestFlight } from "../training/runnerBuild";
 import { fiveDayCalendarTargets } from "../domain/training/fiveDayOptional";
 import { getFirebaseApp } from "../services/firebaseClient";
-import { useMemo, type ReactNode } from "react";
+import { bindVisiblePlan } from "../services/firebaseWeekTransport";
+import { useLayoutEffect, useMemo, type ReactNode } from "react";
 import { createFirebaseFiveDayAccountWeekClient } from "../services/firebaseFiveDayAccountWeekClient";
 import { createFirebaseFiveDayWeekEvidenceClient } from "../services/firebaseFiveDayWeekEvidenceClient";
 import { createFirebaseFiveDayNextWeekClient } from "../services/firebaseFiveDayNextWeekClient";
@@ -34,6 +35,8 @@ export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
   children: (panel: ReactNode, weekUpdate: WeekUpdate, fiveDayReviewAvailable: boolean, receipt: string) => ReactNode;
 }) {
   const training = useTrainingData();
+  const approval = training.activePlanState?.approvedAt;
+  useLayoutEffect(() => foundingBeta ? bindVisiblePlan(ownerId, approval) : undefined, [ownerId, approval]);
   const activePlan = training.plans.find(plan => plan.status === "active");
   const { publish, weekUpdate, receipt } = usePublishedWeek(training);
   const { reload } = training;
@@ -69,7 +72,7 @@ export default function RunnerTrainingWeeks({ ownerId, surface, children }: {
 
   return <PublishWeekContext.Provider value={publish}>
     {pairedTestFlight && isTwoDayTestFlightAccount(ownerId) ? children(null, weekUpdate, false, receipt) :
-    <InternalFiveDayAccountWeek allowOptional={fullCalendar} allowMarathon={allowMarathon} ownerId={ownerId} client={client} evidenceClient={evidenceClient}
+    <InternalFiveDayAccountWeek approval={approval} allowOptional={fullCalendar} allowMarathon={allowMarathon} ownerId={ownerId} client={client} evidenceClient={evidenceClient}
       nextWeekClient={nextWeekClient} surface={surface} trainingProfile={training.profile} activePlanId={activePlan?.id ?? null}>
       {(panel, reviewAvailable) => children(panel, weekUpdate, reviewAvailable, receipt)}
     </InternalFiveDayAccountWeek>}

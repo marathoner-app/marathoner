@@ -56,6 +56,97 @@ test("a new runner can accept an undated run/walk week and log its workout", asy
   await checkBeginnerJourney(page);
 });
 
+if (testingBeta) test("a new runner can use Start over and keep completed history across overlapping dates", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkBeginnerJourney(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const see = expect.configure({ timeout: 15_000 });
+  const prior = await page.getByRole("form", { name: /Edit run from/ }).getByLabel("Planned workout").inputValue();
+  await page.reload();
+  await button("Plan").click();
+  await button("Start over").click();
+  await page.getByLabel("I am not currently running").check();
+  const days = await page.evaluate(() => [0, 2, 4].map(n => {
+    const date = new Date();
+    date.setDate(date.getDate() + n);
+    return date.toLocaleDateString("en-US", { weekday: "long" });
+  }));
+  for (const day of days) await page.getByRole("checkbox", { name: day.slice(0, 3), exact: true }).check();
+  await page.getByLabel("Preferred long-run day").selectOption(days[2].toLowerCase());
+  await button("Continue to Training Check").click();
+  await page.getByLabel(/Can you comfortably walk/).selectOption("yes");
+  await page.getByLabel(/Do you have unusual pain/).selectOption("clear");
+  await button("Preview my first week").click();
+  await button("Accept this week").click();
+  // Independent auth and listeners, the same fictional runner.
+  const other = await page.context().browser()!.newPage();
+  const otherBeta = await installFoundingTraining(other);
+  try {
+    await other.route("**/*", route => {
+      const host = new URL(route.request().url()).hostname;
+      return ["127.0.0.1", "localhost", ""].includes(host) ? route.fallback() : route.abort();
+    });
+    await other.goto("http://127.0.0.1:4228/");
+    await other.getByRole("button", { name: "Log in", exact: true }).click();
+    await other.getByLabel("Email", { exact: true }).fill(email);
+    await other.getByLabel("Password", { exact: true }).fill("local-five-day-practice");
+    await other.getByLabel("Password", { exact: true }).press("Enter");
+    const summary = other.getByRole("region", { name: "Walk/run", exact: true });
+    await see(summary).toContainText(/90 seconds.*60 seconds/i);
+    await other.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (/No active plan yet|No upcoming planned workouts/.test(document.body.innerText)) {
+          document.body.dataset.sawEmptyCalendar = "yes";
+        }
+      });
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await button("Replace plan and save setup").click();
+    await see(page.getByText("Your new week is ready")).toBeVisible();
+    await see(summary).toContainText(/60 seconds.*120 seconds/i);
+    expect(await other.locator("body").getAttribute("data-saw-empty-calendar")).toBeNull();
+  } finally {
+    await other.unrouteAll({ behavior: "wait" });
+    await other.close();
+    await otherBeta.close();
+  }
+  await button("Back to Plan").click();
+  await see(page.getByRole("list", { name: "Workouts for week 1" })).not.toContainText("Completed");
+  await button("Home").click();
+  const home = page.getByRole("region", { name: "Walk/run", exact: true });
+  await see(home).toContainText(/60 seconds.*120 seconds/i);
+  await page.reload();
+  await see(home).toContainText(/60 seconds.*120 seconds/i);
+  await button("Track").click();
+  await page.getByRole("button", { name: /Edit run from/ }).click();
+  const association = page.getByRole("form", { name: /Edit run from/ }).getByLabel("Planned workout");
+  await see(association.locator("option:checked")).toContainText("Previous plan");
+  const updated = await association.inputValue();
+  expect(updated).not.toBe(prior);
+  expect(updated.split("/")[1]).toBe(prior.split("/")[1]);
+
+  const clock = await installTrainingClock(page);
+  try {
+    const start = prior.split("/outing-")[1];
+    const later = new Date(start);
+    later.setUTCDate(later.getUTCDate() + 5);
+    await clock.set(later.toISOString().slice(0, 10));
+    await button("Review my week").click();
+    const starter = page.getByRole("region", { name: "Learn to run" });
+    await see(starter.getByLabel("Which outings did you complete?")).toHaveValue("");
+    await starter.getByLabel("Which outings did you complete?").selectOption("all");
+    await starter.getByRole("radio", { name: "Comfortable", exact: true }).check();
+    await starter.getByRole("group", { name: /Could you comfortably repeat/ }).getByRole("radio", { name: "Yes" }).check();
+    await starter.getByRole("group", { name: /Any unusual pain/ }).getByRole("radio", { name: "No" }).check();
+    await button("Review next week").click();
+    await button("Accept this week").click();
+    await see(page.getByRole("dialog", { name: "Training Check" })).toHaveCount(0);
+    await see(home).toContainText(/60 seconds.*120 seconds/i);
+  } finally {
+    await clock.close();
+  }
+});
+
 async function completeEstablishedProfile(page: Page, longest = "9", compareFive = true) {
   await page.getByRole("radio", { name: "I run consistently now" }).check();
   await page.getByRole("spinbutton", { name: /consecutive weeks/ }).fill("6");

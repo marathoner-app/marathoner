@@ -38,6 +38,7 @@ interface Props {
   nextWeekClient?: FiveDayNextWeekClient;
   surface: "home" | "plan";
   trainingProfile?: UserProfile | null;
+  approval?: string;
   activePlanId?: TrainingPlanId | null;
   children?: (panel: ReactNode, reviewAvailable: boolean) => ReactNode;
 }
@@ -110,7 +111,7 @@ const openingDate = new Intl.DateTimeFormat("en-US", {
   weekday: "long", month: "short", day: "numeric", timeZone: "UTC",
 });
 
-function FiveDayStart({ profile, busy, save, allowMarathon, allowOptional }: {
+export function FiveDayStart({ profile, busy, save, allowMarathon, allowOptional }: {
   allowOptional?: boolean;
   allowMarathon?: boolean;
   profile: UserProfile; busy: boolean; save: (mutation: FiveDayTrainingStart) => void;
@@ -178,7 +179,7 @@ function FiveDayStart({ profile, busy, save, allowMarathon, allowOptional }: {
   </fieldset>;
 }
 
-function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceClient, nextWeekClient, surface, children, trainingProfile, activePlanId }: Props) {
+function AccountWeek({ approval, allowMarathon, allowOptional, ownerId, client, evidenceClient, nextWeekClient, surface, children, trainingProfile, activePlanId }: Props) {
   const [state, setState] = useState<Loaded>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const saving = useRef(false);
@@ -196,7 +197,7 @@ function AccountWeek({ allowMarathon, allowOptional, ownerId, client, evidenceCl
       if (current) setState({ status: "error", message: "Could not load your saved week. Check your connection and try again." });
     });
     return () => { current = false; };
-  }, [client, nextWeekClient, attempt, loadWeek]);
+  }, [client, nextWeekClient, attempt, loadWeek, approval]);
   function reload() {
     setState({ status: "loading" });
     setAttempt(a => a + 1);

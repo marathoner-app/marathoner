@@ -1,3 +1,4 @@
+import type { PlanRestart } from './planRestart.js'
 import { Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { developmentWeekPlanIds, developmentWeekWorkoutId } from '../../src/domain/training/developmentWeekIds.js'
@@ -6,7 +7,7 @@ import { createDurationSeconds } from '../../src/domain/training/units.js'
 import { plannedWorkoutFromAdminDocument } from './firestoreCompletedRunDocuments.js'
 import { publishDevelopmentWeek } from './publishDevelopmentWeek.js'
 
-export async function publishTwoDayWeek(tx: Transaction, owner: DocumentReference, plan: SavedTwoDayFoundation, now: Date, action: TwoDayFoundationAction) {
+export async function publishTwoDayWeek(tx: Transaction, owner: DocumentReference, plan: SavedTwoDayFoundation, now: Date, action: TwoDayFoundationAction, _previous: SavedTwoDayFoundation | null, _requestId: string, restart?: PlanRestart) {
   const planId = developmentWeekPlanIds.twoDay
   const { start, rhythm, workouts } = plan.week
   const notes = describeTwoDayRhythm(rhythm)
@@ -28,7 +29,7 @@ export async function publishTwoDayWeek(tx: Transaction, owner: DocumentReferenc
     }
     return workout.status === 'planned' ? ref : null
   }))
-  await publishDevelopmentWeek(tx, owner, { planId, name: 'Two-day training', phase: 'base_building', start, outings }, now)
+  await publishDevelopmentWeek(tx, owner, { planId, name: 'Two-day training', phase: 'base_building', start, outings }, now, restart)
   for (const ref of pending) {
     if (ref) tx.update(ref, { status: 'skipped', updatedAt: Timestamp.fromDate(now) })
   }

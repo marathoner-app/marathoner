@@ -175,6 +175,18 @@ export function learnToRunOpeningDose(rhythm: Rhythm | null): OutingDose | null 
   return repetitions >= 1 ? dose(chosen, repetitions) : null;
 }
 
+export function spacedDays(available: readonly Weekday[]) {
+  for (const [i, first] of available.entries()) {
+    for (let j = i + 1; j < available.length; j++) {
+      for (const last of available.slice(j + 1)) {
+        const trio = [first, available[j], last];
+        if (hasSpacedRunningDays(trio)) return trio;
+      }
+    }
+  }
+  return [];
+}
+
 export function hasSpacedRunningDays(days: readonly Weekday[]): boolean {
   const selected = new Set(days);
   return (

@@ -1,18 +1,10 @@
+import { createDateOnly, createIanaTimeZone } from "../domain/training/dates.js";
 import {
-  createDateOnly,
-  createDurationSeconds,
-  createIanaTimeZone,
-  kilometersToMeters,
-  metersToKilometers,
-  metersToMiles,
-  milesToMeters,
-  type DistanceMeters,
-  type DistanceUnit,
-  type RunningExperienceLevel,
-  type UserProfile,
-  type Weekday,
-} from "../domain/training";
-import type { SaveUserProfileInput } from "../persistence/trainingRepositories";
+  createDurationSeconds, kilometersToMeters, metersToKilometers, metersToMiles, milesToMeters,
+  type DistanceMeters, type DistanceUnit,
+} from "../domain/training/units.js";
+import type { RunningExperienceLevel, UserProfile, Weekday } from "../domain/training/types.js";
+type SaveUserProfileInput = Omit<UserProfile, "id" | "defaultShoeId" | "createdAt" | "updatedAt">;
 
 export type RaceTimingMode = "" | "date" | "window";
 

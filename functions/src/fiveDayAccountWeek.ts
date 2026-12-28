@@ -41,7 +41,7 @@ export function executeFiveDayAccountWeek(call: RehearsalPlanCall) {
       }
       return nextFiveDayAccountWeek(current, mutation, today)
     },
-    publish: scope.training ? (tx, owner, plan, now) =>
-      publishDevelopmentWeek(tx, owner, fiveDayCalendar(restoreFiveDayAccountWeek(plan)), now) : undefined,
+    publish: scope.training ? (tx, owner, plan, now, _action, _previous, _id, restart) =>
+      publishDevelopmentWeek(tx, owner, fiveDayCalendar(restoreFiveDayAccountWeek(plan)), now, restart) : undefined,
   })
 }

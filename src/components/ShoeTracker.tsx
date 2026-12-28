@@ -961,6 +961,11 @@ export default function ShoeTracker({
                             }
                           >
                             <option value="">Unplanned run</option>
+                            {!matchedWorkout && run.plannedWorkoutPlanId && run.plannedWorkoutId && (
+                              <option value={`${run.plannedWorkoutPlanId}/${run.plannedWorkoutId}`}>
+                                Previous plan · Keep workout link
+                              </option>
+                            )}
                             {editableWorkouts.map((workout) => (
                               <option
                                 key={workout.id}

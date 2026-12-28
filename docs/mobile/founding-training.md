@@ -92,6 +92,31 @@ export, deletion and restore checks. Active schedules and workouts still live
 in the standard plan collections. Users can continue reading those through the
 usual training service independently of the personal approval endpoint.
 
+## Replacing an active plan
+
+Use **Plan → Start over** to answer setup again and preview a dated opening
+week in Training Check. A race date is optional. Only **Replace plan and save
+setup** commits the answers and the calendar. Until then the runner can leave
+or correct their answers. Ordinary profile edits still leave the plan in place.
+
+Deploy the updated `foundingTraining` handler before releasing the web or iOS
+client. No new operation needs enabling. A restart goes through the same
+membership, consent and operation checks as the selected starting week. After
+a restart, older clients can read the calendar but must update before saving
+another check-in. If the response is lost, retry the same approval. If the
+calendar or profile changed in the meantime, review the current plan again.
+
+The transaction archives legacy calendars in place. For personal plans it
+moves reserved calendar IDs, their workouts, completion records and linked
+run references together so the same dates can be reused. It also retires the
+old personal check-ins. A missing parent or inconsistent completion link
+requires investigation before retrying. Do not delete the runner's history.
+
+Before invitations, check an existing account on TestFlight and the beta
+website together. Cancel one preview, approve another, then check Home,
+Plan, the historical link in Track and the next Training Check. Repeat after
+relaunch. A browser using the iOS build mode only rehearses the client code.
+
 ## Local evidence
 
 The Firebase integration suite exercises the handler with local data. Browser
