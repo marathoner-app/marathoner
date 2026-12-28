@@ -117,6 +117,40 @@ website together. Cancel one preview, approve another, then check Home,
 Plan, the historical link in Track and the next Training Check. Repeat after
 relaunch. A browser using the iOS build mode only rehearses the client code.
 
+## Startup and deployment order (#1074)
+
+Deploy only the updated `getClosedBetaGuidance` function to beta before
+publishing these clients. Check both the new `{ "operation": "consent" }`
+request and the original guidance request. The two calls reuse the same
+service but make independent access decisions. Older builds can still use
+`getClosedBetaMethodologyConsent`. Leave the acceptance and dismissal
+functions, App Check policy, minimum instances and operator controls unchanged.
+If reverting, roll back clients first. Keep support for both formats while
+installed clients need them.
+
+Before the change, 13 adjacent consent and guidance request sequences within
+30 seconds of each other over a 14-day beta sample spanned a median 7.2 s
+from first preflight to final response. First observed preflights on an
+instance typically took about two seconds, versus milliseconds on repeat.
+These timings come from service metadata. They cannot identify a specific
+phone launch, prove every first request was cold, or measure time before
+the first request. One sequence included a 10.6 s gap between services.
+
+For a device retest, compare a signed-in launch after a long idle period
+with a second launch right away. Time from tapping the icon to the complete
+Home screen. Check that both bars, the next workout and guidance appear
+together. Also check first-time consent, offline recovery and signing out.
+On web, use a fresh browser and delay verification. The public site and
+interest form should work immediately. Submit login only after verification.
+
+The local Performance timeline uses fixed `marathoner:training-startup:`
+names. Inspect `verification`, `session` (includes `token`), `consent`,
+the six `source:` measurements and `guidance`. Compare their start and end
+times rather than adding overlapping durations. The `experience` milestone
+is measured from document navigation to the initial ready render. It includes
+manual input when signing in or accepting consent. It excludes native time
+before the web view starts. No training data or identifying fields are sent.
+
 ## Local evidence
 
 The Firebase integration suite exercises the handler with local data. Browser

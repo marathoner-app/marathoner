@@ -1,3 +1,4 @@
+import { recordStartupMilestone } from "./services/startupTiming";
 import MarathonResultSummary from "./components/MarathonResultSummary";
 import { workoutPurpose, workoutPurposeAvailable, type ExplainWorkout } from "./domain/guidance/workoutPurpose";
 import type { ClosedBetaGuidanceResult } from "./domain/guidance/closedBetaGuidance";
@@ -64,11 +65,8 @@ import {
   trainingSections,
   type TrainingSection,
 } from "./components/trainingSections";
-import { isBetaRunCommandRehearsalMode } from "./components/betaRunCommandRehearsalMode";
 import { runnerReviewPath } from "./components/runnerTrainingCheckRoute";
 import { foundingBeta, pairedTestFlight } from "./training/runnerBuild";
-import { isInternalPlanProposalRehearsalMode } from "./components/internalPlanProposalRehearsalMode";
-import { isInternalAdaptationDogfoodEnabled } from "./components/internalAdaptationDogfoodMode";
 import { resolvePlanSurfaceData } from "./training/planSurfaceData";
 import {
   createHealthKitAccountScope,
@@ -81,32 +79,32 @@ import { getClosedBetaProvisionalMethodologyManifest } from "./domain/methodolog
 import { getSignedOutSurface } from "./services/appRuntime";
 
 const publicSupportEmail = "kevin@marathonerapp.com";
-const BetaRunCommandRehearsal = isBetaRunCommandRehearsalMode(
-  import.meta.env.MODE,
-)
+// Keep these guards statically eliminable in the split application bundle.
+const internalRehearsal = import.meta.env.MODE === "internal-plan-rehearsal";
+const BetaRunCommandRehearsal = import.meta.env.MODE === "ios-development"
   ? lazy(() => import("./components/BetaRunCommandRehearsalLive"))
   : null;
 const InternalPlanProposalRehearsal =
-  isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
+  internalRehearsal
     ? lazy(() => import("./components/InternalPlanProposalRehearsalLive"))
     : null;
 
 const RunnerTrainingWeeks =
-  foundingBeta || pairedTestFlight || isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
+  foundingBeta || pairedTestFlight || internalRehearsal
     ? lazy(() => import("./components/RunnerTrainingWeeks"))
     : null;
 const PlanRestart = foundingBeta ? lazy(() => import("./components/PlanRestart")) : null;
 const RunnerHomeTrainingCheck = RunnerTrainingWeeks ? lazy(() => import("./components/RunnerHomeTrainingCheck")) : null;
 const RunnerPathwayEntry =
-  foundingBeta || isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
+  foundingBeta || internalRehearsal
     ? lazy(() => import("./components/RunnerPathwayEntry"))
     : pairedTestFlight ? lazy(() => import("./components/TestFlightRunnerEntry")) : null;
 const InternalSessionPlanNotice =
-  isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
+  internalRehearsal
     ? lazy(() => import("./components/InternalSessionPlanNotice"))
     : null;
 const InternalSessionTodayComparison =
-  isInternalPlanProposalRehearsalMode(import.meta.env.MODE)
+  internalRehearsal
     ? lazy(() => import("./components/InternalSessionTodayComparison"))
     : null;
 const PlanProposalBuilder =
@@ -116,10 +114,9 @@ const PlanProposalBuilder =
     import.meta.env.VITE_CLOSED_BETA_PROVISIONAL_METHODOLOGY === "true")
     ? lazy(() => import("./components/PlanProposalBuilderLive"))
     : null;
-const InternalAdaptationDogfood = isInternalAdaptationDogfoodEnabled({
-  firebaseEnvironment: import.meta.env.VITE_FIREBASE_ENVIRONMENT,
-  provisionalPlanDogfood: import.meta.env.VITE_PROVISIONAL_PLAN_DOGFOOD,
-})
+const InternalAdaptationDogfood =
+  import.meta.env.VITE_FIREBASE_ENVIRONMENT === "development" &&
+  import.meta.env.VITE_PROVISIONAL_PLAN_DOGFOOD === "true"
   ? lazy(() => import("./components/InternalAdaptationDogfoodLive"))
   : null;
 const ClosedBetaGuidanceSurface = lazy(
@@ -150,6 +147,16 @@ type PendingAnalyzeExit =
 
 function App() {
   const auth = useAuth();
+  useEffect(() => {
+    if (auth.status !== "signedIn") return;
+    // Fetch only code during the consent round trip. Subscriptions and guidance
+    // calls still start behind the consent gate with the current account.
+    void Promise.all([
+      import("./persistence/firestore"),
+      import("./services/firebaseCompletedRunCommandClient"),
+      import("./components/ClosedBetaGuidanceSurface"),
+    ]).catch(() => undefined);
+  }, [auth.status]);
   const signedOutSurface = getSignedOutSurface();
   const logout = auth.logout;
   const signedInUserId = auth.status === "signedIn" ? auth.user.uid : null;
@@ -737,8 +744,11 @@ function TrainingScreens({
   }, [training.profile?.updatedAt]);
 
   useEffect(() => {
-    if (initialExperienceReady) setInitialStartupComplete(true);
-  }, [initialExperienceReady]);
+    if (initialExperienceReady && !initialStartupComplete) {
+      recordStartupMilestone("experience");
+      setInitialStartupComplete(true);
+    }
+  }, [initialExperienceReady, initialStartupComplete]);
 
   const normalTrainingCheck = <>
           {runsReady &&
@@ -901,7 +911,7 @@ function TrainingScreens({
 
         {!reviewFirst && overview}
 
-        {secondaryTrainingReady &&
+        {(initialHomeSnapshotReady || (initialStartupComplete && secondaryTrainingReady)) &&
           onboardingComplete &&
           closedBetaMethodologyManifest !== null && (
             <div

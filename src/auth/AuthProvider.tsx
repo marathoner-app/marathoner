@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { startStartupStage } from "../services/startupTiming";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   logOut,
   requiresNewSignIn,
@@ -39,11 +40,17 @@ export default function AuthProvider({ children }: AuthProviderProps) {
       );
     }, authSessionTimeoutMs);
 
+    const finishSession = startStartupStage("session");
+    let restored = false;
     const unsubscribe = subscribeToAuthState(
       (user) => {
         if (!subscriptionIsCurrent) return;
 
         window.clearTimeout(timeout);
+        if (!restored) {
+          restored = true;
+          finishSession();
+        }
         setSession((currentSession) => {
           if (user) return { status: "signedIn", user };
 
@@ -83,9 +90,9 @@ export default function AuthProvider({ children }: AuthProviderProps) {
     };
   }, [subscriptionAttempt]);
 
-  const retrySession = () => {
+  const retrySession = useCallback(() => {
     setSubscriptionAttempt((attempt) => attempt + 1);
-  };
+  }, []);
 
   return (
     <AuthContext.Provider

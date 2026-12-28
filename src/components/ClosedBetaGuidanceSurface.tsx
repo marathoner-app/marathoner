@@ -1,3 +1,4 @@
+import { startStartupStage } from "../services/startupTiming";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type {
@@ -85,6 +86,7 @@ export default function ClosedBetaGuidanceSurface({
     if (showLoading) setState({ kind: "loading" });
     void client
       .get(request)
+      .finally(startStartupStage("guidance"))
       .then((result) => {
         if (!active) return;
         onResult?.(result);

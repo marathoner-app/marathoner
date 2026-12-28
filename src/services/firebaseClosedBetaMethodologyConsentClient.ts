@@ -11,7 +11,7 @@ import {
 import { getFirebaseApp } from "./firebaseClient";
 
 let callables: {
-  getStatus: ReturnType<typeof httpsCallable<Record<string, never>, unknown>>;
+  getStatus: ReturnType<typeof httpsCallable<{ operation: "consent" }, unknown>>;
   accept: ReturnType<
     typeof httpsCallable<AcceptClosedBetaMethodologyConsentCommand, unknown>
   >;
@@ -24,7 +24,8 @@ function getCallables() {
     connectFunctionsEmulator(functions, "127.0.0.1", 5001);
   }
   callables = {
-    getStatus: httpsCallable(functions, "getClosedBetaMethodologyConsent"),
+    // Share one instance with the subsequent guidance read. No consent is cached.
+    getStatus: httpsCallable<{ operation: "consent" }, unknown>(functions, "getClosedBetaGuidance"),
     accept: httpsCallable<AcceptClosedBetaMethodologyConsentCommand, unknown>(
       functions,
       "acceptClosedBetaMethodologyConsent",
@@ -36,7 +37,7 @@ function getCallables() {
 export const firebaseClosedBetaMethodologyConsentClient =
   createClosedBetaMethodologyConsentClient({
     async getStatus() {
-      return (await getCallables().getStatus({})).data;
+      return (await getCallables().getStatus({ operation: "consent" })).data;
     },
     async accept(command) {
       return (await getCallables().accept(command)).data;

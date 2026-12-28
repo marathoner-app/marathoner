@@ -66,12 +66,10 @@ export class FirestoreClosedBetaMethodologyConsentStore
 
   async get(options: Parameters<ClosedBetaMethodologyConsentStore['get']>[0]) {
     return this.database.runTransaction(async (transaction) => {
-      const [membership, consent] = await Promise.all([
-        transaction.get(this.database.doc(`betaMemberships/${options.ownerId}`)),
-        transaction.get(
-          this.database.doc(closedBetaMethodologyConsentPath(options.ownerId)),
-        ),
-      ])
+      const [membership, consent] = await transaction.getAll(
+        this.database.doc(`betaMemberships/${options.ownerId}`),
+        this.database.doc(closedBetaMethodologyConsentPath(options.ownerId)),
+      )
       if (!isApprovedBetaMembership(membership.data(), options.ownerId)) {
         return { kind: 'membership-required' as const }
       }
@@ -89,7 +87,7 @@ export class FirestoreClosedBetaMethodologyConsentStore
         return { kind: 'required' as const, reason: 'version_changed' as const }
       }
       return { kind: 'accepted' as const, acceptance }
-    })
+    }, { readOnly: true })
   }
 
   async accept(

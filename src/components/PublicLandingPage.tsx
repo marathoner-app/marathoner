@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import LoginForm from "./LoginForm";
+import LoginForm, { type LoginAccess } from "./LoginForm";
 import PublicAccessNotice from "./PublicAccessNotice";
 import PublicLandingHeader from "./PublicLandingHeader";
 import PublicLandingHero from "./PublicLandingHero";
@@ -11,6 +11,7 @@ type PublicLandingPageProps = {
   interestMailingListId?: string;
   supportEmail?: string;
   statusNotice?: string;
+  loginAccess?: LoginAccess;
 };
 
 export default function PublicLandingPage({
@@ -18,6 +19,7 @@ export default function PublicLandingPage({
   interestMailingListId = import.meta.env.VITE_LOOPS_INTEREST_LIST_ID,
   supportEmail,
   statusNotice,
+  loginAccess,
 }: PublicLandingPageProps) {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const activeLoginTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -73,7 +75,7 @@ export default function PublicLandingPage({
           />
         </div>
       </div>
-      {isLoginOpen && <LoginForm onClose={closeLogin} />}
+      {isLoginOpen && <LoginForm access={loginAccess} onClose={closeLogin} />}
     </div>
   );
 }

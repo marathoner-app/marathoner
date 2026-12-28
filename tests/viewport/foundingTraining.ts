@@ -10,7 +10,7 @@ import { getClosedBetaMethodologyConsent, acceptClosedBetaMethodologyConsent } f
 import { FirestoreClosedBetaMethodologyConsentStore } from "../../functions/src/firestoreClosedBetaMethodologyConsentStore";
 import { FirestoreClosedBetaMethodologyEligibilityStore } from "../../functions/src/firestoreClosedBetaMethodologyEligibilityStore";
 import { FirestoreClosedBetaGuidanceStore } from "../../functions/src/firestoreClosedBetaGuidanceStore";
-import { getClosedBetaGuidance } from "../../functions/src/closedBetaGuidanceHandler";
+import { getClosedBetaHome } from "../../functions/src/closedBetaHome";
 import { loadPinnedClosedBetaSafetyArtifact } from "../../functions/src/pinnedClosedBetaSafetyArtifact";
 import { loadPinnedClosedBetaMethodologyManifest } from "../../functions/src/pinnedClosedBetaMethodologyManifest";
 import { CLOSED_BETA_METHODOLOGY_CONTROL_PATH, CLOSED_BETA_METHODOLOGY_CONTROL_SCHEMA_VERSION } from "../../functions/src/closedBetaMethodologyEligibility";
@@ -61,7 +61,7 @@ export async function installFoundingTraining(page: Page) {
     const operation = request.url().split("/").at(-1);
     const result = operation === "getClosedBetaMethodologyConsent" ? await getClosedBetaMethodologyConsent(caller, consent)
       : operation === "acceptClosedBetaMethodologyConsent" ? await acceptClosedBetaMethodologyConsent(caller, data, consent)
-      : operation === "getClosedBetaGuidance" ? await getClosedBetaGuidance(caller, data, guidance)
+      : operation === "getClosedBetaGuidance" ? await getClosedBetaHome(caller, data, consent, guidance)
       : await executeFoundingTraining({
         ownerId: uid, database, projectId, data, manifest, verifiedEmail: email_verified === true,
         appId: mode === "ios-beta" ? betaIosRegistration : betaWebRegistration,

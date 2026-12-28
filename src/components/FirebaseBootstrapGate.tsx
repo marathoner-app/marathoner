@@ -1,3 +1,4 @@
+import { startStartupStage } from "../services/startupTiming";
 import { useEffect, useState, type ReactNode } from 'react'
 import Title from './Title'
 import SignedInStartupScreen from './SignedInStartupScreen'
@@ -9,11 +10,13 @@ type BootstrapStatus = 'loading' | 'ready' | 'error'
 
 interface FirebaseBootstrapGateProps {
   children: ReactNode
+  onPublicError?: (retry: () => void) => void
   initialize?: () => Promise<unknown>
 }
 
 export default function FirebaseBootstrapGate({
   children,
+  onPublicError,
   initialize = initializeFirebaseClient,
 }: FirebaseBootstrapGateProps) {
   const [status, setStatus] = useState<BootstrapStatus>('loading')
@@ -25,21 +28,26 @@ export default function FirebaseBootstrapGate({
     let active = true
     setStatus('loading')
 
-    void initialize().then(
+    const finish = startStartupStage('verification')
+    void initialize().finally(finish).then(
       () => {
         if (active) setStatus('ready')
       },
       () => {
-        if (active) setStatus('error')
+        if (!active) return
+        setStatus('error')
+        onPublicError?.(() => setAttempt(value => value + 1))
       },
     )
 
     return () => {
       active = false
     }
-  }, [attempt, initialize])
+  }, [attempt, initialize, onPublicError])
 
   if (status === 'ready') return children
+
+  if (onPublicError) return null
 
   if (status === 'loading') {
     return <SignedInStartupScreen statusMessage="Verifying this Marathoner app…" />

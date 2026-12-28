@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from "react";
-import { requestPasswordReset, signIn } from "../services/authService";
+export type LoginAccess = "pending" | "ready" | { message: string; retry: () => void };
 
 type LoginMode = "login" | "reset";
 
 type LoginFormProps = {
   initialMode?: LoginMode;
+  access?: LoginAccess;
   onClose: () => void;
 };
 
@@ -20,7 +21,7 @@ const getSubmitLabel = (mode: LoginMode, isSubmitting: boolean): string => {
   return mode === "login" ? "Log in" : "Send reset link";
 };
 
-const LoginForm = ({ initialMode = "login", onClose }: LoginFormProps) => {
+const LoginForm = ({ initialMode = "login", access = "ready", onClose }: LoginFormProps) => {
   const [mode, setMode] = useState<LoginMode>(initialMode);
   const [emailAddress, setEmailAddress] = useState("");
   const [password, setPassword] = useState("");
@@ -35,7 +36,7 @@ const LoginForm = ({ initialMode = "login", onClose }: LoginFormProps) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (submissionInFlightRef.current) return;
+    if (access !== "ready" || submissionInFlightRef.current) return;
 
     setError(null);
     const email = emailAddress.trim();
@@ -56,6 +57,7 @@ const LoginForm = ({ initialMode = "login", onClose }: LoginFormProps) => {
     setIsSubmitting(true);
 
     try {
+      const { requestPasswordReset, signIn } = await import("../services/authService");
       if (mode === "reset") {
         await requestPasswordReset(email);
         setResetRequested(true);
@@ -244,13 +246,22 @@ const LoginForm = ({ initialMode = "login", onClose }: LoginFormProps) => {
                 />
               </>
             )}
-            <button
-              className="login-submit"
-              type="submit"
-              disabled={isSubmitting}
-            >
-              {getSubmitLabel(mode, isSubmitting)}
-            </button>
+            {typeof access === "object" ? (
+              <>
+                <p role="alert">{access.message}</p>
+                <button className="login-submit" type="button" onClick={access.retry}>
+                  Try again
+                </button>
+              </>
+            ) : (
+              <button
+                className="login-submit"
+                type="submit"
+                disabled={isSubmitting || access === "pending"}
+              >
+                {access === "pending" ? "Connecting…" : getSubmitLabel(mode, isSubmitting)}
+              </button>
+            )}
             <button
               className="login-secondary"
               type="button"

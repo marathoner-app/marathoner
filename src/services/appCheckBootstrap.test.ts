@@ -71,7 +71,7 @@ describe('App Check bootstrap', () => {
       provider: enterpriseProvider,
       isTokenAutoRefreshEnabled: true,
     })
-    expect(dependencies.getJsToken).toHaveBeenCalledWith(appCheck, true)
+    expect(dependencies.getJsToken).toHaveBeenCalledWith(appCheck, false)
     expect(dependencies.initializeNativeAppCheck).not.toHaveBeenCalled()
   })
 
@@ -87,6 +87,7 @@ describe('App Check bootstrap', () => {
 
     expect(dependencies.initializeNativeAppCheck).toHaveBeenCalledWith(false)
     expect(dependencies.createCustomProvider).toHaveBeenCalledOnce()
+    expect(dependencies.getJsToken).toHaveBeenCalledWith(appCheck, false)
     expect(dependencies.getNativeToken).toHaveBeenCalledOnce()
     expect(dependencies.initializeJsAppCheck).toHaveBeenCalledWith(app, {
       provider: nativeProvider,

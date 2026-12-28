@@ -521,3 +521,35 @@ test("keeps the stabilized preview static when reduced motion is requested", asy
   await expect(preview.getByTestId("landing-preview-cursor")).toHaveCount(0);
   await expect(activePanel).toHaveCSS("animation-name", "none");
 });
+
+test("the real web entry stays public while session code is still downloading", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/*", async route => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== "127.0.0.1") return route.abort();
+    if (url.pathname.endsWith("/Session.tsx")) await held;
+    return route.continue();
+  });
+  await page.addInitScript(() => {
+    const record = () => {
+      if (document.querySelector(".startup-shell, .signed-in-startup")?.getBoundingClientRect().height) {
+        document.documentElement.dataset.loaderSeen = "true";
+      }
+      requestAnimationFrame(record);
+    };
+    requestAnimationFrame(record);
+  });
+  try {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("public-landing-page")).toBeVisible();
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Connecting…" })).toBeDisabled();
+    await expect(page.locator("html")).not.toHaveAttribute("data-loader-seen", "true");
+    await page.getByRole("button", { name: "Close login" }).click();
+    await page.getByRole("link", { name: "Get Marathoner updates" }).first().click();
+    await expect(page).toHaveURL(/#interest-list$/);
+  } finally {
+    release();
+  }
+});
